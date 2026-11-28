@@ -4329,7 +4329,7 @@
                     }
                 },
                 async syncToGoogleSheets(snapshot) {
-                    if (!GOOGLE_SHEETS_WEBAPP_URL || GOOGLE_SHEETS_WEBAPP_URL.includes('TEMPEL_URL')) return;
+                    if (!GOOGLE_SHEETS_WEBAPP_URL || GOOGLE_SHEETS_WEBAPP_URL.includes('https://script.google.com/macros/s/AKfycbxVA4c6_lgFqEVkQBC7YlzIr53A7FPxILATfIPQ0dQxOXd6EAc7ibIp-J_vubEp1GUZTw/exec')) return;
                     try {
                         await fetch(GOOGLE_SHEETS_WEBAPP_URL, {
                             method: 'POST',
@@ -4343,7 +4343,7 @@
                 },
 
                 async loadFromGoogleSheets() {
-                    if (!GOOGLE_SHEETS_WEBAPP_URL || GOOGLE_SHEETS_WEBAPP_URL.includes('TEMPEL_URL')) return;
+                    if (!GOOGLE_SHEETS_WEBAPP_URL || GOOGLE_SHEETS_WEBAPP_URL.includes('https://script.google.com/macros/s/AKfycbxVA4c6_lgFqEVkQBC7YlzIr53A7FPxILATfIPQ0dQxOXd6EAc7ibIp-J_vubEp1GUZTw/exec')) return;
                     try {
                         const res = await fetch(GOOGLE_SHEETS_WEBAPP_URL);
                         const data = await res.json();
