@@ -3988,6 +3988,7 @@
         const SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
         const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
         const supabaseClient = (window.supabase && !SUPABASE_URL.includes('YOUR_PROJECT_ID'))
+        const GOOGLE_SHEETS_WEBAPP_URL = 'https://script.google.com/macros/s/AKfycbwGNmoCYOS8ZVFgKESi0CS5Bp99kB3NeSeIBZy41VCNBH7F2ln2NflRBPY45uWYRpP96A/exec';
             ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
             : null;
 
@@ -4325,6 +4326,34 @@
                         localStorage.setItem('acm_erp_state_v43', JSON.stringify(snapshot));
                     } catch (e) {
                         console.warn('Kapasitas penyimpanan browser penuh:', e);
+                    }
+                },
+                async syncToGoogleSheets(snapshot) {
+                    if (!GOOGLE_SHEETS_WEBAPP_URL || GOOGLE_SHEETS_WEBAPP_URL.includes('TEMPEL_URL')) return;
+                    try {
+                        await fetch(GOOGLE_SHEETS_WEBAPP_URL, {
+                            method: 'POST',
+                            mode: 'no-cors',
+                            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                            body: JSON.stringify(snapshot)
+                        });
+                    } catch (err) {
+                        console.error('Gagal sinkronisasi ke Google Sheets:', err);
+                    }
+                },
+
+                async loadFromGoogleSheets() {
+                    if (!GOOGLE_SHEETS_WEBAPP_URL || GOOGLE_SHEETS_WEBAPP_URL.includes('TEMPEL_URL')) return;
+                    try {
+                        const res = await fetch(GOOGLE_SHEETS_WEBAPP_URL);
+                        const data = await res.json();
+                        if (data.status === 'success' && data.state) {
+                            this.applySnapshot(data.state);
+                            localStorage.setItem('acm_erp_state_v43', JSON.stringify(data.state));
+                            this.showToast('Data tersinkronisasi dari Google Spreadsheet');
+                        }
+                    } catch (err) {
+                        console.warn('Mode offline / memakai cache lokal:', err);
                     }
                 },
 
