@@ -1401,7 +1401,7 @@
                             <span class="text-[10px] text-slate-400" x-text="'Tambah: ' + formatRupiah(getRekonSummary().nilaiTambah) + ' | Kurang: -' + formatRupiah(getRekonSummary().nilaiKurang)"></span>
                         </div>
                         <div class="bg-[#0c1222] border border-cyan-500/30 rounded-xl p-4">
-                            <span class="text-[10px] font-bold text-cyan-400 uppercase block">3. Total Hak Jasa Hasil Rekon</span>
+                            <span class="text-[10px] font-bold text-cyan-400 uppercase block">3. Total Jasa Rekon</span>
                             <div class="text-base font-bold font-mono text-cyan-300 mt-1" x-text="formatRupiah(getRekonSummary().totalJasaRekon)"></div>
                             <span class="text-[10px] text-slate-400" x-text="'Vol Awal: ' + getRekonSummary().volAwalTotal.toLocaleString('id-ID') + ' → Rekon: ' + getRekonSummary().volRekonTotal.toLocaleString('id-ID')"></span>
                         </div>
@@ -1411,7 +1411,7 @@
                             <span class="text-[10px] text-slate-400" x-text="'Cair: ' + formatRupiah(getRekonSummary().totalSudahDicairkan) + ' | Proses: ' + formatRupiah(getRekonSummary().totalMasihProses)"></span>
                         </div>
                         <div class="bg-gradient-to-br from-emerald-950/80 to-[#0c1222] border border-emerald-500/50 rounded-xl p-4 shadow-lg shadow-emerald-500/10">
-                            <span class="text-[10px] font-bold text-emerald-300 uppercase block">5. Sisa Hak Tagihan Subcont</span>
+                            <span class="text-[10px] font-bold text-emerald-300 uppercase block">5. Sisa Tagihan Subcont</span>
                             <div class="text-lg font-extrabold font-mono text-emerald-400 mt-1" x-text="formatRupiah(getRekonSummary().sisaTagihanSubcont)"></div>
                             <span class="text-[10px] text-emerald-200/80" x-text="'Sisa Vol Pekerjaan: ' + getRekonSummary().sisaVolumeTotal.toLocaleString('id-ID') + ' unit/m'"></span>
                         </div>
@@ -1422,7 +1422,6 @@
                         <div class="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-900/50">
                             <div>
                                 <h4 class="text-xs font-bold text-cyan-400 uppercase">1. Hasil Rekon Jasa & Pekerjaan Tambah / Kurang (Opname Lapangan)</h4>
-                                <p class="text-[10px] text-slate-400 mt-0.5">Perbandingan Volume SPK Awal vs Volume Hasil Rekon, otomatis menghitung Volume Tambah (+), Volume Kurang (-), dan Total Nilai Jasa Hasil Rekon.</p>
                             </div>
                             <div class="text-right font-mono text-xs">
                                 <span class="text-slate-400">Total Jasa Hasil Rekon: </span>
@@ -1438,8 +1437,8 @@
                                         <th class="p-3">Designator & Uraian Pekerjaan</th>
                                         <th class="p-3 text-center">Sat</th>
                                         <th class="p-3 text-right">Vol SPK Awal</th>
-                                        <th class="p-3 text-right">Vol Tambah (+)</th>
-                                        <th class="p-3 text-right">Vol Kurang (-)</th>
+                                        <th class="p-3 text-right">Vol (+)</th>
+                                        <th class="p-3 text-right">Vol (-)</th>
                                         <th class="p-3 text-right">Vol Hasil Rekon</th>
                                         <th class="p-3 text-right">Harga Satuan</th>
                                         <th class="p-3 text-right">Nilai SPK Awal</th>
@@ -1500,7 +1499,6 @@
                         <div class="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-900/50">
                             <div>
                                 <h4 class="text-xs font-bold text-amber-400 uppercase">2. Hasil Rekon Material Subcont (Material Keluar Gudang vs Terpasang & Return)</h4>
-                                <p class="text-[10px] text-slate-400 mt-0.5">Menghitung selisih material yang belum dikembalikan (hilang/rusak melebihi toleransi) sebagai dasar pemotongan tagihan subcont.</p>
                             </div>
                             <div class="text-right font-mono text-xs">
                                 <span class="text-slate-400">Total Potongan Material: </span>
@@ -1563,7 +1561,6 @@
                             <div class="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/50">
                                 <div>
                                     <h4 class="text-xs font-bold text-emerald-400 uppercase">3. Rincian Pembayaran & Tagihan Subcont pada Project Ini</h4>
-                                    <p class="text-[10px] text-slate-400 mt-0.5">Menampilkan termin tagihan yang sudah dicairkan Accounting (beserta tanggal cair) maupun yang masih dalam antrian proses.</p>
                                 </div>
                                 <button type="button" @click="openSubcontInvoiceModalForRekon()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold">
                                     + Ajukan Sisa Tagihan
@@ -1660,9 +1657,6 @@
                                     <span class="text-[10px] font-mono text-emerald-200" x-text="'Sisa Vol: ' + getRekonSummary().sisaVolumeTotal.toLocaleString('id-ID')"></span>
                                 </div>
                                 <div class="text-xl font-extrabold font-mono text-emerald-400" x-text="formatRupiah(getRekonSummary().sisaTagihanSubcont)"></div>
-                                <p class="text-[10px] text-slate-300 leading-relaxed">
-                                    Nominal bersih yang masih dapat ditagihkan oleh Subcont setelah memperhitungkan pekerjaan tambah/kurang, selisih material, dan termin sebelumnya.
-                                </p>
                             </div>
                         </div>
                     </div>
@@ -1753,8 +1747,7 @@
                     <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-5">
                         <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                             <div>
-                                <h3 class="text-sm font-bold text-white">Input Vol Harian Waspang</h3>
-                                <p class="text-[11px] text-slate-400">Volume harian otomatis divalidasi terhadap sisa target volume awal Subcont serta mendukung unggah foto lapangan.</p>
+                                <h3 class="text-sm font-bold text-white">Update Waspang</h3>
                             </div>
                         </div>
                         
@@ -4012,9 +4005,9 @@
                 selectedKhsVersionId: 'KHSV-YOFC-2026',
 
                 khsVersions: [
-                    { id: 'KHSV-YOFC-2025', clientId: 'CLI-YOFC', versionName: 'KHS 2025 (Kontrak Lama)', isDefault: false },
-                    { id: 'KHSV-YOFC-2026', clientId: 'CLI-YOFC', versionName: 'KHS 2026 (Kontrak Terbaru)', isDefault: true },
-                    { id: 'KHSV-TA-2026', clientId: 'CLI-TA', versionName: 'KHS 2026 Telkom Akses', isDefault: true }
+                    { id: 'KHSV-YOFC-2025', clientId: 'CLI-YOFC', versionName: 'KHS 2025', isDefault: false },
+                    { id: 'KHSV-YOFC-2026', clientId: 'CLI-YOFC', versionName: 'KHS 2026', isDefault: true },
+                    { id: 'KHSV-TA-2026', clientId: 'CLI-TA', versionName: 'KHS 2026 TA', isDefault: true }
                 ],
 
                 khsItems: [
