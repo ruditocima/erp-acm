@@ -1921,9 +1921,21 @@
 
                     <!-- WH: Input Transaksi -->
                     <div x-show="currentTab === 'wh-input'" class="bg-[#0c1222] border border-slate-800 rounded-xl p-5">
-                        <h3 class="text-sm font-bold text-white mb-4">Input Transaksi Gudang (Masuk, Keluar, Transfer, Return)</h3>
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                            <h3 class="text-sm font-bold text-white">Input Transaksi Gudang (Masuk, Keluar, Transfer, Return)</h3>
+                            <span class="text-[10px] px-2.5 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 font-semibold" x-text="newTrans.items.length + ' Item Barang dalam Transaksi'"></span>
+                        </div>
                         <form @submit.prevent="submitWhTransaction()" class="space-y-4">
-                            <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                            <!-- Baris 1: Identitas Utama Transaksi -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                                <div>
+                                    <label class="block text-[10px] text-indigo-400 font-bold uppercase mb-1">No Transaksi</label>
+                                    <input type="text" x-model="newTrans.noTransaksi" required placeholder="Contoh: TRX-2026-002" class="w-full bg-slate-950 border border-indigo-500/40 rounded-lg px-3 py-2 text-xs text-indigo-300 font-mono font-bold">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">No Referensi (SJ / DO / BAST)</label>
+                                    <input type="text" x-model="newTrans.noReferensi" placeholder="Contoh: SJ-YOFC-2026-088" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-cyan-300 font-mono">
+                                </div>
                                 <div>
                                     <label class="block text-[10px] text-slate-400 uppercase mb-1">Tanggal</label>
                                     <input type="date" x-model="newTrans.tanggal" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
@@ -1937,42 +1949,70 @@
                                         <option value="Return">Return (Sisa Project)</option>
                                     </select>
                                 </div>
+                            </div>
+
+                            <!-- Baris 2: Gudang, Kode Project Terkait & Keterangan -->
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                                 <div>
                                     <label class="block text-[10px] text-slate-400 uppercase mb-1">Gudang Asal / Sumber</label>
                                     <input type="text" x-model="newTrans.gudangAsal" required placeholder="Nama Gudang / Klien" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
                                 </div>
                                 <div>
-                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Gudang Tujuan / Project</label>
-                                    <select x-model="newTrans.kodeProject" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
-                                        <option value="">-- Pilih Gudang / Project Terkait --</option>
-                                        <template x-for="p in masterProject" :key="p.kodeProject">
+                                    <label class="block text-[10px] text-cyan-400 font-bold uppercase mb-1">Kode Project Terkait</label>
+                                    <select x-model="newTrans.kodeProject" class="w-full bg-slate-950 border border-cyan-500/30 rounded-lg px-3 py-2 text-xs text-white">
+                                        <option value="">-- Pilih Kode Project Terkait (Opsional) --</option>
+                                        <template x-for="p in masterProject" :key="'tx-prj-' + p.kodeProject">
                                             <option :value="p.kodeProject" x-text="p.kodeProject + ' - ' + p.projectName"></option>
                                         </template>
                                     </select>
                                 </div>
-                            </div>
-
-                            <div class="grid grid-cols-1 md:grid-cols-4 gap-3 pt-2 border-t border-slate-800">
-                                <div>
-                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Pilih Barang</label>
-                                    <select x-model="newTrans.singleKodeBarang" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
-                                        <option value="">-- Pilih SKU --</option>
-                                        <template x-for="b in masterBarang" :key="b.kodeBarang">
-                                            <option :value="b.kodeBarang" x-text="b.kodeBarang + ' - ' + b.namaBarang"></option>
-                                        </template>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Drum ID (Otomatis/Manual)</label>
-                                    <input type="text" x-model="newTrans.singleDrumId" placeholder="Contoh: PLB01-ADSS024YOFC-D01" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-indigo-300 font-mono">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Qty</label>
-                                    <input type="number" step="any" min="0.01" x-model="newTrans.singleQty" required placeholder="0" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
-                                </div>
                                 <div>
                                     <label class="block text-[10px] text-slate-400 uppercase mb-1">Keterangan / Penerima Subcont</label>
-                                    <input type="text" x-model="newTrans.keterangan" required placeholder="SJ / DO Klien / Subcont Penerima" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                                    <input type="text" x-model="newTrans.keterangan" required placeholder="Keterangan transaksi / Subcont Penerima" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                                </div>
+                            </div>
+
+                            <!-- Daftar Multi-Barang Transaksi -->
+                            <div class="pt-3 border-t border-slate-800 space-y-2.5">
+                                <div class="flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <span class="text-xs font-bold text-indigo-300 uppercase tracking-wider">Daftar Barang / Material Transaksi</span>
+                                        <span class="block text-[10px] text-slate-400">Anda dapat menambahkan lebih dari 1 item barang dalam satu nomor transaksi.</span>
+                                    </div>
+                                    <button type="button" @click="addWhTransItem()" class="bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-500/40 text-xs font-semibold px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 transition">
+                                        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> + Tambah Baris Barang
+                                    </button>
+                                </div>
+
+                                <div class="space-y-2">
+                                    <template x-for="(item, idx) in newTrans.items" :key="'tx-item-' + idx">
+                                        <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 p-3 rounded-xl bg-slate-950/90 border border-slate-800 items-end">
+                                            <div class="md:col-span-5">
+                                                <label class="block text-[10px] text-slate-400 uppercase mb-1" x-text="'Barang #' + (idx + 1) + ' (Pilih SKU)'"></label>
+                                                <select x-model="item.kodeBarang" required class="w-full bg-[#0c1222] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
+                                                    <option value="">-- Pilih SKU Barang --</option>
+                                                    <template x-for="b in masterBarang" :key="'sku-' + idx + '-' + b.kodeBarang">
+                                                        <option :value="b.kodeBarang" x-text="b.kodeBarang + ' - ' + b.namaBarang + ' (' + b.sat + ')'"></option>
+                                                    </template>
+                                                </select>
+                                            </div>
+                                            <div class="md:col-span-4">
+                                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Drum ID (Opsional)</label>
+                                                <input type="text" x-model="item.drumId" placeholder="Contoh: PLB01-ADSS024YOFC-D01" class="w-full bg-[#0c1222] border border-slate-700 rounded-lg px-3 py-2 text-xs text-indigo-300 font-mono">
+                                            </div>
+                                            <div class="md:col-span-2">
+                                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Qty</label>
+                                                <input type="number" step="any" min="0.01" x-model="item.qty" required placeholder="0" class="w-full bg-[#0c1222] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono">
+                                            </div>
+                                            <div class="md:col-span-1 flex justify-end">
+                                                <button type="button" @click="removeWhTransItem(idx)" :disabled="newTrans.items.length <= 1"
+                                                        class="w-full md:w-auto px-2.5 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-30 text-rose-400 border border-rose-500/30 flex items-center justify-center transition"
+                                                        title="Hapus Baris Barang">
+                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                            </div>
+                                        </div>
+                                    </template>
                                 </div>
                             </div>
 
@@ -1988,7 +2028,10 @@
                                 </div>
                             </div>
 
-                            <div class="flex justify-end">
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                                <button type="button" @click="addWhTransItem()" class="text-xs text-indigo-400 hover:text-indigo-300 font-semibold inline-flex items-center gap-1">
+                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah Barang Lainnya
+                                </button>
                                 <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-5 py-2.5 rounded-lg text-xs">Simpan Transaksi & Update Stok/Drum</button>
                             </div>
                         </form>
@@ -2089,10 +2132,11 @@
                         <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase bg-slate-900/70">
-                                    <th class="p-3">No Transaksi</th>
+                                    <th class="p-3">No Transaksi / Ref</th>
                                     <th class="p-3">Tanggal</th>
                                     <th class="p-3">Tipe</th>
-                                    <th class="p-3">Asal → Tujuan/Project</th>
+                                    <th class="p-3">Asal → Kode Project</th>
+                                    <th class="p-3">Item Barang</th>
                                     <th class="p-3">Keterangan</th>
                                     <th class="p-3 text-center">Bukti SJ</th>
                                     <th class="p-3 text-right">Cetak BAST</th>
@@ -2101,10 +2145,17 @@
                             <tbody class="divide-y divide-slate-800/60 text-xs font-mono">
                                 <template x-for="tx in transactions" :key="tx.noTransaksi">
                                     <tr class="hover:bg-slate-800/30">
-                                        <td class="p-3 text-indigo-400 font-bold" x-text="tx.noTransaksi"></td>
+                                        <td class="p-3">
+                                            <div class="text-indigo-400 font-bold" x-text="tx.noTransaksi"></div>
+                                            <div x-show="tx.noReferensi" class="text-[10px] text-cyan-400" x-text="'Ref: ' + tx.noReferensi"></div>
+                                        </td>
                                         <td class="p-3 text-slate-300" x-text="tx.tanggal"></td>
                                         <td class="p-3 font-sans"><span class="px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-300" x-text="tx.tipeTransaksi"></span></td>
                                         <td class="p-3 font-sans text-slate-300" x-text="tx.gudangAsal + ' → ' + (tx.kodeProject || tx.gudangTujuan || '-')"></td>
+                                        <td class="p-3 font-sans">
+                                            <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-200 text-[10px] font-semibold" x-text="(tx.items || []).length + ' Item'"></span>
+                                            <div class="text-[10px] text-slate-400 mt-0.5 max-w-[200px] truncate" x-text="(tx.items || []).map(i => i.namaBarang + ' (' + i.qty + ')').join(', ')"></div>
+                                        </td>
                                         <td class="p-3 font-sans text-slate-400" x-text="tx.keterangan"></td>
                                         <td class="p-3 text-center font-sans">
                                             <template x-if="tx.attachmentUrl">
@@ -3868,8 +3919,9 @@
             <p style="font-size: 10px; margin: 2px 0;">BERITA ACARA SERAH TERIMA MATERIAL (BAST) - INTEGRATED ERP</p>
         </div>
         <table style="width:100%; border-collapse: collapse; margin-bottom: 12px; font-size: 11px;">
-            <tr><td><strong>No Transaksi:</strong> <span x-text="printTx.noTransaksi"></span></td><td><strong>Tanggal:</strong> <span x-text="printTx.tanggal"></span></td></tr>
-            <tr><td><strong>Tipe:</strong> <span x-text="printTx.tipeTransaksi"></span></td><td><strong>Project:</strong> <span x-text="printTx.kodeProject || '-'"></span></td></tr>
+            <tr><td><strong>No Transaksi:</strong> <span x-text="printTx.noTransaksi"></span></td><td><strong>No Referensi:</strong> <span x-text="printTx.noReferensi || '-'"></span></td></tr>
+            <tr><td><strong>Tanggal:</strong> <span x-text="printTx.tanggal"></span></td><td><strong>Kode Project:</strong> <span x-text="printTx.kodeProject || '-'"></span></td></tr>
+            <tr><td><strong>Tipe:</strong> <span x-text="printTx.tipeTransaksi"></span></td><td><strong>Gudang Asal:</strong> <span x-text="printTx.gudangAsal || '-'"></span></td></tr>
             <tr><td colspan="2"><strong>Keterangan:</strong> <span x-text="printTx.keterangan"></span></td></tr>
         </table>
         <table style="width:100%; border-collapse: collapse; font-size: 11px;">
@@ -4128,9 +4180,20 @@
                     { id: 'USG-01', tanggal: '2026-03-17', kodeProject: 'PRJ-PLB-01', namaBarang: 'Kabel Fiber Optic ADSS 24 Core', drumId: 'PLB01-ADSS024YOFC-D01', qty: 2200 }
                 ],
                 transactions: [
-                    { noTransaksi: 'TRX-2026-001', tanggal: '2026-03-15', tipeTransaksi: 'Keluar', gudangAsal: 'Gudang Regional Palembang', kodeProject: 'PRJ-PLB-01', keterangan: 'Pengambilan Kabel oleh CV Mitra Fiber Sumatera', attachmentUrl: 'https://placehold.co/800x500/0f172a/818cf8?text=Surat+Jalan+%26+BAST+Keluar+TRX-2026-001', attachmentName: 'sj-keluar-plb01.jpg', items: [{ kodeBarang: 'ADSS-024-YOFC', namaBarang: 'Kabel Fiber Optic ADSS 24 Core', drumId: 'PLB01-ADSS024YOFC-D01', qty: 2200 }] }
+                    { noTransaksi: 'TRX-2026-001', noReferensi: 'SJ-PLB-2026-001', tanggal: '2026-03-15', tipeTransaksi: 'Keluar', gudangAsal: 'Gudang Regional Palembang', kodeProject: 'PRJ-PLB-01', keterangan: 'Pengambilan Kabel oleh CV Mitra Fiber Sumatera', attachmentUrl: 'https://placehold.co/800x500/0f172a/818cf8?text=Surat+Jalan+%26+BAST+Keluar+TRX-2026-001', attachmentName: 'sj-keluar-plb01.jpg', items: [{ kodeBarang: 'ADSS-024-YOFC', namaBarang: 'Kabel Fiber Optic ADSS 24 Core', drumId: 'PLB01-ADSS024YOFC-D01', qty: 2200 }] }
                 ],
-                newTrans: { tanggal: new Date().toISOString().split('T')[0], tipeTransaksi: 'Keluar', gudangAsal: 'Gudang Regional Palembang', kodeProject: 'PRJ-PLB-01', singleKodeBarang: '', singleDrumId: '', singleQty: '', keterangan: '', attachmentUrl: '', attachmentName: '' },
+                newTrans: {
+                    noTransaksi: '',
+                    noReferensi: '',
+                    tanggal: new Date().toISOString().split('T')[0],
+                    tipeTransaksi: 'Keluar',
+                    gudangAsal: 'Gudang Regional Palembang',
+                    kodeProject: 'PRJ-PLB-01',
+                    keterangan: '',
+                    attachmentUrl: '',
+                    attachmentName: '',
+                    items: [{ kodeBarang: '', drumId: '', qty: '' }]
+                },
                 printTx: {},
 
                 // --- 5. DATA ACCOUNTING & NOTIFIKASI REAL-TIME ---
@@ -5875,8 +5938,29 @@
                 },
 
                 // --- ACTIONS: WAREHOUSE & BAST ---
+                generateNextTxNumber() {
+                    return 'TRX-' + new Date().getFullYear() + '-' + (this.transactions.length + 1).toString().padStart(3, '0');
+                },
+
                 openInputTransaction() {
+                    if (!this.newTrans.noTransaksi) {
+                        this.newTrans.noTransaksi = this.generateNextTxNumber();
+                    }
+                    if (!Array.isArray(this.newTrans.items) || this.newTrans.items.length === 0) {
+                        this.newTrans.items = [{ kodeBarang: '', drumId: '', qty: '' }];
+                    }
                     this.switchTab('wh-input');
+                },
+
+                addWhTransItem() {
+                    this.newTrans.items.push({ kodeBarang: '', drumId: '', qty: '' });
+                    this.$nextTick(() => lucide.createIcons());
+                },
+
+                removeWhTransItem(index) {
+                    if (this.newTrans.items.length > 1) {
+                        this.newTrans.items.splice(index, 1);
+                    }
                 },
 
                 openWhMasterModal(type) {
@@ -5896,13 +5980,29 @@
                 },
 
                 submitWhTransaction() {
-                    const brg = this.masterBarang.find(b => b.kodeBarang === this.newTrans.singleKodeBarang);
-                    const qty = Number(this.newTrans.singleQty) || 0;
-                    if (!brg || qty <= 0) return;
+                    const validItems = [];
+                    for (const row of (this.newTrans.items || [])) {
+                        const brg = this.masterBarang.find(b => b.kodeBarang === row.kodeBarang);
+                        const qty = Number(row.qty) || 0;
+                        if (brg && qty > 0) {
+                            validItems.push({
+                                kodeBarang: brg.kodeBarang,
+                                namaBarang: brg.namaBarang,
+                                drumId: (row.drumId || '').trim(),
+                                qty
+                            });
+                        }
+                    }
 
-                    const txNo = 'TRX-' + new Date().getFullYear() + '-' + (this.transactions.length + 1).toString().padStart(3, '0');
+                    if (validItems.length === 0) {
+                        this.showToast('Pilih minimal 1 barang dengan Qty lebih dari 0.');
+                        return;
+                    }
+
+                    const txNo = (this.newTrans.noTransaksi || '').trim() || this.generateNextTxNumber();
                     const txObj = {
                         noTransaksi: txNo,
+                        noReferensi: (this.newTrans.noReferensi || '').trim(),
                         tanggal: this.newTrans.tanggal,
                         tipeTransaksi: this.newTrans.tipeTransaksi,
                         gudangAsal: this.newTrans.gudangAsal,
@@ -5910,36 +6010,49 @@
                         keterangan: this.newTrans.keterangan,
                         attachmentUrl: this.newTrans.attachmentUrl || '',
                         attachmentName: this.newTrans.attachmentName || '',
-                        items: [{ kodeBarang: brg.kodeBarang, namaBarang: brg.namaBarang, drumId: this.newTrans.singleDrumId, qty }]
+                        items: validItems
                     };
                     this.transactions.unshift(txObj);
 
-                    if (this.newTrans.singleDrumId) {
-                        const drum = this.drumLedger.find(d => d.drumId === this.newTrans.singleDrumId);
-                        if (drum && this.newTrans.tipeTransaksi === 'Keluar') {
-                            drum.remainingLength = Math.max(0, drum.remainingLength - qty);
-                        } else if (!drum && this.newTrans.tipeTransaksi === 'Masuk') {
-                            this.drumLedger.push({ drumId: this.newTrans.singleDrumId, kodeBarang: brg.kodeBarang, namaBarang: brg.namaBarang, gudang: this.newTrans.gudangAsal, initialLength: qty, remainingLength: qty });
+                    validItems.forEach((it, idx) => {
+                        if (it.drumId) {
+                            const drum = this.drumLedger.find(d => d.drumId === it.drumId);
+                            if (drum && this.newTrans.tipeTransaksi === 'Keluar') {
+                                drum.remainingLength = Math.max(0, drum.remainingLength - it.qty);
+                            } else if (drum && this.newTrans.tipeTransaksi === 'Return') {
+                                drum.remainingLength = drum.remainingLength + it.qty;
+                            } else if (!drum && this.newTrans.tipeTransaksi === 'Masuk') {
+                                this.drumLedger.push({
+                                    drumId: it.drumId,
+                                    kodeBarang: it.kodeBarang,
+                                    namaBarang: it.namaBarang,
+                                    gudang: this.newTrans.gudangAsal,
+                                    initialLength: it.qty,
+                                    remainingLength: it.qty
+                                });
+                            }
                         }
-                    }
 
-                    if (this.newTrans.tipeTransaksi === 'Keluar' && this.newTrans.kodeProject) {
-                        this.materialUsage.unshift({
-                            id: 'USG-' + Date.now(),
-                            tanggal: this.newTrans.tanggal,
-                            kodeProject: this.newTrans.kodeProject,
-                            namaBarang: brg.namaBarang,
-                            drumId: this.newTrans.singleDrumId,
-                            qty
-                        });
-                    }
+                        if (this.newTrans.tipeTransaksi === 'Keluar' && this.newTrans.kodeProject) {
+                            this.materialUsage.unshift({
+                                id: 'USG-' + Date.now() + '-' + idx,
+                                tanggal: this.newTrans.tanggal,
+                                kodeProject: this.newTrans.kodeProject,
+                                namaBarang: it.namaBarang,
+                                drumId: it.drumId,
+                                qty: it.qty
+                            });
+                        }
+                    });
 
-                    this.newTrans.singleQty = '';
+                    this.newTrans.noTransaksi = this.generateNextTxNumber();
+                    this.newTrans.noReferensi = '';
                     this.newTrans.keterangan = '';
                     this.newTrans.attachmentUrl = '';
                     this.newTrans.attachmentName = '';
+                    this.newTrans.items = [{ kodeBarang: '', drumId: '', qty: '' }];
                     this.saveLocalState();
-                    this.showToast('Transaksi Warehouse ' + txNo + ' berhasil disimpan.');
+                    this.showToast('Transaksi Warehouse ' + txNo + ' (' + validItems.length + ' item) berhasil disimpan.');
                     this.switchTab('wh-transaksi');
                 },
 
@@ -6126,12 +6239,13 @@
                 },
 
                 exportWarehouseTxCSV() {
-                    const headers = ['No Transaksi', 'Tanggal', 'Tipe', 'Gudang Asal', 'Project Tujuan', 'Kode Barang', 'Nama Barang', 'Drum ID', 'Qty', 'Keterangan'];
+                    const headers = ['No Transaksi', 'No Referensi', 'Tanggal', 'Tipe', 'Gudang Asal', 'Kode Project Terkait', 'Kode Barang', 'Nama Barang', 'Drum ID', 'Qty', 'Keterangan'];
                     const rows = [];
                     this.transactions.forEach(tx => {
                         (tx.items || []).forEach(it => {
                             rows.push([
                                 tx.noTransaksi,
+                                tx.noReferensi || '-',
                                 tx.tanggal,
                                 tx.tipeTransaksi,
                                 tx.gudangAsal,
