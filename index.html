@@ -246,7 +246,7 @@
                                 <span class="text-[9px] bg-amber-500/10 text-amber-300 px-1.5 py-0.5 rounded">Field</span>
                             </div>
                             <a href="#" @click.prevent="switchTab('waspang-daily')" :class="currentTab === 'waspang-daily' ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-transparent font-medium transition">
-                                <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i> Input Volume Harian Waspang
+                                <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i> Update Waspang
                             </a>
                         </div>
                     </template>
@@ -1231,7 +1231,7 @@
                     <!-- Summary Strip Pembayaran Subcont -->
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-3.5">
-                            <span class="text-[10px] font-bold text-slate-400 uppercase block">Total Diajukan (Sesuai Filter)</span>
+                            <span class="text-[10px] font-bold text-slate-400 uppercase block">Total Diajukan</span>
                             <div class="text-base font-bold font-mono text-white mt-0.5" x-text="formatRupiah(getFilteredSubcontInvoicesList().reduce((s, i) => s + (Number(i.nominal)||0), 0))"></div>
                         </div>
                         <div class="bg-[#0c1222] border border-emerald-500/30 rounded-xl p-3.5">
