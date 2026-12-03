@@ -4744,28 +4744,34 @@
 
                 getProjectPayModalSummary() {
                     const kodeProject = this.selectedProjectPayModal.kodeProject;
-                    const subFilter = this.selectedProjectPaySubcontFilter;
-                    const totalBoqSubcont = subFilter === 'ALL'
-                        ? this.getAllSubcontsProjectBoqTotal(kodeProject, 'awal')
-                        : this.getSubcontProjectBoqTotal(kodeProject, subFilter, 'awal');
-
+                    const subconts = this.selectedProjectPayModal.subcontIds || [];
+                    let totalBoqSubcont = 0;
+                    subconts.forEach(sid => {
+                        if (this.selectedProjectPaySubcontFilter === 'ALL' || this.selectedProjectPaySubcontFilter === sid) {
+                            totalBoqSubcont += this.getSubcontProjectBoqTotal(kodeProject, sid, 'awal');
+                        }
+                    });
                     const invs = this.getProjectPayModalInvoices();
-                    const paidInvs = invs.filter(i => i.status === 'Paid');
-                    const pendingInvs = invs.filter(i => i.status !== 'Paid');
-
-                    const totalCairAccounting = paidInvs.reduce((s, i) => s + (Number(i.nominal) || 0), 0);
-                    const totalPendingAccounting = pendingInvs.reduce((s, i) => s + (Number(i.nominal) || 0), 0);
+                    let totalCairAccounting = 0;
+                    let totalPendingAccounting = 0;
+                    let jumlahTerminCair = 0;
+                    invs.forEach(inv => {
+                        if (inv.status === 'Paid') {
+                            totalCairAccounting += Number(inv.nominal) || 0;
+                            jumlahTerminCair++;
+                        } else {
+                            totalPendingAccounting += Number(inv.nominal) || 0;
+                        }
+                    });
                     const sisaBelumCair = Math.max(0, totalBoqSubcont - totalCairAccounting);
-
                     return {
                         totalBoqSubcont,
                         totalCairAccounting,
                         totalPendingAccounting,
-                        sisaBelumCair,
-                        jumlahTerminCair: paidInvs.length
+                        jumlahTerminCair,
+                        sisaBelumCair
                     };
                 },
-
                 getFilteredSubcontInvoicesList() {
                     return this.subcontInvoices.filter(inv => {
                         if (this.subcontInvProjectFilter !== 'ALL' && inv.kodeProject !== this.subcontInvProjectFilter) return false;
@@ -4792,25 +4798,26 @@
                 openSpkPreviewModal(kodeProject, subcontId) {
                     const prj = this.getProjectByCode(kodeProject);
                     if (!prj) return;
-                    const sub = this.subconts.find(s => s.id === subcontId);
-                    const items = this.getSubcontBoqLines(kodeProject, subcontId);
-                    const totalNilai = items.reduce((s, it) => s + ((Number(it.volAwal) || 0) * (Number(it.hargaSubcont) || 0)), 0);
-                    const year = new Date().getFullYear();
-
+                    const sid = subcontId || (prj.subcontIds && prj.subcontIds[0]) || '';
+                    const sub = this.subconts.find(s => s.id === sid);
                     this.spkDraft = {
                         kodeProject: prj.kodeProject,
                         projectName: prj.projectName,
-                        noPO: prj.noPO || '-',
+                        noPO: prj.noPO || '',
                         region: prj.region,
-                        subcontId: subcontId,
-                        subcontName: sub ? sub.name : subcontId,
-                        subcontArea: sub ? sub.area : prj.region,
-                        noSpk: `SPK/ACM/${prj.kodeProject}/${subcontId}/${year}`,
+                        subcontId: sid,
+                        subcontName: sub ? sub.name : sid,
+                        subcontArea: sub ? sub.area : '',
+                        noSpk: 'SPK/ACM/' + prj.kodeProject + '/' + (sub ? sub.code || 'SUB' : '01'),
                         tanggal: new Date().toISOString().split('T')[0],
                         durasiKerja: '30 Hari Kalender',
-                        items: items,
-                        totalNilai: totalNilai
+                        items: this.getSubcontBoqLines(kodeProject, sid),
+                        totalNilai: this.getSubcontProjectBoqTotal(kodeProject, sid, 'awal')
                     };
+                    this.modalTitle = 'Pratinjau Surat Perintah Kerja (SPK) Subcont • ' + prj.kodeProject;
+                    this.activeModal = 'spk-preview';
+                    this.$nextTick(() => lucide.createIcons());
+                },
 
                     this.modalTitle = 'Pratinjau & Export PDF Surat Perintah Kerja (SPK) Subcont';
                     this.activeModal = 'spk-preview';
@@ -4818,39 +4825,58 @@
                 },
 
                 refreshSpkDraftData() {
-                    this.openSpkPreviewModal(this.spkDraft.kodeProject, this.spkDraft.subcontId);
+                    const sub = this.subconts.find(s => s.id === this.spkDraft.subcontId);
+                    if (sub) {
+                        this.spkDraft.subcontName = sub.name;
+                        this.spkDraft.subcontArea = sub.area;
+                    }
+                    this.spkDraft.items = this.getSubcontBoqLines(this.spkDraft.kodeProject, this.spkDraft.subcontId);
+                    this.spkDraft.totalNilai = this.getSubcontProjectBoqTotal(this.spkDraft.kodeProject, this.spkDraft.subcontId, 'awal');
                 },
 
                 executePrintSpk() {
                     this.printMode = 'spk';
-                    this.$nextTick(() => {
-                        setTimeout(() => {
-                            window.print();
-                            setTimeout(() => { this.printMode = ''; }, 500);
-                        }, 150);
-                    });
+                    this.activeModal = '';
+                    setTimeout(() => {
+                        window.print();
+                        setTimeout(() => { this.printMode = ''; }, 500);
+                    }, 250);
                 },
 
                 // --- ACTIONS: BERITA ACARA REKON SUBCONT PREVIEW & PDF EXPORT ---
                 openRekonPdfPreviewModal() {
                     const prj = this.getProjectByCode(this.selectedRekonProject);
                     if (!prj) return;
-                    const subIds = prj.subcontIds || [];
-                    if (subIds.length === 0) {
-                        this.showToast('Project ini belum memiliki Tim Subcont untuk direkon.');
-                        return;
-                    }
-                    const targetSubId = (this.selectedRekonSubcont !== 'ALL' && subIds.includes(this.selectedRekonSubcont))
-                        ? this.selectedRekonSubcont
-                        : subIds[0];
-                    this.buildRekonPdfDraft(this.selectedRekonProject, targetSubId);
-                    this.modalTitle = 'Pratinjau & Export PDF Berita Acara Rekonsiliasi (BA Rekon)';
+                    const sid = this.selectedRekonSubcont !== 'ALL' ? this.selectedRekonSubcont : ((prj.subcontIds && prj.subcontIds[0]) || '');
+                    const sub = this.subconts.find(s => s.id === sid);
+                    const summary = this.getRekonSummary();
+                    this.rekonPdfDraft = {
+                        kodeProject: prj.kodeProject,
+                        projectName: prj.projectName,
+                        noPO: prj.noPO || '',
+                        region: prj.region,
+                        subcontId: sid,
+                        subcontName: sub ? sub.name : sid,
+                        subcontArea: sub ? sub.area : '',
+                        noBaRekon: 'BA-RK/' + prj.kodeProject + '/' + (sub ? sub.code || 'SUB' : '01'),
+                        noSpk: 'SPK/' + prj.kodeProject,
+                        tanggal: new Date().toISOString().split('T')[0],
+                        waspangName: this.currentUser || 'Waspang Lapangan',
+                        jasaRows: this.getRekonJasaRows(),
+                        materialRows: this.getFilteredRekonMaterials(),
+                        summary: summary
+                    };
+                    this.modalTitle = 'Pratinjau Berita Acara Rekonsiliasi • ' + prj.kodeProject;
                     this.activeModal = 'rekon-preview';
                     this.$nextTick(() => lucide.createIcons());
                 },
-
                 refreshRekonPdfDraft() {
-                    this.buildRekonPdfDraft(this.rekonPdfDraft.kodeProject, this.rekonPdfDraft.subcontId);
+                    const sub = this.subconts.find(s => s.id === this.rekonPdfDraft.subcontId);
+                    if (sub) {
+                        this.rekonPdfDraft.subcontName = sub.name;
+                        this.rekonPdfDraft.subcontArea = sub.area;
+                    }
+                    this.rekonPdfDraft.summary = this.getRekonSummary();
                 },
 
                 buildRekonPdfDraft(kodeProject, subcontId) {
@@ -4912,12 +4938,11 @@
 
                 executePrintRekon() {
                     this.printMode = 'rekon';
-                    this.$nextTick(() => {
-                        setTimeout(() => {
-                            window.print();
-                            setTimeout(() => { this.printMode = ''; }, 500);
-                        }, 150);
-                    });
+                    this.activeModal = '';
+                    setTimeout(() => {
+                        window.print();
+                        setTimeout(() => { this.printMode = ''; }, 500);
+                    }, 250);
                 },
 
                 // --- ACTIONS: FILE ATTACHMENT UPLOAD & PREVIEW ---
@@ -4972,7 +4997,13 @@
 
                 isImageUrl(url) {
                     if (!url) return false;
-                    return url.startsWith('data:image/') || /\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i.test(url) || url.includes('placehold.co');
+                    return url.match(/\.(jpeg|jpg|gif|png|webp)$/i) || url.includes('placehold.co') || url.includes('data:image');
+                },
+
+        showToast(message) {
+                    this.toast.message = message;
+                    this.toast.show = true;
+                    setTimeout(() => { this.toast.show = false; }, 3500);
                 },
 
                 // --- ACTIONS: PROJECT & MASTER KHS ---
@@ -6059,12 +6090,38 @@
                 printBAST(tx) {
                     this.printTx = tx;
                     this.printMode = 'bast';
-                    this.$nextTick(() => {
-                        setTimeout(() => {
-                            window.print();
-                            setTimeout(() => { this.printMode = ''; }, 500);
-                        }, 150);
-                    });
+                    setTimeout(() => {
+                        window.print();
+                        setTimeout(() => { this.printMode = ''; }, 500);
+                    }, 250);
+                },
+
+        downloadKwitansiPdf(inv) {
+                    this.kwitansiPrintData = {
+                        noKwitansi: inv.noKwitansi || ('KWT/' + inv.noInvoice),
+                        subcontName: inv.subcontName,
+                        nominal: inv.nominal,
+                        termin: inv.termin,
+                        kodeProject: inv.kodeProject,
+                        projectName: inv.projectName,
+                        noInvoice: inv.noInvoice,
+                        tanggal: inv.tanggal,
+                        tanggalBayar: inv.tanggalBayar || new Date().toISOString().split('T')[0],
+                        catatanBayar: inv.catatanBayar || 'Transfer Bank Lunas',
+                        paidBy: inv.paidBy || this.currentUser
+                    };
+                    this.printMode = 'kwitansi';
+                    setTimeout(() => {
+                        window.print();
+                        setTimeout(() => { this.printMode = ''; }, 500);
+                    }, 250);
+                },
+
+        openAttachmentPreview(name, url) {
+                    this.previewAttachment = { name, url };
+                    this.modalTitle = 'Pratinjau Dokumen / Bukti Lampiran';
+                    this.activeModal = 'attachment-preview';
+                    this.$nextTick(() => lucide.createIcons());
                 },
 
                 // --- EXPORT CSV / EXCEL FUNCTIONS ---
@@ -6091,22 +6148,11 @@
                 },
 
                 exportProjectsCSV() {
-                    const headers = ['Kode Project', 'No PO Klien', 'Klien', 'Region', 'Nama Project', 'Tim Subcont', 'BoQ Klien Awal', 'BoQ Klien Akhir', 'Total BoQ Subcont Awal', 'Progress Fisik (%)', 'Cair Klien', 'Bayar Subcont Cair'];
-                    const rows = this.masterProject.map(p => [
-                        p.kodeProject,
-                        p.noPO || '-',
-                        this.getClientName(p.clientId),
-                        p.region,
-                        p.projectName,
-                        (p.subcontIds || []).map(id => this.getSubcontName(id)).join(' | '),
-                        this.getProjectBoqTotal(p.kodeProject, 'awal'),
-                        this.getProjectBoqTotal(p.kodeProject, 'akhir'),
-                        this.getAllSubcontsProjectBoqTotal(p.kodeProject, 'awal'),
-                        this.getProjectPhysicalProgress(p.kodeProject),
-                        this.getProjectClientPaid(p.noPO),
-                        this.getProjectSubcontPaid(p.kodeProject)
-                    ]);
-                    this.downloadCSV('ACM_Data_Project_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
+                    let csv = 'Kode Project,No PO,Region,Nama Project,Klien,Status Doc,Progress Fisik (%)\n';
+                    this.masterProject.forEach(p => {
+                        csv += `"${p.kodeProject}","${p.noPO || ''}","${p.region}","${p.projectName}","${this.getClientName(p.clientId)}","${this.getProjectStatusDoc(p.kodeProject)}","${this.getProjectPhysicalProgress(p.kodeProject)}"\n`;
+                    });
+                    this.downloadCSV(csv, 'master-project-acm.csv');
                 },
 
                 exportProjectSubcontPaymentsCSV() {
@@ -6129,138 +6175,56 @@
                 },
 
                 exportSubcontInvoicesCSV() {
-                    const invs = this.getFilteredSubcontInvoicesList();
-                    const headers = ['No Invoice Subcont', 'Tanggal Pengajuan', 'Kode Project', 'Nama Project', 'Nama Tim Subcont', 'Termin / Progress', 'Nominal (Rp)', 'Tanggal Dicairkan Accounting', 'Status Pencairan'];
-                    const rows = invs.map(i => [
-                        i.noInvoice,
-                        i.tanggal,
-                        i.kodeProject,
-                        i.projectName,
-                        i.subcontName,
-                        i.termin,
-                        i.nominal,
-                        i.status === 'Paid' ? (i.tanggalBayar || '-') : 'Belum Cair',
-                        i.status === 'Paid' ? 'Lunas Dicairkan' : i.status
-                    ]);
-                    this.downloadCSV('ACM_Invoice_Pembayaran_Subcont_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
+                    let csv = 'No Invoice,Tanggal,Project,Subcont,Termin,Nominal,Status,Tanggal Bayar\n';
+                    this.subcontInvoices.forEach(i => {
+                        csv += `"${i.noInvoice}","${i.tanggal}","${i.projectName}","${i.subcontName}","${i.termin}","${i.nominal}","${i.status}","${i.tanggalBayar || '-'}"\n`;
+                    });
+                    this.downloadCSV(csv, 'tagihan-subcont-acm.csv');
                 },
 
                 exportBoqCSV() {
-                    const headers = ['Tipe BoQ', 'Kode Project', 'Subcont', 'Designator', 'Nama Pekerjaan', 'Satuan', 'Vol Awal', 'Vol Akhir', 'Harga Satuan Material', 'Harga Satuan Jasa/Subcont', 'Total Nilai Awal'];
-                    const clientRows = this.getProjectBoqLines(this.selectedBoqProject).map(l => [
-                        'BoQ Klien',
-                        l.kodeProject,
-                        'Klien Utama',
-                        l.designator,
-                        l.namaPekerjaan,
-                        l.satuan || '',
-                        l.volAwal,
-                        l.volAkhir,
-                        l.isClientMaterial ? 0 : l.hargaMaterial,
-                        l.hargaJasa,
-                        this.calcBoqLineClientTotal(l, 'awal')
-                    ]);
-                    const subRows = this.getFilteredSubcontBoqLines().map(s => [
-                        'SPK Subcont',
-                        s.kodeProject,
-                        this.getSubcontName(s.subcontId),
-                        s.designator,
-                        s.namaPekerjaan,
-                        s.satuan || '',
-                        s.volAwal,
-                        s.volAkhir,
-                        0,
-                        s.hargaSubcont,
-                        (Number(s.volAwal) || 0) * (Number(s.hargaSubcont) || 0)
-                    ]);
-                    this.downloadCSV('BoQ_' + this.selectedBoqProject + '_' + new Date().toISOString().split('T')[0] + '.csv', headers, [...clientRows, ...subRows]);
+                    let csv = 'Designator,Nama Pekerjaan,Satuan,Vol Awal,Vol Akhir,Harga Jasa,Total Klien\n';
+                    this.getProjectBoqLines(this.selectedBoqProject).forEach(l => {
+                        csv += `"${l.designator}","${l.namaPekerjaan}","${l.satuan}","${l.volAwal}","${l.volAkhir}","${l.hargaJasa}","${this.calcBoqLineClientTotal(l, this.boqMode)}"\n`;
+                    });
+                    this.downloadCSV(csv, 'boq-project-' + this.selectedBoqProject + '.csv');
+                },
+                exportRekonSubcontCSV() {
+                    let csv = 'Designator,Uraian,Sat,Vol Awal,Vol Rekon,Harga,Nilai Rekon\n';
+                    this.getRekonJasaRows().forEach(r => {
+                        csv += `"${r.designator}","${r.namaPekerjaan}","${r.satuan}","${r.volAwal}","${r.volRekon}","${r.hargaSubcont}","${r.nilaiRekon}"\n`;
+                    });
+                    this.downloadCSV(csv, 'rekon-subcont-' + this.selectedRekonProject + '.csv');
                 },
 
-                exportRekonSubcontCSV() {
-                    const summary = this.getRekonSummary();
-                    const headers = ['Kategori', 'Kode Project', 'Subcont', 'Kode / Designator', 'Uraian', 'Satuan', 'Vol Awal / Ambil', 'Vol Tambah / Terpasang', 'Vol Kurang / Return', 'Vol Rekon / Selisih', 'Harga Satuan', 'Total Nilai (Rp)'];
-                    const jasaRows = this.getRekonJasaRows().map(r => [
-                        'Rekon Jasa',
-                        r.kodeProject,
-                        this.getSubcontName(r.subcontId),
-                        r.designator,
-                        r.namaPekerjaan,
-                        r.satuan,
-                        r.volAwal,
-                        r.volTambah,
-                        r.volKurang,
-                        r.volRekon,
-                        r.hargaSubcont,
-                        r.nilaiRekon
-                    ]);
-                    const matRows = this.getFilteredRekonMaterials().map(m => [
-                        'Potongan Material',
-                        m.kodeProject,
-                        this.getSubcontName(m.subcontId),
-                        m.kodeBarang,
-                        m.namaBarang,
-                        m.satuan,
-                        m.qtyAmbil,
-                        m.qtyTerpasang,
-                        m.qtyReturn,
-                        this.calcMaterialSelisih(m),
-                        m.hargaSatuan,
-                        -this.calcMaterialPotongan(m)
-                    ]);
-                    const summaryRows = [
-                        ['RINGKASAN', this.selectedRekonProject, this.selectedRekonSubcont === 'ALL' ? 'Semua Subcont' : this.getSubcontName(this.selectedRekonSubcont), '-', 'Total Hak Jasa Hasil Rekon', '-', '-', '-', '-', '-', '-', summary.totalJasaRekon],
-                        ['RINGKASAN', this.selectedRekonProject, '-', '-', 'Potongan Selisih Material', '-', '-', '-', '-', '-', '-', -summary.potonganMaterial],
-                        ['RINGKASAN', this.selectedRekonProject, '-', '-', 'Sudah Dicairkan Accounting (Paid)', '-', '-', '-', '-', '-', '-', -summary.totalSudahDicairkan],
-                        ['RINGKASAN', this.selectedRekonProject, '-', '-', 'Tagihan Masih Proses (Pending)', '-', '-', '-', '-', '-', '-', -summary.totalMasihProses],
-                        ['RINGKASAN', this.selectedRekonProject, '-', '-', 'TOTAL SISA HAK TAGIHAN SUBCONT', '-', '-', '-', '-', '-', '-', summary.sisaTagihanSubcont]
-                    ];
-                    this.downloadCSV('Hasil_Rekon_Subcont_' + this.selectedRekonProject + '_' + new Date().toISOString().split('T')[0] + '.csv', headers, [...jasaRows, ...matRows, ...summaryRows]);
+        downloadCSV(csvContent, filename) {
+                    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.setAttribute('href', url);
+                    link.setAttribute('download', filename);
+                    style = 'visibility:hidden';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    this.showToast('File CSV berhasil diunduh: ' + filename);
                 },
 
                 exportClientInvoicesCSV() {
-                    const headers = ['No', 'Area', 'No PO', 'Lokasi Pekerjaan', 'Term Inv', 'No Invoice', 'Tgl Invoice', 'No Faktur Pajak', 'Nilai DPP', 'PPh 1.75%', 'PPN 11%', 'Nett Terima CB', 'Tgl CB', 'Status Pembayaran'];
-                    const rows = this.clientInvoices.map((inv, i) => [
-                        i + 1,
-                        inv.area,
-                        inv.noPO,
-                        inv.lokasiPekerjaan,
-                        inv.termInv,
-                        inv.noInvoice || '-',
-                        inv.tglInvoice || '-',
-                        inv.noFakturPajak || '-',
-                        inv.nilaiDpp,
-                        inv.pph175,
-                        inv.ppn11,
-                        inv.nettTerima,
-                        inv.tglCb || '-',
-                        inv.statusPembayaran
-                    ]);
-                    this.downloadCSV('ACM_Rekap_Invoice_Klien_CB_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
+                    let csv = 'Area,No PO,Lokasi,Term Inv,No Invoice,Tgl Invoice,Nilai DPP,Nett Terima,Status\n';
+                    this.clientInvoices.forEach(i => {
+                        csv += `"${i.area}","${i.noPO}","${i.lokasiPekerjaan}","${i.termInv}","${i.noInvoice || ''}","${i.tglInvoice || ''}","${i.nilaiDpp}","${i.nettTerima}","${i.statusPembayaran}"\n`;
+                    });
+                    this.downloadCSV(csv, 'rekap-invoice-klien.csv');
                 },
 
                 exportWarehouseTxCSV() {
-                    const headers = ['No Transaksi', 'No Referensi', 'Tanggal', 'Tipe', 'Gudang Asal', 'Kode Project Terkait', 'Kode Barang', 'Nama Barang', 'Drum ID', 'Qty', 'Keterangan'];
-                    const rows = [];
-                    this.transactions.forEach(tx => {
-                        (tx.items || []).forEach(it => {
-                            rows.push([
-                                tx.noTransaksi,
-                                tx.noReferensi || '-',
-                                tx.tanggal,
-                                tx.tipeTransaksi,
-                                tx.gudangAsal,
-                                tx.kodeProject || '-',
-                                it.kodeBarang,
-                                it.namaBarang,
-                                it.drumId || '-',
-                                it.qty,
-                                tx.keterangan
-                            ]);
-                        });
+                    let csv = 'No Transaksi,Ref,Tanggal,Tipe,Gudang Asal,Project,Keterangan\n';
+                    this.transactions.forEach(t => {
+                        csv += `"${t.noTransaksi}","${t.noReferensi || ''}","${t.tanggal}","${t.tipeTransaksi}","${t.gudangAsal}","${t.kodeProject || '-'}","${t.keterangan}"\n`;
                     });
-                    this.downloadCSV('ACM_Transaksi_Gudang_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
+                    this.downloadCSV(csv, 'warehouse-transactions.csv');
                 },
-
                 showToast(msg) {
                     this.toast.message = msg;
                     this.toast.show = true;
