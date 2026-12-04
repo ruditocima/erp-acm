@@ -627,7 +627,7 @@
                                                     <template x-for="c in clients" :key="'tbl-c-' + c.id">
                                                         <option :value="c.id" x-text="c.name"></option>
                                                     </template>
-                                               
+                                                </select>
                                                 <select x-model="prj.khsVersionId" @change="saveLocalState(); showToast('Versi KHS ' + prj.kodeProject + ' disimpan')"
                                                         class="w-full bg-slate-950 border border-amber-500/30 hover:border-amber-400 rounded px-2 py-1 text-[10px] text-amber-300 font-mono focus:outline-none">
                                                     <template x-for="v in khsVersions.filter(x => x.clientId === prj.clientId)" :key="'tbl-v-' + v.id">
