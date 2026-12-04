@@ -506,8 +506,17 @@
                     <div class="flex flex-wrap items-center justify-between gap-3">
                         <div>
                             <h3 class="text-sm font-bold text-white">Master Project & Tim Subcont Pelaksana</h3>
+                            <p class="text-[11px] text-slate-400 mt-0.5">
+                                Sumber Spreadsheet: <span class="text-cyan-400 font-semibold">Tab PROJECT01</span> (Kolom D, E, F, G) •
+                                <span x-text="lastSheetSync ? 'Terakhir Sync: ' + lastSheetSync : 'Menunggu sinkronisasi'"></span>
+                            </p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" @click="syncProjectsFromSheet(true)" :disabled="isSyncingSheet"
+                                    class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold px-3.5 py-2.5 rounded-lg shadow-lg shadow-indigo-600/20 flex items-center gap-1.5 transition">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5" :class="isSyncingSheet ? 'animate-spin' : ''"></i>
+                                <span x-text="isSyncingSheet ? 'Menarik Data...' : 'Sync Tab PROJECT01'"></span>
+                            </button>
                             <button type="button" @click="exportProjectsCSV()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3.5 py-2.5 rounded-lg flex items-center gap-1.5">
                                 <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV / Excel
                             </button>
@@ -531,11 +540,19 @@
                                 </div>
 
                                 <div>
-                                    <div class="flex flex-wrap items-center gap-1.5">
-                                        <span class="text-[10px] font-bold text-indigo-400" x-text="getClientName(prj.clientId)"></span>
-                                        <span class="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[9px] font-mono" x-text="getKhsVersionNameById(prj.khsVersionId)"></span>
+                                    <div class="font-semibold text-white text-xs" x-text="prj.projectName"></div>
+                                    <div class="grid grid-cols-2 gap-1.5 mt-2">
+                                        <select x-model="prj.clientId" @change="onProjectInlineClientChange(prj)" class="bg-slate-950 border border-slate-800 rounded px-2 py-1 text-[10px] text-indigo-300 font-semibold">
+                                            <template x-for="c in clients" :key="'mob-c-' + c.id">
+                                                <option :value="c.id" x-text="c.name"></option>
+                                            </template>
+                                        </select>
+                                        <select x-model="prj.khsVersionId" @change="saveLocalState()" class="bg-slate-950 border border-amber-500/30 rounded px-2 py-1 text-[10px] text-amber-300 font-mono">
+                                            <template x-for="v in khsVersions.filter(x => x.clientId === prj.clientId)" :key="'mob-v-' + v.id">
+                                                <option :value="v.id" x-text="v.versionName"></option>
+                                            </template>
+                                        </select>
                                     </div>
-                                    <div class="font-semibold text-white text-xs mt-1" x-text="prj.projectName"></div>
                                 </div>
 
                                 <div class="space-y-1.5">
@@ -604,8 +621,20 @@
                                             <div class="text-[10px] text-slate-400 font-mono mt-0.5" x-text="'PO: ' + (prj.noPO || '-')"></div>
                                         </td>
                                         <td class="p-3">
-                                            <div class="font-bold text-indigo-400" x-text="getClientName(prj.clientId)"></div>
-                                            <span class="inline-block mt-1 px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[10px] font-mono" x-text="getKhsVersionNameById(prj.khsVersionId)"></span>
+                                            <div class="space-y-1.5 min-w-[165px]">
+                                                <select x-model="prj.clientId" @change="onProjectInlineClientChange(prj)"
+                                                        class="w-full bg-slate-950 border border-slate-700 hover:border-indigo-500/50 rounded px-2 py-1 text-[11px] text-indigo-300 font-semibold focus:outline-none">
+                                                    <template x-for="c in clients" :key="'tbl-c-' + c.id">
+                                                        <option :value="c.id" x-text="c.name"></option>
+                                                    </template>
+                                                </select>
+                                                <select x-model="prj.khsVersionId" @change="saveLocalState(); showToast('Versi KHS ' + prj.kodeProject + ' disimpan')"
+                                                        class="w-full bg-slate-950 border border-amber-500/30 hover:border-amber-400 rounded px-2 py-1 text-[10px] text-amber-300 font-mono focus:outline-none">
+                                                    <template x-for="v in khsVersions.filter(x => x.clientId === prj.clientId)" :key="'tbl-v-' + v.id">
+                                                        <option :value="v.id" x-text="v.versionName"></option>
+                                                    </template>
+                                                </select>
+                                            </div>
                                         </td>
                                         <td class="p-3 whitespace-normal max-w-[260px]">
                                             <div class="font-semibold text-white" x-text="prj.projectName"></div>
@@ -3626,6 +3655,15 @@
                     { id: 'SR-05', subcontId: 'SUB-03', khsItemId: 'KHS-02', designator: 'AC-TIANG-7M', namaPekerjaan: 'Tanam Tiang Besi 7 Meter', satuan: 'Batang', hargaSubcont: 115000 }
                 ],
 
+                // --- KONFIGURASI SYNC SPREADSHEET YOFC DATABASE (TAB PROJECT01) ---
+                sheetConfig: {
+                    spreadsheetId: '1jUOm5NNSufYcb4FDqWopaOCurpQr1TdbkXqn6yKElH8',
+                    sheetName: 'PROJECT01',
+                    gid: '818890248'
+                },
+                isSyncingSheet: false,
+                lastSheetSync: '',
+
                 // --- 2. DATA PROJECT & MULTI-SUBCONT BOQ ---
                 masterProject: [
                     { kodeProject: 'PRJ-PLB-01', noPO: 'PO-YOFC-2026-011', clientId: 'CLI-YOFC', khsVersionId: 'KHSV-YOFC-2026', region: 'Palembang', projectName: 'FTTH Rollout Cluster Jakabaring Selatan', subcontIds: ['SUB-01', 'SUB-03'] },
@@ -3827,7 +3865,99 @@
                         this.isLoggedIn = true;
                         this.redirectDefaultTabByRole();
                     }
+                    this.syncProjectsFromSheet(false);
                     this.$nextTick(() => lucide.createIcons());
+                },
+
+                onProjectInlineClientChange(prj) {
+                    const versions = this.khsVersions.filter(v => v.clientId === prj.clientId);
+                    const def = versions.find(v => v.isDefault) || versions[0];
+                    prj.khsVersionId = def ? def.id : '';
+                    this.saveLocalState();
+                    this.showToast('Klien & KHS ' + prj.kodeProject + ' diperbarui');
+                },
+
+                async syncProjectsFromSheet(showFeedback = true) {
+                    if (this.isSyncingSheet) return;
+                    this.isSyncingSheet = true;
+                    try {
+                        const url = `https://docs.google.com/spreadsheets/d/${this.sheetConfig.spreadsheetId}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(this.sheetConfig.sheetName)}`;
+                        const response = await fetch(url);
+                        if (!response.ok) throw new Error('HTTP ' + response.status);
+
+                        const text = await response.text();
+                        const jsonMatch = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?/);
+                        if (!jsonMatch || !jsonMatch[1]) {
+                            throw new Error('Format respons Google Sheets tidak valid (pastikan akses Share = Anyone with the link).');
+                        }
+
+                        const data = JSON.parse(jsonMatch[1]);
+                        const rows = data?.table?.rows || [];
+                        const existingMap = new Map(this.masterProject.map(p => [String(p.kodeProject).trim(), p]));
+                        const syncedList = [];
+                        const seenCodes = new Set();
+
+                        rows.forEach((row) => {
+                            const cells = row.c || [];
+                            const getCellVal = (idx) => {
+                                const cell = cells[idx];
+                                if (!cell || cell.v === null || cell.v === undefined) return '';
+                                return String(cell.v).trim();
+                            };
+
+                            // Pemetaan Tab PROJECT01:
+                            // Kolom D (idx 3) = Region | Kolom E (idx 4) = No PO | Kolom F (idx 5) = Kode Project | Kolom G (idx 6) = Nama Project
+                            const region = getCellVal(3);
+                            const noPO = getCellVal(4);
+                            const kodeProject = getCellVal(5);
+                            const projectName = getCellVal(6);
+
+                            if (!kodeProject || kodeProject.toUpperCase() === 'SITE' || kodeProject.toUpperCase() === 'KODE PROJECT') return;
+                            if (seenCodes.has(kodeProject)) return;
+                            seenCodes.add(kodeProject);
+
+                            const prev = existingMap.get(kodeProject);
+                            syncedList.push({
+                                kodeProject: kodeProject,
+                                noPO: noPO || (prev ? prev.noPO : ''),
+                                region: region || (prev ? prev.region : '-'),
+                                projectName: projectName || (prev ? prev.projectName : kodeProject),
+                                clientId: prev ? prev.clientId : 'CLI-YOFC',
+                                khsVersionId: prev ? prev.khsVersionId : 'KHSV-YOFC-2026',
+                                subcontIds: prev && Array.isArray(prev.subcontIds) ? prev.subcontIds : []
+                            });
+                        });
+
+                        // Pertahankan project manual yang belum ada di spreadsheet
+                        this.masterProject.forEach(p => {
+                            if (!seenCodes.has(String(p.kodeProject).trim())) {
+                                syncedList.push(p);
+                            }
+                        });
+
+                        if (syncedList.length > 0) {
+                            this.masterProject = syncedList;
+                            if (!this.masterProject.some(p => p.kodeProject === this.selectedBoqProject)) {
+                                this.selectedBoqProject = this.masterProject[0].kodeProject;
+                            }
+                            if (!this.masterProject.some(p => p.kodeProject === this.selectedRekonProject)) {
+                                this.selectedRekonProject = this.masterProject[0].kodeProject;
+                            }
+                            this.lastSheetSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+                            this.saveLocalState();
+                            if (showFeedback) {
+                                this.showToast(`Berhasil sinkron ${seenCodes.size} project dari tab PROJECT01`);
+                            }
+                        }
+                    } catch (err) {
+                        console.error('Gagal sync tab PROJECT01:', err);
+                        if (showFeedback) {
+                            this.showToast('Gagal mengambil data PROJECT01. Pastikan izin Share spreadsheet diset ke Publik (Viewer).');
+                        }
+                    } finally {
+                        this.isSyncingSheet = false;
+                        this.$nextTick(() => lucide.createIcons());
+                    }
                 },
 
                 loadLocalState() {
