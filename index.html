@@ -39,21 +39,12 @@
         ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
         ::-webkit-scrollbar-thumb:hover { background: #334155; }
 
-        /* Print Styles: Eksklusif per Mode (BAST vs SPK vs REKON) */
+        /* Print Styles: Eksklusif per Mode (SPK vs REKON vs KWITANSI) */
         @media print {
             @page { margin: 10mm 12mm; size: A4 portrait; }
             body { background: white !important; color: black !important; font-size: 11px !important; }
             .print\:hidden, aside, header, nav, .no-print, .modal-overlay { display: none !important; }
             
-            body.printing-bast #printable-bast {
-                display: block !important;
-                position: static !important;
-                width: 100% !important;
-                visibility: visible !important;
-                padding: 4mm !important;
-            }
-            body.printing-bast #printable-spk, body.printing-bast #printable-rekon { display: none !important; }
-
             body.printing-spk #printable-spk {
                 display: block !important;
                 position: static !important;
@@ -61,7 +52,7 @@
                 visibility: visible !important;
                 padding: 2mm !important;
             }
-            body.printing-spk #printable-bast, body.printing-spk #printable-rekon { display: none !important; }
+            body.printing-spk #printable-rekon, body.printing-spk #printable-kwitansi { display: none !important; }
 
             body.printing-rekon #printable-rekon {
                 display: block !important;
@@ -70,7 +61,7 @@
                 visibility: visible !important;
                 padding: 2mm !important;
             }
-            body.printing-rekon #printable-bast, body.printing-rekon #printable-spk, body.printing-rekon #printable-kwitansi { display: none !important; }
+            body.printing-rekon #printable-spk, body.printing-rekon #printable-kwitansi { display: none !important; }
 
             body.printing-kwitansi #printable-kwitansi {
                 display: block !important;
@@ -79,14 +70,14 @@
                 visibility: visible !important;
                 padding: 4mm !important;
             }
-            body.printing-kwitansi #printable-bast, body.printing-kwitansi #printable-spk, body.printing-kwitansi #printable-rekon { display: none !important; }
+            body.printing-kwitansi #printable-spk, body.printing-kwitansi #printable-rekon { display: none !important; }
 
-            #printable-bast *, #printable-spk *, #printable-rekon *, #printable-kwitansi * { visibility: visible !important; }
+            #printable-spk *, #printable-rekon *, #printable-kwitansi * { visibility: visible !important; }
         }
     </style>
 </head>
 <body class="antialiased selection:bg-cyan-500 selection:text-slate-950"
-      :class="printMode === 'spk' ? 'printing-spk' : (printMode === 'bast' ? 'printing-bast' : (printMode === 'rekon' ? 'printing-rekon' : (printMode === 'kwitansi' ? 'printing-kwitansi' : '')))"
+      :class="printMode === 'spk' ? 'printing-spk' : (printMode === 'rekon' ? 'printing-rekon' : (printMode === 'kwitansi' ? 'printing-kwitansi' : ''))"
       x-data="acmErpApp()">
 
     <!-- ==================== 1. LOGIN SCREEN (DIVISION ACCESS) ==================== -->
@@ -119,7 +110,6 @@
                     <select x-model="loginForm.demoRole" @change="applyDemoPreset()" class="w-full bg-slate-950 border border-cyan-500/30 rounded-lg px-3 py-2 text-xs text-cyan-300 focus:outline-none">
                         <option value="Super Admin">Super Admin (Akses Semua Menu Utama)</option>
                         <option value="Project">Divisi Project (KHS Versi, Multi-Subcont BoQ, Project & Tagihan)</option>
-                        <option value="Warehouse">Divisi Warehouse (Gudang, Stok, Pelacakan Drum & BAST)</option>
                         <option value="Accounting">Divisi Accounting (Notifikasi, Invoice Klien & Subcont, Cash & Bank)</option>
                         <option value="Waspang">Divisi Waspang (Input Volume Harian per Subcont)</option>
                         <option value="Document Control">Divisi Document Control (Update Status Dokumen Project)</option>
@@ -251,35 +241,6 @@
                         </div>
                     </template>
 
-                    <!-- MENU UTAMA 2: WAREHOUSE -->
-                    <template x-if="canAccessModule('warehouse')">
-                        <div class="pt-3">
-                            <div class="flex items-center justify-between px-3 mb-1.5">
-                                <span class="text-[10px] font-bold text-indigo-400 uppercase tracking-wider">2. Menu Utama Warehouse</span>
-                                <span class="text-[9px] bg-indigo-500/10 text-indigo-300 px-1.5 py-0.5 rounded">WMS</span>
-                            </div>
-                            <div class="space-y-0.5">
-                                <a href="#" @click.prevent="switchTab('wh-barang')" :class="currentTab === 'wh-barang' ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-transparent font-medium transition">
-                                    <i data-lucide="package" class="w-3.5 h-3.5"></i> Master Barang
-                                </a>
-                                <a href="#" @click.prevent="switchTab('wh-gudang')" :class="currentTab === 'wh-gudang' ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-transparent font-medium transition">
-                                    <i data-lucide="warehouse" class="w-3.5 h-3.5"></i> Master Gudang
-                                </a>
-                                <a href="#" @click.prevent="openInputTransaction()" :class="currentTab === 'wh-input' ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-transparent font-medium transition">
-                                    <i data-lucide="file-plus" class="w-3.5 h-3.5"></i> Input Transaksi
-                                </a>
-                                <a href="#" @click.prevent="switchTab('wh-stok')" :class="currentTab === 'wh-stok' ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-transparent font-medium transition">
-                                    <i data-lucide="boxes" class="w-3.5 h-3.5"></i> Stok & Pelacakan Drum
-                                </a>
-                                <a href="#" @click.prevent="switchTab('wh-usage')" :class="currentTab === 'wh-usage' ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-transparent font-medium transition">
-                                    <i data-lucide="activity" class="w-3.5 h-3.5"></i> Material Usage
-                                </a>
-                                <a href="#" @click.prevent="switchTab('wh-transaksi')" :class="currentTab === 'wh-transaksi' ? 'bg-indigo-500/10 text-indigo-400 border-indigo-500/30' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-transparent font-medium transition">
-                                    <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Data Transaksi & BAST
-                                </a>
-                            </div>
-                        </div>
-                    </template>
 
                     <!-- MENU UTAMA 3: ACCOUNTING -->
                     <template x-if="canAccessModule('accounting')">
@@ -409,7 +370,7 @@
                     <!-- Alur Integrasi Multi-Subcont Antar Divisi -->
                     <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-5">
                         <h3 class="text-xs font-bold text-white uppercase tracking-wider mb-3">Arsitektur Multi-Subcont, SPK Resmi & Validasi Terpadu</h3>
-                        <div class="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
                             <div class="p-3.5 rounded-lg bg-slate-950 border border-cyan-500/20">
                                 <span class="text-[10px] font-bold text-cyan-400 uppercase">1. BoQ & Cetak SPK Subcont</span>
                                 <p class="text-slate-300 mt-1">Alokasi pekerjaan ke multi-subcont dilengkapi fitur <strong>Export PDF SPK Resmi</strong> dengan terbilang otomatis & kolom tanda tangan.</p>
@@ -418,12 +379,8 @@
                                 <span class="text-[10px] font-bold text-amber-400 uppercase">2. Tim Waspang & Bukti Foto</span>
                                 <p class="text-slate-300 mt-1">Input volume harian tervalidasi batas target subcont serta mendukung lampiran bukti foto lapangan.</p>
                             </div>
-                            <div class="p-3.5 rounded-lg bg-slate-950 border border-indigo-500/20">
-                                <span class="text-[10px] font-bold text-indigo-400 uppercase">3. Tim Warehouse & BAST</span>
-                                <p class="text-slate-300 mt-1">Transaksi stok & drum kabel dilengkapi lampiran foto surat jalan serta cetak BAST resmi.</p>
-                            </div>
                             <div class="p-3.5 rounded-lg bg-slate-950 border border-emerald-500/20">
-                                <span class="text-[10px] font-bold text-emerald-400 uppercase">4. Tim Accounting & Transparansi Bayar</span>
+                                <span class="text-[10px] font-bold text-emerald-400 uppercase">3. Tim Accounting & Transparansi Bayar</span>
                                 <p class="text-slate-300 mt-1">Pencairan tagihan subcont otomatis tersinkron ke Divisi Project lengkap dengan tanggal cair, nominal, dan termin.</p>
                             </div>
                         </div>
@@ -1852,330 +1809,6 @@
                     </div>
                 </div>
 
-                <!-- ==================== MENU WAREHOUSE ==================== -->
-                <div x-show="currentTab.startsWith('wh-')" class="space-y-4" x-cloak>
-                    <!-- WH: Master Barang -->
-                    <div x-show="currentTab === 'wh-barang'" class="bg-[#0c1222] border border-slate-800 rounded-xl overflow-x-auto">
-                        <div class="p-4 border-b border-slate-800 flex items-center justify-between">
-                            <h3 class="text-xs font-bold text-white uppercase">Master Barang Warehouse</h3>
-                            <button type="button" @click="openWhMasterModal('barang')" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-3 py-1.5 rounded-lg">+ Tambah Barang</button>
-                        </div>
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase bg-slate-900/70">
-                                    <th class="p-3">Kategori</th>
-                                    <th class="p-3">Jenis</th>
-                                    <th class="p-3">Kode Barang</th>
-                                    <th class="p-3">Nama Barang</th>
-                                    <th class="p-3">Kepemilikan / Biaya</th>
-                                    <th class="p-3">Satuan</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-800/60 text-xs font-mono">
-                                <template x-for="b in masterBarang" :key="b.kodeBarang">
-                                    <tr class="hover:bg-slate-800/30">
-                                        <td class="p-3 text-slate-300" x-text="b.kategori"></td>
-                                        <td class="p-3 text-slate-300" x-text="b.jenis"></td>
-                                        <td class="p-3 text-indigo-400 font-semibold" x-text="b.kodeBarang"></td>
-                                        <td class="p-3 font-sans text-white" x-text="b.namaBarang"></td>
-                                        <td class="p-3 font-sans">
-                                            <span x-show="b.isClientSupplied" class="px-2 py-0.5 rounded text-[10px] bg-amber-500/10 text-amber-300 border border-amber-500/20">Disediakan Klien (Rp 0)</span>
-                                            <span x-show="!b.isClientSupplied" class="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-slate-300">Stok ACM</span>
-                                        </td>
-                                        <td class="p-3 font-sans text-slate-400" x-text="b.sat"></td>
-                                    </tr>
-                                </template>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- WH: Master Gudang -->
-                    <div x-show="currentTab === 'wh-gudang'" class="bg-[#0c1222] border border-slate-800 rounded-xl overflow-x-auto">
-                        <div class="p-4 border-b border-slate-800 flex items-center justify-between">
-                            <h3 class="text-xs font-bold text-white uppercase">Master Gudang Regional</h3>
-                            <button type="button" @click="openWhMasterModal('gudang')" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs px-3 py-1.5 rounded-lg">+ Tambah Gudang</button>
-                        </div>
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase bg-slate-900/70">
-                                    <th class="p-3">Region</th>
-                                    <th class="p-3">Kode Gudang</th>
-                                    <th class="p-3">Nama Gudang</th>
-                                    <th class="p-3">Tipe</th>
-                                    <th class="p-3">Lokasi</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-800/60 text-xs font-mono">
-                                <template x-for="g in masterGudang" :key="g.kodeGudang">
-                                    <tr class="hover:bg-slate-800/30">
-                                        <td class="p-3 text-slate-300" x-text="g.region"></td>
-                                        <td class="p-3 text-indigo-400 font-semibold" x-text="g.kodeGudang"></td>
-                                        <td class="p-3 font-sans text-white font-medium" x-text="g.namaGudang"></td>
-                                        <td class="p-3 font-sans text-emerald-400" x-text="g.tipeKepemilikan"></td>
-                                        <td class="p-3 font-sans text-slate-400" x-text="g.lokasi"></td>
-                                    </tr>
-                                </template>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- WH: Input Transaksi -->
-                    <div x-show="currentTab === 'wh-input'" class="bg-[#0c1222] border border-slate-800 rounded-xl p-5">
-                        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                            <h3 class="text-sm font-bold text-white">Input Transaksi Gudang (Masuk, Keluar, Transfer, Return)</h3>
-                            <span class="text-[10px] px-2.5 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 font-semibold" x-text="newTrans.items.length + ' Item Barang dalam Transaksi'"></span>
-                        </div>
-                        <form @submit.prevent="submitWhTransaction()" class="space-y-4">
-                            <!-- Baris 1: Identitas Utama Transaksi -->
-                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-                                <div>
-                                    <label class="block text-[10px] text-indigo-400 font-bold uppercase mb-1">No Transaksi</label>
-                                    <input type="text" x-model="newTrans.noTransaksi" required placeholder="Contoh: TRX-2026-002" class="w-full bg-slate-950 border border-indigo-500/40 rounded-lg px-3 py-2 text-xs text-indigo-300 font-mono font-bold">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">No Referensi (SJ / DO / BAST)</label>
-                                    <input type="text" x-model="newTrans.noReferensi" placeholder="Contoh: SJ-YOFC-2026-088" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-cyan-300 font-mono">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Tanggal</label>
-                                    <input type="date" x-model="newTrans.tanggal" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Tipe Transaksi</label>
-                                    <select x-model="newTrans.tipeTransaksi" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
-                                        <option value="Masuk">Masuk</option>
-                                        <option value="Keluar">Keluar (Ke Project / Subcont)</option>
-                                        <option value="Transfer">Transfer Gudang</option>
-                                        <option value="Return">Return (Sisa Project)</option>
-                                    </select>
-                                </div>
-                            </div>
-
-                            <!-- Baris 2: Gudang, Kode Project Terkait & Keterangan -->
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                                <div>
-                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Gudang Asal / Sumber</label>
-                                    <input type="text" x-model="newTrans.gudangAsal" required placeholder="Nama Gudang / Klien" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] text-cyan-400 font-bold uppercase mb-1">Kode Project Terkait</label>
-                                    <select x-model="newTrans.kodeProject" class="w-full bg-slate-950 border border-cyan-500/30 rounded-lg px-3 py-2 text-xs text-white">
-                                        <option value="">-- Pilih Kode Project Terkait (Opsional) --</option>
-                                        <template x-for="p in masterProject" :key="'tx-prj-' + p.kodeProject">
-                                            <option :value="p.kodeProject" x-text="p.kodeProject + ' - ' + p.projectName"></option>
-                                        </template>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Keterangan / Penerima Subcont</label>
-                                    <input type="text" x-model="newTrans.keterangan" required placeholder="Keterangan transaksi / Subcont Penerima" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
-                                </div>
-                            </div>
-
-                            <!-- Daftar Multi-Barang Transaksi -->
-                            <div class="pt-3 border-t border-slate-800 space-y-2.5">
-                                <div class="flex flex-wrap items-center justify-between gap-2">
-                                    <div>
-                                        <span class="text-xs font-bold text-indigo-300 uppercase tracking-wider">Daftar Barang / Material Transaksi</span>
-                                        <span class="block text-[10px] text-slate-400">Anda dapat menambahkan lebih dari 1 item barang dalam satu nomor transaksi.</span>
-                                    </div>
-                                    <button type="button" @click="addWhTransItem()" class="bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-500/40 text-xs font-semibold px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 transition">
-                                        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> + Tambah Baris Barang
-                                    </button>
-                                </div>
-
-                                <div class="space-y-2">
-                                    <template x-for="(item, idx) in newTrans.items" :key="'tx-item-' + idx">
-                                        <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 p-3 rounded-xl bg-slate-950/90 border border-slate-800 items-end">
-                                            <div class="md:col-span-5">
-                                                <label class="block text-[10px] text-slate-400 uppercase mb-1" x-text="'Barang #' + (idx + 1) + ' (Pilih SKU)'"></label>
-                                                <select x-model="item.kodeBarang" required class="w-full bg-[#0c1222] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white">
-                                                    <option value="">-- Pilih SKU Barang --</option>
-                                                    <template x-for="b in masterBarang" :key="'sku-' + idx + '-' + b.kodeBarang">
-                                                        <option :value="b.kodeBarang" x-text="b.kodeBarang + ' - ' + b.namaBarang + ' (' + b.sat + ')'"></option>
-                                                    </template>
-                                                </select>
-                                            </div>
-                                            <div class="md:col-span-4">
-                                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Drum ID (Opsional)</label>
-                                                <input type="text" x-model="item.drumId" placeholder="Contoh: PLB01-ADSS024YOFC-D01" class="w-full bg-[#0c1222] border border-slate-700 rounded-lg px-3 py-2 text-xs text-indigo-300 font-mono">
-                                            </div>
-                                            <div class="md:col-span-2">
-                                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Qty</label>
-                                                <input type="number" step="any" min="0.01" x-model="item.qty" required placeholder="0" class="w-full bg-[#0c1222] border border-slate-700 rounded-lg px-3 py-2 text-xs text-white font-mono">
-                                            </div>
-                                            <div class="md:col-span-1 flex justify-end">
-                                                <button type="button" @click="removeWhTransItem(idx)" :disabled="newTrans.items.length <= 1"
-                                                        class="w-full md:w-auto px-2.5 py-2 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 disabled:opacity-30 text-rose-400 border border-rose-500/30 flex items-center justify-center transition"
-                                                        title="Hapus Baris Barang">
-                                                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </template>
-                                </div>
-                            </div>
-
-                            <!-- Lampiran Foto Surat Jalan / Fisik Material -->
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 pt-2 border-t border-slate-800">
-                                <div>
-                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Unggah Foto Surat Jalan / Fisik Material</label>
-                                    <input type="file" accept="image/*,.pdf" @change="handleFileUpload($event, 'wh-tx')" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[10px] file:font-semibold file:bg-indigo-600/20 file:text-indigo-300">
-                                </div>
-                                <div>
-                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Atau Link Dokumen Surat Jalan (Google Drive / URL)</label>
-                                    <input type="url" x-model="newTrans.attachmentUrl" placeholder="https://drive.google.com/..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200">
-                                </div>
-                            </div>
-
-                            <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
-                                <button type="button" @click="addWhTransItem()" class="text-xs text-indigo-400 hover:text-indigo-300 font-semibold inline-flex items-center gap-1">
-                                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Tambah Barang Lainnya
-                                </button>
-                                <button type="submit" class="bg-indigo-600 hover:bg-indigo-500 text-white font-semibold px-5 py-2.5 rounded-lg text-xs">Simpan Transaksi & Update Stok/Drum</button>
-                            </div>
-                        </form>
-                    </div>
-
-                    <!-- WH: Stok & Pelacakan Drum -->
-                    <div x-show="currentTab === 'wh-stok'" class="space-y-4">
-                        <div class="bg-[#0c1222] border border-slate-800 rounded-xl overflow-hidden">
-                            <div class="p-4 border-b border-slate-800">
-                                <h3 class="text-xs font-bold text-white uppercase">Stok Gudang & Pelacakan Drum Kabel</h3>
-                            </div>
-
-                            <!-- Mobile Card View Drum Ledger -->
-                            <div class="block md:hidden p-3 space-y-3">
-                                <template x-for="d in drumLedger" :key="'mob-drum-' + d.drumId">
-                                    <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                                        <div class="flex items-center justify-between">
-                                            <span class="font-mono font-bold text-indigo-400 text-xs" x-text="d.drumId"></span>
-                                            <span class="font-mono text-[10px] text-slate-400" x-text="d.kodeBarang"></span>
-                                        </div>
-                                        <div class="text-xs text-white font-medium" x-text="d.namaBarang"></div>
-                                        <div class="text-[11px] text-slate-400" x-text="d.gudang"></div>
-                                        <div class="flex items-center justify-between pt-2 border-t border-slate-800 text-xs font-mono">
-                                            <span class="text-slate-400" x-text="'Awal: ' + d.initialLength + ' m'"></span>
-                                            <span class="font-bold text-emerald-400" x-text="'Sisa: ' + d.remainingLength + ' m'"></span>
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
-
-                            <!-- Desktop Table Drum Ledger -->
-                            <div class="hidden md:block overflow-x-auto">
-                                <table class="w-full text-left border-collapse">
-                                    <thead>
-                                        <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase bg-slate-900/70">
-                                            <th class="p-3">Drum ID</th>
-                                            <th class="p-3">Kode Barang</th>
-                                            <th class="p-3">Nama Material</th>
-                                            <th class="p-3">Gudang</th>
-                                            <th class="p-3 text-right">Panjang Awal</th>
-                                            <th class="p-3 text-right">Sisa Panjang</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-slate-800/60 text-xs font-mono">
-                                        <template x-for="d in drumLedger" :key="d.drumId">
-                                            <tr class="hover:bg-slate-800/30">
-                                                <td class="p-3 text-indigo-400 font-bold" x-text="d.drumId"></td>
-                                                <td class="p-3 text-slate-300" x-text="d.kodeBarang"></td>
-                                                <td class="p-3 font-sans text-white" x-text="d.namaBarang"></td>
-                                                <td class="p-3 font-sans text-slate-300" x-text="d.gudang"></td>
-                                                <td class="p-3 text-right" x-text="d.initialLength + ' m'"></td>
-                                                <td class="p-3 text-right font-bold text-emerald-400" x-text="d.remainingLength + ' m'"></td>
-                                            </tr>
-                                        </template>
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- WH: Material Usage -->
-                    <div x-show="currentTab === 'wh-usage'" class="bg-[#0c1222] border border-slate-800 rounded-xl overflow-x-auto">
-                        <div class="p-4 border-b border-slate-800">
-                            <h3 class="text-xs font-bold text-white uppercase">Rekap Material Usage per Project</h3>
-                        </div>
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase bg-slate-900/70">
-                                    <th class="p-3">Tanggal</th>
-                                    <th class="p-3">Kode Project</th>
-                                    <th class="p-3">Nama Barang</th>
-                                    <th class="p-3">Drum ID</th>
-                                    <th class="p-3 text-right">Qty Terpakai</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-800/60 text-xs font-mono">
-                                <template x-for="u in materialUsage" :key="u.id">
-                                    <tr class="hover:bg-slate-800/30">
-                                        <td class="p-3 text-slate-300" x-text="u.tanggal"></td>
-                                        <td class="p-3 text-cyan-400 font-semibold" x-text="u.kodeProject"></td>
-                                        <td class="p-3 font-sans text-white" x-text="u.namaBarang"></td>
-                                        <td class="p-3 text-indigo-300" x-text="u.drumId || '-'"></td>
-                                        <td class="p-3 text-right font-bold text-emerald-400" x-text="u.qty"></td>
-                                    </tr>
-                                </template>
-                            </tbody>
-                        </table>
-                    </div>
-
-                    <!-- WH: Data Transaksi & BAST -->
-                    <div x-show="currentTab === 'wh-transaksi'" class="bg-[#0c1222] border border-slate-800 rounded-xl overflow-x-auto">
-                        <div class="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                            <h3 class="text-xs font-bold text-white uppercase">Data Transaksi Gudang & Cetak BAST</h3>
-                            <button type="button" @click="exportWarehouseTxCSV()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1.5">
-                                <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Transaksi CSV
-                            </button>
-                        </div>
-                        <table class="w-full text-left border-collapse">
-                            <thead>
-                                <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase bg-slate-900/70">
-                                    <th class="p-3">No Transaksi / Ref</th>
-                                    <th class="p-3">Tanggal</th>
-                                    <th class="p-3">Tipe</th>
-                                    <th class="p-3">Asal → Kode Project</th>
-                                    <th class="p-3">Item Barang</th>
-                                    <th class="p-3">Keterangan</th>
-                                    <th class="p-3 text-center">Bukti SJ</th>
-                                    <th class="p-3 text-right">Cetak BAST</th>
-                                </tr>
-                            </thead>
-                            <tbody class="divide-y divide-slate-800/60 text-xs font-mono">
-                                <template x-for="tx in transactions" :key="tx.noTransaksi">
-                                    <tr class="hover:bg-slate-800/30">
-                                        <td class="p-3">
-                                            <div class="text-indigo-400 font-bold" x-text="tx.noTransaksi"></div>
-                                            <div x-show="tx.noReferensi" class="text-[10px] text-cyan-400" x-text="'Ref: ' + tx.noReferensi"></div>
-                                        </td>
-                                        <td class="p-3 text-slate-300" x-text="tx.tanggal"></td>
-                                        <td class="p-3 font-sans"><span class="px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-300" x-text="tx.tipeTransaksi"></span></td>
-                                        <td class="p-3 font-sans text-slate-300" x-text="tx.gudangAsal + ' → ' + (tx.kodeProject || tx.gudangTujuan || '-')"></td>
-                                        <td class="p-3 font-sans">
-                                            <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-200 text-[10px] font-semibold" x-text="(tx.items || []).length + ' Item'"></span>
-                                            <div class="text-[10px] text-slate-400 mt-0.5 max-w-[200px] truncate" x-text="(tx.items || []).map(i => i.namaBarang + ' (' + i.qty + ')').join(', ')"></div>
-                                        </td>
-                                        <td class="p-3 font-sans text-slate-400" x-text="tx.keterangan"></td>
-                                        <td class="p-3 text-center font-sans">
-                                            <template x-if="tx.attachmentUrl">
-                                                <button type="button" @click="openAttachmentPreview('Bukti Surat Jalan • ' + tx.noTransaksi, tx.attachmentUrl, tx.attachmentName)" class="px-2 py-1 rounded bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-semibold inline-flex items-center gap-1">
-                                                    <i data-lucide="eye" class="w-3 h-3"></i> Lihat Bukti
-                                                </button>
-                                            </template>
-                                            <span x-show="!tx.attachmentUrl" class="text-[10px] text-slate-500">-</span>
-                                        </td>
-                                        <td class="p-3 text-right font-sans">
-                                            <button type="button" @click="printBAST(tx)" class="bg-slate-800 hover:bg-slate-700 text-cyan-400 border border-slate-700 px-2.5 py-1 rounded text-[11px] inline-flex items-center gap-1">
-                                                <i data-lucide="printer" class="w-3 h-3"></i> BAST
-                                            </button>
-                                        </td>
-                                    </tr>
-                                </template>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
 
                 <!-- ==================== MENU ACCOUNTING 1: NOTIFIKASI OTOMATIS ==================== -->
                 <div x-show="currentTab === 'acc-notif'" class="space-y-4" x-cloak>
@@ -3578,53 +3211,6 @@
                 </div>
             </form>
 
-            <!-- Modal: Warehouse Master Barang / Gudang -->
-            <form x-show="activeModal === 'wh-barang' || activeModal === 'wh-gudang'" @submit.prevent="saveWhMaster()" class="space-y-3">
-                <template x-if="activeModal === 'wh-barang'">
-                    <div class="space-y-3">
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Kode Barang</label>
-                                <input type="text" x-model="formWhBarang.kodeBarang" required placeholder="ADSS-024-YOFC" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
-                            </div>
-                            <div>
-                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Satuan</label>
-                                <input type="text" x-model="formWhBarang.sat" required placeholder="Meter / Pcs" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-[10px] text-slate-400 uppercase mb-1">Nama Barang</label>
-                            <input type="text" x-model="formWhBarang.namaBarang" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
-                        </div>
-                        <div class="flex items-center gap-2">
-                            <input type="checkbox" id="chkWhClientMat" x-model="formWhBarang.isClientSupplied" class="rounded bg-slate-950 border-slate-700 text-indigo-500">
-                            <label for="chkWhClientMat" class="text-xs text-amber-300">Material milik Klien (Free-Issue / Rp 0)</label>
-                        </div>
-                    </div>
-                </template>
-                <template x-if="activeModal === 'wh-gudang'">
-                    <div class="space-y-3">
-                        <div class="grid grid-cols-2 gap-3">
-                            <div>
-                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Kode Gudang</label>
-                                <input type="text" x-model="formWhGudang.kodeGudang" required placeholder="GDG-PKU-01" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
-                            </div>
-                            <div>
-                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Region</label>
-                                <input type="text" x-model="formWhGudang.region" required placeholder="Pekanbaru" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-[10px] text-slate-400 uppercase mb-1">Nama Gudang</label>
-                            <input type="text" x-model="formWhGudang.namaGudang" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
-                        </div>
-                    </div>
-                </template>
-                <div class="flex justify-end gap-2 pt-3">
-                    <button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button>
-                    <button type="submit" class="px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg text-xs">Simpan Data Master</button>
-                </div>
-            </form>
         </div>
     </div>
 
@@ -3912,41 +3498,6 @@
         </table>
     </div>
 
-    <!-- ==================== 5. PRINTABLE BAST WAREHOUSE (MODE PRINTING-BAST) ==================== -->
-    <div id="printable-bast" class="hidden text-black bg-white">
-        <div style="border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 12px;">
-            <h1 style="font-size: 16px; font-weight: bold; margin: 0;">PT ACERO CETHA METALINDO</h1>
-            <p style="font-size: 10px; margin: 2px 0;">BERITA ACARA SERAH TERIMA MATERIAL (BAST) - INTEGRATED ERP</p>
-        </div>
-        <table style="width:100%; border-collapse: collapse; margin-bottom: 12px; font-size: 11px;">
-            <tr><td><strong>No Transaksi:</strong> <span x-text="printTx.noTransaksi"></span></td><td><strong>No Referensi:</strong> <span x-text="printTx.noReferensi || '-'"></span></td></tr>
-            <tr><td><strong>Tanggal:</strong> <span x-text="printTx.tanggal"></span></td><td><strong>Kode Project:</strong> <span x-text="printTx.kodeProject || '-'"></span></td></tr>
-            <tr><td><strong>Tipe:</strong> <span x-text="printTx.tipeTransaksi"></span></td><td><strong>Gudang Asal:</strong> <span x-text="printTx.gudangAsal || '-'"></span></td></tr>
-            <tr><td colspan="2"><strong>Keterangan:</strong> <span x-text="printTx.keterangan"></span></td></tr>
-        </table>
-        <table style="width:100%; border-collapse: collapse; font-size: 11px;">
-            <thead>
-                <tr style="background:#f1f5f9;">
-                    <th style="border:1px solid #000; padding:5px;">No</th>
-                    <th style="border:1px solid #000; padding:5px;">Kode Barang</th>
-                    <th style="border:1px solid #000; padding:5px;">Nama Barang</th>
-                    <th style="border:1px solid #000; padding:5px;">Drum ID</th>
-                    <th style="border:1px solid #000; padding:5px;">Qty</th>
-                </tr>
-            </thead>
-            <tbody>
-                <template x-for="(it, idx) in (printTx.items || [])" :key="idx">
-                    <tr>
-                        <td style="border:1px solid #000; padding:5px; text-align:center;" x-text="idx+1"></td>
-                        <td style="border:1px solid #000; padding:5px;" x-text="it.kodeBarang"></td>
-                        <td style="border:1px solid #000; padding:5px;" x-text="it.namaBarang"></td>
-                        <td style="border:1px solid #000; padding:5px;" x-text="it.drumId || '-'"></td>
-                        <td style="border:1px solid #000; padding:5px; text-align:right;" x-text="it.qty"></td>
-                    </tr>
-                </template>
-            </tbody>
-        </table>
-    </div>
 
     <!-- ==================== 6. PRINTABLE KWITANSI PEMBAYARAN SUBCONT (MODE PRINTING-KWITANSI) ==================== -->
     <div id="printable-kwitansi" class="hidden text-black bg-white">
@@ -4168,34 +3719,6 @@
                     { kategori: 'Tiang', jenis: 'Tiang Besi', kodeBarang: 'TNG-7M-ACM', namaBarang: 'Tiang Besi 7 Meter 2.5 Inch', isClientSupplied: false, sat: 'Batang' },
                     { kategori: 'ODP', jenis: 'ODP Solid', kodeBarang: 'ODP-16C-YOFC', namaBarang: 'ODP Solid 16 Core Lengkap Splitter (YOFC)', isClientSupplied: true, sat: 'Unit' }
                 ],
-                masterGudang: [
-                    { region: 'Palembang', kodeGudang: 'GDG-PLB-01', namaGudang: 'Gudang Regional Palembang', tipeKepemilikan: 'Sewa', lokasi: 'Jl. Soekarno Hatta Palembang' },
-                    { region: 'Jambi', kodeGudang: 'GDG-JMB-01', namaGudang: 'Gudang Regional Jambi', tipeKepemilikan: 'Sewa', lokasi: 'Jl. Lingkar Selatan Jambi' }
-                ],
-                drumLedger: [
-                    { drumId: 'PLB01-ADSS024YOFC-D01', kodeBarang: 'ADSS-024-YOFC', namaBarang: 'Kabel Fiber Optic ADSS 24 Core', gudang: 'Gudang Regional Palembang', initialLength: 4000, remainingLength: 1800 },
-                    { drumId: 'JMB01-ADSS024YOFC-D01', kodeBarang: 'ADSS-024-YOFC', namaBarang: 'Kabel Fiber Optic ADSS 24 Core', gudang: 'Gudang Regional Jambi', initialLength: 5000, remainingLength: 1000 }
-                ],
-                materialUsage: [
-                    { id: 'USG-01', tanggal: '2026-03-17', kodeProject: 'PRJ-PLB-01', namaBarang: 'Kabel Fiber Optic ADSS 24 Core', drumId: 'PLB01-ADSS024YOFC-D01', qty: 2200 }
-                ],
-                transactions: [
-                    { noTransaksi: 'TRX-2026-001', noReferensi: 'SJ-PLB-2026-001', tanggal: '2026-03-15', tipeTransaksi: 'Keluar', gudangAsal: 'Gudang Regional Palembang', kodeProject: 'PRJ-PLB-01', keterangan: 'Pengambilan Kabel oleh CV Mitra Fiber Sumatera', attachmentUrl: 'https://placehold.co/800x500/0f172a/818cf8?text=Surat+Jalan+%26+BAST+Keluar+TRX-2026-001', attachmentName: 'sj-keluar-plb01.jpg', items: [{ kodeBarang: 'ADSS-024-YOFC', namaBarang: 'Kabel Fiber Optic ADSS 24 Core', drumId: 'PLB01-ADSS024YOFC-D01', qty: 2200 }] }
-                ],
-                newTrans: {
-                    noTransaksi: '',
-                    noReferensi: '',
-                    tanggal: new Date().toISOString().split('T')[0],
-                    tipeTransaksi: 'Keluar',
-                    gudangAsal: 'Gudang Regional Palembang',
-                    kodeProject: 'PRJ-PLB-01',
-                    keterangan: '',
-                    attachmentUrl: '',
-                    attachmentName: '',
-                    items: [{ kodeBarang: '', drumId: '', qty: '' }]
-                },
-                printTx: {},
-
                 // --- 5. DATA ACCOUNTING & NOTIFIKASI REAL-TIME ---
                 notifications: [
                     { id: 'NTF-01', type: 'SUBCONT_INV', title: 'Tagihan Baru dari CV Mitra Fiber Sumatera (PRJ-PLB-01)', nominal: 5500000, detail: 'INV-SUB-001 • Termin 1 (50% Progress)', timestamp: 'Hari ini, 10:15 WIB', isRead: false },
@@ -4291,8 +3814,6 @@
                 formSubcontBoq: { subcontId: '', boqLineId: '', volAwal: 0, hargaSubcont: 0 },
                 formSubcontInv: { kodeProject: '', subcontId: '', noInvoice: '', termin: '', nominal: 0, attachmentUrl: '', attachmentName: '' },
                 formClientInv: { area: '', noPO: '', lokasiPekerjaan: '', termInv: '', noInvoice: '', tglInvoice: '', noFakturPajak: '', nilaiDpp: 0, statusPembayaran: 'OUTSTANDING', tglCb: '' },
-                formWhBarang: { kodeBarang: '', namaBarang: '', sat: 'Meter', isClientSupplied: false },
-                formWhGudang: { kodeGudang: '', namaGudang: '', region: 'Palembang' },
                 previewAttachment: { url: '', name: '' },
 
                 // --- INITIALIZATION & AUTH ---
@@ -4326,10 +3847,6 @@
                             if (parsed.rekonMaterials) this.rekonMaterials = parsed.rekonMaterials;
                             if (parsed.waspangLogs) this.waspangLogs = parsed.waspangLogs;
                             if (parsed.masterBarang) this.masterBarang = parsed.masterBarang;
-                            if (parsed.masterGudang) this.masterGudang = parsed.masterGudang;
-                            if (parsed.drumLedger) this.drumLedger = parsed.drumLedger;
-                            if (parsed.materialUsage) this.materialUsage = parsed.materialUsage;
-                            if (parsed.transactions) this.transactions = parsed.transactions;
                             if (parsed.notifications) this.notifications = parsed.notifications;
                             if (parsed.subcontInvoices) this.subcontInvoices = parsed.subcontInvoices;
                             if (parsed.clientInvoices) this.clientInvoices = parsed.clientInvoices;
@@ -4355,10 +3872,6 @@
                             rekonMaterials: this.rekonMaterials,
                             waspangLogs: this.waspangLogs,
                             masterBarang: this.masterBarang,
-                            masterGudang: this.masterGudang,
-                            drumLedger: this.drumLedger,
-                            materialUsage: this.materialUsage,
-                            transactions: this.transactions,
                             notifications: this.notifications,
                             subcontInvoices: this.subcontInvoices,
                             clientInvoices: this.clientInvoices,
@@ -4374,7 +3887,6 @@
                     const roleEmails = {
                         'Super Admin': 'admin@acerocetha.co.id',
                         'Project': 'project.ops@acerocetha.co.id',
-                        'Warehouse': 'gudang.sumatera@acerocetha.co.id',
                         'Accounting': 'finance.acc@acerocetha.co.id',
                         'Waspang': 'waspang.lapangan@acerocetha.co.id',
                         'Document Control': 'doc.control@acerocetha.co.id'
@@ -4406,7 +3918,6 @@
                 canAccessModule(mod) {
                     if (this.currentRole === 'Super Admin') return true;
                     if (mod === 'project' && this.currentRole === 'Project') return true;
-                    if (mod === 'warehouse' && this.currentRole === 'Warehouse') return true;
                     if (mod === 'accounting' && this.currentRole === 'Accounting') return true;
                     if (mod === 'waspang' && (this.currentRole === 'Waspang' || this.currentRole === 'Project')) return true;
                     if (mod === 'doccontrol' && this.currentRole === 'Document Control') return true;
@@ -4415,7 +3926,6 @@
 
                 redirectDefaultTabByRole() {
                     if (this.currentRole === 'Project') this.currentTab = 'prj-list';
-                    else if (this.currentRole === 'Warehouse') this.currentTab = 'wh-stok';
                     else if (this.currentRole === 'Accounting') this.currentTab = 'acc-notif';
                     else if (this.currentRole === 'Waspang') this.currentTab = 'waspang-daily';
                     else if (this.currentRole === 'Document Control') this.currentTab = 'doccontrol';
@@ -4455,12 +3965,6 @@
                         'prj-subcont-inv': 'Project • Master Subcont > Invoice & Pencairan Subcont',
                         'prj-rekon': 'Project • Master Subcont > Rekon & Sisa Tagihan Subcont',
                         'waspang-daily': 'Waspang • Input Volume Harian per Tim Subcont',
-                        'wh-barang': 'Warehouse • Master Barang',
-                        'wh-gudang': 'Warehouse • Master Gudang',
-                        'wh-input': 'Warehouse • Input Transaksi Gudang',
-                        'wh-stok': 'Warehouse • Stok & Pelacakan Drum',
-                        'wh-usage': 'Warehouse • Material Usage',
-                        'wh-transaksi': 'Warehouse • Data Transaksi & BAST',
                         'acc-notif': 'Accounting • Notifikasi Real-Time dari Divisi Project',
                         'acc-client-inv': 'Accounting • Input Invoice Klien & Rekap Cash Bank',
                         'acc-subcont-pay': 'Accounting • Pembayaran Tagihan Subcont',
@@ -4929,9 +4433,6 @@
         if (target === 'waspang') {
             this.waspangForm.attachmentUrl = url;
             this.waspangForm.attachmentName = name;
-        } else if (target === 'wh-tx') {
-            this.newTrans.attachmentUrl = url;
-            this.newTrans.attachmentName = name;
         } else if (target === 'subcont-inv') {
             this.formSubcontInv.attachmentUrl = url;
             this.formSubcontInv.attachmentName = name;
@@ -5937,136 +5438,6 @@
                     this.showToast('Semua notifikasi ditandai sudah dibaca.');
                 },
 
-                // --- ACTIONS: WAREHOUSE & BAST ---
-                generateNextTxNumber() {
-                    return 'TRX-' + new Date().getFullYear() + '-' + (this.transactions.length + 1).toString().padStart(3, '0');
-                },
-
-                openInputTransaction() {
-                    if (!this.newTrans.noTransaksi) {
-                        this.newTrans.noTransaksi = this.generateNextTxNumber();
-                    }
-                    if (!Array.isArray(this.newTrans.items) || this.newTrans.items.length === 0) {
-                        this.newTrans.items = [{ kodeBarang: '', drumId: '', qty: '' }];
-                    }
-                    this.switchTab('wh-input');
-                },
-
-                addWhTransItem() {
-                    this.newTrans.items.push({ kodeBarang: '', drumId: '', qty: '' });
-                    this.$nextTick(() => lucide.createIcons());
-                },
-
-                removeWhTransItem(index) {
-                    if (this.newTrans.items.length > 1) {
-                        this.newTrans.items.splice(index, 1);
-                    }
-                },
-
-                openWhMasterModal(type) {
-                    this.modalTitle = type === 'barang' ? 'Tambah Master Barang' : 'Tambah Master Gudang';
-                    this.activeModal = 'wh-' + type;
-                },
-
-                saveWhMaster() {
-                    if (this.activeModal === 'wh-barang') {
-                        this.masterBarang.push({ kategori: 'Material', jenis: 'Umum', ...this.formWhBarang });
-                    } else {
-                        this.masterGudang.push({ tipeKepemilikan: 'Sewa', lokasi: this.formWhGudang.region, ...this.formWhGudang });
-                    }
-                    this.saveLocalState();
-                    this.activeModal = '';
-                    this.showToast('Data Master Warehouse tersimpan.');
-                },
-
-                submitWhTransaction() {
-                    const validItems = [];
-                    for (const row of (this.newTrans.items || [])) {
-                        const brg = this.masterBarang.find(b => b.kodeBarang === row.kodeBarang);
-                        const qty = Number(row.qty) || 0;
-                        if (brg && qty > 0) {
-                            validItems.push({
-                                kodeBarang: brg.kodeBarang,
-                                namaBarang: brg.namaBarang,
-                                drumId: (row.drumId || '').trim(),
-                                qty
-                            });
-                        }
-                    }
-
-                    if (validItems.length === 0) {
-                        this.showToast('Pilih minimal 1 barang dengan Qty lebih dari 0.');
-                        return;
-                    }
-
-                    const txNo = (this.newTrans.noTransaksi || '').trim() || this.generateNextTxNumber();
-                    const txObj = {
-                        noTransaksi: txNo,
-                        noReferensi: (this.newTrans.noReferensi || '').trim(),
-                        tanggal: this.newTrans.tanggal,
-                        tipeTransaksi: this.newTrans.tipeTransaksi,
-                        gudangAsal: this.newTrans.gudangAsal,
-                        kodeProject: this.newTrans.kodeProject,
-                        keterangan: this.newTrans.keterangan,
-                        attachmentUrl: this.newTrans.attachmentUrl || '',
-                        attachmentName: this.newTrans.attachmentName || '',
-                        items: validItems
-                    };
-                    this.transactions.unshift(txObj);
-
-                    validItems.forEach((it, idx) => {
-                        if (it.drumId) {
-                            const drum = this.drumLedger.find(d => d.drumId === it.drumId);
-                            if (drum && this.newTrans.tipeTransaksi === 'Keluar') {
-                                drum.remainingLength = Math.max(0, drum.remainingLength - it.qty);
-                            } else if (drum && this.newTrans.tipeTransaksi === 'Return') {
-                                drum.remainingLength = drum.remainingLength + it.qty;
-                            } else if (!drum && this.newTrans.tipeTransaksi === 'Masuk') {
-                                this.drumLedger.push({
-                                    drumId: it.drumId,
-                                    kodeBarang: it.kodeBarang,
-                                    namaBarang: it.namaBarang,
-                                    gudang: this.newTrans.gudangAsal,
-                                    initialLength: it.qty,
-                                    remainingLength: it.qty
-                                });
-                            }
-                        }
-
-                        if (this.newTrans.tipeTransaksi === 'Keluar' && this.newTrans.kodeProject) {
-                            this.materialUsage.unshift({
-                                id: 'USG-' + Date.now() + '-' + idx,
-                                tanggal: this.newTrans.tanggal,
-                                kodeProject: this.newTrans.kodeProject,
-                                namaBarang: it.namaBarang,
-                                drumId: it.drumId,
-                                qty: it.qty
-                            });
-                        }
-                    });
-
-                    this.newTrans.noTransaksi = this.generateNextTxNumber();
-                    this.newTrans.noReferensi = '';
-                    this.newTrans.keterangan = '';
-                    this.newTrans.attachmentUrl = '';
-                    this.newTrans.attachmentName = '';
-                    this.newTrans.items = [{ kodeBarang: '', drumId: '', qty: '' }];
-                    this.saveLocalState();
-                    this.showToast('Transaksi Warehouse ' + txNo + ' (' + validItems.length + ' item) berhasil disimpan.');
-                    this.switchTab('wh-transaksi');
-                },
-
-                printBAST(tx) {
-                    this.printTx = tx;
-                    this.printMode = 'bast';
-                    this.$nextTick(() => {
-                        setTimeout(() => {
-                            window.print();
-                            setTimeout(() => { this.printMode = ''; }, 500);
-                        }, 150);
-                    });
-                },
-
                 // --- EXPORT CSV / EXCEL FUNCTIONS ---
                 downloadCSV(filename, headers, rows) {
                     const escapeCell = (val) => {
@@ -6236,29 +5607,6 @@
                         inv.statusPembayaran
                     ]);
                     this.downloadCSV('ACM_Rekap_Invoice_Klien_CB_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
-                },
-
-                exportWarehouseTxCSV() {
-                    const headers = ['No Transaksi', 'No Referensi', 'Tanggal', 'Tipe', 'Gudang Asal', 'Kode Project Terkait', 'Kode Barang', 'Nama Barang', 'Drum ID', 'Qty', 'Keterangan'];
-                    const rows = [];
-                    this.transactions.forEach(tx => {
-                        (tx.items || []).forEach(it => {
-                            rows.push([
-                                tx.noTransaksi,
-                                tx.noReferensi || '-',
-                                tx.tanggal,
-                                tx.tipeTransaksi,
-                                tx.gudangAsal,
-                                tx.kodeProject || '-',
-                                it.kodeBarang,
-                                it.namaBarang,
-                                it.drumId || '-',
-                                it.qty,
-                                tx.keterangan
-                            ]);
-                        });
-                    });
-                    this.downloadCSV('ACM_Transaksi_Gudang_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
                 },
 
                 showToast(msg) {
