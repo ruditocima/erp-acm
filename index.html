@@ -1350,7 +1350,7 @@
                             <div>
                                 <label class="block text-[10px] text-amber-400 font-bold uppercase mb-1">2. Pilih Tim Subcont</label>
                                 <select x-model="selectedRekonSubcont" class="bg-slate-950 border border-amber-500/40 rounded-lg px-3 py-2 text-xs text-amber-300 font-semibold min-w-[210px]">
-                                    <option value="ALL">Semua Subcont di Project Ini</option>
+                                    <option value="ALL">Semua Subcont</option>
                                     <template x-for="sid in (getProjectByCode(selectedRekonProject)?.subcontIds || [])" :key="'rek-s-' + sid">
                                         <option :value="sid" x-text="getSubcontName(sid)"></option>
                                     </template>
@@ -1359,16 +1359,13 @@
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <button type="button" @click="openRekonPdfPreviewModal()" class="bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg shadow-lg shadow-rose-600/20 flex items-center gap-1.5">
-                                <i data-lucide="file-down" class="w-3.5 h-3.5"></i> Export PDF Berita Acara Rekon
-                            </button>
-                            <button type="button" @click="exportRekonSubcontCSV()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5">
-                                <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Hasil Rekon CSV
+                                <i data-lucide="file-down" class="w-3.5 h-3.5"></i> BA Rekon
                             </button>
                             <button type="button" @click="openRekonAdjustModal()" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5">
-                                <span>&plusmn;</span> Pekerjaan Tambah / Kurang
+                                <span>&plusmn;</span> Pek Tambah | Kurang
                             </button>
                             <button type="button" @click="openRekonMaterialModal()" class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5">
-                                <i data-lucide="package-check" class="w-4 h-4"></i> + Rekon Material & Potongan
+                                <i data-lucide="package-check" class="w-4 h-4"></i> Rekon Material
                             </button>
                         </div>
                     </div>
@@ -1408,10 +1405,10 @@
                     <div class="bg-[#0c1222] border border-slate-800 rounded-xl overflow-hidden">
                         <div class="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-900/50">
                             <div>
-                                <h4 class="text-xs font-bold text-cyan-400 uppercase">1. Hasil Rekon Jasa & Pekerjaan Tambah / Kurang (Opname Lapangan)</h4>
+                                <h4 class="text-xs font-bold text-cyan-400 uppercase">1. Hasil Rekon Jasa & Pekerjaan Tambah / Kurang</h4>
                             </div>
                             <div class="text-right font-mono text-xs">
-                                <span class="text-slate-400">Total Jasa Hasil Rekon: </span>
+                                <span class="text-slate-400">Total Jasa Rekon: </span>
                                 <strong class="text-cyan-300" x-text="formatRupiah(getRekonSummary().totalJasaRekon)"></strong>
                             </div>
                         </div>
@@ -1485,7 +1482,7 @@
                     <div class="bg-[#0c1222] border border-slate-800 rounded-xl overflow-hidden">
                         <div class="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-900/50">
                             <div>
-                                <h4 class="text-xs font-bold text-amber-400 uppercase">2. Hasil Rekon Material Subcont (Material Keluar Gudang vs Terpasang & Return)</h4>
+                                <h4 class="text-xs font-bold text-amber-400 uppercase">2. Hasil Rekon Material Subcont</h4>
                             </div>
                             <div class="text-right font-mono text-xs">
                                 <span class="text-slate-400">Total Potongan Material: </span>
@@ -1560,9 +1557,9 @@
                                             <th class="p-3">No Invoice</th>
                                             <th class="p-3">Subcont</th>
                                             <th class="p-3">Termin</th>
-                                            <th class="p-3 text-center">Tgl Cair Accounting</th>
+                                            <th class="p-3 text-center">Tgl Cair</th>
                                             <th class="p-3 text-right">Nominal</th>
-                                            <th class="p-3 text-center">Status & Kwitansi</th>
+                                            <th class="p-3 text-center">Status</th>
                                         </tr>
                                     </thead>
                                     <tbody class="divide-y divide-slate-800/60 text-xs">
