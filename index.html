@@ -319,10 +319,20 @@
                         <span>Area:</span>
                         <strong class="text-cyan-400" x-text="userRegion()"></strong>
                     </div>
-                    <div class="flex items-center gap-1.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 px-2.5 py-1 rounded-full text-[10px] font-medium">
-                        <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                        <span class="hidden sm:inline" x-text="supabaseReady ? 'Supabase Sync' : 'Local Integrated'"></span>
-                        <span class="sm:hidden">Sync</span>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" @click="openSupabaseConfigModal()"
+                                :class="supabaseReady ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-400 hover:bg-emerald-500/20' : 'bg-amber-500/10 border-amber-500/30 text-amber-300 hover:bg-amber-500/20'"
+                                class="flex items-center gap-1.5 border px-2.5 py-1 rounded-full text-[10px] font-medium transition cursor-pointer"
+                                :title="supabaseReady ? ('Terhubung ke Supabase • Terakhir Sync: ' + (lastSupabaseSync || 'Baru saja')) : 'Klik untuk menghubungkan URL & Anon Key Supabase'">
+                            <span class="w-1.5 h-1.5 rounded-full animate-pulse" :class="supabaseReady ? 'bg-emerald-400' : 'bg-amber-400'"></span>
+                            <span class="hidden sm:inline" x-text="isSyncingSupabase ? 'Syncing Cloud...' : (supabaseReady ? 'Supabase Realtime' : 'Setup Supabase')"></span>
+                            <span class="sm:hidden" x-text="supabaseReady ? 'Cloud' : 'Local'"></span>
+                        </button>
+                        <button type="button" x-show="supabaseReady" @click="manualSyncSupabase()" :disabled="isSyncingSupabase"
+                                class="p-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-emerald-400 hover:bg-slate-700 disabled:opacity-50 transition"
+                                title="Tarik & Sinkronkan Ulang Data dari Supabase">
+                            <i data-lucide="cloud-download" class="w-3.5 h-3.5" :class="isSyncingSupabase ? 'animate-bounce' : ''"></i>
+                        </button>
                     </div>
                 </div>
             </header>
@@ -3238,6 +3248,71 @@
                 </div>
             </form>
 
+            <!-- Modal: Konfigurasi & Status Koneksi Supabase -->
+            <div x-show="activeModal === 'supabase-config'" class="space-y-4">
+                <div class="p-3 rounded-xl border text-xs flex items-center justify-between"
+                     :class="supabaseReady ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-amber-500/10 border-amber-500/30 text-amber-200'">
+                    <div class="flex items-center gap-2">
+                        <i :data-lucide="supabaseReady ? 'check-circle-2' : 'database'" class="w-4 h-4 shrink-0"></i>
+                        <div>
+                            <div class="font-bold" x-text="supabaseReady ? 'Status: Terhubung ke Supabase Cloud' : 'Status: Mode Lokal (Belum Terhubung ke Supabase)'"></div>
+                            <div class="text-[10px] opacity-80" x-text="supabaseReady ? ('Sinkronisasi terakhir: ' + (lastSupabaseSync || 'Aktif')) : 'Masukkan Project URL & Anon Key Supabase di bawah ini.'"></div>
+                        </div>
+                    </div>
+                    <button type="button" x-show="supabaseReady" @click="manualSyncSupabase()" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-semibold">
+                        Sync Sekarang
+                    </button>
+                </div>
+
+                <form @submit.prevent="saveSupabaseConfig()" class="space-y-3">
+                    <div>
+                        <label class="block text-[10px] text-slate-400 uppercase mb-1">Supabase Project URL</label>
+                        <input type="url" x-model="supaConfigForm.url" required placeholder="https://xxxxxxxxxxxx.supabase.co"
+                               class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-cyan-300 font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-400 uppercase mb-1">Supabase Anon / Publishable Key</label>
+                        <input type="text" x-model="supaConfigForm.anonKey" required placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                               class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-400 uppercase mb-1">Workspace ID (Grup Sinkronisasi Antar Divisi)</label>
+                        <input type="text" x-model="supaConfigForm.workspaceId" required placeholder="ACM-YOFC-MAIN"
+                               class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-amber-300 font-mono font-bold">
+                    </div>
+
+                    <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[10px] font-bold text-slate-300 uppercase">SQL Setup Tabel Supabase (Jalankan 1x di SQL Editor)</span>
+                            <button type="button" @click="copySupabaseSetupSql()" class="text-[10px] text-cyan-400 hover:text-cyan-300 font-semibold underline">
+                                Salin Skrip SQL
+                            </button>
+                        </div>
+                        <pre class="text-[10px] text-slate-400 font-mono overflow-x-auto leading-relaxed">create table if not exists public.erp_state_snapshots (
+  workspace_id text primary key,
+  payload jsonb not null default '{}'::jsonb,
+  updated_by text,
+  updated_at timestamptz not null default now()
+);
+alter table public.erp_state_snapshots enable row level security;
+create policy "allow_all_anon_snapshots" on public.erp_state_snapshots for all using (true) with check (true);
+alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+                        <button type="button" x-show="supabaseReady" @click="disconnectSupabase()" class="px-3 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded-lg text-xs">
+                            Putuskan Cloud
+                        </button>
+                        <div class="flex items-center gap-2 ml-auto">
+                            <button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Tutup</button>
+                            <button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg text-xs">
+                                Simpan & Hubungkan Supabase
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
         </div>
     </div>
 
@@ -3594,17 +3669,41 @@
 
     <!-- ==================== ALPINE.JS STATE & INTEGRATED LOGIC ==================== -->
     <script>
-        const SUPABASE_URL = 'https://YOUR_PROJECT_ID.supabase.co';
-        const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
-        const supabaseClient = (window.supabase && !SUPABASE_URL.includes('YOUR_PROJECT_ID'))
-            ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-            : null;
+        const SUPABASE_URL = 'https://mvdbkmgsywjrspkgccsk.supabase.co';
+        const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im12ZGJrbWdzeXdqcnNwa2djY3NrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NTkyMTEsImV4cCI6MjExMjAzNTIxMX0.L6kqmkwWxiXfIkzMhAD3FxKrh6QHpmha8rxOU14M2O4';
+        const SUPABASE_WORKSPACE_ID = 'ACM-YOFC-MAIN';
+
+        function createSupabaseInstance() {
+            if (!window.supabase) return null;
+            const savedUrl = (localStorage.getItem('acm_supabase_url') || '').trim();
+            const savedKey = (localStorage.getItem('acm_supabase_anon_key') || '').trim();
+            const finalUrl = (!SUPABASE_URL.includes('YOUR_PROJECT_ID') && SUPABASE_URL) ? SUPABASE_URL : savedUrl;
+            const finalKey = (SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY' && SUPABASE_ANON_KEY) ? SUPABASE_ANON_KEY : savedKey;
+            if (!finalUrl || !finalKey || finalUrl.includes('YOUR_PROJECT_ID')) return null;
+            try {
+                return window.supabase.createClient(finalUrl, finalKey);
+            } catch (e) {
+                console.error('Supabase init error:', e);
+                return null;
+            }
+        }
+        let supabaseClient = createSupabaseInstance();
 
         function acmErpApp() {
             return {
                 isLoggedIn: false,
                 isLoading: false,
                 supabaseReady: !!supabaseClient,
+                supabaseSyncStatus: supabaseClient ? 'Connected' : 'Local Only',
+                isSyncingSupabase: false,
+                lastSupabaseSync: '',
+                supabaseRealtimeChannel: null,
+                supabasePushTimer: null,
+                supaConfigForm: {
+                    url: (!SUPABASE_URL.includes('YOUR_PROJECT_ID') ? SUPABASE_URL : (localStorage.getItem('acm_supabase_url') || '')),
+                    anonKey: (SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY' ? SUPABASE_ANON_KEY : (localStorage.getItem('acm_supabase_anon_key') || '')),
+                    workspaceId: localStorage.getItem('acm_supabase_workspace') || SUPABASE_WORKSPACE_ID
+                },
                 currentUser: '',
                 currentRole: 'Super Admin',
                 currentTab: 'dashboard',
@@ -3852,7 +3951,7 @@
                 previewAttachment: { url: '', name: '' },
 
                 // --- INITIALIZATION & AUTH ---
-                init() {
+                async init() {
                     this.loadLocalState();
                     const savedRole = localStorage.getItem('acm_erp_role');
                     const savedUser = localStorage.getItem('acm_erp_user');
@@ -3862,8 +3961,235 @@
                         this.isLoggedIn = true;
                         this.redirectDefaultTabByRole();
                     }
+                    if (supabaseClient) {
+                        await this.pullFromSupabase(false);
+                        this.subscribeSupabaseRealtime();
+                    }
                     this.syncProjectsFromSheet(false);
                     this.$nextTick(() => lucide.createIcons());
+                },
+
+                // --- SUPABASE CLOUD & REALTIME SYNC ENGINE ---
+                getActiveWorkspaceId() {
+                    return (this.supaConfigForm.workspaceId || localStorage.getItem('acm_supabase_workspace') || SUPABASE_WORKSPACE_ID).trim() || 'ACM-YOFC-MAIN';
+                },
+
+                applyStateSnapshot(parsed) {
+                    if (!parsed || typeof parsed !== 'object') return;
+                    if (parsed.clients) this.clients = parsed.clients;
+                    if (parsed.khsVersions) this.khsVersions = parsed.khsVersions;
+                    if (parsed.khsItems) this.khsItems = parsed.khsItems;
+                    if (parsed.subconts) this.subconts = parsed.subconts;
+                    if (parsed.subcontRates) this.subcontRates = parsed.subcontRates;
+                    if (parsed.masterProject) this.masterProject = parsed.masterProject;
+                    if (parsed.projectBoqLines) this.projectBoqLines = parsed.projectBoqLines;
+                    if (parsed.subcontBoqLines) this.subcontBoqLines = parsed.subcontBoqLines;
+                    if (parsed.adendumLogs) this.adendumLogs = parsed.adendumLogs;
+                    if (parsed.rekonMaterials) this.rekonMaterials = parsed.rekonMaterials;
+                    if (parsed.waspangLogs) this.waspangLogs = parsed.waspangLogs;
+                    if (parsed.masterBarang) this.masterBarang = parsed.masterBarang;
+                    if (parsed.notifications) this.notifications = parsed.notifications;
+                    if (parsed.subcontInvoices) this.subcontInvoices = parsed.subcontInvoices;
+                    if (parsed.clientInvoices) this.clientInvoices = parsed.clientInvoices;
+                    if (parsed.projectDocStatus) this.projectDocStatus = parsed.projectDocStatus;
+                },
+
+                buildStateSnapshot() {
+                    return {
+                        clients: this.clients,
+                        khsVersions: this.khsVersions,
+                        khsItems: this.khsItems,
+                        subconts: this.subconts,
+                        subcontRates: this.subcontRates,
+                        masterProject: this.masterProject,
+                        projectBoqLines: this.projectBoqLines,
+                        subcontBoqLines: this.subcontBoqLines,
+                        adendumLogs: this.adendumLogs,
+                        rekonMaterials: this.rekonMaterials,
+                        waspangLogs: this.waspangLogs,
+                        masterBarang: this.masterBarang,
+                        notifications: this.notifications,
+                        subcontInvoices: this.subcontInvoices,
+                        clientInvoices: this.clientInvoices,
+                        projectDocStatus: this.projectDocStatus
+                    };
+                },
+
+                async pullFromSupabase(showFeedback = false) {
+                    if (!supabaseClient) return false;
+                    this.isSyncingSupabase = true;
+                    try {
+                        const wsId = this.getActiveWorkspaceId();
+                        const { data, error } = await supabaseClient
+                            .from('erp_state_snapshots')
+                            .select('payload, updated_at, updated_by')
+                            .eq('workspace_id', wsId)
+                            .maybeSingle();
+
+                        if (error) throw error;
+
+                        if (data && data.payload && Object.keys(data.payload).length > 0) {
+                            this.applyStateSnapshot(data.payload);
+                            localStorage.setItem('acm_erp_state_v43', JSON.stringify(data.payload));
+                            this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+                            if (showFeedback) {
+                                this.showToast('Data terbaru berhasil ditarik dari Supabase!');
+                            }
+                        } else {
+                            // Jika workspace di Supabase masih kosong, unggah data awal lokal ke Supabase
+                            await this.pushToSupabaseNow(this.buildStateSnapshot(), false);
+                            if (showFeedback) {
+                                this.showToast('Inisialisasi data awal ke Supabase berhasil!');
+                            }
+                        }
+                        this.supabaseReady = true;
+                        this.supabaseSyncStatus = 'Connected';
+                        this.$nextTick(() => lucide.createIcons());
+                        return true;
+                    } catch (err) {
+                        console.error('Supabase pull error:', err);
+                        this.supabaseSyncStatus = 'Error';
+                        if (showFeedback) {
+                            this.showToast('Gagal koneksi Supabase: ' + (err.message || 'Periksa URL, Key, dan SQL Tabel.'));
+                        }
+                        return false;
+                    } finally {
+                        this.isSyncingSupabase = false;
+                    }
+                },
+
+                schedulePushToSupabase(snapshot) {
+                    if (!supabaseClient) return;
+                    if (this.supabasePushTimer) clearTimeout(this.supabasePushTimer);
+                    this.supabasePushTimer = setTimeout(() => {
+                        this.pushToSupabaseNow(snapshot, false);
+                    }, 400);
+                },
+
+                async pushToSupabaseNow(snapshot, showFeedback = false) {
+                    if (!supabaseClient) return false;
+                    this.isSyncingSupabase = true;
+                    try {
+                        const wsId = this.getActiveWorkspaceId();
+                        const { error } = await supabaseClient
+                            .from('erp_state_snapshots')
+                            .upsert({
+                                workspace_id: wsId,
+                                payload: snapshot,
+                                updated_by: this.currentUser || this.currentRole || 'SYSTEM',
+                                updated_at: new Date().toISOString()
+                            }, { onConflict: 'workspace_id' });
+
+                        if (error) throw error;
+                        this.supabaseReady = true;
+                        this.supabaseSyncStatus = 'Connected';
+                        this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+                        if (showFeedback) {
+                            this.showToast('Perubahan tersimpan ke Supabase Cloud!');
+                        }
+                        return true;
+                    } catch (err) {
+                        console.error('Supabase push error:', err);
+                        if (showFeedback) {
+                            this.showToast('Gagal menyimpan ke Supabase: ' + (err.message || 'Error'));
+                        }
+                        return false;
+                    } finally {
+                        this.isSyncingSupabase = false;
+                    }
+                },
+
+                subscribeSupabaseRealtime() {
+                    if (!supabaseClient) return;
+                    try {
+                        if (this.supabaseRealtimeChannel) {
+                            supabaseClient.removeChannel(this.supabaseRealtimeChannel);
+                        }
+                        const wsId = this.getActiveWorkspaceId();
+                        this.supabaseRealtimeChannel = supabaseClient
+                            .channel('acm-erp-realtime-' + wsId)
+                            .on(
+                                'postgres_changes',
+                                {
+                                    event: '*',
+                                    schema: 'public',
+                                    table: 'erp_state_snapshots',
+                                    filter: 'workspace_id=eq.' + wsId
+                                },
+                                (payload) => {
+                                    const newRow = payload.new;
+                                    if (newRow && newRow.payload && Object.keys(newRow.payload).length > 0) {
+                                        this.applyStateSnapshot(newRow.payload);
+                                        localStorage.setItem('acm_erp_state_v43', JSON.stringify(newRow.payload));
+                                        this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+                                        this.$nextTick(() => lucide.createIcons());
+                                    }
+                                }
+                            )
+                            .subscribe();
+                    } catch (err) {
+                        console.warn('Supabase Realtime subscription warning:', err);
+                    }
+                },
+
+                openSupabaseConfigModal() {
+                    this.modalTitle = 'Koneksi & Sinkronisasi Database Supabase';
+                    this.activeModal = 'supabase-config';
+                    this.$nextTick(() => lucide.createIcons());
+                },
+
+                async saveSupabaseConfig() {
+                    const url = (this.supaConfigForm.url || '').trim();
+                    const key = (this.supaConfigForm.anonKey || '').trim();
+                    const wsId = (this.supaConfigForm.workspaceId || 'ACM-YOFC-MAIN').trim();
+                    if (!url || !key) {
+                        this.showToast('URL dan Anon Key Supabase wajib diisi.');
+                        return;
+                    }
+                    localStorage.setItem('acm_supabase_url', url);
+                    localStorage.setItem('acm_supabase_anon_key', key);
+                    localStorage.setItem('acm_supabase_workspace', wsId);
+
+                    supabaseClient = window.supabase.createClient(url, key);
+                    const ok = await this.pullFromSupabase(true);
+                    if (ok) {
+                        this.subscribeSupabaseRealtime();
+                        this.activeModal = '';
+                    }
+                },
+
+                disconnectSupabase() {
+                    if (supabaseClient && this.supabaseRealtimeChannel) {
+                        supabaseClient.removeChannel(this.supabaseRealtimeChannel);
+                    }
+                    localStorage.removeItem('acm_supabase_url');
+                    localStorage.removeItem('acm_supabase_anon_key');
+                    supabaseClient = null;
+                    this.supabaseReady = false;
+                    this.supabaseSyncStatus = 'Local Only';
+                    this.activeModal = '';
+                    this.showToast('Koneksi Supabase diputus. Kembali ke mode lokal.');
+                },
+
+                async manualSyncSupabase() {
+                    await this.pullFromSupabase(true);
+                },
+
+                copySupabaseSetupSql() {
+                    const sql = `create table if not exists public.erp_state_snapshots (
+  workspace_id text primary key,
+  payload jsonb not null default '{}'::jsonb,
+  updated_by text,
+  updated_at timestamptz not null default now()
+);
+alter table public.erp_state_snapshots enable row level security;
+create policy "allow_all_anon_snapshots" on public.erp_state_snapshots for all using (true) with check (true);
+alter publication supabase_realtime add table public.erp_state_snapshots;`;
+                    navigator.clipboard.writeText(sql).then(() => {
+                        this.showToast('Skrip SQL berhasil disalin ke clipboard!');
+                    }).catch(() => {
+                        this.showToast('Silakan blok dan salin skrip SQL secara manual.');
+                    });
                 },
 
                 onProjectInlineClientChange(prj) {
@@ -3985,29 +4311,13 @@
                 },
 
                 saveLocalState() {
+                    const snapshot = this.buildStateSnapshot();
                     try {
-                        const snapshot = {
-                            clients: this.clients,
-                            khsVersions: this.khsVersions,
-                            khsItems: this.khsItems,
-                            subconts: this.subconts,
-                            subcontRates: this.subcontRates,
-                            masterProject: this.masterProject,
-                            projectBoqLines: this.projectBoqLines,
-                            subcontBoqLines: this.subcontBoqLines,
-                            adendumLogs: this.adendumLogs,
-                            rekonMaterials: this.rekonMaterials,
-                            waspangLogs: this.waspangLogs,
-                            masterBarang: this.masterBarang,
-                            notifications: this.notifications,
-                            subcontInvoices: this.subcontInvoices,
-                            clientInvoices: this.clientInvoices,
-                            projectDocStatus: this.projectDocStatus
-                        };
                         localStorage.setItem('acm_erp_state_v43', JSON.stringify(snapshot));
                     } catch (e) {
                         console.warn('Kapasitas penyimpanan browser penuh:', e);
                     }
+                    this.schedulePushToSupabase(snapshot);
                 },
 
                 applyDemoPreset() {
