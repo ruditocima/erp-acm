@@ -470,8 +470,8 @@
                                     <option :value="s.id" x-text="'Tim Subcont: ' + s.name + ' (' + s.area + ')'"></option>
                                 </template>
                             </select>
-                            <button type="button" @click="openSubcontModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-3 py-2 rounded-lg border border-slate-700">+ Tambah Tim Subcont</button>
-                            <button type="button" @click="openSubcontRateModal()" class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg">+ Set Harga Item Subcont</button>
+                            <button type="button" @click="openSubcontModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-3 py-2 rounded-lg border border-slate-700">+ Tambah Subcont</button>
+                            <button type="button" @click="openSubcontRateModal()" class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg">+ Set Harga Subcont</button>
                         </div>
                     </div>
 
@@ -652,7 +652,7 @@
                                                         <div class="flex items-center gap-1.5">
                                                             <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/20 font-mono"
                                                                   x-text="getSubcontPhysicalProgress(prj.kodeProject, sid) + '%'"></span>
-                                                            <button type="button" @click="openSpkPreviewModal(prj.kodeProject, sid)" title="Export PDF SPK Subcont" class="px-2 py-0.5 rounded bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-[10px] font-semibold inline-flex items-center gap-1">
+                                                            <button type="button" @click="openSpkPreviewModal(prj.kodeProject, sid)" title="Export SPK Subcont" class="px-2 py-0.5 rounded bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-[10px] font-semibold inline-flex items-center gap-1">
                                                                 <i data-lucide="file-text" class="w-3 h-3"></i> SPK
                                                             </button>
                                                         </div>
@@ -1020,7 +1020,7 @@
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="text-[10px] text-slate-400">Filter Subcont:</span>
                                 <select x-model="selectedBoqSubcontFilter" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-amber-300 font-semibold">
-                                    <option value="ALL">Semua Subcont di Project Ini</option>
+                                    <option value="ALL">Semua Subcont</option>
                                     <template x-for="sid in (getProjectByCode(selectedBoqProject)?.subcontIds || [])" :key="sid">
                                         <option :value="sid" x-text="getSubcontName(sid)"></option>
                                     </template>
@@ -1029,7 +1029,7 @@
                                 <button type="button" @click="triggerSpkExportFromHeader()"
                                         class="bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg shadow-lg shadow-rose-600/20 flex items-center gap-1.5 transition">
                                     <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
-                                    <span x-text="selectedBoqSubcontFilter === 'ALL' ? 'Export PDF SPK Subcont' : 'Export PDF SPK (' + getSubcontName(selectedBoqSubcontFilter) + ')'"></span>
+                                    <span x-text="selectedBoqSubcontFilter === 'ALL' ? 'Export SPK Subcont' : 'Export PDF SPK (' + getSubcontName(selectedBoqSubcontFilter) + ')'"></span>
                                 </button>
                             </div>
                         </div>
@@ -2151,7 +2151,7 @@
                         <div>
                             <label class="block text-[9px] text-amber-400 font-bold uppercase mb-0.5">Filter Tim Subcont</label>
                             <select x-model="selectedProjectPaySubcontFilter" class="bg-[#0c1222] border border-amber-500/40 rounded-lg px-3 py-1.5 text-xs text-amber-300 font-semibold">
-                                <option value="ALL">Semua Subcont di Project Ini</option>
+                                <option value="ALL">Semua Subcont</option>
                                 <template x-for="sid in (selectedProjectPayModal.subcontIds || [])" :key="'mpay-sub-' + sid">
                                     <option :value="sid" x-text="getSubcontName(sid)"></option>
                                 </template>
