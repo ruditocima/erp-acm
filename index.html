@@ -3,108 +3,174 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ACM-ERP | PT Acero Cetha Metalindo</title>
-  <link rel="icon" type="image/png" href="assets/img/logo-acm.png">
+  <title>ACM-ERP • PT Acero Cetha Metalindo</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="assets/css/main.css">
-  <link rel="stylesheet" href="assets/css/print.css" media="print">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/theme-luxury.css">
 </head>
-<body class="bg-slate-50 text-slate-800 font-sans antialiased">
+<body class="bg-[#F4F6F9] text-slate-800 antialiased selection:bg-amber-200 selection:text-slate-900">
 
-  <!-- SCREEN 1: LOGIN & SIMULASI DIVISI -->
-  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-slate-900">
-    <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-8">
-      <div class="text-center mb-6">
-        <img src="assets/img/logo-acm.png" alt="Logo PT Acero Cetha Metalindo" class="login-logo">
-        <span class="px-3 py-1 bg-blue-100 text-blue-700 text-xs font-bold rounded-full">V4.2 PRODUCTION READY</span>
-        <h1 class="text-2xl font-extrabold text-slate-900 mt-3">ACM ENTERPRISE ERP</h1>
-        <p class="text-sm text-slate-500">PT Acero Cetha Metalindo • Multi-Subcont FTTH Operations</p>
+  <!-- LOGIN OVERLAY (EXECUTIVE LUXURY) -->
+  <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center p-4 acm-login-backdrop">
+    <div class="w-full max-w-md acm-login-card p-8 md:p-10 relative overflow-hidden">
+      <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-[#C5A059] via-[#E2C282] to-[#C5A059]"></div>
+      
+      <div class="text-center mb-8">
+        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-[#0B1120] border border-amber-500/30 shadow-lg mb-4 p-2.5">
+          <img src="assets/img/logo-acm.png" alt="Logo ACM" class="w-full h-full object-contain" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+          <span class="hidden text-xl font-extrabold text-[#E2C282] tracking-wider">ACM</span>
+        </div>
+        <span class="inline-block px-3 py-1 rounded-full text-[10px] font-bold tracking-[0.2em] uppercase bg-amber-50 text-amber-800 border border-amber-200/80 mb-2">
+          Enterprise Resource Planning
+        </span>
+        <h1 class="text-2xl font-extrabold text-slate-900 tracking-tight">PT Acero Cetha Metalindo</h1>
+        <p class="text-xs text-slate-500 mt-1">Sumatera Region • Project, Warehouse & Finance Control</p>
       </div>
 
       <form id="login-form" class="space-y-4">
         <div>
-          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Email / Username</label>
-          <input type="text" id="login-user" value="rudi@acerocetha.co.id" required
-            class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+          <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">Username / Divisi</label>
+          <input type="text" id="login-username" required placeholder="Contoh: admin / project / accounting"
+            class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 text-sm font-medium focus:bg-white focus:border-[#C5A059] focus:ring-2 focus:ring-amber-500/20 outline-none transition">
         </div>
         <div>
-          <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Mode Akses / Simulasi Login Divisi</label>
-          <select id="login-role" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-blue-500 outline-none">
-            <option value="superadmin">Super Admin (Akses Semua Menu Utama)</option>
-            <option value="project">Divisi Project (KHS, Multi-Subcont BoQ & SPK)</option>
-            <option value="accounting">Divisi Accounting (Invoice Klien & Pencairan Subcont)</option>
-            <option value="waspang">Divisi Waspang (Input Volume Harian & Foto)</option>
-            <option value="doccontrol">Divisi Document Control (Status Dokumen Project)</option>
-          </select>
+          <label class="block text-[11px] font-bold text-slate-600 uppercase tracking-wider mb-1.5">Kata Sandi</label>
+          <input type="password" id="login-password" required placeholder="••••••••"
+            class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 text-sm font-medium focus:bg-white focus:border-[#C5A059] focus:ring-2 focus:ring-amber-500/20 outline-none transition">
         </div>
-        <button type="submit" class="w-full py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg transition">
-          Masuk ke Sistem ERP
+
+        <div id="login-error" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 px-3.5 py-2.5 rounded-xl font-medium">
+          Username atau password tidak sesuai.
+        </div>
+
+        <button type="submit" class="w-full py-3.5 rounded-xl acm-btn-gold font-bold text-sm tracking-wide shadow-lg mt-2">
+          Masuk ke Sistem ACM-ERP
         </button>
       </form>
+
+      <div class="mt-6 pt-5 border-t border-slate-100 text-center">
+        <p class="text-[11px] text-slate-400">Akses Terenkripsi • Hak Cipta © 2026 PT Acero Cetha Metalindo</p>
+      </div>
     </div>
   </div>
 
-  <!-- SCREEN 2: MAIN WORKSPACE -->
-  <div id="app-screen" class="hidden min-h-screen flex flex-col md:flex-row">
-    <!-- Sidebar -->
-    <aside class="w-full md:w-64 bg-slate-900 text-slate-300 flex flex-col no-print">
-      <div class="p-5 border-b border-slate-800 flex items-center gap-3">
-        <img src="assets/img/logo-acm.png" alt="Logo ACM" class="sidebar-logo">
-        <div>
-          <h2 class="text-lg font-bold text-white tracking-wide leading-tight">ACM-ERP</h2>
-          <p id="active-role-badge" class="text-xs text-blue-400 font-medium">Role: Super Admin</p>
+  <!-- MAIN APPLICATION SHELL -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col lg:flex-row">
+    
+    <!-- EXECUTIVE DARK SIDEBAR -->
+    <aside id="sidebar" class="w-full lg:w-72 acm-sidebar text-slate-300 flex flex-col shrink-0 transition-all">
+      <!-- Brand Header -->
+      <div class="p-6 border-b border-slate-800/80 flex items-center justify-between">
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-slate-900/90 border border-amber-500/40 flex items-center justify-center p-2 shadow-inner">
+            <img src="assets/img/logo-acm.png" alt="ACM" class="w-full h-full object-contain" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+            <span class="hidden text-sm font-extrabold text-[#E2C282]">ACM</span>
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold text-white tracking-wide text-base">ACM-ERP</span>
+              <span class="px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider rounded bg-amber-500/20 text-[#E2C282] border border-amber-500/30">PRO</span>
+            </div>
+            <p class="text-[11px] text-slate-400 truncate max-w-[160px]">Acero Cetha Metalindo</p>
+          </div>
         </div>
+        <button id="btn-mobile-menu" class="lg:hidden p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
+          ☰
+        </button>
       </div>
 
-      <nav id="sidebar-nav" class="flex-1 p-4 space-y-1 text-sm overflow-y-auto">
-        <!-- Menu di-render dinamis oleh js/core/auth.js sesuai role -->
+      <!-- Navigation Links -->
+      <nav id="sidebar-nav" class="flex-1 px-4 py-6 space-y-1.5 overflow-y-auto">
+        <p class="px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-500 mb-3">Menu Utama</p>
+        
+        <button data-nav="dashboard" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <span class="w-2 h-2 rounded-full bg-current opacity-60"></span>
+          <span>Executive Dashboard</span>
+        </button>
+
+        <button data-nav="master" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <span class="w-2 h-2 rounded-full bg-current opacity-60"></span>
+          <span>Master KHS & Project</span>
+        </button>
+
+        <button data-nav="subcont" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <span class="w-2 h-2 rounded-full bg-current opacity-60"></span>
+          <span>Project, Subcont & Rekon</span>
+        </button>
+
+        <button data-nav="warehouse" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <span class="w-2 h-2 rounded-full bg-current opacity-60"></span>
+          <span>Logistik & Gudang Material</span>
+        </button>
+
+        <button data-nav="accounting" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition">
+          <span class="w-2 h-2 rounded-full bg-current opacity-60"></span>
+          <span>Accounting & Pencairan</span>
+        </button>
       </nav>
 
-      <div class="p-4 border-t border-slate-800 space-y-2">
-        <button id="btn-open-supabase" class="w-full py-2 px-3 bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600/30 rounded-lg text-xs font-semibold flex items-center justify-between">
-          <span>Cloud Sync (Supabase)</span>
-          <span id="sync-indicator" class="w-2 h-2 rounded-full bg-slate-500"></span>
-        </button>
-        <button id="btn-logout" class="w-full py-2 px-3 bg-slate-800 hover:bg-rose-600 text-white rounded-lg text-xs font-semibold transition">
-          Keluar / Ganti Divisi
-        </button>
+      <!-- Active User Profile Footer -->
+      <div class="p-4 m-4 rounded-2xl bg-slate-900/80 border border-slate-800/90">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <p class="text-[10px] uppercase tracking-wider text-[#E2C282] font-bold">Sesi Aktif</p>
+            <p id="active-user-name" class="text-sm font-bold text-white truncate">Administrator</p>
+            <p id="active-user-role" class="text-[11px] text-slate-400 truncate">Management</p>
+          </div>
+          <button id="btn-logout" title="Keluar Sistem" class="px-3 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/20 text-xs font-semibold transition">
+            Keluar
+          </button>
+        </div>
       </div>
     </aside>
 
-    <!-- Main Content Area -->
-    <main class="flex-1 flex flex-col min-w-0 overflow-hidden">
-      <header class="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between no-print">
-        <h1 id="page-title" class="text-xl font-bold text-slate-800">Dashboard Utama</h1>
+    <!-- MAIN CONTENT WORKSPACE -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Glass Header -->
+      <header class="sticky top-0 z-20 bg-white/85 backdrop-blur-md border-b border-slate-200/80 px-6 lg:px-10 py-4 flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#9A7B3E]">PT Acero Cetha Metalindo • Sumatera Region</p>
+          <h2 id="page-title" class="text-lg lg:text-xl font-extrabold text-slate-900 tracking-tight">Executive Dashboard</h2>
+        </div>
+
         <div class="flex items-center gap-3">
-          <span id="current-user-label" class="text-xs font-medium text-slate-500"></span>
-          <button id="btn-sync-now" class="px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-md text-xs font-semibold">
-            Sync Sekarang
-          </button>
+          <div class="hidden sm:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-slate-100 border border-slate-200/80 text-xs font-medium text-slate-600">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span id="header-date">Sistem Online</span>
+          </div>
         </div>
       </header>
 
-      <!-- Container Dinamis Halaman Modul -->
-      <div id="module-container" class="flex-1 p-6 overflow-y-auto">
-        <!-- Konten modul dimuat di sini -->
-      </div>
-    </main>
+      <!-- Dynamic Module Container -->
+      <main id="main-content" class="flex-1 p-6 lg:p-10 max-w-[1440px] w-full mx-auto">
+        <!-- Konten modul dirender di sini -->
+      </main>
+    </div>
   </div>
 
-  <!-- MODAL AREA CETAK PDF (SPK / BA REKON / KWITANSI) -->
-  <div id="print-modal" class="hidden fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-    <div class="bg-white rounded-xl max-w-4xl w-full max-h-[90vh] flex flex-col">
-      <div class="p-4 border-b flex justify-between items-center no-print">
-        <h3 class="font-bold text-slate-800">Pratinjau Dokumen Resmi</h3>
-        <div class="space-x-2">
-          <button onclick="window.print()" class="px-4 py-1.5 bg-blue-600 text-white text-sm font-semibold rounded-lg">Cetak / Simpan PDF</button>
-          <button id="btn-close-print" class="px-3 py-1.5 bg-slate-200 text-slate-700 text-sm rounded-lg">Tutup</button>
+  <!-- PRINT MODAL (PREVIEW DOKUMEN PDF) -->
+  <div id="print-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] flex flex-col overflow-hidden border border-slate-200">
+      <div class="px-6 py-4 bg-[#0B1120] text-white flex items-center justify-between border-b border-amber-500/30">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#E2C282]"></span>
+          <h3 class="font-bold text-sm tracking-wide">Pratinjau Dokumen Resmi (Siap Cetak / Simpan PDF)</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="window.print()" class="px-4 py-1.5 rounded-lg acm-btn-gold text-xs font-bold">
+            Cetak / Simpan PDF
+          </button>
+          <button onclick="document.getElementById('print-modal').classList.add('hidden')" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-semibold">
+            Tutup
+          </button>
         </div>
       </div>
       <div id="print-content" class="p-8 overflow-y-auto bg-white"></div>
     </div>
   </div>
 
-  <!-- Entry Point ES Module -->
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

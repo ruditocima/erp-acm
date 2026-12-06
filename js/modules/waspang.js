@@ -1,76 +1,112 @@
 import { store } from '../core/state.js';
 import { getSession } from '../core/auth.js';
-import { generateId } from '../core/utils.js';
+import { formatRupiah } from '../core/utils.js';
+
+let selectedProjectId = '';
 
 export function renderWaspangModule(container) {
   const data = store.get();
   const actor = getSession()?.user || 'Waspang';
 
+  if (!selectedProjectId && data.projects.length > 0) {
+    selectedProjectId = data.projects[0].id;
+  }
+
+  const project = data.projects.find(p => p.id === selectedProjectId);
+
+  if (!project) {
+    container.innerHTML = `<div class="acm-card p-6 text-sm text-slate-500">Belum ada project aktif. Silakan buat project terlebih dahulu di menu <b>Master KHS & Project</b>.</div>`;
+    return;
+  }
+
+  const totalItems = project.boqSubcont.length;
+  const totalNilaiTarget = project.boqSubcont.reduce((s, i) => s + (Number(i.volTarget || 0) * Number(i.subcontPrice || 0)), 0);
+  const totalNilaiRealisasi = project.boqSubcont.reduce((s, i) => s + (Number(i.volRealisasi || 0) * Number(i.subcontPrice || 0)), 0);
+  const progressPct = totalNilaiTarget > 0 ? ((totalNilaiRealisasi / totalNilaiTarget) * 100).toFixed(1) : '0.0';
+
   container.innerHTML = `
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <div class="bg-white p-6 rounded-xl border border-slate-200">
-        <h3 class="font-bold text-sm text-slate-800 mb-4">Input Progress Harian Lapangan</h3>
-        <form id="form-waspang-daily" class="space-y-3 text-xs">
+    <div class="space-y-6">
+      <!-- EXECUTIVE BANNER -->
+      <div class="acm-exec-banner p-6 flex flex-wrap items-center justify-between gap-6">
+        <div class="min-w-[260px]">
+          <span class="text-[11px] font-bold uppercase tracking-widest text-amber-400">Field Supervision & Opname</span>
+          <h2 class="text-lg font-bold text-white mt-0.5 mb-2">Waspang & Validasi Progress Lapangan</h2>
+          <select id="select-waspang-project" class="w-full px-3.5 py-2 rounded-lg text-sm font-semibold bg-slate-900/90 text-white border border-slate-700 focus:border-amber-400 focus:outline-none">
+            ${data.projects.map(p => `<option value="${p.id}" ${p.id === project.id ? 'selected' : ''}>${p.code} — ${p.name}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-6 text-right">
           <div>
-            <label class="font-semibold block mb-1">Tanggal Laporan</label>
-            <input type="date" id="wsp-date" value="${new Date().toISOString().slice(0, 10)}" required class="w-full px-2.5 py-1.5 border rounded">
+            <p class="text-[11px] text-slate-400 uppercase font-semibold tracking-wider">Nilai SPK Terpasang</p>
+            <p class="text-base font-bold text-emerald-400 mt-0.5">${formatRupiah(totalNilaiRealisasi)}</p>
           </div>
           <div>
-            <label class="font-semibold block mb-1">1. Pilih Project</label>
-            <select id="wsp-project" required class="w-full px-2.5 py-1.5 border rounded bg-white">
-              <option value="">-- Pilih Project --</option>
-              ${data.projects.map(p => `<option value="${p.id}">${p.code} - ${p.name}</option>`).join('')}
-            </select>
+            <p class="text-[11px] text-slate-400 uppercase font-semibold tracking-wider">Total Kontrak SPK</p>
+            <p class="text-base font-bold text-white mt-0.5">${formatRupiah(totalNilaiTarget)}</p>
           </div>
-          <div>
-            <label class="font-semibold block mb-1">2. Pilih Item Pekerjaan Subcont</label>
-            <select id="wsp-spk-item" required class="w-full px-2.5 py-1.5 border rounded bg-white">
-              <option value="">-- Pilih Project Dahulu --</option>
-            </select>
+          <div class="col-span-2 sm:col-span-1 border-t sm:border-t-0 sm:border-l border-slate-700 pt-2 sm:pt-0 sm:pl-6">
+            <p class="text-[11px] text-amber-400 uppercase font-semibold tracking-wider">Progress Opname</p>
+            <p class="text-lg font-extrabold text-white mt-0.5">${progressPct}% <span class="text-xs font-normal text-slate-400">(${totalItems} Item)</span></p>
           </div>
-          <div>
-            <label class="font-semibold block mb-1">3. Volume Harian Terpasang</label>
-            <input type="number" id="wsp-vol" step="any" min="0.01" required placeholder="Contoh: 250" class="w-full px-2.5 py-1.5 border rounded">
-          </div>
-          <div>
-            <label class="font-semibold block mb-1">4. Link Bukti Foto / Google Drive</label>
-            <input type="url" id="wsp-photo" placeholder="https://drive.google.com/..." class="w-full px-2.5 py-1.5 border rounded">
-          </div>
-          <button type="submit" class="w-full py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg">
-            Simpan Progress & Validasi
-          </button>
-        </form>
+        </div>
       </div>
 
-      <div class="lg:col-span-2 bg-white p-6 rounded-xl border border-slate-200">
-        <h3 class="font-bold text-sm text-slate-800 mb-4">Riwayat Laporan Harian Waspang</h3>
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
+      <!-- TABEL OPNAME REALISASI SUBCONT -->
+      <div class="acm-card p-6">
+        <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+          <div class="flex items-center gap-2.5">
+            <span class="acm-section-badge">01</span>
+            <div>
+              <h3 class="font-bold text-sm text-slate-900">Input Volume Realisasi Lapangan (Opname Waspang)</h3>
+              <p class="text-xs text-slate-500">Perbarui volume terpasang hasil verifikasi lapangan; angka otomatis terhubung ke Berita Acara Rekonsiliasi</p>
+            </div>
+          </div>
+          <button id="btn-save-all-opname" class="acm-btn-gold px-4 py-2 text-xs font-bold rounded-lg shadow-sm">Simpan Semua Realisasi</button>
+        </div>
+
+        <div class="overflow-x-auto rounded-lg border border-slate-200">
+          <table class="acm-table w-full text-left border-collapse text-xs">
             <thead>
-              <tr class="bg-slate-100 border-b text-slate-600">
-                <th class="p-2">Tanggal</th>
-                <th class="p-2">Project & Subcont</th>
-                <th class="p-2">Designator</th>
-                <th class="p-2 text-right">Vol Harian</th>
-                <th class="p-2">Bukti</th>
-                <th class="p-2">Input Oleh</th>
+              <tr>
+                <th class="p-3">Mitra Subcont</th>
+                <th class="p-3">Designator & Uraian</th>
+                <th class="p-3 text-right">Vol Target SPK</th>
+                <th class="p-3 text-right w-40">Vol Realisasi Opname</th>
+                <th class="p-3 text-right">Deviasi</th>
+                <th class="p-3 text-right">Progress</th>
+                <th class="p-3 text-right">Nilai Terpasang</th>
               </tr>
             </thead>
-            <tbody class="divide-y">
-              ${data.waspangLogs.length === 0 ? `<tr><td colspan="6" class="p-4 text-center text-slate-400">Belum ada laporan harian lapangan.</td></tr>` :
-                data.waspangLogs.slice().reverse().map(log => `
-                  <tr>
-                    <td class="p-2">${log.date}</td>
-                    <td class="p-2">
-                      <div class="font-semibold">${log.projectCode}</div>
-                      <div class="text-slate-500">${log.subcontName}</div>
-                    </td>
-                    <td class="p-2 font-mono font-bold">${log.designator}</td>
-                    <td class="p-2 text-right font-bold text-emerald-600">+${log.volume} ${log.unit}</td>
-                    <td class="p-2">${log.photoUrl ? `<a href="${log.photoUrl}" target="_blank" class="text-blue-600 underline">Lihat Foto</a>` : '-'}</td>
-                    <td class="p-2 text-slate-500">${log.inputBy}</td>
-                  </tr>
-                `).join('')}
+            <tbody class="divide-y divide-slate-100">
+              ${project.boqSubcont.length === 0 ? `<tr><td colspan="7" class="p-5 text-center text-slate-400">Belum ada item SPK subcont pada project ini.</td></tr>` :
+                project.boqSubcont.map(item => {
+                  const subName = data.subconts.find(x => x.id === item.subcontId)?.name || item.subcontId;
+                  const target = Number(item.volTarget || 0);
+                  const real = Number(item.volRealisasi || 0);
+                  const diff = real - target;
+                  const pct = target > 0 ? Math.min(100, Math.round((real / target) * 100)) : 0;
+                  return `
+                    <tr>
+                      <td class="p-3 font-semibold text-slate-800">${subName}</td>
+                      <td class="p-3"><span class="font-mono font-bold text-slate-900">${item.designator}</span> — ${item.name}</td>
+                      <td class="p-3 text-right font-medium text-slate-600">${target} ${item.unit}</td>
+                      <td class="p-3 text-right">
+                        <div class="flex items-center justify-end gap-1.5">
+                          <input type="number" step="any" data-opname-id="${item.id}" value="${real}" class="input-opname-vol w-24 px-2.5 py-1.5 border border-slate-300 rounded-md text-right font-bold text-slate-900 focus:border-amber-500 focus:outline-none">
+                          <span class="text-slate-500 text-[11px]">${item.unit}</span>
+                        </div>
+                      </td>
+                      <td class="p-3 text-right font-semibold ${diff > 0 ? 'text-amber-600' : (diff < 0 ? 'text-slate-500' : 'text-emerald-600')}">
+                        ${diff > 0 ? '+' + diff : diff} ${item.unit}
+                      </td>
+                      <td class="p-3 text-right">
+                        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold ${pct >= 100 ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">${pct}%</span>
+                      </td>
+                      <td class="p-3 text-right font-bold text-slate-900">${formatRupiah(real * Number(item.subcontPrice || 0))}</td>
+                    </tr>
+                  `;
+                }).join('')}
             </tbody>
           </table>
         </div>
@@ -78,56 +114,25 @@ export function renderWaspangModule(container) {
     </div>
   `;
 
-  const prjSelect = document.getElementById('wsp-project');
-  const itemSelect = document.getElementById('wsp-spk-item');
-
-  prjSelect.addEventListener('change', () => {
-    const prj = data.projects.find(p => p.id === prjSelect.value);
-    if (!prj || prj.boqSubcont.length === 0) {
-      itemSelect.innerHTML = `<option value="">-- Tidak ada item SPK Subcont --</option>`;
-      return;
-    }
-    itemSelect.innerHTML = prj.boqSubcont.map(item => {
-      const subName = data.subconts.find(s => s.id === item.subcontId)?.name || item.subcontId;
-      const sisa = item.volTarget - (item.volRealisasi || 0);
-      return `<option value="${item.id}">[${subName}] ${item.designator} - Sisa Target: ${sisa} ${item.unit}</option>`;
-    }).join('');
+  document.getElementById('select-waspang-project').addEventListener('change', (e) => {
+    selectedProjectId = e.target.value;
+    renderWaspangModule(container);
   });
 
-  document.getElementById('form-waspang-daily').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const prjId = prjSelect.value;
-    const spkItemId = itemSelect.value;
-    const volInput = Number(document.getElementById('wsp-vol').value) || 0;
-
-    const prj = data.projects.find(p => p.id === prjId);
-    const spkItem = prj?.boqSubcont.find(i => i.id === spkItemId);
-    if (!prj || !spkItem) return;
-
-    const newTotal = (spkItem.volRealisasi || 0) + volInput;
-    if (newTotal > spkItem.volTarget) {
-      alert(`Validasi Ditolak: Total realisasi (${newTotal}) melebihi target SPK (${spkItem.volTarget} ${spkItem.unit})!`);
-      return;
-    }
-
-    const subName = data.subconts.find(s => s.id === spkItem.subcontId)?.name || spkItem.subcontId;
+  document.getElementById('btn-save-all-opname').addEventListener('click', async () => {
+    const inputs = container.querySelectorAll('.input-opname-vol');
+    const updates = {};
+    inputs.forEach(inp => {
+      updates[inp.dataset.opnameId] = Number(inp.value) || 0;
+    });
 
     await store.commit(state => {
-      const targetPrj = state.projects.find(p => p.id === prjId);
-      const targetItem = targetPrj.boqSubcont.find(i => i.id === spkItemId);
-      targetItem.volRealisasi = newTotal;
-
-      state.waspangLogs.push({
-        id: generateId('WSP'),
-        date: document.getElementById('wsp-date').value,
-        projectId: prj.id,
-        projectCode: prj.code,
-        subcontName: subName,
-        designator: spkItem.designator,
-        unit: spkItem.unit,
-        volume: volInput,
-        photoUrl: document.getElementById('wsp-photo').value.trim(),
-        inputBy: actor
+      const prj = state.projects.find(p => p.id === project.id);
+      if (!prj) return;
+      prj.boqSubcont.forEach(item => {
+        if (updates[item.id] !== undefined) {
+          item.volRealisasi = updates[item.id];
+        }
       });
     }, actor);
   });

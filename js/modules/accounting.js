@@ -1,103 +1,97 @@
 import { store } from '../core/state.js';
 import { getSession } from '../core/auth.js';
-import { formatRupiah, generateId, exportToCSV } from '../core/utils.js';
+import { formatRupiah, generateId } from '../core/utils.js';
 import { openPrintKwitansi } from '../templates/print-kwitansi.js';
 
 export function renderAccountingModule(container) {
   const data = store.get();
   const actor = getSession()?.user || 'Accounting';
+  if (!data.subcontInvoices) data.subcontInvoices = [];
+  if (!data.clientInvoices) data.clientInvoices = [];
 
-  const totalDpp = data.clientInvoices.reduce((s, i) => s + Number(i.dpp || 0), 0);
-  const totalNettCair = data.clientInvoices
-    .filter(i => i.status === 'LUNAS')
-    .reduce((s, i) => s + Number(i.nettAmount || 0), 0);
+  const pendingSub = data.subcontInvoices.filter(i => i.status !== 'LUNAS');
+  const paidSub = data.subcontInvoices.filter(i => i.status === 'LUNAS');
 
-  const pendingSubcontList = data.subcontInvoices.filter(i => i.status !== 'LUNAS');
-  const totalPendingNominal = pendingSubcontList.reduce((s, i) => s + Number(i.amount || 0), 0);
+  const totalPendingSub = pendingSub.reduce((s, i) => s + Number(i.amount || 0), 0);
+  const totalPaidSub = paidSub.reduce((s, i) => s + Number(i.amount || 0), 0);
+  const totalClientInvoiced = data.clientInvoices.reduce((s, i) => s + Number(i.amount || 0), 0);
+  const totalClientPaid = data.clientInvoices.filter(i => i.status === 'LUNAS').reduce((s, i) => s + Number(i.amount || 0), 0);
 
   container.innerHTML = `
     <div class="space-y-6">
-      <!-- BANNER NOTIFIKASI ANTRIAN TAGIHAN BARU -->
-      ${pendingSubcontList.length > 0 ? `
-        <div class="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-xl flex flex-wrap items-center justify-between gap-3 shadow-sm">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 bg-amber-600 text-white text-[10px] font-extrabold rounded">ANTRIAN BARU</span>
-              <h4 class="font-bold text-sm text-amber-900">${pendingSubcontList.length} Pengajuan Tagihan Subcont Menunggu Verifikasi & Pencairan</h4>
-            </div>
-            <p class="text-xs text-amber-800 mt-1">Total nominal antrian: <b>${formatRupiah(totalPendingNominal)}</b> • Diajukan oleh Divisi Project PM / Ops.</p>
-          </div>
-          <a href="#section-antrian-subcont" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg">
-            Lihat Antrian ↓
-          </a>
+      <!-- EXECUTIVE ACCOUNTING BANNER -->
+      <div class="acm-exec-banner rounded-2xl p-6 text-white shadow-lg flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-400/30 mb-2">
+            FINANCE & TREASURY CONTROL
+          </span>
+          <h2 class="text-xl font-bold tracking-tight">Accounting, Pencairan Subcont & Penagihan Klien</h2>
+          <p class="text-xs text-slate-300 mt-0.5">Verifikasi antrean tagihan mitra subcont dan arus kas termin proyek</p>
         </div>
-      ` : ''}
 
-      <!-- RINGKASAN CASH & BANK -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div class="bg-white p-5 rounded-xl border border-slate-200">
-          <p class="text-xs font-semibold text-slate-500 uppercase">Total DPP Tertagih (Klien)</p>
-          <p class="text-xl font-extrabold text-slate-900 mt-1">${formatRupiah(totalDpp)}</p>
-        </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200">
-          <p class="text-xs font-semibold text-slate-500 uppercase">Total Realisasi Nett CB (LUNAS)</p>
-          <p class="text-xl font-extrabold text-emerald-600 mt-1">${formatRupiah(totalNettCair)}</p>
-        </div>
-        <div class="bg-white p-5 rounded-xl border border-slate-200">
-          <p class="text-xs font-semibold text-slate-500 uppercase">Antrian Tagihan Subcont</p>
-          <p class="text-xl font-extrabold text-rose-600 mt-1">${pendingSubcontList.length} Invoice (${formatRupiah(totalPendingNominal)})</p>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-right">
+          <div class="bg-slate-900/60 border border-amber-400/40 rounded-xl px-4 py-2.5">
+            <p class="text-[11px] text-amber-300 uppercase font-semibold">Antrean Bayar Subcont</p>
+            <p class="text-base font-extrabold text-amber-300">${formatRupiah(totalPendingSub)}</p>
+          </div>
+          <div class="bg-slate-900/60 border border-slate-700/70 rounded-xl px-4 py-2.5">
+            <p class="text-[11px] text-slate-400 uppercase font-semibold">Total Subcont Terbayar</p>
+            <p class="text-base font-extrabold text-white">${formatRupiah(totalPaidSub)}</p>
+          </div>
+          <div class="bg-slate-900/60 border border-emerald-400/30 rounded-xl px-4 py-2.5 col-span-2 sm:col-span-1">
+            <p class="text-[11px] text-emerald-300 uppercase font-semibold">Termin Klien Cair</p>
+            <p class="text-base font-extrabold text-emerald-300">${formatRupiah(totalClientPaid)}</p>
+          </div>
         </div>
       </div>
 
-      <!-- BAGIAN 1: ANTRIAN VERIFIKASI & PENCAIRAN TAGIHAN SUBCONT (DARI PROJECT) -->
-      <div id="section-antrian-subcont" class="bg-white p-6 rounded-xl border border-slate-200">
+      <!-- BAGIAN 01: ANTREAN PENCAIRAN TAGIHAN SUBCONT -->
+      <div class="acm-card p-6">
         <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
-          <div>
-            <h3 class="font-bold text-sm text-slate-800">1. Antrian Verifikasi & Pencairan Tagihan Subcont</h3>
-            <p class="text-xs text-slate-500">Daftar pengajuan tagihan yang diinput oleh Divisi Project PM / Ops</p>
+          <div class="flex items-center gap-2.5">
+            <span class="acm-section-badge">01</span>
+            <div>
+              <h3 class="font-bold text-sm text-slate-800">Antrean Tagihan Subcont Masuk (Dari Project / Ops)</h3>
+              <p class="text-xs text-slate-500">Klik <b>Verifikasi & Cairkan</b> untuk melunasi tagihan dan menerbitkan Kwitansi PDF</p>
+            </div>
           </div>
-          <span class="px-3 py-1 bg-slate-100 text-slate-600 text-xs font-semibold rounded-full">
-            Input pengajuan dilakukan di Menu Project PM / Ops
-          </span>
+          ${pendingSub.length > 0 ? `<span class="px-3 py-1 rounded-full bg-amber-100 text-amber-900 text-xs font-bold">${pendingSub.length} Menunggu Pencairan</span>` : ''}
         </div>
 
         <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
+          <table class="acm-table w-full text-left border-collapse text-xs">
             <thead>
-              <tr class="bg-slate-100 border-b text-slate-600">
-                <th class="p-2">No Tagihan & Tgl Ajuan</th>
-                <th class="p-2">Project & Subcont</th>
-                <th class="p-2">Termin</th>
-                <th class="p-2">Dokumen BAP</th>
-                <th class="p-2 text-right">Nominal</th>
-                <th class="p-2">Status & Tgl Cair</th>
-                <th class="p-2 text-center">Aksi Accounting</th>
+              <tr>
+                <th class="p-2.5">No Invoice & Tgl</th>
+                <th class="p-2.5">Project</th>
+                <th class="p-2.5">Mitra Subcont</th>
+                <th class="p-2.5">Termin</th>
+                <th class="p-2.5 text-right">Nominal Bersih</th>
+                <th class="p-2.5">Status</th>
+                <th class="p-2.5 text-center">Aksi Accounting</th>
               </tr>
             </thead>
-            <tbody class="divide-y">
-              ${data.subcontInvoices.length === 0 ? `<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada pengajuan tagihan subcont dari Divisi Project.</td></tr>` :
-                data.subcontInvoices.slice().reverse().map(inv => `
-                  <tr class="${inv.status !== 'LUNAS' ? 'bg-amber-50/40' : ''}">
-                    <td class="p-2">
-                      <div class="font-bold text-slate-800">${inv.invoiceNo}</div>
-                      <div class="text-[11px] text-slate-500">${inv.submittedDate} • Oleh: ${inv.submittedBy || 'Project'}</div>
+            <tbody class="divide-y divide-slate-100">
+              ${data.subcontInvoices.length === 0 ? `<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada pengajuan tagihan subcont dari divisi Project.</td></tr>` :
+                [...data.subcontInvoices].reverse().map(inv => `
+                  <tr>
+                    <td class="p-2.5">
+                      <span class="font-bold text-slate-900">${inv.invoiceNo}</span>
+                      <div class="text-[11px] text-slate-500">${inv.submittedDate}</div>
                     </td>
-                    <td class="p-2">
-                      <div class="font-semibold">${inv.subcontName}</div>
-                      <div class="text-slate-500">${inv.projectCode}</div>
-                    </td>
-                    <td class="p-2">${inv.term}</td>
-                    <td class="p-2">${inv.bapUrl ? `<a href="${inv.bapUrl}" target="_blank" class="text-blue-600 underline font-semibold">Cek BAP</a>` : '<span class="text-slate-400">-</span>'}</td>
-                    <td class="p-2 text-right font-bold">${formatRupiah(inv.amount)}</td>
-                    <td class="p-2">
+                    <td class="p-2.5 font-mono font-semibold text-slate-700">${inv.projectCode || '-'}</td>
+                    <td class="p-2.5 font-bold text-slate-800">${inv.subcontName}</td>
+                    <td class="p-2.5">${inv.term}</td>
+                    <td class="p-2.5 text-right font-extrabold text-slate-900">${formatRupiah(inv.amount)}</td>
+                    <td class="p-2.5">
                       ${inv.status === 'LUNAS'
-                        ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">LUNAS (${inv.paidDate})</span>`
-                        : `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold">ANTREAN BARU</span>`}
+                        ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold text-[11px]">LUNAS (${inv.paidDate})</span>`
+                        : `<span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold text-[11px]">Antrean Bayar</span>`}
                     </td>
-                    <td class="p-2 text-center space-x-2">
-                      ${inv.status !== 'LUNAS'
-                        ? `<button data-pay-sub="${inv.id}" class="btn-pay-sub px-3 py-1 bg-emerald-600 text-white font-semibold rounded hover:bg-emerald-700">Verifikasi & Cairkan</button>`
-                        : `<button data-kwitansi="${inv.id}" class="btn-print-kwitansi px-2.5 py-1 bg-blue-600 text-white rounded hover:bg-blue-700">Kwitansi PDF</button>`}
+                    <td class="p-2.5 text-center">
+                      ${inv.status === 'LUNAS'
+                        ? `<button data-kwitansi="${inv.id}" class="btn-acc-kwitansi acm-btn-navy px-3 py-1 rounded text-[11px] font-semibold">Cetak Kwitansi</button>`
+                        : `<button data-pay-sub="${inv.id}" class="btn-pay-sub acm-btn-gold px-3 py-1 rounded text-[11px] font-bold">Verifikasi & Cairkan</button>`}
                     </td>
                   </tr>
                 `).join('')}
@@ -106,75 +100,59 @@ export function renderAccountingModule(container) {
         </div>
       </div>
 
-      <!-- BAGIAN 2: INVOICE KLIEN & REKAP CASH BANK -->
-      <div class="bg-white p-6 rounded-xl border border-slate-200">
+      <!-- BAGIAN 02: INVOICE PENAGIHAN KE KLIEN (BOUWHIER) -->
+      <div class="acm-card p-6">
         <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
-          <div>
-            <h3 class="font-bold text-sm text-slate-800">2. Invoice Klien & Rekap Cash Bank</h3>
-            <p class="text-xs text-slate-500">Perhitungan otomatis PPh Final 1.75% & PPN 11%</p>
+          <div class="flex items-center gap-2.5">
+            <span class="acm-section-badge">02</span>
+            <div>
+              <h3 class="font-bold text-sm text-slate-800">Penagihan Invoice ke Klien / Operator (AR)</h3>
+              <p class="text-xs text-slate-500">Total Tertagih: <b>${formatRupiah(totalClientInvoiced)}</b> • Sudah Cair: <b class="text-emerald-700">${formatRupiah(totalClientPaid)}</b></p>
+            </div>
           </div>
-          <div class="flex gap-2">
-            <button id="btn-export-cb" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-lg">Export CB CSV</button>
-            <button id="btn-toggle-inv-client" class="px-3 py-1.5 bg-blue-600 text-white text-xs font-semibold rounded-lg">+ Input Invoice Klien</button>
-          </div>
+          <button id="btn-toggle-client-inv" class="acm-btn-navy px-3.5 py-2 text-xs font-semibold rounded-lg">+ Buat Invoice Klien</button>
         </div>
 
-        <form id="form-inv-client" class="hidden bg-slate-50 p-4 rounded-lg border mb-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-          <select id="invc-project" required class="px-2.5 py-1.5 border rounded bg-white">
+        <form id="form-client-inv" class="hidden bg-slate-50 p-4 rounded-xl border border-slate-200 mb-4 grid grid-cols-1 md:grid-cols-5 gap-2.5 text-xs">
+          <select id="cinv-project" required class="px-3 py-2 border rounded-lg bg-white">
             <option value="">-- Pilih Project --</option>
-            ${data.projects.map(p => `<option value="${p.id}">${p.code} - ${p.name}</option>`).join('')}
+            ${(data.projects || []).map(p => `<option value="${p.id}">${p.code} - ${p.name}</option>`).join('')}
           </select>
-          <select id="invc-term" class="px-2.5 py-1.5 border rounded bg-white">
-            <option value="Term I (40%)">Term I (40%)</option>
-            <option value="Term II (30%)">Term II (30%)</option>
-            <option value="Term III (25%)">Term III (25%)</option>
-            <option value="Term IV (5%)">Term IV (5%)</option>
-            <option value="Term (100%)">Term (100%)</option>
-          </select>
-          <input type="text" id="invc-no" placeholder="Nomor Invoice Klien" required class="px-2.5 py-1.5 border rounded bg-white">
-          <input type="date" id="invc-date" value="${new Date().toISOString().slice(0, 10)}" required class="px-2.5 py-1.5 border rounded bg-white">
-          <input type="number" id="invc-dpp" placeholder="Nilai DPP (Rp)" required class="px-2.5 py-1.5 border rounded bg-white">
-          <select id="invc-status" class="px-2.5 py-1.5 border rounded bg-white">
-            <option value="OUTSTANDING">OUTSTANDING (Terbit Inv)</option>
-            <option value="LUNAS">LUNAS (Masuk Cash & Bank)</option>
-          </select>
-          <button type="submit" class="px-4 py-1.5 bg-emerald-600 text-white font-semibold rounded md:col-span-2">Simpan Invoice Klien</button>
+          <input type="text" id="cinv-no" placeholder="No Invoice Klien" required class="px-3 py-2 border rounded-lg bg-white">
+          <input type="text" id="cinv-term" placeholder="Keterangan Termin (cth: Termin 100%)" required class="px-3 py-2 border rounded-lg bg-white">
+          <input type="number" id="cinv-amount" placeholder="Nilai Tagihan (Rp)" required class="px-3 py-2 border rounded-lg bg-white">
+          <button type="submit" class="acm-btn-gold py-2 px-4 rounded-lg font-bold">Simpan Invoice</button>
         </form>
 
         <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
+          <table class="acm-table w-full text-left border-collapse text-xs">
             <thead>
-              <tr class="bg-slate-100 border-b text-slate-600">
-                <th class="p-2">No Invoice & Term</th>
-                <th class="p-2">Project</th>
-                <th class="p-2 text-right">Nilai DPP</th>
-                <th class="p-2 text-right">PPh (1.75%)</th>
-                <th class="p-2 text-right">PPN (11%)</th>
-                <th class="p-2 text-right">Nett Cash & Bank</th>
-                <th class="p-2">Status</th>
-                <th class="p-2 text-center">Aksi</th>
+              <tr>
+                <th class="p-2.5">No Invoice</th>
+                <th class="p-2.5">Project</th>
+                <th class="p-2.5">Termin</th>
+                <th class="p-2.5 text-right">Nilai Invoice</th>
+                <th class="p-2.5">Status</th>
+                <th class="p-2.5 text-center">Aksi</th>
               </tr>
             </thead>
-            <tbody class="divide-y">
-              ${data.clientInvoices.length === 0 ? `<tr><td colspan="8" class="p-4 text-center text-slate-400">Belum ada invoice klien.</td></tr>` :
-                data.clientInvoices.map(inv => `
+            <tbody class="divide-y divide-slate-100">
+              ${data.clientInvoices.length === 0 ? `<tr><td colspan="6" class="p-4 text-center text-slate-400">Belum ada catatan invoice penagihan ke klien.</td></tr>` :
+                [...data.clientInvoices].reverse().map(c => `
                   <tr>
-                    <td class="p-2">
-                      <div class="font-bold text-slate-800">${inv.invoiceNo}</div>
-                      <div class="text-slate-500">${inv.term} • ${inv.date}</div>
+                    <td class="p-2.5 font-bold text-slate-900">${c.invoiceNo}</td>
+                    <td class="p-2.5">${c.projectCode} — ${c.projectName}</td>
+                    <td class="p-2.5">${c.term}</td>
+                    <td class="p-2.5 text-right font-bold">${formatRupiah(c.amount)}</td>
+                    <td class="p-2.5">
+                      ${c.status === 'LUNAS'
+                        ? `<span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold text-[11px]">CAIR (${c.paidDate})</span>`
+                        : `<span class="px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700 font-semibold text-[11px]">Menunggu Pembayaran</span>`}
                     </td>
-                    <td class="p-2 font-semibold">${inv.projectCode}</td>
-                    <td class="p-2 text-right">${formatRupiah(inv.dpp)}</td>
-                    <td class="p-2 text-right text-rose-600">-${formatRupiah(inv.pph)}</td>
-                    <td class="p-2 text-right text-blue-600">+${formatRupiah(inv.ppn)}</td>
-                    <td class="p-2 text-right font-bold text-emerald-700">${formatRupiah(inv.nettAmount)}</td>
-                    <td class="p-2">
-                      <span class="px-2 py-0.5 rounded-full font-semibold ${inv.status === 'LUNAS' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
-                        ${inv.status}
-                      </span>
-                    </td>
-                    <td class="p-2 text-center">
-                      ${inv.status !== 'LUNAS' ? `<button data-lunas-client="${inv.id}" class="btn-lunas-client px-2.5 py-1 bg-emerald-600 text-white rounded hover:bg-emerald-700">Set Cair</button>` : '✓'}
+                    <td class="p-2.5 text-center">
+                      ${c.status === 'LUNAS'
+                        ? `<span class="text-emerald-700 font-semibold">Selesai</span>`
+                        : `<button data-pay-client="${c.id}" class="btn-pay-client text-emerald-700 hover:underline font-bold">Tandai Cair</button>`}
                     </td>
                   </tr>
                 `).join('')}
@@ -185,66 +163,64 @@ export function renderAccountingModule(container) {
     </div>
   `;
 
-  document.getElementById('btn-toggle-inv-client').addEventListener('click', () => {
-    document.getElementById('form-inv-client').classList.toggle('hidden');
+  document.getElementById('btn-toggle-client-inv').addEventListener('click', () => {
+    document.getElementById('form-client-inv').classList.toggle('hidden');
   });
 
-  document.getElementById('form-inv-client').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const prj = data.projects.find(p => p.id === document.getElementById('invc-project').value);
-    const dpp = Number(document.getElementById('invc-dpp').value) || 0;
-    const pph = Math.round(dpp * 0.0175);
-    const ppn = Math.round(dpp * 0.11);
-    const nettAmount = dpp - pph + ppn;
-
-    await store.commit(state => {
-      state.clientInvoices.push({
-        id: generateId('INVC'),
-        projectId: prj.id,
-        projectCode: prj.code,
-        term: document.getElementById('invc-term').value,
-        invoiceNo: document.getElementById('invc-no').value.trim(),
-        date: document.getElementById('invc-date').value,
-        dpp,
-        pph,
-        ppn,
-        nettAmount,
-        status: document.getElementById('invc-status').value
-      });
-    }, actor);
-  });
-
-  container.querySelectorAll('.btn-lunas-client').forEach(btn => {
-    btn.addEventListener('click', async () => {
-      await store.commit(state => {
-        const target = state.clientInvoices.find(i => i.id === btn.dataset.lunasClient);
-        if (target) target.status = 'LUNAS';
-      }, actor);
-    });
-  });
-
+  // Cairkan Tagihan Subcont
   container.querySelectorAll('.btn-pay-sub').forEach(btn => {
     btn.addEventListener('click', async () => {
+      const invId = btn.dataset.paySub;
       await store.commit(state => {
-        const target = state.subcontInvoices.find(i => i.id === btn.dataset.paySub);
-        if (target) {
-          target.status = 'LUNAS';
-          target.paidDate = new Date().toISOString().slice(0, 10);
-          target.verifiedBy = actor;
+        const inv = state.subcontInvoices.find(i => i.id === invId);
+        if (inv) {
+          inv.status = 'LUNAS';
+          inv.paidDate = new Date().toISOString().slice(0, 10);
+          inv.approvedBy = actor;
         }
       }, actor);
     });
   });
 
-  container.querySelectorAll('.btn-print-kwitansi').forEach(btn => {
+  // Cetak Kwitansi
+  container.querySelectorAll('.btn-acc-kwitansi').forEach(btn => {
     btn.addEventListener('click', () => openPrintKwitansi(btn.dataset.kwitansi));
   });
 
-  document.getElementById('btn-export-cb').addEventListener('click', () => {
-    exportToCSV(
-      'ACM_Rekap_CashBank.csv',
-      ['No Invoice', 'Project', 'Term', 'DPP', 'PPh 1.75%', 'PPN 11%', 'Nett CB', 'Status'],
-      data.clientInvoices.map(i => [i.invoiceNo, i.projectCode, i.term, i.dpp, i.pph, i.ppn, i.nettAmount, i.status])
-    );
+  // Simpan Invoice Klien
+  document.getElementById('form-client-inv').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const prjId = document.getElementById('cinv-project').value;
+    const prj = (data.projects || []).find(p => p.id === prjId);
+    if (!prj) return;
+
+    await store.commit(state => {
+      if (!state.clientInvoices) state.clientInvoices = [];
+      state.clientInvoices.push({
+        id: generateId('INVC'),
+        projectId: prj.id,
+        projectCode: prj.code,
+        projectName: prj.name,
+        invoiceNo: document.getElementById('cinv-no').value.trim(),
+        term: document.getElementById('cinv-term').value.trim(),
+        amount: Number(document.getElementById('cinv-amount').value) || 0,
+        status: 'PENDING',
+        paidDate: ''
+      });
+    }, actor);
+  });
+
+  // Tandai Invoice Klien Cair
+  container.querySelectorAll('.btn-pay-client').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const cId = btn.dataset.payClient;
+      await store.commit(state => {
+        const inv = state.clientInvoices.find(c => c.id === cId);
+        if (inv) {
+          inv.status = 'LUNAS';
+          inv.paidDate = new Date().toISOString().slice(0, 10);
+        }
+      }, actor);
+    });
   });
 }

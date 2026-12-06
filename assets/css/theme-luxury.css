@@ -1,0 +1,210 @@
+/* ==========================================================================
+   ACM-ERP EXECUTIVE LUXURY THEME
+   Palette: Deep Obsidian Navy (#0B1120), Champagne Gold (#C5A059), Pearl (#F4F6F9)
+   ========================================================================== */
+
+:root {
+  --acm-navy-950: #070B14;
+  --acm-navy-900: #0B1120;
+  --acm-navy-800: #131C31;
+  --acm-gold-500: #C5A059;
+  --acm-gold-400: #D8B774;
+  --acm-gold-300: #E2C282;
+  --acm-gold-100: #FBF6EC;
+  --acm-surface: #FFFFFF;
+  --acm-bg: #F4F6F9;
+  --acm-border: #E2E8F0;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--acm-bg);
+  color: #1E293B;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+}
+
+/* Tabular Numbers untuk Angka Rupiah & Volume */
+.tabular-nums, td, .font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Login Backdrop & Card */
+.acm-login-backdrop {
+  background: radial-gradient(circle at 20% 20%, #16223B 0%, #0B1120 55%, #060911 100%);
+}
+
+.acm-login-card {
+  background: rgba(255, 255, 255, 0.98);
+  border-radius: 1.5rem;
+  box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(197, 160, 89, 0.25);
+}
+
+/* Executive Sidebar */
+.acm-sidebar {
+  background: linear-gradient(180deg, #0B1120 0%, #0F172A 60%, #090E1A 100%);
+  border-right: 1px solid rgba(197, 160, 89, 0.16);
+}
+
+.nav-item {
+  color: #94A3B8;
+  border: 1px solid transparent;
+}
+
+.nav-item:hover {
+  color: #F8FAFC;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.nav-item.active,
+.nav-item[aria-current="page"] {
+  color: #0B1120;
+  background: linear-gradient(135deg, #E2C282 0%, #C5A059 100%);
+  font-weight: 700;
+  box-shadow: 0 8px 20px -6px rgba(197, 160, 89, 0.45);
+}
+
+/* Executive Banner & Elevated Cards */
+.acm-exec-banner {
+  background: linear-gradient(135deg, #0B1120 0%, #152038 65%, #1E293B 100%);
+  border-radius: 1.25rem;
+  border: 1px solid rgba(197, 160, 89, 0.28);
+  box-shadow: 0 20px 40px -18px rgba(11, 17, 32, 0.45);
+  color: #F8FAFC;
+}
+
+.acm-card {
+  background: var(--acm-surface);
+  border-radius: 1.15rem;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.05), 0 1px 3px rgba(15, 23, 42, 0.03);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.acm-card:hover {
+  box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.08);
+}
+
+.acm-kpi-card {
+  background: rgba(255, 255, 255, 0.05);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 0.95rem;
+  padding: 0.85rem 1.1rem;
+}
+
+/* Buttons */
+.acm-btn-gold {
+  background: linear-gradient(135deg, #D8B774 0%, #B89146 100%);
+  color: #0B1120;
+  font-weight: 700;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  transition: all 0.2s ease;
+}
+
+.acm-btn-gold:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow: 0 8px 18px -6px rgba(197, 160, 89, 0.55);
+}
+
+.acm-btn-navy {
+  background: #0B1120;
+  color: #F8FAFC;
+  border: 1px solid rgba(197, 160, 89, 0.35);
+  transition: all 0.2s ease;
+}
+
+.acm-btn-navy:hover {
+  background: #16223B;
+  border-color: #C5A059;
+}
+
+/* Luxury Tables */
+.acm-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.acm-table thead th {
+  background: #F8FAFC;
+  color: #475569;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.8rem 1rem;
+  border-top: 1px solid #E2E8F0;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+.acm-table thead th:first-child {
+  border-top-left-radius: 0.65rem;
+  border-left: 1px solid #E2E8F0;
+}
+
+.acm-table thead th:last-child {
+  border-top-right-radius: 0.65rem;
+  border-right: 1px solid #E2E8F0;
+}
+
+.acm-table tbody td {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid #F1F5F9;
+  font-size: 12.5px;
+}
+
+.acm-table tbody tr:hover td {
+  background-color: #FBF9F5;
+}
+
+/* Section Number Badge */
+.acm-section-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.55rem;
+  background: #0B1120;
+  color: #E2C282;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  border: 1px solid rgba(197, 160, 89, 0.35);
+}
+
+/* Print Styling */
+.print-logo {
+  height: 46px;
+  width: auto;
+  object-fit: contain;
+}
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  #print-modal, #print-modal * {
+    visibility: visible;
+  }
+  #print-modal {
+    position: absolute;
+    inset: 0;
+    background: #FFFFFF !important;
+    padding: 0 !important;
+  }
+  #print-modal > div {
+    box-shadow: none !important;
+    border: none !important;
+    max-height: none !important;
+    max-width: 100% !important;
+  }
+  #print-modal > div > div:first-child {
+    display: none !important;
+  }
+  #print-content {
+    padding: 0 !important;
+    overflow: visible !important;
+  }
+}
