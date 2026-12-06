@@ -517,15 +517,15 @@
                         <div>
                             <h3 class="text-sm font-bold text-white">Master Project & Tim Subcont Pelaksana</h3>
                             <p class="text-[11px] text-slate-400 mt-0.5">
-                                Sumber Spreadsheet: <span class="text-cyan-400 font-semibold">Tab PROJECT01</span> (Kolom D, E, F, G) •
-                                <span x-text="lastSheetSync ? 'Terakhir Sync: ' + lastSheetSync : 'Menunggu sinkronisasi'"></span>
+                                Sumber Data: <span class="text-cyan-400 font-semibold">File CSV Lokal</span> •
+                                <span x-text="lastCsvImport ? 'Terakhir Import: ' + lastCsvImport : 'Siap import file .csv'"></span>
                             </p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                            <button type="button" @click="syncProjectsFromSheet(true)" :disabled="isSyncingSheet"
-                                    class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold px-3.5 py-2.5 rounded-lg shadow-lg shadow-indigo-600/20 flex items-center gap-1.5 transition">
-                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5" :class="isSyncingSheet ? 'animate-spin' : ''"></i>
-                                <span x-text="isSyncingSheet ? 'Menarik Data...' : 'Sync Tab PROJECT01'"></span>
+                            <button type="button" @click="$refs.csvProjectInput.click()"
+                                class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3.5 py-2.5 rounded-lg shadow-lg shadow-indigo-600/20 flex items-center gap-1.5 transition">
+                                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                                <span>Import CSV</span>
                             </button>
                             <button type="button" @click="exportProjectsCSV()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3.5 py-2.5 rounded-lg flex items-center gap-1.5">
                                 <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV / Excel
