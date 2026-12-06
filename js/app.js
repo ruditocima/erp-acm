@@ -20,6 +20,11 @@ const MODULE_META = {
     subtitle: 'Pengelolaan data proyek, katalog designator KHS & mitra subkontraktor',
     render: renderMasterModule
   },
+  project: {
+    title: 'Master KHS & Project',
+    subtitle: 'Pengelolaan data proyek, katalog designator KHS & mitra subkontraktor',
+    render: renderMasterModule
+  },
   subcont: {
     title: 'Project, SPK & Rekon Material',
     subtitle: 'Alokasi SPK subcont, rekon selisih material gudang & pengajuan tagihan',
@@ -107,8 +112,10 @@ function bindGlobalEvents() {
   if (loginForm) {
     loginForm.addEventListener('submit', (e) => {
       e.preventDefault();
-      const username = (document.getElementById('login-username')?.value || '').trim();
-      const password = (document.getElementById('login-password')?.value || '').trim();
+      const userEl = document.getElementById('login-username') || document.getElementById('login-user');
+      const passEl = document.getElementById('login-password') || document.getElementById('login-pass');
+      const username = (userEl?.value || '').trim();
+      const password = (passEl?.value || '').trim();
       const errBox = document.getElementById('login-error');
 
       const session = login(username, password);
@@ -116,7 +123,7 @@ function bindGlobalEvents() {
         if (errBox) errBox.classList.add('hidden');
         showWorkspace(session);
       } else if (errBox) {
-        errBox.textContent = 'Username atau password tidak sesuai.';
+        errBox.textContent = 'Username atau password tidak sesuai. (Coba: admin / admin123)';
         errBox.classList.remove('hidden');
       }
     });
