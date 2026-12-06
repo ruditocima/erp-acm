@@ -875,7 +875,7 @@
                             <div>
                                 <label class="block text-[10px] text-slate-400 uppercase mb-1">Pilih Project</label>
                                 <select x-model="selectedBoqProject" @change="selectedBoqSubcontFilter = 'ALL'" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-semibold min-w-[240px] max-w-full">
-                                    <template x-for="p in masterProject" :key="proj.rowKey || (p.kodeProject + '-' + index)">>
+                                    <template x-for="p in masterProject" :key="p.kodeProject + '-' + index)">>
                                         <option :value="p.kodeProject" x-text="p.kodeProject + ' - ' + p.projectName"></option>
                                     </template>
                                 </select>
