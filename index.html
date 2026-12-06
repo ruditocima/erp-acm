@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ACM ERP — Sistem Manajemen Proyek OSP Fiber Optik & FTTH</title>
+  <link rel="stylesheet" href="assets/css/main.css" />
+  <link rel="stylesheet" href="assets/css/print.css" media="print" />
+</head>
+<body>
+  <!-- LOGIN OVERLAY -->
+  <div id="login-screen" class="login-wrapper">
+    <div class="login-card">
+      <div class="login-brand">
+        <div class="brand-logo">ACM</div>
+        <div>
+          <h1>ACM ENTERPRISE ERP</h1>
+          <p>PT Acero Cetha Metalindo • OSP Fiber Optik & FTTH</p>
+        </div>
+      </div>
+      <form id="login-form" onsubmit="Auth.handleLogin(event)">
+        <div class="form-group">
+          <label>Username</label>
+          <input type="text" id="login-username" placeholder="Contoh: admin" value="admin" required />
+        </div>
+        <div class="form-group">
+          <label>Password</label>
+          <input type="password" id="login-password" placeholder="Masukkan password" value="admin123" required />
+        </div>
+        <div id="login-error" class="alert-error hidden">Username atau password tidak valid.</div>
+        <button type="submit" class="btn btn-primary btn-block">Masuk ke Workspace</button>
+      </form>
+      <div class="login-hint">
+        <strong>Akun Demo Divisi (Password: <code>admin123</code> atau <code>123</code>):</strong>
+        <div class="hint-badges">
+          <span onclick="Auth.quickFill('admin')">admin (Super Admin)</span>
+          <span onclick="Auth.quickFill('pm')">pm (Project Manager)</span>
+          <span onclick="Auth.quickFill('waspang')">waspang (Supervisor)</span>
+          <span onclick="Auth.quickFill('finance')">finance (Accounting)</span>
+          <span onclick="Auth.quickFill('doccon')">doccon (Doc Control)</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <div id="app-shell" class="app-shell hidden">
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="brand-logo sm">ACM</div>
+        <div class="brand-text">
+          <span class="brand-title">ACM ERP</span>
+          <span class="brand-sub">FTTH & OSP Control</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-nav">
+        <div class="nav-section">UTAMA</div>
+        <a href="#" class="nav-item active" data-tab="dashboard" onclick="App.navigate('dashboard', event)">
+          <span class="nav-icon">📊</span> Dashboard Executive
+        </a>
+
+        <div class="nav-section">MASTER DATA</div>
+        <a href="#" class="nav-item" data-tab="master-khs" onclick="App.navigate('master-khs', event)">
+          <span class="nav-icon">📋</span> Master Harga KHS
+        </a>
+        <a href="#" class="nav-item" data-tab="master-subcont" onclick="App.navigate('master-subcont', event)">
+          <span class="nav-icon">👷</span> Mitra Subcont & Mandor
+        </a>
+
+        <div class="nav-section">OPERASIONAL PROYEK</div>
+        <a href="#" class="nav-item" data-tab="projects" onclick="App.navigate('projects', event)">
+          <span class="nav-icon">🏗️</span> Registrasi PO & SPK
+        </a>
+        <a href="#" class="nav-item" data-tab="boq-finance" onclick="App.navigate('boq-finance', event)">
+          <span class="nav-icon">📐</span> BoQ, Margin & Adendum
+        </a>
+        <a href="#" class="nav-item" data-tab="rekon-waspang" onclick="App.navigate('rekon-waspang', event)">
+          <span class="nav-icon">✅</span> Opname & BA Rekon
+        </a>
+
+        <div class="nav-section">KEUANGAN & CLOSING</div>
+        <a href="#" class="nav-item" data-tab="invoice-subcont" onclick="App.navigate('invoice-subcont', event)">
+          <span class="nav-icon">💳</span> Termin & Kwitansi
+        </a>
+        <a href="#" class="nav-item" data-tab="doc-control" onclick="App.navigate('doc-control', event)">
+          <span class="nav-icon">📁</span> Document Control & BAST
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button class="btn btn-outline-light btn-sm btn-block" onclick="CloudSync.openModal()">
+          ☁️ Cloud Sync Supabase
+        </button>
+        <div class="user-card">
+          <div class="user-avatar" id="user-avatar">AD</div>
+          <div class="user-meta">
+            <div class="user-name" id="user-name">Administrator</div>
+            <div class="user-role" id="user-role">Super Admin</div>
+          </div>
+          <button class="btn-icon-logout" title="Keluar" onclick="Auth.logout()">⏻</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- CONTENT AREA -->
+    <main class="main-content">
+      <header class="topbar">
+        <div>
+          <h2 id="page-title">Dashboard Executive</h2>
+          <p id="page-subtitle">Ringkasan performa kontrak Owner, pagu Subcont, dan progres lapangan</p>
+        </div>
+        <div class="topbar-actions">
+          <span id="sync-status-badge" class="badge badge-neutral">● Lokal Storage</span>
+          <button class="btn btn-ghost btn-sm" onclick="AppState.resetDemo()">Reset Demo</button>
+        </div>
+      </header>
+
+      <div class="content-body">
+        <!-- TAB: DASHBOARD -->
+        <section id="tab-dashboard" class="tab-pane active">
+          <div class="kpi-grid" id="dashboard-kpis"></div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header">
+                <h3>Proyek Aktif & Estimasi Margin</h3>
+              </div>
+              <div class="table-responsive">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>No. PO / Cluster</th>
+                      <th>Owner</th>
+                      <th>Mitra Subcont</th>
+                      <th class="text-right">Nilai Owner</th>
+                      <th class="text-right">Margin</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dash-project-tbody"></tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header">
+                <h3>Log Adendum & Perubahan Volume Terbaru</h3>
+              </div>
+              <div id="dash-addendum-list" class="activity-list"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: MASTER KHS -->
+        <section id="tab-master-khs" class="tab-pane hidden">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Master Harga Satuan KHS (Owner vs Pagu Subcont)</h3>
+                <p class="text-muted">Standar harga kontrak pekerjaan OSP Fiber Optik, Tiang, Kabel, dan Terminasi</p>
+              </div>
+              <div class="toolbar">
+                <input type="text" id="search-khs" class="input-sm" placeholder="Cari kode / uraian..." oninput="MasterKHS.render()" />
+                <button class="btn btn-secondary btn-sm" onclick="MasterKHS.exportCSV()">Ekspor CSV</button>
+                <button class="btn btn-primary btn-sm" onclick="MasterKHS.openModal()">+ Tambah Item KHS</button>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Kode</th>
+                    <th>Uraian Pekerjaan</th>
+                    <th>Satuan</th>
+                    <th class="text-right">Harga Owner</th>
+                    <th class="text-right">Pagu Subcont</th>
+                    <th class="text-right">Est. Margin</th>
+                    <th class="text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="khs-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: MASTER SUBCONT -->
+        <section id="tab-master-subcont" class="tab-pane hidden">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Database Mitra Subcont & Mandor Pelaksana</h3>
+                <p class="text-muted">Data legalitas, PIC lapangan, dan rekening pencairan termin</p>
+              </div>
+              <div class="toolbar">
+                <input type="text" id="search-subcont" class="input-sm" placeholder="Cari vendor / area..." oninput="MasterSubcont.render()" />
+                <button class="btn btn-primary btn-sm" onclick="MasterSubcont.openModal()">+ Tambah Mitra</button>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>ID Mitra</th>
+                    <th>Nama Perusahaan / Mandor</th>
+                    <th>PIC & Kontak</th>
+                    <th>Area Operasi</th>
+                    <th>Rekening Pencairan</th>
+                    <th>Status</th>
+                    <th class="text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="subcont-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: PROJECTS & SPK -->
+        <section id="tab-projects" class="tab-pane hidden">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Registrasi PO Owner & Penerbitan SPK Subcont</h3>
+                <p class="text-muted">Kelola kontrak masuk dari Owner dan cetak SPK resmi untuk mitra pelaksana</p>
+              </div>
+              <div class="toolbar">
+                <button class="btn btn-primary btn-sm" onclick="ProjectModule.openModal()">+ Registrasi PO Baru</button>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>No. PO / SPK</th>
+                    <th>Nama Cluster / Proyek</th>
+                    <th>Owner</th>
+                    <th>Pelaksana Subcont</th>
+                    <th class="text-right">Nilai Kontrak</th>
+                    <th>Progres</th>
+                    <th class="text-center">Aksi & Dokumen</th>
+                  </tr>
+                </thead>
+                <tbody id="project-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: BOQ & MARGIN -->
+        <section id="tab-boq-finance" class="tab-pane hidden">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Rincian BoQ Kontrak, Analisis Margin & Log Adendum</h3>
+                <p class="text-muted">Pilih proyek untuk mengelola volume pekerjaan dan memantau Gross Margin real-time</p>
+              </div>
+              <div class="toolbar">
+                <select id="boq-project-select" class="input-sm" onchange="BoQFinance.render()"></select>
+                <button class="btn btn-primary btn-sm" onclick="BoQFinance.openAddItemModal()">+ Tambah Item BoQ</button>
+              </div>
+            </div>
+            <div id="boq-summary-strip" class="summary-strip"></div>
+            <div class="table-responsive">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Kode</th>
+                    <th>Uraian Pekerjaan</th>
+                    <th>Satuan</th>
+                    <th class="text-right">Vol. Kontrak</th>
+                    <th class="text-right">Harga Owner</th>
+                    <th class="text-right">Total Owner</th>
+                    <th class="text-right">Pagu Subcont</th>
+                    <th class="text-right">Total Subcont</th>
+                    <th class="text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="boq-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: REKON WASPANG -->
+        <section id="tab-rekon-waspang" class="tab-pane hidden">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Opname Lapangan & Berita Acara Rekonsiliasi (BA Rekon)</h3>
+                <p class="text-muted">Validasi volume terpasang oleh Waspang/Supervisor sebelum penagihan termin</p>
+              </div>
+              <div class="toolbar">
+                <button class="btn btn-primary btn-sm" onclick="RekonWaspang.openModal()">+ Input Opname Rekon</button>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>No. BA Rekon</th>
+                    <th>Proyek / Cluster</th>
+                    <th>Mitra Subcont</th>
+                    <th>Tanggal Opname</th>
+                    <th class="text-right">Nilai SPK Awal</th>
+                    <th class="text-right">Nilai Realisasi</th>
+                    <th>Status</th>
+                    <th class="text-center">Aksi & Cetak</th>
+                  </tr>
+                </thead>
+                <tbody id="rekon-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: INVOICE & KWITANSI -->
+        <section id="tab-invoice-subcont" class="tab-pane hidden">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Penagihan Termin Subcont & Cetak Kwitansi Lunas</h3>
+                <p class="text-muted">Kontrol pembayaran termin DP, Progres, dan Retensi mitra pelaksana</p>
+              </div>
+              <div class="toolbar">
+                <button class="btn btn-primary btn-sm" onclick="InvoiceSubcont.openModal()">+ Buat Tagihan Termin</button>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>No. Invoice</th>
+                    <th>Proyek</th>
+                    <th>Mitra Subcont</th>
+                    <th>Termin</th>
+                    <th class="text-right">Nominal Tagihan</th>
+                    <th>Status Bayar</th>
+                    <th class="text-center">Aksi & Kwitansi</th>
+                  </tr>
+                </thead>
+                <tbody id="invoice-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: DOCUMENT CONTROL -->
+        <section id="tab-doc-control" class="tab-pane hidden">
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h3>Document Control, ATP & Kesiapan BAST Owner</h3>
+                <p class="text-muted">Monitoring kelengkapan dokumen closing proyek untuk penagihan ke Owner</p>
+              </div>
+              <div class="toolbar">
+                <button class="btn btn-secondary btn-sm" onclick="DocControl.exportCSV()">Ekspor Checklist CSV</button>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>No. PO / Cluster</th>
+                    <th class="text-center">SPK & BoQ</th>
+                    <th class="text-center">As-Built / OTDR</th>
+                    <th class="text-center">CW & EL ATP</th>
+                    <th class="text-center">BA Rekon</th>
+                    <th class="text-center">BAST Owner</th>
+                    <th>Kesiapan</th>
+                  </tr>
+                </thead>
+                <tbody id="doccontrol-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- GLOBAL MODAL -->
+  <div id="global-modal" class="modal-backdrop hidden" onclick="App.closeModalOnBackdrop(event)">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-title">Judul Modal</h3>
+        <button class="modal-close" onclick="App.closeModal()">&times;</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- PRINT AREA (Hanya tampil saat window.print()) -->
+  <div id="print-area" class="print-area"></div>
+
+  <!-- LOAD SCRIPTS IN GLOBAL ORDER (NO IMPORT/EXPORT) -->
+  <script src="js/core/utils.js"></script>
+  <script src="js/data/seed.js"></script>
+  <script src="js/core/state.js"></script>
+  <script src="js/core/auth.js"></script>
+  <script src="js/core/supabase.js"></script>
+
+  <script src="js/documents/print-spk.js"></script>
+  <script src="js/documents/print-rekon.js"></script>
+  <script src="js/documents/print-kwitansi.js"></script>
+
+  <script src="js/modules/master-khs.js"></script>
+  <script src="js/modules/master-subcont.js"></script>
+  <script src="js/modules/project.js"></script>
+  <script src="js/modules/boq-finance.js"></script>
+  <script src="js/modules/rekon-waspang.js"></script>
+  <script src="js/modules/invoice-subcont.js"></script>
+  <script src="js/modules/doc-control.js"></script>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
