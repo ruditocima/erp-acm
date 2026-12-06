@@ -4216,11 +4216,15 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
 
                         const data = JSON.parse(jsonMatch[1]);
                         const rows = data?.table?.rows || [];
-                        const existingMap = new Map(this.masterProject.map(p => [String(p.kodeProject).trim(), p]));
+                        
+                        // Map berdasarkan rowKey (jika ada) dan fallback ke kodeProject
+                        const existingByRowKey = new Map(this.masterProject.filter(p => p.rowKey).map(p => [String(p.rowKey), p]));
+                        const existingByCode = new Map(this.masterProject.map(p => [String(p.kodeProject).trim(), p]));
+                        
                         const syncedList = [];
-                        const seenCodes = new Set();
+                        const seenRowKeys = new Set();
 
-                        rows.forEach((row) => {
+                        rows.forEach((row, rowIndex) => {
                             const cells = row.c || [];
                             const getCellVal = (idx) => {
                                 const cell = cells[idx];
@@ -4236,11 +4240,14 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
                             const projectName = getCellVal(6);
 
                             if (!kodeProject || kodeProject.toUpperCase() === 'SITE' || kodeProject.toUpperCase() === 'KODE PROJECT') return;
-                            if (seenCodes.has(kodeProject)) return;
-                            seenCodes.add(kodeProject);
 
-                            const prev = existingMap.get(kodeProject);
+                            // Kunci unik per baris spreadsheet agar kodeProject ganda tetap tampil semua
+                            const rowKey = `ROW-${rowIndex + 1}-${kodeProject}`;
+                            seenRowKeys.add(rowKey);
+
+                            const prev = existingByRowKey.get(rowKey) || existingByCode.get(kodeProject);
                             syncedList.push({
+                                rowKey: rowKey,
                                 kodeProject: kodeProject,
                                 noPO: noPO || (prev ? prev.noPO : ''),
                                 region: region || (prev ? prev.region : '-'),
@@ -4253,7 +4260,7 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
 
                         // Pertahankan project manual yang belum ada di spreadsheet
                         this.masterProject.forEach(p => {
-                            if (!seenCodes.has(String(p.kodeProject).trim())) {
+                            if (!p.rowKey && !syncedList.some(s => s.kodeProject === String(p.kodeProject).trim())) {
                                 syncedList.push(p);
                             }
                         });
@@ -4269,7 +4276,7 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
                             this.lastSheetSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
                             this.saveLocalState();
                             if (showFeedback) {
-                                this.showToast(`Berhasil sinkron ${seenCodes.size} project dari tab PROJECT01`);
+                                this.showToast(`Berhasil sinkron ${seenRowKeys.size} baris project dari tab PROJECT01`);
                             }
                         }
                     } catch (err) {
@@ -4282,7 +4289,6 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
                         this.$nextTick(() => lucide.createIcons());
                     }
                 },
-
                 loadLocalState() {
                     try {
                         const raw = localStorage.getItem('acm_erp_state_v43');
