@@ -6,7 +6,7 @@ import { renderSubcontModule } from './modules/subcont.js';
 import { renderWaspangModule } from './modules/waspang.js';
 import { renderWarehouseModule } from './modules/warehouse.js';
 import { renderAccountingModule } from './modules/accounting.js';
-import { renderDocControlModule } from './modules/doccontrol.js';
+import { renderDocControlModule } from './modules/doc-control.js';
 
 let currentModule = 'dashboard';
 
