@@ -22,6 +22,13 @@ function acmErpApp() {
     return {
         // Menggabungkan helper global & state utama
         ...window.AcmHelpers,
+        ...window.AcmDashboardModule,
+        ...window.AcmProjectModule, 
+        ...window.AcmRekonModule,
+        ...window.AcmWaspangModule,
+        ...window.AcmAccountingModule,
+        ...window.AcmDocumentControlModule,
+        ...window.AcmModalsPrintsModule,
         isLoggedIn: false,
         isLoading: false,
         supabaseReady: !!supabaseClient,
