@@ -3752,13 +3752,8 @@ alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
                 ],
 
                 // --- KONFIGURASI SYNC SPREADSHEET YOFC DATABASE (TAB PROJECT01) ---
-                sheetConfig: {
-                    spreadsheetId: '1jUOm5NNSufYcb4FDqWopaOCurpQr1TdbkXqn6yKElH8',
-                    sheetName: 'PROJECT01',
-                    gid: '818890248'
-                },
-                isSyncingSheet: false,
-                lastSheetSync: '',
+                
+                lastCsvImport: '',
 
                 // --- 2. DATA PROJECT & MULTI-SUBCONT BOQ ---
                 masterProject: [
@@ -3965,7 +3960,6 @@ alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
                         await this.pullFromSupabase(false);
                         this.subscribeSupabaseRealtime();
                     }
-                    this.syncProjectsFromSheet(false);
                     this.$nextTick(() => lucide.createIcons());
                 },
 
@@ -4200,82 +4194,94 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
                     this.showToast('Klien & KHS ' + prj.kodeProject + ' diperbarui');
                 },
 
-                async syncProjectsFromSheet(showFeedback = true) {
-    if (this.isSyncingSheet) return;
-    this.isSyncingSheet = true;
-    try {
-        const url = `https://docs.google.com/spreadsheets/d/${this.sheetConfig.spreadsheetId}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(this.sheetConfig.sheetName)}&headers=1`;
-        const response = await fetch(url);
-        if (!response.ok) throw new Error('HTTP ' + response.status);
+                importProjectsFromCSV(event) {
+    const file = event.target.files[0];
+    if (!file) return;
 
-        const text = await response.text();
-        const jsonMatch = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?/);
-        if (!jsonMatch || !jsonMatch[1]) {
-            throw new Error('Format respons Google Sheets tidak valid.');
-        }
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        try {
+            const text = e.target.result;
+            const lines = text.split(/\r?\n/).filter(line => line.trim() !== '');
+            if (lines.length < 2) {
+                this.showToast('File CSV kosong atau tidak memiliki baris data.');
+                return;
+            }
 
-        const data = JSON.parse(jsonMatch[1]);
-        const rows = data?.table?.rows || [];
-        
-        const existingByRowKey = new Map(this.masterProject.filter(p => p.rowKey).map(p => [String(p.rowKey), p]));
-        const existingByCode = new Map(this.masterProject.map(p => [String(p.kodeProject).trim(), p]));
-        
-        const syncedList = [];
+            // Deteksi delimiter otomatis (titik koma ';' dari Excel ID atau koma ',')
+            const delimiter = lines[0].includes(';') ? ';' : ',';
 
-        rows.forEach((row, rowIndex) => {
-            const cells = row.c || [];
-            const getCellVal = (idx) => {
-                const cell = cells[idx];
-                if (!cell || cell.v === null || cell.v === undefined) return '';
-                return String(cell.v).trim();
+            const parseCsvLine = (line) => {
+                const result = [];
+                let current = '';
+                let inQuotes = false;
+                for (let i = 0; i < line.length; i++) {
+                    const char = line[i];
+                    if (char === '"') {
+                        inQuotes = !inQuotes;
+                    } else if (char === delimiter && !inQuotes) {
+                        result.push(current.trim());
+                        current = '';
+                    } else {
+                        current += char;
+                    }
+                }
+                result.push(current.trim());
+                return result.map(v => v.replace(/^"|"$/g, '').trim());
             };
 
-            // Indeks Kolom: D(3)=Region, E(4)=No PO, F(5)=Kode Project, G(6)=Nama Project
-            const region = getCellVal(3);
-            const noPO = getCellVal(4);
-            const rawKodeProject = getCellVal(5);
-            const projectName = getCellVal(6);
+            const headers = parseCsvLine(lines[0]).map(h => h.toUpperCase());
+            
+            // Cari indeks kolom berdasarkan nama header (atau fallback ke urutan default CSV export)
+            const idxKode = headers.findIndex(h => h.includes('KODE'));
+            const idxPo = headers.findIndex(h => h.includes('PO'));
+            const idxRegion = headers.findIndex(h => h.includes('REGION') || h.includes('AREA'));
+            const idxNama = headers.findIndex(h => h.includes('NAMA') || h.includes('PROJECT'));
 
-            // KUNCI PERBAIKAN: Gunakan Nama Project sebagai acuan utama agar baris tanpa kode site tetap terbaca
-            if (!projectName) return;
-            const upperName = projectName.toUpperCase();
-            if (upperName === 'PROJECT NAME' || upperName === 'NAMA PROJECT') return;
+            const existingByCode = new Map(this.masterProject.map(p => [String(p.kodeProject).trim(), p]));
+            const importedList = [];
 
-            // Jika kode project kosong (seperti baris permit di bawah), buatkan kode otomatis berbasis baris
-            const kodeProject = rawKodeProject || `AUTO-ROW-${rowIndex + 1}`;
+            for (let i = 1; i < lines.length; i++) {
+                const cols = parseCsvLine(lines[i]);
+                if (cols.length < 2) continue;
 
-            const rowKey = `ROW-${rowIndex + 1}-${kodeProject}`;
-            const prev = existingByRowKey.get(rowKey) || existingByCode.get(kodeProject);
+                // Mendukung format CSV hasil Export aplikasi maupun format kolom D,E,F,G
+                const kodeProject = (idxKode !== -1 ? cols[idxKode] : cols[0]) || `PRJ-CSV-${i}`;
+                const noPO = (idxPo !== -1 ? cols[idxPo] : cols[1]) || '';
+                const region = (idxRegion !== -1 ? cols[idxRegion] : cols[2]) || '-';
+                const projectName = (idxNama !== -1 ? cols[idxNama] : cols[3]) || '';
 
-            syncedList.push({
-                rowKey: rowKey,
-                kodeProject: kodeProject,
-                noPO: noPO || (prev ? prev.noPO : ''),
-                region: region || (prev ? prev.region : '-'),
-                projectName: projectName,
-                clientId: prev ? prev.clientId : 'CLI-YOFC',
-                khsVersionId: prev ? prev.khsVersionId : 'KHSV-YOFC-2026',
-                subcontIds: prev && Array.isArray(prev.subcontIds) ? prev.subcontIds : []
-            });
-        });
+                if (!projectName) continue;
 
-        if (syncedList.length > 0) {
-            this.masterProject = syncedList;
-            this.lastSheetSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
-            this.saveLocalState();
-            if (showFeedback) {
-                this.showToast(`Berhasil menyinkronkan ${syncedList.length} baris project secara tuntas.`);
+                const prev = existingByCode.get(kodeProject);
+                importedList.push({
+                    kodeProject: kodeProject,
+                    noPO: noPO || (prev ? prev.noPO : ''),
+                    region: region || (prev ? prev.region : '-'),
+                    projectName: projectName,
+                    clientId: prev ? prev.clientId : 'CLI-YOFC',
+                    khsVersionId: prev ? prev.khsVersionId : 'KHSV-YOFC-2026',
+                    subcontIds: prev && Array.isArray(prev.subcontIds) ? prev.subcontIds : []
+                });
             }
+
+            if (importedList.length > 0) {
+                this.masterProject = importedList;
+                this.lastCsvImport = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+                this.saveLocalState();
+                this.showToast(`Berhasil mengimport ${importedList.length} project dari file CSV.`);
+                this.$nextTick(() => lucide.createIcons());
+            } else {
+                this.showToast('Tidak ada data valid ditemukan di dalam CSV.');
+            }
+        } catch (err) {
+            console.error('Error parsing CSV:', err);
+            this.showToast('Gagal membaca file CSV. Pastikan format kolom sesuai.');
+        } finally {
+            event.target.value = ''; // Reset input agar file yang sama bisa dipilih ulang
         }
-    } catch (err) {
-        console.error('Gagal sync tab PROJECT01:', err);
-        if (showFeedback) {
-            this.showToast('Gagal sinkronisasi data. Periksa kembali koneksi atau akses spreadsheet.');
-        }
-    } finally {
-        this.isSyncingSheet = false;
-        this.$nextTick(() => lucide.createIcons());
-    }
+    };
+    reader.readAsText(file);
 },
                 loadLocalState() {
                     try {
