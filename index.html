@@ -1,423 +1,199 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ACM ERP — Manajemen Proyek & Konstruksi Telekomunikasi</title>
-  <link rel="stylesheet" href="assets/css/main.css" />
-  <link rel="stylesheet" href="assets/css/print.css" media="print" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ACM-ERP • PT Acero Cetha Metalindo</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%230F172A'/><text x='50' y='67' font-family='sans-serif' font-size='54' font-weight='bold' fill='%23D4AF37' text-anchor='middle'>A</text></svg>">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/theme-luxury.css">
+  <style>
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    @media print {
+      body * { visibility: hidden; }
+      #print-modal, #print-modal * { visibility: visible; }
+      #print-modal {
+        position: fixed; inset: 0; background: #fff !important;
+        padding: 0 !important; overflow: visible !important;
+      }
+      .no-print { display: none !important; }
+      #print-sheet { box-shadow: none !important; border: none !important; max-width: 100% !important; margin: 0 !important; }
+    }
+  </style>
 </head>
-<body>
+<body class="bg-slate-100 text-slate-800 antialiased selection:bg-amber-200 selection:text-slate-900">
 
-  <!-- LAYAR LOGIN -->
-  <div id="login-screen" class="login-wrapper">
-    <div class="login-card">
-      <div class="login-brand">
-        <div class="brand-logo">ACM</div>
-        <div>
-          <h1>ACM ERP System</h1>
-          <p>PT Artha Cipta Mandiri — Fiber Optic & Civil Works</p>
+  <!-- ==================== 1. LAYAR LOGIN EKSEKUTIF ==================== -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950">
+    <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200">
+      <div class="h-1.5 bg-gradient-to-r from-amber-500 via-yellow-400 to-amber-600"></div>
+      <div class="p-8">
+        <div class="flex flex-col items-center text-center mb-6">
+          <div class="w-16 h-16 rounded-2xl bg-slate-900 border border-amber-500/40 flex items-center justify-center shadow-lg mb-3 overflow-hidden">
+            <img src="assets/img/logo-acm.png" alt="Logo ACM" class="w-12 h-12 object-contain" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
+            <span class="hidden text-2xl font-extrabold text-amber-400 tracking-wider">ACM</span>
+          </div>
+          <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-600">Enterprise Resource Planning</span>
+          <h1 class="text-xl font-extrabold text-slate-900 mt-1">PT Acero Cetha Metalindo</h1>
+          <p class="text-xs text-slate-500 mt-0.5">Sumatera Region • Project, Warehouse & Finance Control</p>
         </div>
-      </div>
 
-      <form id="login-form" class="login-form">
-        <div class="form-group">
-          <label for="login-username">Username</label>
-          <input type="text" id="login-username" placeholder="Masukkan username (misal: admin)" required />
-        </div>
-        <div class="form-group">
-          <label for="login-password">Password</label>
-          <input type="password" id="login-password" placeholder="Masukkan password (default: 123)" required />
-        </div>
-        <button type="submit" class="btn btn-primary btn-block">Masuk ke Sistem</button>
-      </form>
+        <form id="login-form" class="space-y-4">
+          <div>
+            <label for="login-username" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">Username / Divisi</label>
+            <input type="text" id="login-username" placeholder="admin / pm / waspang / warehouse / accounting / doc" required
+              class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 transition">
+          </div>
 
-      <div class="quick-login-box">
-        <p class="quick-title">Akses Cepat Simulasi Divisi (Password: 123)</p>
-        <div id="quick-login-buttons" class="quick-grid">
-          <button type="button" class="btn-quick" data-quick-role="SUPER_ADMIN">Super Admin</button>
-          <button type="button" class="btn-quick" data-quick-role="PROJECT">Divisi Project</button>
-          <button type="button" class="btn-quick" data-quick-role="WASPANG">Waspang</button>
-          <button type="button" class="btn-quick" data-quick-role="ACCOUNTING">Accounting</button>
-          <button type="button" class="btn-quick" data-quick-role="DOC_CONTROL">Doc Control</button>
+          <div>
+            <label for="login-password" class="block text-xs font-bold text-slate-700 uppercase tracking-wide mb-1">Kata Sandi</label>
+            <input type="password" id="login-password" placeholder="Masukkan kata sandi" required
+              class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 transition">
+          </div>
+
+          <div id="login-error" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+            Username atau password tidak sesuai.
+          </div>
+
+          <button type="submit"
+            class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-slate-950 font-extrabold text-sm shadow-md hover:shadow-lg transition cursor-pointer">
+            Masuk ke Sistem ACM-ERP
+          </button>
+        </form>
+
+        <div class="mt-6 pt-4 border-t border-slate-100 text-center">
+          <p class="text-[11px] text-slate-400">Akses Terenkripsi • Hak Cipta © 2026 PT Acero Cetha Metalindo</p>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- WORKSPACE UTAMA (SIDEBAR KIRI + PANEL KANAN) -->
-  <div id="app-workspace" class="app-layout hidden">
-    
+  <!-- ==================== 2. WORKSPACE UTAMA APLIKASI ==================== -->
+  <div id="app-wrapper" class="hidden min-h-screen flex bg-slate-100">
+
     <!-- SIDEBAR NAVIGASI -->
-    <aside class="sidebar">
-      <div class="sidebar-header">
-        <div class="brand-badge">ACM</div>
-        <div class="brand-info">
-          <span class="brand-name">ACM ERP</span>
-          <span class="brand-sub">Project & Finance</span>
+    <aside id="sidebar" class="fixed lg:static inset-y-0 left-0 z-40 w-68 bg-slate-950 text-slate-300 flex flex-col border-r border-slate-800 transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
+      <!-- Brand Header -->
+      <div class="p-5 border-b border-slate-800/80 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-slate-900 border border-amber-500/40 flex items-center justify-center shrink-0 overflow-hidden">
+          <img src="assets/img/logo-acm.png" alt="ACM" class="w-8 h-8 object-contain" onerror="this.style.display='none'; this.nextElementSibling.classList.remove('hidden');">
+          <span class="hidden text-sm font-extrabold text-amber-400">ACM</span>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span class="text-sm font-extrabold text-white tracking-wide">ACM-ERP</span>
+            <span class="px-1.5 py-0.5 text-[9px] font-extrabold bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded">PRO</span>
+          </div>
+          <p class="text-[11px] text-slate-400 truncate">Acero Cetha Metalindo</p>
         </div>
       </div>
 
-      <div class="user-profile-box">
-        <div class="user-avatar" id="user-avatar-initial">AD</div>
-        <div class="user-meta">
-          <div class="user-fullname" id="current-user-name">Administrator</div>
-          <div class="user-role-badge" id="current-user-role">SUPER ADMIN</div>
-        </div>
-      </div>
+      <!-- Menu Navigasi -->
+      <nav class="flex-1 p-4 space-y-1.5 overflow-y-auto">
+        <p class="px-3 text-[10px] font-bold uppercase tracking-widest text-slate-500 mb-2">Menu Utama</p>
 
-      <nav class="sidebar-nav" id="sidebar-menu">
-        <div class="nav-group-label">RINGKASAN</div>
-        <button type="button" class="nav-item active" data-tab="dashboard">
-          <span class="nav-icon">📊</span> Dashboard Utama
+        <button data-nav="dashboard" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white transition">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span>Executive Dashboard</span>
         </button>
 
-        <div class="nav-group-label">MASTER DATA</div>
-        <button type="button" class="nav-item" data-tab="master-khs">
-          <span class="nav-icon">📋</span> Master Harga KHS
-        </button>
-        <button type="button" class="nav-item" data-tab="master-subcont">
-          <span class="nav-icon">👷</span> Master Mitra Subcont
+        <button data-nav="master" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white transition">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span>Master KHS & Project</span>
         </button>
 
-        <div class="nav-group-label">OPERASIONAL PROYEK</div>
-        <button type="button" class="nav-item" data-tab="project">
-          <span class="nav-icon">🏗️</span> Project & SPK
-        </button>
-        <button type="button" class="nav-item" data-tab="boq-finance">
-          <span class="nav-icon">📐</span> BoQ & Log Adendum
-        </button>
-        <button type="button" class="nav-item" data-tab="rekon-waspang">
-          <span class="nav-icon">✅</span> Rekon Waspang (BA)
+        <button data-nav="subcont" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white transition">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span>Project, SPK & Rekon</span>
         </button>
 
-        <div class="nav-group-label">KEUANGAN & CLOSING</div>
-        <button type="button" class="nav-item" data-tab="invoice-subcont">
-          <span class="nav-icon">💳</span> Invoice & Kwitansi
+        <button data-nav="waspang" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white transition">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span>Opname & Waspang</span>
         </button>
-        <button type="button" class="nav-item" data-tab="doc-control">
-          <span class="nav-icon">📁</span> Document Control
+
+        <button data-nav="warehouse" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white transition">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span>Logistik & Gudang Material</span>
+        </button>
+
+        <button data-nav="accounting" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white transition">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span>Accounting & Pencairan</span>
+        </button>
+
+        <button data-nav="doccontrol" class="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left text-xs font-medium text-slate-300 hover:bg-white/5 hover:text-white transition">
+          <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span>Document Control</span>
         </button>
       </nav>
 
-      <div class="sidebar-footer">
-        <button type="button" id="btn-cloud-sync" class="btn btn-outline-light btn-sm btn-block">
-          ☁️ Cloud Sync Supabase
-        </button>
-        <button type="button" id="btn-logout" class="btn btn-danger btn-sm btn-block">
-          🚪 Keluar Sistem
+      <!-- Sesi Pengguna Aktif -->
+      <div class="p-4 border-t border-slate-800/80 bg-slate-900/50">
+        <p class="text-[10px] uppercase tracking-wider text-slate-500 font-bold">Sesi Aktif</p>
+        <p id="current-user-name" class="text-xs font-bold text-white truncate mt-0.5">Administrator</p>
+        <p id="current-user-role" class="text-[11px] text-amber-400 font-semibold uppercase tracking-wide">Management</p>
+        <button id="btn-logout" class="mt-3 w-full py-2 px-3 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-400 border border-rose-500/30 text-xs font-bold transition">
+          Keluar Sistem
         </button>
       </div>
     </aside>
 
-    <!-- PANEL SEBELAH KANAN (KONTEN UTAMA) -->
-    <main class="main-content">
-      <header class="topbar">
-        <div>
-          <h2 id="page-title">Dashboard Utama</h2>
-          <p id="page-subtitle" class="text-muted">Ringkasan kontrak PO Owner, pagu Subcont, margin, dan status penagihan</p>
+    <!-- KONTEN UTAMA -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <!-- Top Glass Header -->
+      <header class="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 px-6 py-4 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3 min-w-0">
+          <button id="btn-mobile-menu" class="lg:hidden p-2 rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100">
+            ☰
+          </button>
+          <div class="min-w-0">
+            <p class="text-[10px] font-bold uppercase tracking-widest text-amber-600">PT Acero Cetha Metalindo • Sumatera Region</p>
+            <h2 id="page-title" class="text-lg font-extrabold text-slate-900 truncate">Executive Dashboard</h2>
+            <p id="page-subtitle" class="text-xs text-slate-500 truncate hidden sm:block">Ringkasan margin proyek FTTH, komitmen SPK & status arus kas</p>
+          </div>
         </div>
-        <div class="topbar-actions">
-          <span id="sync-status-pill" class="status-pill status-local">● Penyimpanan Lokal Aktif</span>
-          <button type="button" id="btn-reset-demo" class="btn btn-secondary btn-sm">Reset Data Demo</button>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+            <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            Sistem Online
+          </span>
         </div>
       </header>
 
-      <div class="content-body">
-
-        <!-- 1. TAB DASHBOARD -->
-        <section id="tab-dashboard" class="tab-section active">
-          <div id="kpi-grid" class="kpi-grid"></div>
-
-          <div class="card">
-            <div class="card-header">
-              <h3>Monitoring Project Aktif & Margin Kontrak</h3>
-              <button type="button" class="btn btn-primary btn-sm" data-goto-tab="project">+ Kelola Project</button>
-            </div>
-            <div class="table-responsive">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>No. PO / SPK</th>
-                    <th>Nama Project & Lokasi</th>
-                    <th>Mitra Subcont</th>
-                    <th class="text-right">Nilai PO Owner</th>
-                    <th class="text-right">Pagu Subcont</th>
-                    <th class="text-right">Est. Gross Margin</th>
-                    <th>Status</th>
-                  </tr>
-                </thead>
-                <tbody id="dashboard-projects-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        <!-- 2. TAB MASTER KHS -->
-        <section id="tab-master-khs" class="tab-section">
-          <div class="card">
-            <div class="card-header">
-              <h3>Database Harga Satuan KHS (Owner vs Subcont)</h3>
-              <div class="action-bar">
-                <input type="text" id="search-khs" class="input-sm" placeholder="Cari kode / uraian..." />
-                <button type="button" id="btn-export-khs" class="btn btn-secondary btn-sm">Ekspor CSV</button>
-                <button type="button" id="btn-add-khs" class="btn btn-primary btn-sm">+ Tambah Item KHS</button>
-              </div>
-            </div>
-            <div class="table-responsive">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Kode Designator</th>
-                    <th>Uraian Pekerjaan</th>
-                    <th>Satuan</th>
-                    <th class="text-right">Harga Owner</th>
-                    <th class="text-right">Pagu Subcont</th>
-                    <th class="text-right">Margin (%)</th>
-                    <th class="text-center">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody id="khs-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        <!-- 3. TAB MASTER SUBCONT -->
-        <section id="tab-master-subcont" class="tab-section">
-          <div class="card">
-            <div class="card-header">
-              <h3>Database Mitra / Vendor Subcont</h3>
-              <div class="action-bar">
-                <button type="button" id="btn-add-subcont" class="btn btn-primary btn-sm">+ Tambah Mitra Subcont</button>
-              </div>
-            </div>
-            <div class="table-responsive">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Kode Mitra</th>
-                    <th>Nama Perusahaan</th>
-                    <th>PIC & Kontak</th>
-                    <th>NPWP</th>
-                    <th>Rekening Pembayaran</th>
-                    <th>Status</th>
-                    <th class="text-center">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody id="subcont-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        <!-- 4. TAB PROJECT & SPK -->
-        <section id="tab-project" class="tab-section">
-          <div class="card">
-            <div class="card-header">
-              <h3>Daftar Project PO Owner & Penerbitan SPK</h3>
-              <div class="action-bar">
-                <select id="filter-project-status" class="input-sm">
-                  <option value="ALL">Semua Status</option>
-                  <option value="ON_PROGRESS">On Progress</option>
-                  <option value="REKON">Proses Rekon</option>
-                  <option value="CLOSING">Closing / BAST</option>
-                </select>
-                <button type="button" id="btn-add-project" class="btn btn-primary btn-sm">+ Registrasi PO / SPK</button>
-              </div>
-            </div>
-            <div class="table-responsive">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>No. PO Owner</th>
-                    <th>No. SPK</th>
-                    <th>Nama Project</th>
-                    <th>Mitra Subcont</th>
-                    <th class="text-right">Nilai Kontrak Owner</th>
-                    <th class="text-right">Nilai SPK Subcont</th>
-                    <th>Status</th>
-                    <th class="text-center">Dokumen & Aksi</th>
-                  </tr>
-                </thead>
-                <tbody id="project-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        <!-- 5. TAB BOQ & ADENDUM -->
-        <section id="tab-boq-finance" class="tab-section">
-          <div class="card">
-            <div class="card-header">
-              <h3>Bill of Quantity (BoQ) & Analisis Gross Margin</h3>
-              <div class="action-bar">
-                <select id="select-boq-project" class="input-sm"></select>
-                <button type="button" id="btn-add-boq-item" class="btn btn-primary btn-sm">+ Tambah Item BoQ</button>
-              </div>
-            </div>
-            <div id="boq-summary-bar" class="summary-strip"></div>
-            <div class="table-responsive">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Kode KHS</th>
-                    <th>Uraian Pekerjaan</th>
-                    <th>Satuan</th>
-                    <th class="text-right">Vol. Kontrak</th>
-                    <th class="text-right">Total Owner</th>
-                    <th class="text-right">Total Subcont</th>
-                    <th class="text-right">Margin</th>
-                    <th class="text-center">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody id="boq-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-
-          <div class="card mt-20">
-            <div class="card-header">
-              <h3>Riwayat Log Adendum & Perubahan Volume</h3>
-            </div>
-            <div class="table-responsive">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Waktu</th>
-                    <th>Project</th>
-                    <th>Keterangan Perubahan</th>
-                    <th>Oleh</th>
-                  </tr>
-                </thead>
-                <tbody id="addendum-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        <!-- 6. TAB REKON WASPANG -->
-        <section id="tab-rekon-waspang" class="tab-section">
-          <div class="card">
-            <div class="card-header">
-              <h3>Validasi Opname Lapangan & Berita Acara Rekonsiliasi</h3>
-              <div class="action-bar">
-                <button type="button" id="btn-add-rekon" class="btn btn-primary btn-sm">+ Input Opname Rekon</button>
-              </div>
-            </div>
-            <div class="table-responsive">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>No. BA Rekon</th>
-                    <th>Project & Mitra</th>
-                    <th>Tanggal Opname</th>
-                    <th class="text-right">Nilai SPK Awal</th>
-                    <th class="text-right">Nilai Realisasi Opname</th>
-                    <th>Status</th>
-                    <th class="text-center">Cetak & Aksi</th>
-                  </tr>
-                </thead>
-                <tbody id="rekon-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        <!-- 7. TAB INVOICE & KWITANSI -->
-        <section id="tab-invoice-subcont" class="tab-section">
-          <div class="card">
-            <div class="card-header">
-              <h3>Penagihan Termin Subcont & Kwitansi Pembayaran</h3>
-              <div class="action-bar">
-                <button type="button" id="btn-add-invoice" class="btn btn-primary btn-sm">+ Buat Tagihan Termin</button>
-              </div>
-            </div>
-            <div class="table-responsive">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>No. Invoice</th>
-                    <th>Project & Termin</th>
-                    <th>Mitra Subcont</th>
-                    <th class="text-right">Nominal Tagihan</th>
-                    <th>Jatuh Tempo</th>
-                    <th>Status Bayar</th>
-                    <th class="text-center">Kwitansi & Aksi</th>
-                  </tr>
-                </thead>
-                <tbody id="invoice-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        <!-- 8. TAB DOCUMENT CONTROL -->
-        <section id="tab-doc-control" class="tab-section">
-          <div class="card">
-            <div class="card-header">
-              <h3>Checklist Kelengkapan Berkas Closing & BAST</h3>
-              <div class="action-bar">
-                <button type="button" id="btn-export-doc" class="btn btn-secondary btn-sm">Ekspor Laporan CSV</button>
-              </div>
-            </div>
-            <div class="table-responsive">
-              <table class="data-table">
-                <thead>
-                  <tr>
-                    <th>Project</th>
-                    <th class="text-center">SPK</th>
-                    <th class="text-center">BoQ Final</th>
-                    <th class="text-center">BA Rekon</th>
-                    <th class="text-center">ATP / OTDR</th>
-                    <th class="text-center">BAST Owner</th>
-                    <th>Kesiapan</th>
-                    <th class="text-center">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody id="doc-control-tbody"></tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-
-      </div>
-    </main>
-  </div>
-
-  <!-- MODAL DINAMIS -->
-  <div id="global-modal" class="modal-backdrop hidden">
-    <div class="modal-box">
-      <div class="modal-header">
-        <h3 id="modal-title">Judul Modal</h3>
-        <button type="button" id="modal-close-btn" class="modal-close">&times;</button>
-      </div>
-      <div id="modal-body" class="modal-body"></div>
+      <!-- Area Render Modul -->
+      <main id="main-content" class="flex-1 p-6 max-w-7xl w-full mx-auto"></main>
     </div>
   </div>
 
-  <!-- AREA CETAK PDF -->
-  <div id="print-container"></div>
+  <!-- ==================== 3. MODAL PRATINJAU CETAK PDF ==================== -->
+  <div id="print-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm overflow-y-auto p-4 md:p-8">
+    <div class="max-w-4xl mx-auto">
+      <div class="no-print bg-slate-900 text-white px-5 py-3.5 rounded-t-2xl border-b border-amber-500/40 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-widest text-amber-400">ACM Document Engine</span>
+          <h3 class="text-sm font-bold">Pratinjau Dokumen Resmi (Siap Cetak / Simpan PDF)</h3>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-do-print" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-extrabold text-xs cursor-pointer">
+            Cetak / Simpan PDF
+          </button>
+          <button id="btn-close-print" class="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-xs cursor-pointer">
+            Tutup
+          </button>
+        </div>
+      </div>
 
-  <!-- TOAST NOTIFIKASI -->
-  <div id="toast-container" class="toast-container"></div>
+      <div id="print-sheet" class="bg-white p-6 md:p-8 rounded-b-2xl shadow-2xl border border-slate-200">
+        <div id="print-content"></div>
+      </div>
+    </div>
+  </div>
 
-  <!-- SKRIP GLOBAL TANPA IMPORT/EXPORT -->
-  <script src="js/data/seed.js"></script>
-  <script src="js/core/utils.js"></script>
-  <script src="js/core/state.js"></script>
-  <script src="js/core/auth.js"></script>
-  <script src="js/core/supabase.js"></script>
-  <script src="js/documents/print-spk.js"></script>
-  <script src="js/documents/print-rekon.js"></script>
-  <script src="js/documents/print-kwitansi.js"></script>
-  <script src="js/modules/master-khs.js"></script>
-  <script src="js/modules/master-subcont.js"></script>
-  <script src="js/modules/project.js"></script>
-  <script src="js/modules/boq-finance.js"></script>
-  <script src="js/modules/rekon-waspang.js"></script>
-  <script src="js/modules/invoice-subcont.js"></script>
-  <script src="js/modules/doc-control.js"></script>
-  <script src="js/app.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
