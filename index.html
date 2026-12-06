@@ -3952,6 +3952,15 @@ alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
 
                 // --- INITIALIZATION & AUTH ---
                 async init() {
+                    this.loadLocalState();
+                    const savedRole = localStorage.getItem('acm_erp_role');
+                    const savedUser = localStorage.getItem('acm_erp_user');
+                    if (savedRole && savedUser) {
+                        this.currentRole = savedRole;
+                        this.currentUser = savedUser;
+                        this.isLoggedIn = true;
+                        this.redirectDefaultTabByRole();
+                    }
                     if (supabaseClient) {
                         await this.pullFromSupabase(false);
                         this.subscribeSupabaseRealtime();
@@ -4269,10 +4278,39 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
     }
 },
                 loadLocalState() {
-                    },
+                    try {
+                        const raw = localStorage.getItem('acm_erp_state_v43');
+                        if (raw) {
+                            const parsed = JSON.parse(raw);
+                            if (parsed.clients) this.clients = parsed.clients;
+                            if (parsed.khsVersions) this.khsVersions = parsed.khsVersions;
+                            if (parsed.khsItems) this.khsItems = parsed.khsItems;
+                            if (parsed.subconts) this.subconts = parsed.subconts;
+                            if (parsed.subcontRates) this.subcontRates = parsed.subcontRates;
+                            if (parsed.masterProject) this.masterProject = parsed.masterProject;
+                            if (parsed.projectBoqLines) this.projectBoqLines = parsed.projectBoqLines;
+                            if (parsed.subcontBoqLines) this.subcontBoqLines = parsed.subcontBoqLines;
+                            if (parsed.adendumLogs) this.adendumLogs = parsed.adendumLogs;
+                            if (parsed.rekonMaterials) this.rekonMaterials = parsed.rekonMaterials;
+                            if (parsed.waspangLogs) this.waspangLogs = parsed.waspangLogs;
+                            if (parsed.masterBarang) this.masterBarang = parsed.masterBarang;
+                            if (parsed.notifications) this.notifications = parsed.notifications;
+                            if (parsed.subcontInvoices) this.subcontInvoices = parsed.subcontInvoices;
+                            if (parsed.clientInvoices) this.clientInvoices = parsed.clientInvoices;
+                            if (parsed.projectDocStatus) this.projectDocStatus = parsed.projectDocStatus;
+                        }
+                    } catch (e) {
+                        console.warn('Gagal memuat localStorage state:', e);
+                    }
+                },
 
                 saveLocalState() {
                     const snapshot = this.buildStateSnapshot();
+                    try {
+                        localStorage.setItem('acm_erp_state_v43', JSON.stringify(snapshot));
+                    } catch (e) {
+                        console.warn('Kapasitas penyimpanan browser penuh:', e);
+                    }
                     this.schedulePushToSupabase(snapshot);
                 },
 
@@ -4292,6 +4330,8 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
                     setTimeout(() => {
                         this.currentRole = this.loginForm.demoRole;
                         this.currentUser = this.loginForm.email.split('@')[0].replace('.', ' ').toUpperCase();
+                        localStorage.setItem('acm_erp_role', this.currentRole);
+                        localStorage.setItem('acm_erp_user', this.currentUser);
                         this.isLoggedIn = true;
                         this.isLoading = false;
                         this.redirectDefaultTabByRole();
@@ -4302,11 +4342,18 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
 
                 logout() {
                     this.isLoggedIn = false;
-                    if (this.currentRole === 'Super Admin');
-                    this.currentUser = '';
-                    this.redirectDefaultTabByRole();
-                    this.showToast('Anda telah keluar dari sesi.');
-                    },
+                    localStorage.removeItem('acm_erp_role');
+                    localStorage.removeItem('acm_erp_user');
+                },
+
+                canAccessModule(mod) {
+                    if (this.currentRole === 'Super Admin') return true;
+                    if (mod === 'project' && this.currentRole === 'Project') return true;
+                    if (mod === 'accounting' && this.currentRole === 'Accounting') return true;
+                    if (mod === 'waspang' && (this.currentRole === 'Waspang' || this.currentRole === 'Project')) return true;
+                    if (mod === 'doccontrol' && this.currentRole === 'Document Control') return true;
+                    return false;
+                },
 
                 redirectDefaultTabByRole() {
                     if (this.currentRole === 'Project') this.currentTab = 'prj-list';
