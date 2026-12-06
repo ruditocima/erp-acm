@@ -4204,7 +4204,6 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
     if (this.isSyncingSheet) return;
     this.isSyncingSheet = true;
     try {
-        // Mengambil seluruh data dari spreadsheet tanpa batas baris kaku
         const url = `https://docs.google.com/spreadsheets/d/${this.sheetConfig.spreadsheetId}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(this.sheetConfig.sheetName)}&headers=1`;
         const response = await fetch(url);
         if (!response.ok) throw new Error('HTTP ' + response.status);
@@ -4223,7 +4222,6 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
         
         const syncedList = [];
 
-        // Memproses seluruh baris secara presisi sampai baris terakhir dokumen
         rows.forEach((row, rowIndex) => {
             const cells = row.c || [];
             const getCellVal = (idx) => {
@@ -4235,13 +4233,16 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
             // Indeks Kolom: D(3)=Region, E(4)=No PO, F(5)=Kode Project, G(6)=Nama Project
             const region = getCellVal(3);
             const noPO = getCellVal(4);
-            const kodeProject = getCellVal(5);
+            const rawKodeProject = getCellVal(5);
             const projectName = getCellVal(6);
 
-            // Lewati baris kosong atau baris header
-            if (!kodeProject) return;
-            const upperCode = kodeProject.toUpperCase();
-            if (upperCode === 'KODE PROJECT' || upperCode === 'SITE' || upperCode === 'PROJECT CODE') return;
+            // KUNCI PERBAIKAN: Gunakan Nama Project sebagai acuan utama agar baris tanpa kode site tetap terbaca
+            if (!projectName) return;
+            const upperName = projectName.toUpperCase();
+            if (upperName === 'PROJECT NAME' || upperName === 'NAMA PROJECT') return;
+
+            // Jika kode project kosong (seperti baris permit di bawah), buatkan kode otomatis berbasis baris
+            const kodeProject = rawKodeProject || `AUTO-ROW-${rowIndex + 1}`;
 
             const rowKey = `ROW-${rowIndex + 1}-${kodeProject}`;
             const prev = existingByRowKey.get(rowKey) || existingByCode.get(kodeProject);
@@ -4251,7 +4252,7 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
                 kodeProject: kodeProject,
                 noPO: noPO || (prev ? prev.noPO : ''),
                 region: region || (prev ? prev.region : '-'),
-                projectName: projectName || (prev ? prev.projectName : kodeProject),
+                projectName: projectName,
                 clientId: prev ? prev.clientId : 'CLI-YOFC',
                 khsVersionId: prev ? prev.khsVersionId : 'KHSV-YOFC-2026',
                 subcontIds: prev && Array.isArray(prev.subcontIds) ? prev.subcontIds : []
@@ -4263,7 +4264,7 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
             this.lastSheetSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
             this.saveLocalState();
             if (showFeedback) {
-                this.showToast(`Berhasil menyinkronkan ${syncedList.length} baris project (Termasuk baris terakhir).`);
+                this.showToast(`Berhasil menyinkronkan ${syncedList.length} baris project secara tuntas.`);
             }
         }
     } catch (err) {
