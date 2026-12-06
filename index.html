@@ -3718,14 +3718,16 @@ alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
 
                 // --- 1. DATA MASTER KLIEN, MULTI-VERSI KHS & MULTI-SUBCONT ---
                 clients: [
-                    { id: 'CLI-YOFC', name: 'PT YOFC Indonesia', code: 'YOFC' }
+                    { id: 'CLI-YOFC', name: 'PT YOFC Indonesia', code: 'YOFC' },
+                    { id: 'CLI-TA', name: 'PT Telkom Akses', code: 'TA' }
                 ],
                 selectedKhsClient: 'CLI-YOFC',
                 selectedKhsVersionId: 'KHSV-YOFC-2026',
 
                 khsVersions: [
                     { id: 'KHSV-YOFC-2025', clientId: 'CLI-YOFC', versionName: 'KHS 2025', isDefault: false },
-                    { id: 'KHSV-YOFC-2026', clientId: 'CLI-YOFC', versionName: 'KHS 2026', isDefault: true }
+                    { id: 'KHSV-YOFC-2026', clientId: 'CLI-YOFC', versionName: 'KHS 2026', isDefault: true },
+                    { id: 'KHSV-TA-2026', clientId: 'CLI-TA', versionName: 'KHS 2026 TA', isDefault: true }
                 ],
 
                 khsItems: [
@@ -3733,11 +3735,12 @@ alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
                     { id: 'KHS-01', clientId: 'CLI-YOFC', khsVersionId: 'KHSV-YOFC-2026', designator: 'AC-OF-SM-24C', namaPekerjaan: 'Penarikan Kabel ADSS 24 Core (Material Klien)', satuan: 'Meter', isClientMaterial: true, hargaMaterial: 0, hargaJasa: 4800 },
                     { id: 'KHS-02', clientId: 'CLI-YOFC', khsVersionId: 'KHSV-YOFC-2026', designator: 'AC-TIANG-7M', namaPekerjaan: 'Pengadaan & Tanam Tiang Besi 7 Meter', satuan: 'Batang', isClientMaterial: false, hargaMaterial: 850000, hargaJasa: 250000 },
                     { id: 'KHS-03', clientId: 'CLI-YOFC', khsVersionId: 'KHSV-YOFC-2026', designator: 'AC-ODP-16C', namaPekerjaan: 'Instalasi & Terminasi ODP 16 Core (Material Klien)', satuan: 'Unit', isClientMaterial: true, hargaMaterial: 0, hargaJasa: 350000 },
+                    { id: 'KHS-04', clientId: 'CLI-TA', khsVersionId: 'KHSV-TA-2026', designator: 'PU-AS-SC-01', namaPekerjaan: 'Penarikan Kabel Dropcore 1 Core + Aksesoris', satuan: 'Meter', isClientMaterial: false, hargaMaterial: 1800, hargaJasa: 2700 }
                 ],
 
                 subconts: [
-                    { id: 'SUB-01', name: 'Bpk ANDRE', area: 'Sumbar' },
-                    { id: 'SUB-02', name: 'Bpk BOY FAJRA', area: 'Sumbar' }
+                    { id: 'SUB-01', name: 'CV Mitra Fiber Sumatera', area: 'Sumsel' },
+                    { id: 'SUB-02', name: 'CV Sriwijaya Cahaya Optik', area: 'Sumbar' }
                 ],
                 selectedSubcontId: 'SUB-01',
                 subcontRates: [
@@ -4013,133 +4016,56 @@ alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
                 },
 
                 async pullFromSupabase(showFeedback = false) {
-    if (!supabaseClient) return false;
-    this.isSyncingSupabase = true;
-    try {
-        // Ambil data secara paralel dari masing-masing tabel relasional Supabase
-        const [
-            resClients, 
-            resKhsVer, 
-            resKhsItems, 
-            resSubconts, 
-            resProjects, 
-            resClientInv, 
-            resSubcontInv,
-            resWaspang,
-            resDocStatus
-        ] = await Promise.all([
-            supabaseClient.from('clients').select('*'),
-            supabaseClient.from('khs_versions').select('*'),
-            supabaseClient.from('khs_items').select('*'),
-            supabaseClient.from('subconts').select('*'),
-            supabaseClient.from('projects').select('*'),
-            supabaseClient.from('client_invoices').select('*'),
-            supabaseClient.from('subcont_invoices').select('*'),
-            supabaseClient.from('waspang_logs').select('*'),
-            supabaseClient.from('project_doc_status').select('*')
-        ]);
+                    if (!supabaseClient) return false;
+                    this.isSyncingSupabase = true;
+                    try {
+                        const wsId = this.getActiveWorkspaceId();
+                        const { data, error } = await supabaseClient
+                            .from('erp_state_snapshots')
+                            .select('payload, updated_at, updated_by')
+                            .eq('workspace_id', wsId)
+                            .maybeSingle();
 
-        // Masukkan ke state Alpine.js jika data tersedia
-        if (resClients.data) this.clients = resClients.data;
-        if (resKhsVer.data) this.khsVersions = resKhsVer.data;
-        if (resKhsItems.data) this.khsItems = resKhsItems.data;
-        if (resSubconts.data) this.subconts = resSubconts.data;
-        
-        // Mapping nama kolom database snake_case ke camelCase aplikasi jika diperlukan
-        if (resProjects.data) {
-            this.masterProject = resProjects.data.map(p => ({
-                kodeProject: p.kode_project,
-                noPO: p.no_po,
-                clientId: p.client_id,
-                khsVersionId: p.khs_version_id,
-                region: p.region,
-                projectName: p.project_name,
-                rowKey: p.row_key,
-                subcontIds: [] // Bisa di-join dari tabel project_subconts jika diperlukan
-            }));
-        }
+                        if (error) throw error;
 
-        if (resClientInv.data) {
-            this.clientInvoices = resClientInv.data.map(i => ({
-                id: i.id,
-                area: i.area,
-                noPO: i.no_po,
-                lokasiPekerjaan: i.lokasi_pekerjaan,
-                termInv: i.term_inv,
-                noInvoice: i.no_invoice,
-                tglInvoice: i.tgl_invoice,
-                noFakturPajak: i.no_faktur_pajak,
-                nilaiDpp: i.nilai_dpp,
-                pph175: i.pph175,
-                ppn11: i.ppn11,
-                nettTerima: i.nett_terima,
-                tglCb: i.tgl_cb,
-                statusPembayaran: i.status_pembayaran
-            }));
-        }
+                        if (data && data.payload && Object.keys(data.payload).length > 0) {
+                            this.applyStateSnapshot(data.payload);
+                            localStorage.setItem('acm_erp_state_v43', JSON.stringify(data.payload));
+                            this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+                            if (showFeedback) {
+                                this.showToast('Data terbaru berhasil ditarik dari Supabase!');
+                            }
+                        } else {
+                            // Jika workspace di Supabase masih kosong, unggah data awal lokal ke Supabase
+                            await this.pushToSupabaseNow(this.buildStateSnapshot(), false);
+                            if (showFeedback) {
+                                this.showToast('Inisialisasi data awal ke Supabase berhasil!');
+                            }
+                        }
+                        this.supabaseReady = true;
+                        this.supabaseSyncStatus = 'Connected';
+                        this.$nextTick(() => lucide.createIcons());
+                        return true;
+                    } catch (err) {
+                        console.error('Supabase pull error:', err);
+                        this.supabaseSyncStatus = 'Error';
+                        if (showFeedback) {
+                            this.showToast('Gagal koneksi Supabase: ' + (err.message || 'Periksa URL, Key, dan SQL Tabel.'));
+                        }
+                        return false;
+                    } finally {
+                        this.isSyncingSupabase = false;
+                    }
+                },
 
-        if (resSubcontInv.data) {
-            this.subcontInvoices = resSubcontInv.data.map(si => ({
-                id: si.id,
-                noInvoice: si.no_invoice,
-                tanggal: si.tanggal,
-                kodeProject: si.kode_project,
-                subcontId: si.subcont_id,
-                termin: si.termin,
-                nominal: si.nominal,
-                status: si.status,
-                tanggalBayar: si.tanggal_bayar,
-                noKwitansi: si.no_kwitansi,
-                paidBy: si.paid_by,
-                catatanBayar: si.catatan_bayar,
-                attachmentUrl: si.attachment_url,
-                attachmentName: si.attachment_name
-            }));
-        }
+                schedulePushToSupabase(snapshot) {
+                    if (!supabaseClient) return;
+                    if (this.supabasePushTimer) clearTimeout(this.supabasePushTimer);
+                    this.supabasePushTimer = setTimeout(() => {
+                        this.pushToSupabaseNow(snapshot, false);
+                    }, 400);
+                },
 
-        if (resWaspang.data) this.waspangLogs = resWaspang.data;
-        
-        if (resDocStatus.data) {
-            this.projectDocStatus = resDocStatus.data.map(ds => ({
-                kodeProject: ds.kode_project,
-                status: ds.status,
-                updatedBy: ds.updated_by,
-                updatedAt: ds.updated_at
-            }));
-        }
-
-        this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
-        this.supabaseReady = true;
-        
-        if (showFeedback) {
-            this.showToast('Data berhasil disinkronkan langsung dari Supabase!');
-        }
-        this.$nextTick(() => lucide.createIcons());
-        return true;
-    } catch (err) {
-        console.error('Gagal menarik data dari Supabase:', err);
-        if (showFeedback) {
-            this.showToast('Gagal sinkronisasi: ' + err.message);
-        }
-        return false;
-    } finally {
-        this.isSyncingSupabase = false;
-    }
-},
-                async saveToSupabaseTable(tableName, payload, matchColumn = 'id') {
-            if (!supabaseClient) return;
-            try {
-                const { error } = await supabaseClient
-                    .from(tableName)
-                    .upsert(payload, { onConflict: matchColumn });
-
-                if (error) throw error;
-                this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
-            } catch (err) {
-                console.error(`Error saving to ${tableName}:`, err);
-                this.showToast('Gagal menyimpan ke database: ' + err.message);
-            }
-        },
                 async pushToSupabaseNow(snapshot, showFeedback = false) {
                     if (!supabaseClient) return false;
                     this.isSyncingSupabase = true;
@@ -4211,34 +4137,7 @@ alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
                     this.activeModal = 'supabase-config';
                     this.$nextTick(() => lucide.createIcons());
                 },
-async saveNewProject() {
-    const newPrj = {
-        kode_project: this.formProject.kodeProject,
-        no_po: this.formProject.noPO,
-        client_id: this.formProject.clientId,
-        khs_version_id: this.formProject.khsVersionId,
-        region: this.formProject.region,
-        project_name: this.formProject.projectName
-    };
 
-    // 1. Simpan langsung ke tabel 'projects' di Supabase
-    await this.saveToSupabaseTable('projects', newPrj, 'kode_project');
-
-    // 2. Perbarui state lokal aplikasi agar UI langsung merespons
-    this.masterProject.push({
-        kodeProject: this.formProject.kodeProject,
-        noPO: this.formProject.noPO,
-        clientId: this.formProject.clientId,
-        khsVersionId: this.formProject.khsVersionId,
-        region: this.formProject.region,
-        projectName: this.formProject.projectName,
-        subcontIds: this.formProject.subcontIds
-    });
-
-    this.activeModal = '';
-    this.showToast('Project baru berhasil disimpan ke Supabase!');
-    this.$nextTick(() => lucide.createIcons());
-}
                 async saveSupabaseConfig() {
                     const url = (this.supaConfigForm.url || '').trim();
                     const key = (this.supaConfigForm.anonKey || '').trim();
