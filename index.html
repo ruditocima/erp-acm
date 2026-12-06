@@ -599,6 +599,9 @@
                                         <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> + Kelola Subcont
                                     </button>
                                     <div class="flex items-center gap-1.5">
+                                        <button type="button" @click="openEditProjectModal(prj)" class="px-2.5 py-2 rounded-lg bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/30 text-[11px] font-semibold">
+                                            Edit
+                                        </button>
                                         <button type="button" @click="switchTab('prj-keuangan')" class="px-2.5 py-2 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold">
                                             Keuangan
                                         </button>
@@ -694,6 +697,9 @@
                                             </div>
                                         </td>
                                         <td class="p-3 text-right space-x-1">
+                                            <button type="button" @click="openEditProjectModal(prj)" class="bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/30 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold inline-flex items-center gap-1">
+                                                <i data-lucide="edit-3" class="w-3 h-3"></i> Edit
+                                            </button>
                                             <button type="button" @click="switchTab('prj-keuangan')" class="bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/30 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold">
                                                 Keuangan
                                             </button>
@@ -2148,6 +2154,34 @@
                 <h3 class="text-sm font-bold text-white" x-text="modalTitle"></h3>
                 <button type="button" @click="activeModal = ''" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
             </div>
+            <!-- Modal: Edit Kode Project, No PO & Info Project -->
+<form x-show="activeModal === 'edit-project'" @submit.prevent="saveEditProject()" class="space-y-3">
+    <div class="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200">
+        Perubahan <strong>Kode Project</strong> atau <strong>No PO</strong> akan otomatis disinkronkan ke BoQ, Waspang, Invoice Subcont, Invoice Klien, dan Document Control.
+    </div>
+    <div class="grid grid-cols-2 gap-3">
+        <div>
+            <label class="block text-[10px] text-cyan-400 font-bold uppercase mb-1">Kode Project</label>
+            <input type="text" x-model="formEditProject.kodeProject" required class="w-full bg-slate-950 border border-cyan-500/40 rounded-lg px-3 py-2 text-xs text-white font-mono font-bold">
+        </div>
+        <div>
+            <label class="block text-[10px] text-amber-400 font-bold uppercase mb-1">Nomor PO Klien</label>
+            <input type="text" x-model="formEditProject.noPO" required class="w-full bg-slate-950 border border-amber-500/40 rounded-lg px-3 py-2 text-xs text-white font-mono font-bold">
+        </div>
+    </div>
+    <div>
+        <label class="block text-[10px] text-slate-400 uppercase mb-1">Area / Region</label>
+        <input type="text" x-model="formEditProject.region" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+    </div>
+    <div>
+        <label class="block text-[10px] text-slate-400 uppercase mb-1">Nama Project / Lokasi Pekerjaan</label>
+        <input type="text" x-model="formEditProject.projectName" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+    </div>
+    <div class="flex justify-end gap-2 pt-3">
+        <button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button>
+        <button type="submit" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white font-semibold rounded-lg text-xs">Simpan Perubahan</button>
+    </div>
+</form>
 
             <!-- MODAL KHUSUS: RINCIAN PEMBAYARAN SUBCONT PER PROJECT (UNTUK DIVISI PROJECT) -->
             <div x-show="activeModal === 'project-subcont-payments'" class="flex-1 flex flex-col overflow-hidden space-y-4">
@@ -3786,6 +3820,88 @@ alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
                 adendumLogs: [
                     { id: 'REV-01', kodeProject: 'PRJ-PLB-01', designator: 'AC-OF-SM-24C', oldVolAwal: 4500, newVolAwal: 5000, oldHargaMaterial: 0, newHargaMaterial: 0, oldHargaJasa: 4800, newHargaJasa: 4800, alasan: 'BA Adendum 01 - Perluasan Homepass Blok C', timestamp: '2026-03-14 14:20', user: 'Project Manager' }
                 ],
+                openEditProjectModal(prj) {
+    this.modalTitle = 'Edit Kode Project & No PO (' + prj.kodeProject + ')';
+    this.formEditProject = {
+        oldKodeProject: prj.kodeProject,
+        oldNoPO: prj.noPO || '',
+        kodeProject: prj.kodeProject,
+        noPO: prj.noPO || '',
+        region: prj.region || '',
+        projectName: prj.projectName || ''
+    };
+    this.activeModal = 'edit-project';
+    this.$nextTick(() => lucide.createIcons());
+},
+
+saveEditProject() {
+    const oldCode = this.formEditProject.oldKodeProject;
+    const newCode = (this.formEditProject.kodeProject || '').trim();
+    const oldPO = this.formEditProject.oldNoPO;
+    const newPO = (this.formEditProject.noPO || '').trim();
+    const newRegion = (this.formEditProject.region || '').trim();
+    const newName = (this.formEditProject.projectName || '').trim();
+
+    if (!newCode) {
+        this.showToast('Kode Project tidak boleh kosong.');
+        return;
+    }
+
+    // Cek duplikasi jika Kode Project berubah
+    if (newCode !== oldCode && this.masterProject.some(p => p.kodeProject === newCode)) {
+        this.showToast('Kode Project "' + newCode + '" sudah digunakan project lain!');
+        return;
+    }
+
+    // 1. Update data utama di masterProject
+    const prj = this.masterProject.find(p => p.kodeProject === oldCode);
+    if (!prj) return;
+    prj.kodeProject = newCode;
+    prj.noPO = newPO;
+    prj.region = newRegion;
+    prj.projectName = newName;
+
+    // 2. Sinkronkan relasi jika Kode Project berubah
+    if (newCode !== oldCode) {
+        this.projectBoqLines.forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+        this.subcontBoqLines.forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+        this.adendumLogs.forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+        this.rekonMaterials.forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+        this.waspangLogs.forEach(x => {
+            if (x.kodeProject === oldCode) {
+                x.kodeProject = newCode;
+                x.projectName = newName;
+            }
+        });
+        this.subcontInvoices.forEach(x => {
+            if (x.kodeProject === oldCode) {
+                x.kodeProject = newCode;
+                x.projectName = newName;
+            }
+        });
+        this.projectDocStatus.forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+
+        if (this.selectedBoqProject === oldCode) this.selectedBoqProject = newCode;
+        if (this.selectedRekonProject === oldCode) this.selectedRekonProject = newCode;
+        if (this.waspangForm.kodeProject === oldCode) this.waspangForm.kodeProject = newCode;
+    }
+
+    // 3. Sinkronkan No PO & Nama Project di Invoice Klien (Accounting)
+    if (oldPO && newPO !== oldPO) {
+        this.clientInvoices.forEach(inv => {
+            if (inv.noPO === oldPO) {
+                inv.noPO = newPO;
+                inv.lokasiPekerjaan = newName;
+                inv.area = newRegion;
+            }
+        });
+    }
+
+    this.saveLocalState();
+    this.activeModal = '';
+    this.showToast('Data Project & No PO berhasil diperbarui!');
+    this.$nextTick(() => lucide.createIcons());
+},
 
                 // --- SPK DRAFT UNTUK PREVIEW & CETAK PDF ---
                 spkDraft: {
@@ -3940,6 +4056,7 @@ alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
                 formSubcont: { name: '', area: '' },
                 formSubcontRate: { khsItemId: '', hargaSubcont: 0 },
                 formProject: { kodeProject: '', noPO: '', clientId: 'CLI-YOFC', khsVersionId: 'KHSV-YOFC-2026', region: 'Palembang', projectName: '', subcontIds: ['SUB-01'] },
+                formEditProject: { oldKodeProject: '', oldNoPO: '', kodeProject: '', noPO: '', region: '', projectName: '' },
                 manageSubcontProject: { kodeProject: '', projectName: '', subcontIds: [] },
                 formBoqKhs: { khsItemId: '', volAwal: 0 },
                 formAdendum: { id: '', designator: '', namaPekerjaan: '', isClientMaterial: false, volAwal: 0, hargaMaterial: 0, hargaJasa: 0, alasan: '' },
