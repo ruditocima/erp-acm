@@ -702,6 +702,11 @@
                                             <button type="button" @click="selectedBoqProject = prj.kodeProject; selectedBoqSubcontFilter = 'ALL'; switchTab('prj-boq')" class="bg-cyan-600/20 hover:bg-cyan-600/40 text-cyan-300 border border-cyan-500/30 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold">
                                                 BoQ & SPK →
                                             </button>
+                                            <button type="button" @click="openEditProjectCodeModal(prj)"
+                                                class="bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded text-[10px] font-semibold inline-flex items-center gap-1 transition"
+                                                title="Edit Kode Project & No PO">
+                                                <i data-lucide="edit-3" class="w-3 h-3"></i> Edit Kode/PO
+                                            </button>
                                         </td>
                                     </tr>
                                 </template>
