@@ -4201,94 +4201,95 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
                 },
 
                 async syncProjectsFromSheet(showFeedback = true) {
-                    if (this.isSyncingSheet) return;
-                    this.isSyncingSheet = true;
-                    try {
-                        const url = `https://docs.google.com/spreadsheets/d/${this.sheetConfig.spreadsheetId}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(this.sheetConfig.sheetName)}`;
-                        const response = await fetch(url);
-                        if (!response.ok) throw new Error('HTTP ' + response.status);
+    if (this.isSyncingSheet) return;
+    this.isSyncingSheet = true;
+    try {
+        const url = `https://docs.google.com/spreadsheets/d/${this.sheetConfig.spreadsheetId}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(this.sheetConfig.sheetName)}&headers=1`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('HTTP ' + response.status);
 
-                        const text = await response.text();
-                        const jsonMatch = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?/);
-                        if (!jsonMatch || !jsonMatch[1]) {
-                            throw new Error('Format respons Google Sheets tidak valid (pastikan akses Share = Anyone with the link).');
-                        }
+        const text = await response.text();
+        const jsonMatch = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?/);
+        if (!jsonMatch || !jsonMatch[1]) {
+            throw new Error('Format respons Google Sheets tidak valid (pastikan akses Share = Anyone with the link).');
+        }
 
-                        const data = JSON.parse(jsonMatch[1]);
-                        const rows = data?.table?.rows || [];
-                        
-                        // Map berdasarkan rowKey (jika ada) dan fallback ke kodeProject
-                        const existingByRowKey = new Map(this.masterProject.filter(p => p.rowKey).map(p => [String(p.rowKey), p]));
-                        const existingByCode = new Map(this.masterProject.map(p => [String(p.kodeProject).trim(), p]));
-                        
-                        const syncedList = [];
-                        const seenRowKeys = new Set();
+        const data = JSON.parse(jsonMatch[1]);
+        const rows = data?.table?.rows || [];
+        
+        const existingByRowKey = new Map(this.masterProject.filter(p => p.rowKey).map(p => [String(p.rowKey), p]));
+        const existingByCode = new Map(this.masterProject.map(p => [String(p.kodeProject).trim(), p]));
+        
+        const syncedList = [];
+        const seenRowKeys = new Set();
 
-                        rows.forEach((row, rowIndex) => {
-                            const cells = row.c || [];
-                            const getCellVal = (idx) => {
-                                const cell = cells[idx];
-                                if (!cell || cell.v === null || cell.v === undefined) return '';
-                                return String(cell.v).trim();
-                            };
+        rows.forEach((row, rowIndex) => {
+            const cells = row.c || [];
+            const getCellVal = (idx) => {
+                const cell = cells[idx];
+                if (!cell || cell.v === null || cell.v === undefined) return '';
+                return String(cell.v).trim();
+            };
 
-                            // Pemetaan Tab PROJECT01:
-                            // Kolom D (idx 3) = Region | Kolom E (idx 4) = No PO | Kolom F (idx 5) = Kode Project | Kolom G (idx 6) = Nama Project
-                            const region = getCellVal(3);
-                            const noPO = getCellVal(4);
-                            const kodeProject = getCellVal(5);
-                            const projectName = getCellVal(6);
+            // Pemetaan Kolom Tab PROJECT01:
+            // Kolom D (idx 3) = Region | Kolom E (idx 4) = No PO | Kolom F (idx 5) = Kode Project | Kolom G (idx 6) = Nama Project
+            const region = getCellVal(3);
+            const noPO = getCellVal(4);
+            const kodeProject = getCellVal(5);
+            const projectName = getCellVal(6);
 
-                            if (!kodeProject || kodeProject.toUpperCase() === 'SITE' || kodeProject.toUpperCase() === 'KODE PROJECT') return;
+            // Jika baris benar-benar kosong atau merupakan header tabel, lewati
+            if (!kodeProject) return;
+            if (kodeProject.toUpperCase() === 'KODE PROJECT' || kodeProject.toUpperCase() === 'SITE' || kodeProject.toUpperCase() === 'PROJECT CODE') return;
 
-                            // Kunci unik per baris spreadsheet agar kodeProject ganda tetap tampil semua
-                            const rowKey = `ROW-${rowIndex + 1}-${kodeProject}`;
-                            seenRowKeys.add(rowKey);
+            // Gunakan rowKey unik berbasis nomor baris Google Sheets agar seluruh 142 baris masuk tanpa ada yang saling menimpa
+            const rowKey = `ROW-${rowIndex + 1}-${kodeProject}`;
+            seenRowKeys.add(rowKey);
 
-                            const prev = existingByRowKey.get(rowKey) || existingByCode.get(kodeProject);
-                            syncedList.push({
-                                rowKey: rowKey,
-                                kodeProject: kodeProject,
-                                noPO: noPO || (prev ? prev.noPO : ''),
-                                region: region || (prev ? prev.region : '-'),
-                                projectName: projectName || (prev ? prev.projectName : kodeProject),
-                                clientId: prev ? prev.clientId : 'CLI-YOFC',
-                                khsVersionId: prev ? prev.khsVersionId : 'KHSV-YOFC-2026',
-                                subcontIds: prev && Array.isArray(prev.subcontIds) ? prev.subcontIds : []
-                            });
-                        });
+            const prev = existingByRowKey.get(rowKey) || existingByCode.get(kodeProject);
+            syncedList.push({
+                rowKey: rowKey,
+                kodeProject: kodeProject,
+                noPO: noPO || (prev ? prev.noPO : ''),
+                region: region || (prev ? prev.region : '-'),
+                projectName: projectName || (prev ? prev.projectName : kodeProject),
+                clientId: prev ? prev.clientId : 'CLI-YOFC',
+                khsVersionId: prev ? prev.khsVersionId : 'KHSV-YOFC-2026',
+                subcontIds: prev && Array.isArray(prev.subcontIds) ? prev.subcontIds : []
+            });
+        });
 
-                        // Pertahankan project manual yang belum ada di spreadsheet
-                        this.masterProject.forEach(p => {
-                            if (!p.rowKey && !syncedList.some(s => s.kodeProject === String(p.kodeProject).trim())) {
-                                syncedList.push(p);
-                            }
-                        });
+        // Pertahankan project manual yang ditambahkan offline jika ada
+        this.masterProject.forEach(p => {
+            if (!p.rowKey && !syncedList.some(s => s.kodeProject === String(p.kodeProject).trim())) {
+                syncedList.push(p);
+            }
+        });
 
-                        if (syncedList.length > 0) {
-                            this.masterProject = syncedList;
-                            if (!this.masterProject.some(p => p.kodeProject === this.selectedBoqProject)) {
-                                this.selectedBoqProject = this.masterProject[0].kodeProject;
-                            }
-                            if (!this.masterProject.some(p => p.kodeProject === this.selectedRekonProject)) {
-                                this.selectedRekonProject = this.masterProject[0].kodeProject;
-                            }
-                            this.lastSheetSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
-                            this.saveLocalState();
-                            if (showFeedback) {
-                                this.showToast(`Berhasil sinkron ${seenRowKeys.size} baris project dari tab PROJECT01`);
-                            }
-                        }
-                    } catch (err) {
-                        console.error('Gagal sync tab PROJECT01:', err);
-                        if (showFeedback) {
-                            this.showToast('Gagal mengambil data PROJECT01. Pastikan izin Share spreadsheet diset ke Publik (Viewer).');
-                        }
-                    } finally {
-                        this.isSyncingSheet = false;
-                        this.$nextTick(() => lucide.createIcons());
-                    }
-                },
+        if (syncedList.length > 0) {
+            this.masterProject = syncedList;
+            if (!this.masterProject.some(p => p.kodeProject === this.selectedBoqProject)) {
+                this.selectedBoqProject = this.masterProject[0].kodeProject;
+            }
+            if (!this.masterProject.some(p => p.kodeProject === this.selectedRekonProject)) {
+                this.selectedRekonProject = this.masterProject[0].kodeProject;
+            }
+            this.lastSheetSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+            this.saveLocalState();
+            if (showFeedback) {
+                this.showToast(`Berhasil sinkron ${syncedList.length} baris project dari tab PROJECT01`);
+            }
+        }
+    } catch (err) {
+        console.error('Gagal sync tab PROJECT01:', err);
+        if (showFeedback) {
+            this.showToast('Gagal mengambil data PROJECT01. Pastikan izin Share spreadsheet diset ke Publik (Viewer).');
+        }
+    } finally {
+        this.isSyncingSheet = false;
+        this.$nextTick(() => lucide.createIcons());
+    }
+},
                 loadLocalState() {
                     try {
                         const raw = localStorage.getItem('acm_erp_state_v43');
