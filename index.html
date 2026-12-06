@@ -9,21 +9,21 @@
 </head>
 <body>
 
-  <!-- ================= LOGIN SCREEN ================= -->
+  <!-- LAYAR LOGIN -->
   <div id="login-screen" class="login-wrapper">
     <div class="login-card">
       <div class="login-brand">
         <div class="brand-logo">ACM</div>
         <div>
           <h1>ACM ERP System</h1>
-          <p>Project, Waspang, Finance & Document Control</p>
+          <p>PT Artha Cipta Mandiri — Fiber Optic & Civil Works</p>
         </div>
       </div>
 
       <form id="login-form" class="login-form">
         <div class="form-group">
           <label for="login-username">Username</label>
-          <input type="text" id="login-username" placeholder="Masukkan username (contoh: admin)" required />
+          <input type="text" id="login-username" placeholder="Masukkan username (misal: admin)" required />
         </div>
         <div class="form-group">
           <label for="login-password">Password</label>
@@ -32,148 +32,136 @@
         <button type="submit" class="btn btn-primary btn-block">Masuk ke Sistem</button>
       </form>
 
-      <div class="quick-login-section">
-        <span class="divider-text">Akses Cepat Demo Per Divisi</span>
-        <div id="quick-login-buttons" class="quick-login-grid">
-          <button type="button" class="btn-quick" data-user="admin">Super Admin</button>
-          <button type="button" class="btn-quick" data-user="project">Div. Project</button>
-          <button type="button" class="btn-quick" data-user="waspang">Div. Waspang</button>
-          <button type="button" class="btn-quick" data-user="finance">Accounting</button>
-          <button type="button" class="btn-quick" data-user="doc">Doc Control</button>
+      <div class="quick-login-box">
+        <p class="quick-title">Akses Cepat Simulasi Divisi (Password: 123)</p>
+        <div id="quick-login-buttons" class="quick-grid">
+          <button type="button" class="btn-quick" data-quick-role="SUPER_ADMIN">Super Admin</button>
+          <button type="button" class="btn-quick" data-quick-role="PROJECT">Divisi Project</button>
+          <button type="button" class="btn-quick" data-quick-role="WASPANG">Waspang</button>
+          <button type="button" class="btn-quick" data-quick-role="ACCOUNTING">Accounting</button>
+          <button type="button" class="btn-quick" data-quick-role="DOC_CONTROL">Doc Control</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- ================= MAIN WORKSPACE ================= -->
-  <div id="app-workspace" class="app-shell hidden">
-    <!-- SIDEBAR KIRI -->
+  <!-- WORKSPACE UTAMA (SIDEBAR KIRI + PANEL KANAN) -->
+  <div id="app-workspace" class="app-layout hidden">
+    
+    <!-- SIDEBAR NAVIGASI -->
     <aside class="sidebar">
       <div class="sidebar-header">
-        <div class="brand-logo-sm">ACM</div>
-        <div class="brand-text">
-          <h2>ACM ERP</h2>
-          <span>Enterprise Suite</span>
+        <div class="brand-badge">ACM</div>
+        <div class="brand-info">
+          <span class="brand-name">ACM ERP</span>
+          <span class="brand-sub">Project & Finance</span>
         </div>
       </div>
 
-      <nav class="sidebar-nav" id="sidebar-nav">
-        <div class="nav-group-label">UTAMA</div>
-        <button class="nav-item active" data-tab="dashboard">
-          <span class="nav-icon">📊</span>
-          <span>Dashboard Utama</span>
+      <div class="user-profile-box">
+        <div class="user-avatar" id="user-avatar-initial">AD</div>
+        <div class="user-meta">
+          <div class="user-fullname" id="current-user-name">Administrator</div>
+          <div class="user-role-badge" id="current-user-role">SUPER ADMIN</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebar-menu">
+        <div class="nav-group-label">RINGKASAN</div>
+        <button type="button" class="nav-item active" data-tab="dashboard">
+          <span class="nav-icon">📊</span> Dashboard Utama
         </button>
 
         <div class="nav-group-label">MASTER DATA</div>
-        <button class="nav-item" data-tab="master-khs">
-          <span class="nav-icon">📋</span>
-          <span>Master Harga KHS</span>
+        <button type="button" class="nav-item" data-tab="master-khs">
+          <span class="nav-icon">📋</span> Master Harga KHS
         </button>
-        <button class="nav-item" data-tab="master-subcont">
-          <span class="nav-icon">🏗️</span>
-          <span>Master Mitra Subcont</span>
+        <button type="button" class="nav-item" data-tab="master-subcont">
+          <span class="nav-icon">👷</span> Master Mitra Subcont
         </button>
 
-        <div class="nav-group-label">OPERASIONAL & LAPANGAN</div>
-        <button class="nav-item" data-tab="projects">
-          <span class="nav-icon">📁</span>
-          <span>Project & SPK</span>
+        <div class="nav-group-label">OPERASIONAL PROYEK</div>
+        <button type="button" class="nav-item" data-tab="project">
+          <span class="nav-icon">🏗️</span> Project & SPK
         </button>
-        <button class="nav-item" data-tab="boq-finance">
-          <span class="nav-icon">🧮</span>
-          <span>BoQ & Log Adendum</span>
+        <button type="button" class="nav-item" data-tab="boq-finance">
+          <span class="nav-icon">📐</span> BoQ & Log Adendum
         </button>
-        <button class="nav-item" data-tab="rekon-waspang">
-          <span class="nav-icon">✅</span>
-          <span>Rekon Waspang</span>
+        <button type="button" class="nav-item" data-tab="rekon-waspang">
+          <span class="nav-icon">✅</span> Rekon Waspang (BA)
         </button>
 
-        <div class="nav-group-label">KEUANGAN & ARSIP</div>
-        <button class="nav-item" data-tab="invoice-subcont">
-          <span class="nav-icon">💳</span>
-          <span>Invoice & Kwitansi</span>
+        <div class="nav-group-label">KEUANGAN & CLOSING</div>
+        <button type="button" class="nav-item" data-tab="invoice-subcont">
+          <span class="nav-icon">💳</span> Invoice & Kwitansi
         </button>
-        <button class="nav-item" data-tab="doc-control">
-          <span class="nav-icon">🗂️</span>
-          <span>Document Control</span>
+        <button type="button" class="nav-item" data-tab="doc-control">
+          <span class="nav-icon">📁</span> Document Control
         </button>
       </nav>
 
       <div class="sidebar-footer">
-        <button type="button" id="btn-cloud-sync" class="btn-sidebar-action">
-          <span>☁️</span> Cloud Sync (<span id="sync-status-text">Lokal</span>)
+        <button type="button" id="btn-cloud-sync" class="btn btn-outline-light btn-sm btn-block">
+          ☁️ Cloud Sync Supabase
         </button>
-        <button type="button" id="btn-logout" class="btn-sidebar-logout">
-          <span>🚪</span> Keluar Aplikasi
+        <button type="button" id="btn-logout" class="btn btn-danger btn-sm btn-block">
+          🚪 Keluar Sistem
         </button>
       </div>
     </aside>
 
-    <!-- AREA KONTEN KANAN -->
-    <div class="main-content">
-      <!-- TOP HEADER -->
+    <!-- PANEL SEBELAH KANAN (KONTEN UTAMA) -->
+    <main class="main-content">
       <header class="topbar">
-        <div class="topbar-left">
+        <div>
           <h2 id="page-title">Dashboard Utama</h2>
-          <p id="page-subtitle">Ringkasan kinerja proyek, realisasi opname, dan arus kas subkontraktor</p>
+          <p id="page-subtitle" class="text-muted">Ringkasan kontrak PO Owner, pagu Subcont, margin, dan status penagihan</p>
         </div>
-        <div class="topbar-right">
-          <div class="user-pill">
-            <div class="user-avatar" id="user-avatar">AD</div>
-            <div class="user-meta">
-              <strong id="user-fullname">Administrator</strong>
-              <span id="user-role-badge">SUPER ADMIN</span>
-            </div>
-          </div>
+        <div class="topbar-actions">
+          <span id="sync-status-pill" class="status-pill status-local">● Penyimpanan Lokal Aktif</span>
+          <button type="button" id="btn-reset-demo" class="btn btn-secondary btn-sm">Reset Data Demo</button>
         </div>
       </header>
 
-      <!-- BODY WORKSPACE -->
-      <main class="content-body">
+      <div class="content-body">
 
-        <!-- TAB 1: DASHBOARD -->
+        <!-- 1. TAB DASHBOARD -->
         <section id="tab-dashboard" class="tab-section active">
           <div id="kpi-grid" class="kpi-grid"></div>
 
           <div class="card">
             <div class="card-header">
-              <div>
-                <h3>Daftar Project Aktif & Progres Terbaru</h3>
-                <p>Monitoring nilai kontrak PO Owner, pagu SPK Subcont, dan estimasi margin</p>
-              </div>
-              <button class="btn btn-primary btn-sm" onclick="window.App.switchTab('projects')">Kelola Semua Project →</button>
+              <h3>Monitoring Project Aktif & Margin Kontrak</h3>
+              <button type="button" class="btn btn-primary btn-sm" data-goto-tab="project">+ Kelola Project</button>
             </div>
             <div class="table-responsive">
               <table class="data-table">
                 <thead>
                   <tr>
                     <th>No. PO / SPK</th>
-                    <th>Nama Pekerjaan & Lokasi</th>
+                    <th>Nama Project & Lokasi</th>
                     <th>Mitra Subcont</th>
                     <th class="text-right">Nilai PO Owner</th>
-                    <th class="text-right">Pagu SPK Subcont</th>
-                    <th class="text-right">Est. Margin</th>
+                    <th class="text-right">Pagu Subcont</th>
+                    <th class="text-right">Est. Gross Margin</th>
                     <th>Status</th>
                   </tr>
                 </thead>
-                <tbody id="recent-projects-tbody"></tbody>
+                <tbody id="dashboard-projects-tbody"></tbody>
               </table>
             </div>
           </div>
         </section>
 
-        <!-- TAB 2: MASTER KHS -->
+        <!-- 2. TAB MASTER KHS -->
         <section id="tab-master-khs" class="tab-section">
           <div class="card">
             <div class="card-header">
-              <div>
-                <h3>Master Harga Satuan KHS</h3>
-                <p>Standar harga kontrak Owner dan pagu harga pelaksana Subcont</p>
-              </div>
-              <div class="header-actions">
-                <input type="text" id="search-khs" class="search-input" placeholder="Cari kode atau uraian KHS..." />
-                <button id="btn-export-khs" class="btn btn-outline btn-sm">Ekspor CSV</button>
-                <button id="btn-add-khs" class="btn btn-primary btn-sm">+ Tambah Item KHS</button>
+              <h3>Database Harga Satuan KHS (Owner vs Subcont)</h3>
+              <div class="action-bar">
+                <input type="text" id="search-khs" class="input-sm" placeholder="Cari kode / uraian..." />
+                <button type="button" id="btn-export-khs" class="btn btn-secondary btn-sm">Ekspor CSV</button>
+                <button type="button" id="btn-add-khs" class="btn btn-primary btn-sm">+ Tambah Item KHS</button>
               </div>
             </div>
             <div class="table-responsive">
@@ -184,7 +172,7 @@
                     <th>Uraian Pekerjaan</th>
                     <th>Satuan</th>
                     <th class="text-right">Harga Owner</th>
-                    <th class="text-right">Harga Subcont</th>
+                    <th class="text-right">Pagu Subcont</th>
                     <th class="text-right">Margin (%)</th>
                     <th class="text-center">Aksi</th>
                   </tr>
@@ -195,27 +183,24 @@
           </div>
         </section>
 
-        <!-- TAB 3: MASTER SUBCONT -->
+        <!-- 3. TAB MASTER SUBCONT -->
         <section id="tab-master-subcont" class="tab-section">
           <div class="card">
             <div class="card-header">
-              <div>
-                <h3>Database Mitra Subkontraktor</h3>
-                <p>Data legalitas, penanggung jawab (PIC), dan rekening pencairan termin</p>
-              </div>
-              <div class="header-actions">
-                <button id="btn-add-subcont" class="btn btn-primary btn-sm">+ Tambah Mitra Subcont</button>
+              <h3>Database Mitra / Vendor Subcont</h3>
+              <div class="action-bar">
+                <button type="button" id="btn-add-subcont" class="btn btn-primary btn-sm">+ Tambah Mitra Subcont</button>
               </div>
             </div>
             <div class="table-responsive">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>ID Mitra</th>
+                    <th>Kode Mitra</th>
                     <th>Nama Perusahaan</th>
                     <th>PIC & Kontak</th>
                     <th>NPWP</th>
-                    <th>Rekening Pencairan</th>
+                    <th>Rekening Pembayaran</th>
                     <th>Status</th>
                     <th class="text-center">Aksi</th>
                   </tr>
@@ -226,67 +211,63 @@
           </div>
         </section>
 
-        <!-- TAB 4: PROJECTS & SPK -->
-        <section id="tab-projects" class="tab-section">
+        <!-- 4. TAB PROJECT & SPK -->
+        <section id="tab-project" class="tab-section">
           <div class="card">
             <div class="card-header">
-              <div>
-                <h3>Manajemen Project & Surat Perintah Kerja (SPK)</h3>
-                <p>Registrasi PO Owner, penunjukan subcont, dan penerbitan dokumen SPK</p>
-              </div>
-              <div class="header-actions">
-                <select id="filter-project-status" class="select-input">
+              <h3>Daftar Project PO Owner & Penerbitan SPK</h3>
+              <div class="action-bar">
+                <select id="filter-project-status" class="input-sm">
                   <option value="ALL">Semua Status</option>
                   <option value="ON_PROGRESS">On Progress</option>
-                  <option value="REKON_DONE">Selesai Rekon</option>
-                  <option value="CLOSED">Closed / BAST</option>
+                  <option value="REKON">Proses Rekon</option>
+                  <option value="CLOSING">Closing / BAST</option>
                 </select>
-                <button id="btn-add-project" class="btn btn-primary btn-sm">+ Registrasi Project</button>
+                <button type="button" id="btn-add-project" class="btn btn-primary btn-sm">+ Registrasi PO / SPK</button>
               </div>
             </div>
             <div class="table-responsive">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>No. PO / SPK</th>
+                    <th>No. PO Owner</th>
+                    <th>No. SPK</th>
                     <th>Nama Project</th>
                     <th>Mitra Subcont</th>
-                    <th class="text-right">Nilai Owner</th>
-                    <th class="text-right">Nilai Subcont</th>
+                    <th class="text-right">Nilai Kontrak Owner</th>
+                    <th class="text-right">Nilai SPK Subcont</th>
                     <th>Status</th>
                     <th class="text-center">Dokumen & Aksi</th>
                   </tr>
                 </thead>
-                <tbody id="projects-tbody"></tbody>
+                <tbody id="project-tbody"></tbody>
               </table>
             </div>
           </div>
         </section>
 
-        <!-- TAB 5: BOQ & ADENDUM -->
+        <!-- 5. TAB BOQ & ADENDUM -->
         <section id="tab-boq-finance" class="tab-section">
           <div class="card">
             <div class="card-header">
-              <div>
-                <h3>Rincian Bill of Quantity (BoQ) & Analisis Margin</h3>
-                <p>Kelola volume kontrak per item KHS dan pantau gross profit proyek</p>
-              </div>
-              <div class="header-actions">
-                <select id="boq-project-select" class="select-input"></select>
-                <button id="btn-add-boq-item" class="btn btn-primary btn-sm">+ Tambah Item BoQ</button>
+              <h3>Bill of Quantity (BoQ) & Analisis Gross Margin</h3>
+              <div class="action-bar">
+                <select id="select-boq-project" class="input-sm"></select>
+                <button type="button" id="btn-add-boq-item" class="btn btn-primary btn-sm">+ Tambah Item BoQ</button>
               </div>
             </div>
-            <div id="boq-summary-strip" class="summary-strip"></div>
+            <div id="boq-summary-bar" class="summary-strip"></div>
             <div class="table-responsive">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>Kode</th>
+                    <th>Kode KHS</th>
                     <th>Uraian Pekerjaan</th>
                     <th>Satuan</th>
                     <th class="text-right">Vol. Kontrak</th>
                     <th class="text-right">Total Owner</th>
                     <th class="text-right">Total Subcont</th>
+                    <th class="text-right">Margin</th>
                     <th class="text-center">Aksi</th>
                   </tr>
                 </thead>
@@ -297,20 +278,16 @@
 
           <div class="card mt-20">
             <div class="card-header">
-              <div>
-                <h3>Riwayat Log Adendum Volume</h3>
-                <p>Catatan otomatis setiap perubahan volume atau penambahan item pekerjaan</p>
-              </div>
+              <h3>Riwayat Log Adendum & Perubahan Volume</h3>
             </div>
             <div class="table-responsive">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>Tanggal</th>
+                    <th>Waktu</th>
                     <th>Project</th>
-                    <th>Item Pekerjaan</th>
-                    <th>Perubahan Volume</th>
-                    <th>Keterangan</th>
+                    <th>Keterangan Perubahan</th>
+                    <th>Oleh</th>
                   </tr>
                 </thead>
                 <tbody id="addendum-tbody"></tbody>
@@ -319,16 +296,13 @@
           </div>
         </section>
 
-        <!-- TAB 6: REKON WASPANG -->
+        <!-- 6. TAB REKON WASPANG -->
         <section id="tab-rekon-waspang" class="tab-section">
           <div class="card">
             <div class="card-header">
-              <div>
-                <h3>Berita Acara Rekonsiliasi (Opname Lapangan)</h3>
-                <p>Validasi volume terpasang aktual oleh Waspang dan pencetakan BA Rekon</p>
-              </div>
-              <div class="header-actions">
-                <button id="btn-add-rekon" class="btn btn-primary btn-sm">+ Input Rekon Lapangan</button>
+              <h3>Validasi Opname Lapangan & Berita Acara Rekonsiliasi</h3>
+              <div class="action-bar">
+                <button type="button" id="btn-add-rekon" class="btn btn-primary btn-sm">+ Input Opname Rekon</button>
               </div>
             </div>
             <div class="table-responsive">
@@ -336,12 +310,12 @@
                 <thead>
                   <tr>
                     <th>No. BA Rekon</th>
-                    <th>Project / SPK</th>
-                    <th>Mitra Subcont</th>
-                    <th class="text-right">Nilai Kontrak SPK</th>
+                    <th>Project & Mitra</th>
+                    <th>Tanggal Opname</th>
+                    <th class="text-right">Nilai SPK Awal</th>
                     <th class="text-right">Nilai Realisasi Opname</th>
-                    <th>Status Validasi</th>
-                    <th class="text-center">Dokumen & Aksi</th>
+                    <th>Status</th>
+                    <th class="text-center">Cetak & Aksi</th>
                   </tr>
                 </thead>
                 <tbody id="rekon-tbody"></tbody>
@@ -350,16 +324,13 @@
           </div>
         </section>
 
-        <!-- TAB 7: INVOICE & KWITANSI -->
+        <!-- 7. TAB INVOICE & KWITANSI -->
         <section id="tab-invoice-subcont" class="tab-section">
           <div class="card">
             <div class="card-header">
-              <div>
-                <h3>Penagihan Termin Subcont & Kwitansi Pembayaran</h3>
-                <p>Pengajuan invoice mitra, verifikasi pembayaran, dan cetak kwitansi resmi</p>
-              </div>
-              <div class="header-actions">
-                <button id="btn-add-invoice" class="btn btn-primary btn-sm">+ Buat Invoice Termin</button>
+              <h3>Penagihan Termin Subcont & Kwitansi Pembayaran</h3>
+              <div class="action-bar">
+                <button type="button" id="btn-add-invoice" class="btn btn-primary btn-sm">+ Buat Tagihan Termin</button>
               </div>
             </div>
             <div class="table-responsive">
@@ -367,10 +338,10 @@
                 <thead>
                   <tr>
                     <th>No. Invoice</th>
-                    <th>Project</th>
+                    <th>Project & Termin</th>
                     <th>Mitra Subcont</th>
-                    <th>Termin</th>
                     <th class="text-right">Nominal Tagihan</th>
+                    <th>Jatuh Tempo</th>
                     <th>Status Bayar</th>
                     <th class="text-center">Kwitansi & Aksi</th>
                   </tr>
@@ -381,30 +352,27 @@
           </div>
         </section>
 
-        <!-- TAB 8: DOCUMENT CONTROL -->
+        <!-- 8. TAB DOCUMENT CONTROL -->
         <section id="tab-doc-control" class="tab-section">
           <div class="card">
             <div class="card-header">
-              <div>
-                <h3>Document Control & Checklist Closing Project</h3>
-                <p>Verifikasi kelengkapan SPK, BoQ Final, BA Rekon, ATP/OTDR, dan BAST Owner</p>
-              </div>
-              <div class="header-actions">
-                <button id="btn-export-doc" class="btn btn-outline btn-sm">Ekspor Laporan CSV</button>
+              <h3>Checklist Kelengkapan Berkas Closing & BAST</h3>
+              <div class="action-bar">
+                <button type="button" id="btn-export-doc" class="btn btn-secondary btn-sm">Ekspor Laporan CSV</button>
               </div>
             </div>
             <div class="table-responsive">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>No. PO / SPK</th>
-                    <th>Nama Project</th>
+                    <th>Project</th>
                     <th class="text-center">SPK</th>
-                    <th class="text-center">BoQ</th>
+                    <th class="text-center">BoQ Final</th>
                     <th class="text-center">BA Rekon</th>
-                    <th class="text-center">ATP/OTDR</th>
-                    <th class="text-center">BAST</th>
+                    <th class="text-center">ATP / OTDR</th>
+                    <th class="text-center">BAST Owner</th>
                     <th>Kesiapan</th>
+                    <th class="text-center">Aksi</th>
                   </tr>
                 </thead>
                 <tbody id="doc-control-tbody"></tbody>
@@ -413,38 +381,36 @@
           </div>
         </section>
 
-      </main>
-    </div>
+      </div>
+    </main>
   </div>
 
-  <!-- ================= GLOBAL MODAL ================= -->
-  <div id="app-modal" class="modal-backdrop hidden">
-    <div class="modal-dialog">
+  <!-- MODAL DINAMIS -->
+  <div id="global-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
       <div class="modal-header">
         <h3 id="modal-title">Judul Modal</h3>
-        <button type="button" id="modal-close" class="btn-close">&times;</button>
+        <button type="button" id="modal-close-btn" class="modal-close">&times;</button>
       </div>
       <div id="modal-body" class="modal-body"></div>
     </div>
   </div>
 
-  <!-- ================= PRINT AREA ================= -->
-  <div id="print-area" class="print-only"></div>
+  <!-- AREA CETAK PDF -->
+  <div id="print-container"></div>
 
-  <!-- ================= TOAST NOTIFICATION ================= -->
+  <!-- TOAST NOTIFIKASI -->
   <div id="toast-container" class="toast-container"></div>
 
-  <!-- ================= SCRIPTS (URUTAN WAJIB) ================= -->
+  <!-- SKRIP GLOBAL TANPA IMPORT/EXPORT -->
   <script src="js/data/seed.js"></script>
   <script src="js/core/utils.js"></script>
   <script src="js/core/state.js"></script>
   <script src="js/core/auth.js"></script>
   <script src="js/core/supabase.js"></script>
-
   <script src="js/documents/print-spk.js"></script>
   <script src="js/documents/print-rekon.js"></script>
   <script src="js/documents/print-kwitansi.js"></script>
-
   <script src="js/modules/master-khs.js"></script>
   <script src="js/modules/master-subcont.js"></script>
   <script src="js/modules/project.js"></script>
@@ -452,7 +418,6 @@
   <script src="js/modules/rekon-waspang.js"></script>
   <script src="js/modules/invoice-subcont.js"></script>
   <script src="js/modules/doc-control.js"></script>
-
   <script src="js/app.js"></script>
 </body>
 </html>
