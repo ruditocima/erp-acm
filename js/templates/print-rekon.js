@@ -8,15 +8,22 @@ export function openPrintRekon(projectId, subcontId) {
   if (!project || !subcont) return;
 
   const items = project.boqSubcont.filter(i => i.subcontId === subcontId);
+  const matItems = (project.rekonMaterial || []).filter(m => m.subcontId === subcontId);
+
   const totalSpkAwal = items.reduce((s, i) => s + (i.volTarget * i.subcontPrice), 0);
   const totalHasilRekon = items.reduce((s, i) => s + ((i.volRealisasi || 0) * i.subcontPrice), 0);
   const selisihNett = totalHasilRekon - totalSpkAwal;
+
+  const totalPotonganMaterial = matItems.reduce((s, m) => {
+    const selisih = Math.max(0, Number(m.volKeluar || 0) - Number(m.volTerpasang || 0));
+    return s + (selisih * Number(m.hargaSatuan || 0));
+  }, 0);
 
   const sudahDibayar = data.subcontInvoices
     .filter(inv => inv.projectId === projectId && inv.subcontId === subcontId && inv.status === 'LUNAS')
     .reduce((s, inv) => s + Number(inv.amount || 0), 0);
 
-  const sisaHakTagihan = Math.max(0, totalHasilRekon - sudahDibayar);
+  const sisaHakTagihan = Math.max(0, totalHasilRekon - totalPotonganMaterial - sudahDibayar);
   const today = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
 
   const html = `
@@ -31,11 +38,11 @@ export function openPrintRekon(projectId, subcontId) {
 
       <div class="text-center mb-4">
         <h2 class="text-base font-bold underline">BERITA ACARA REKONSILIASI (OPNAME AKHIR)</h2>
-        <p class="text-[11px] text-slate-600">Project: ${project.code} — ${project.name} | Tanggal: ${today}</p>
+        <p class="text-[11px] text-slate-600">Project: ${project.code} — ${project.name} | Subcont: <b>${subcont.name}</b> | Tanggal: ${today}</p>
       </div>
 
       <p class="mb-3">
-        Pada hari ini tanggal <b>${today}</b>, telah dilaksanakan pemeriksaan bersama (Opname Lapangan & Rekonsiliasi Akhir)
+        Pada hari ini tanggal <b>${today}</b>, telah dilaksanakan pemeriksaan bersama (Opname Lapangan & Rekonsiliasi Material Gudang)
         antara <b>PT Acero Cetha Metalindo</b> (Pihak Pertama) dan <b>${subcont.name}</b> (Pihak Kedua) dengan rincian:
       </p>
 
@@ -65,13 +72,45 @@ export function openPrintRekon(projectId, subcontId) {
         </tbody>
       </table>
 
-      <h3 class="font-bold mb-1">B. Ringkasan Nilai Akhir & Sisa Hak Tagihan Subcont</h3>
+      <h3 class="font-bold mb-1">B. Rekonsiliasi Pemakaian Material Gudang (BAST vs Terpasang)</h3>
+      <table class="w-full border-collapse border border-slate-400 mb-4">
+        <thead>
+          <tr class="bg-slate-200">
+            <th class="border border-slate-400 p-1.5">Nama Material</th>
+            <th class="border border-slate-400 p-1.5 text-center">Sat</th>
+            <th class="border border-slate-400 p-1.5 text-right">Keluar Gudang</th>
+            <th class="border border-slate-400 p-1.5 text-right">Terpasang/Kembali</th>
+            <th class="border border-slate-400 p-1.5 text-right">Selisih Hilang</th>
+            <th class="border border-slate-400 p-1.5 text-right">Potongan Klaim</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${matItems.length === 0 ? `
+            <tr><td colspan="6" class="border border-slate-400 p-2 text-center text-slate-500">Nihil (Tidak ada selisih kehilangan/kerusakan material gudang)</td></tr>
+          ` : matItems.map(m => {
+            const selisih = Math.max(0, Number(m.volKeluar || 0) - Number(m.volTerpasang || 0));
+            return `
+              <tr>
+                <td class="border border-slate-400 p-1.5">${m.materialName}</td>
+                <td class="border border-slate-400 p-1.5 text-center">${m.unit}</td>
+                <td class="border border-slate-400 p-1.5 text-right">${m.volKeluar}</td>
+                <td class="border border-slate-400 p-1.5 text-right">${m.volTerpasang}</td>
+                <td class="border border-slate-400 p-1.5 text-right font-bold">${selisih}</td>
+                <td class="border border-slate-400 p-1.5 text-right font-semibold">${formatRupiah(selisih * Number(m.hargaSatuan || 0))}</td>
+              </tr>
+            `;
+          }).join('')}
+        </tbody>
+      </table>
+
+      <h3 class="font-bold mb-1">C. Ringkasan Nilai Akhir & Sisa Hak Tagihan Subcont</h3>
       <table class="w-full border-collapse border border-slate-400 mb-3">
         <tr><td class="border border-slate-400 p-1.5">1. Nilai Kontrak SPK Awal</td><td class="border border-slate-400 p-1.5 text-right">${formatRupiah(totalSpkAwal)}</td></tr>
         <tr><td class="border border-slate-400 p-1.5">2. Nett Pekerjaan Tambah / Kurang</td><td class="border border-slate-400 p-1.5 text-right">${formatRupiah(selisihNett)}</td></tr>
         <tr class="font-bold bg-slate-100"><td class="border border-slate-400 p-1.5">3. Total Nilai Jasa Hasil Rekon</td><td class="border border-slate-400 p-1.5 text-right">${formatRupiah(totalHasilRekon)}</td></tr>
-        <tr><td class="border border-slate-400 p-1.5">4. Dikurangi: Termin Subcont yang Sudah Dibayar (Lunas)</td><td class="border border-slate-400 p-1.5 text-right">-${formatRupiah(sudahDibayar)}</td></tr>
-        <tr class="font-extrabold bg-emerald-50"><td class="border border-slate-400 p-2">5. SISA HAK TAGIHAN BERSIH SUBCONT</td><td class="border border-slate-400 p-2 text-right">${formatRupiah(sisaHakTagihan)}</td></tr>
+        <tr><td class="border border-slate-400 p-1.5">4. Dikurangi: Potongan Selisih Material Gudang</td><td class="border border-slate-400 p-1.5 text-right text-rose-700">-${formatRupiah(totalPotonganMaterial)}</td></tr>
+        <tr><td class="border border-slate-400 p-1.5">5. Dikurangi: Termin Subcont yang Sudah Dibayar (Lunas)</td><td class="border border-slate-400 p-1.5 text-right">-${formatRupiah(sudahDibayar)}</td></tr>
+        <tr class="font-extrabold bg-emerald-50"><td class="border border-slate-400 p-2">6. SISA HAK TAGIHAN BERSIH SUBCONT</td><td class="border border-slate-400 p-2 text-right">${formatRupiah(sisaHakTagihan)}</td></tr>
       </table>
 
       <p class="mb-6 italic bg-slate-100 p-2 border rounded"><b>Terbilang Sisa Tagihan:</b> # ${terbilang(sisaHakTagihan)} #</p>

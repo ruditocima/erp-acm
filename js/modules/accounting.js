@@ -12,8 +12,28 @@ export function renderAccountingModule(container) {
     .filter(i => i.status === 'LUNAS')
     .reduce((s, i) => s + Number(i.nettAmount || 0), 0);
 
+  const pendingSubcontList = data.subcontInvoices.filter(i => i.status !== 'LUNAS');
+  const totalPendingNominal = pendingSubcontList.reduce((s, i) => s + Number(i.amount || 0), 0);
+
   container.innerHTML = `
     <div class="space-y-6">
+      <!-- BANNER NOTIFIKASI ANTRIAN TAGIHAN BARU -->
+      ${pendingSubcontList.length > 0 ? `
+        <div class="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-r-xl flex flex-wrap items-center justify-between gap-3 shadow-sm">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="px-2 py-0.5 bg-amber-600 text-white text-[10px] font-extrabold rounded">ANTRIAN BARU</span>
+              <h4 class="font-bold text-sm text-amber-900">${pendingSubcontList.length} Pengajuan Tagihan Subcont Menunggu Verifikasi & Pencairan</h4>
+            </div>
+            <p class="text-xs text-amber-800 mt-1">Total nominal antrian: <b>${formatRupiah(totalPendingNominal)}</b> • Diajukan oleh Divisi Project PM / Ops.</p>
+          </div>
+          <a href="#section-antrian-subcont" class="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold rounded-lg">
+            Lihat Antrian ↓
+          </a>
+        </div>
+      ` : ''}
+
+      <!-- RINGKASAN CASH & BANK -->
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div class="bg-white p-5 rounded-xl border border-slate-200">
           <p class="text-xs font-semibold text-slate-500 uppercase">Total DPP Tertagih (Klien)</p>
@@ -25,14 +45,72 @@ export function renderAccountingModule(container) {
         </div>
         <div class="bg-white p-5 rounded-xl border border-slate-200">
           <p class="text-xs font-semibold text-slate-500 uppercase">Antrian Tagihan Subcont</p>
-          <p class="text-xl font-extrabold text-amber-600 mt-1">${data.subcontInvoices.filter(i => i.status !== 'LUNAS').length} Invoice</p>
+          <p class="text-xl font-extrabold text-rose-600 mt-1">${pendingSubcontList.length} Invoice (${formatRupiah(totalPendingNominal)})</p>
         </div>
       </div>
 
+      <!-- BAGIAN 1: ANTRIAN VERIFIKASI & PENCAIRAN TAGIHAN SUBCONT (DARI PROJECT) -->
+      <div id="section-antrian-subcont" class="bg-white p-6 rounded-xl border border-slate-200">
+        <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+          <div>
+            <h3 class="font-bold text-sm text-slate-800">1. Antrian Verifikasi & Pencairan Tagihan Subcont</h3>
+            <p class="text-xs text-slate-500">Daftar pengajuan tagihan yang diinput oleh Divisi Project PM / Ops</p>
+          </div>
+          <span class="px-3 py-1 bg-slate-100 text-slate-600 text-xs font-semibold rounded-full">
+            Input pengajuan dilakukan di Menu Project PM / Ops
+          </span>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="bg-slate-100 border-b text-slate-600">
+                <th class="p-2">No Tagihan & Tgl Ajuan</th>
+                <th class="p-2">Project & Subcont</th>
+                <th class="p-2">Termin</th>
+                <th class="p-2">Dokumen BAP</th>
+                <th class="p-2 text-right">Nominal</th>
+                <th class="p-2">Status & Tgl Cair</th>
+                <th class="p-2 text-center">Aksi Accounting</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y">
+              ${data.subcontInvoices.length === 0 ? `<tr><td colspan="7" class="p-4 text-center text-slate-400">Belum ada pengajuan tagihan subcont dari Divisi Project.</td></tr>` :
+                data.subcontInvoices.slice().reverse().map(inv => `
+                  <tr class="${inv.status !== 'LUNAS' ? 'bg-amber-50/40' : ''}">
+                    <td class="p-2">
+                      <div class="font-bold text-slate-800">${inv.invoiceNo}</div>
+                      <div class="text-[11px] text-slate-500">${inv.submittedDate} • Oleh: ${inv.submittedBy || 'Project'}</div>
+                    </td>
+                    <td class="p-2">
+                      <div class="font-semibold">${inv.subcontName}</div>
+                      <div class="text-slate-500">${inv.projectCode}</div>
+                    </td>
+                    <td class="p-2">${inv.term}</td>
+                    <td class="p-2">${inv.bapUrl ? `<a href="${inv.bapUrl}" target="_blank" class="text-blue-600 underline font-semibold">Cek BAP</a>` : '<span class="text-slate-400">-</span>'}</td>
+                    <td class="p-2 text-right font-bold">${formatRupiah(inv.amount)}</td>
+                    <td class="p-2">
+                      ${inv.status === 'LUNAS'
+                        ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">LUNAS (${inv.paidDate})</span>`
+                        : `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-bold">ANTREAN BARU</span>`}
+                    </td>
+                    <td class="p-2 text-center space-x-2">
+                      ${inv.status !== 'LUNAS'
+                        ? `<button data-pay-sub="${inv.id}" class="btn-pay-sub px-3 py-1 bg-emerald-600 text-white font-semibold rounded hover:bg-emerald-700">Verifikasi & Cairkan</button>`
+                        : `<button data-kwitansi="${inv.id}" class="btn-print-kwitansi px-2.5 py-1 bg-blue-600 text-white rounded hover:bg-blue-700">Kwitansi PDF</button>`}
+                    </td>
+                  </tr>
+                `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- BAGIAN 2: INVOICE KLIEN & REKAP CASH BANK -->
       <div class="bg-white p-6 rounded-xl border border-slate-200">
         <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
           <div>
-            <h3 class="font-bold text-sm text-slate-800">1. Invoice Klien & Rekap Cash Bank</h3>
+            <h3 class="font-bold text-sm text-slate-800">2. Invoice Klien & Rekap Cash Bank</h3>
             <p class="text-xs text-slate-500">Perhitungan otomatis PPh Final 1.75% & PPN 11%</p>
           </div>
           <div class="flex gap-2">
@@ -104,80 +182,11 @@ export function renderAccountingModule(container) {
           </table>
         </div>
       </div>
-
-      <div class="bg-white p-6 rounded-xl border border-slate-200">
-        <div class="flex justify-between items-center mb-4">
-          <div>
-            <h3 class="font-bold text-sm text-slate-800">2. Tagihan & Pencairan Pembayaran Subcont</h3>
-            <p class="text-xs text-slate-500">Verifikasi tagihan subcont dan terbitkan Kwitansi Lunas PDF</p>
-          </div>
-          <button id="btn-toggle-inv-sub" class="px-3 py-1.5 bg-amber-600 text-white text-xs font-semibold rounded-lg">+ Input Tagihan Subcont</button>
-        </div>
-
-        <form id="form-inv-sub" class="hidden bg-slate-50 p-4 rounded-lg border mb-4 grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
-          <select id="invs-project" required class="px-2.5 py-1.5 border rounded bg-white">
-            <option value="">-- Pilih Project --</option>
-            ${data.projects.map(p => `<option value="${p.id}">${p.code} - ${p.name}</option>`).join('')}
-          </select>
-          <select id="invs-subcont" required class="px-2.5 py-1.5 border rounded bg-white">
-            <option value="">-- Pilih Subcont --</option>
-            ${data.subconts.map(s => `<option value="${s.id}">${s.name}</option>`).join('')}
-          </select>
-          <input type="text" id="invs-no" placeholder="No Tagihan / Invoice Subcont" required class="px-2.5 py-1.5 border rounded bg-white">
-          <input type="text" id="invs-term" placeholder="Keterangan Termin (cth: Termin 1)" required class="px-2.5 py-1.5 border rounded bg-white">
-          <input type="number" id="invs-amount" placeholder="Nominal Tagihan (Rp)" required class="px-2.5 py-1.5 border rounded bg-white">
-          <input type="url" id="invs-bap" placeholder="Link Scan BAP (Opsional)" class="px-2.5 py-1.5 border rounded bg-white md:col-span-2">
-          <button type="submit" class="px-4 py-1.5 bg-blue-600 text-white font-semibold rounded">Ajukan Tagihan</button>
-        </form>
-
-        <div class="overflow-x-auto">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="bg-slate-100 border-b text-slate-600">
-                <th class="p-2">No Tagihan</th>
-                <th class="p-2">Project & Subcont</th>
-                <th class="p-2">Termin</th>
-                <th class="p-2 text-right">Nominal</th>
-                <th class="p-2">Status & Tgl Cair</th>
-                <th class="p-2 text-center">Aksi & Kwitansi</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y">
-              ${data.subcontInvoices.length === 0 ? `<tr><td colspan="6" class="p-4 text-center text-slate-400">Belum ada tagihan subcont masuk.</td></tr>` :
-                data.subcontInvoices.map(inv => `
-                  <tr>
-                    <td class="p-2 font-bold">${inv.invoiceNo}</td>
-                    <td class="p-2">
-                      <div class="font-semibold">${inv.subcontName}</div>
-                      <div class="text-slate-500">${inv.projectCode}</div>
-                    </td>
-                    <td class="p-2">${inv.term}</td>
-                    <td class="p-2 text-right font-bold">${formatRupiah(inv.amount)}</td>
-                    <td class="p-2">
-                      ${inv.status === 'LUNAS'
-                        ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">LUNAS (${inv.paidDate})</span>`
-                        : `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 font-semibold">Menunggu Cair</span>`}
-                    </td>
-                    <td class="p-2 text-center">
-                      ${inv.status !== 'LUNAS'
-                        ? `<button data-pay-sub="${inv.id}" class="btn-pay-sub px-2.5 py-1 bg-emerald-600 text-white rounded hover:bg-emerald-700">Cairkan / Lunas</button>`
-                        : `<button data-kwitansi="${inv.id}" class="btn-print-kwitansi px-2.5 py-1 bg-blue-600 text-white rounded hover:bg-blue-700">Kwitansi PDF</button>`}
-                    </td>
-                  </tr>
-                `).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
     </div>
   `;
 
   document.getElementById('btn-toggle-inv-client').addEventListener('click', () => {
     document.getElementById('form-inv-client').classList.toggle('hidden');
-  });
-
-  document.getElementById('btn-toggle-inv-sub').addEventListener('click', () => {
-    document.getElementById('form-inv-sub').classList.toggle('hidden');
   });
 
   document.getElementById('form-inv-client').addEventListener('submit', async (e) => {
@@ -214,30 +223,6 @@ export function renderAccountingModule(container) {
     });
   });
 
-  document.getElementById('form-inv-sub').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const prj = data.projects.find(p => p.id === document.getElementById('invs-project').value);
-    const sub = data.subconts.find(s => s.id === document.getElementById('invs-subcont').value);
-
-    await store.commit(state => {
-      state.subcontInvoices.push({
-        id: generateId('INVS'),
-        projectId: prj.id,
-        projectCode: prj.code,
-        projectName: prj.name,
-        subcontId: sub.id,
-        subcontName: sub.name,
-        invoiceNo: document.getElementById('invs-no').value.trim(),
-        term: document.getElementById('invs-term').value.trim(),
-        amount: Number(document.getElementById('invs-amount').value) || 0,
-        bapUrl: document.getElementById('invs-bap').value.trim(),
-        submittedDate: new Date().toISOString().slice(0, 10),
-        status: 'PENDING',
-        paidDate: ''
-      });
-    }, actor);
-  });
-
   container.querySelectorAll('.btn-pay-sub').forEach(btn => {
     btn.addEventListener('click', async () => {
       await store.commit(state => {
@@ -245,6 +230,7 @@ export function renderAccountingModule(container) {
         if (target) {
           target.status = 'LUNAS';
           target.paidDate = new Date().toISOString().slice(0, 10);
+          target.verifiedBy = actor;
         }
       }, actor);
     });
