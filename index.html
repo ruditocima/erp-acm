@@ -611,6 +611,10 @@
                                             class="ml-1.5 text-amber-400 hover:text-amber-300 text-[10px] underline font-semibold">
                                             Edit Kode/PO
                                         </button>
+                                        <button type="button" @click="deleteProject(prj)"
+                                            class="ml-1.5 text-rose-400 hover:text-rose-300 text-[10px] underline font-semibold">
+                                            Hapus
+                                        </button>
                                     </div>
                                 </div>
                             </div>
@@ -711,6 +715,11 @@
                                                 title="Edit Kode Project & No PO">
                                                 <i data-lucide="edit-3" class="w-3 h-3"></i> Edit Kode/PO
                                             </button>
+                                            <button type="button" @click="deleteProject(prj)"
+                                                class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 px-2.5 py-1 rounded text-[10px] font-semibold inline-flex items-center gap-1 transition"
+                                                    title="Hapus Project">
+                                                    <i data-lucide="trash-2" class="w-3 h-3"></i> Hapus
+                                             </button>
                                         </td>
                                     </tr>
                                 </template>
@@ -3867,28 +3876,28 @@ alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
                     totalNilai: 0
                 },
                 // 1. Tambahkan di bagian state acmErpApp():
-editProjectForm: {
-    oldKodeProject: '',
-    newKodeProject: '',
-    noPO: '',
-    projectName: '',
-    region: ''
-},
+                    editProjectForm: {
+                    oldKodeProject: '',
+                    newKodeProject: '',
+                    noPO: '',
+                    projectName: '',
+                    region: ''
+                    },
 
-// 2. Tambahkan di bagian methods acmErpApp():
-openEditProjectCodeModal(prj) {
-    this.editProjectForm = {
-        oldKodeProject: prj.kodeProject,
-        newKodeProject: prj.kodeProject,
-        noPO: prj.noPO || '',
-        projectName: prj.projectName || '',
-        region: prj.region || ''
-    };
-    this.activeModal = 'edit-project-code';
-    this.$nextTick(() => lucide.createIcons());
-},
+                // 2. Tambahkan di bagian methods acmErpApp():
+                    openEditProjectCodeModal(prj) {
+                    this.editProjectForm = {
+                    oldKodeProject: prj.kodeProject,
+                    newKodeProject: prj.kodeProject,
+                    noPO: prj.noPO || '',
+                    projectName: prj.projectName || '',
+                    region: prj.region || ''
+                    };
+                    this.activeModal = 'edit-project-code';
+                    this.$nextTick(() => lucide.createIcons());
+                    },
 
-saveEditedProjectCode() {
+    saveEditedProjectCode() {
     const oldCode = (this.editProjectForm.oldKodeProject || '').trim();
     const newCode = (this.editProjectForm.newKodeProject || '').trim();
     const newPO = (this.editProjectForm.noPO || '').trim() || '-';
@@ -3905,6 +3914,45 @@ saveEditedProjectCode() {
         this.showToast(`Kode Project "${newCode}" sudah terdaftar pada proyek lain!`);
         return;
     }
+    deleteProject(prj) {
+    if (!prj || !prj.kodeProject) return;
+    const kode = prj.kodeProject;
+    const nama = prj.projectName || kode;
+
+    const konfirmasi = confirm(
+        `Hapus Project "${kode} - ${nama}"?\n\nPerhatian: Data BoQ, SPK Subcont, Waspang, Rekon, dan Status Dokumen yang terkait dengan kode project ini juga akan dihapus.`
+    );
+    if (!konfirmasi) return;
+
+    // 1. Hapus dari Master Project
+    this.masterProject = this.masterProject.filter(p => p.kodeProject !== kode);
+
+    // 2. Bersihkan data relasi di modul terkait agar tidak menjadi data yatim
+    this.projectBoqLines = (this.projectBoqLines || []).filter(x => x.kodeProject !== kode);
+    this.subcontBoqLines = (this.subcontBoqLines || []).filter(x => x.kodeProject !== kode);
+    this.adendumLogs = (this.adendumLogs || []).filter(x => x.kodeProject !== kode);
+    this.rekonMaterials = (this.rekonMaterials || []).filter(x => x.kodeProject !== kode);
+    this.waspangLogs = (this.waspangLogs || []).filter(x => x.kodeProject !== kode);
+    this.subcontInvoices = (this.subcontInvoices || []).filter(x => x.kodeProject !== kode);
+    this.projectDocStatus = (this.projectDocStatus || []).filter(x => x.kodeProject !== kode);
+
+    // 3. Alihkan filter proyek aktif jika yang dihapus sedang dipilih
+    const fallbackCode = this.masterProject[0]?.kodeProject || '';
+    if (this.selectedBoqProject === kode) this.selectedBoqProject = fallbackCode;
+    if (this.selectedRekonProject === kode) this.selectedRekonProject = fallbackCode;
+
+    // 4. Simpan perubahan ke LocalStorage & Supabase Cloud
+    if (typeof this.saveLocalState === 'function') {
+        this.saveLocalState();
+    } else {
+        const snapshot = this.buildStateSnapshot();
+        localStorage.setItem('acm_erp_state_v43', JSON.stringify(snapshot));
+        this.schedulePushToSupabase(snapshot);
+    }
+
+    this.$nextTick(() => lucide.createIcons());
+    this.showToast(`Project ${kode} berhasil dihapus.`);
+},
 
     // 1. Update Master Project
     const targetPrj = this.masterProject.find(p => p.kodeProject === oldCode);
