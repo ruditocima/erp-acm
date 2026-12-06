@@ -48,7 +48,9 @@ const MODULE_META = {
 };
 
 document.addEventListener('DOMContentLoaded', async () => {
-  await store.init();
+  if (store && typeof store.init === 'function') {
+    await store.init();
+  }
   bindGlobalEvents();
 
   const session = getSession();
@@ -168,7 +170,7 @@ function bindGlobalEvents() {
     });
   }
 
-  if (typeof store.subscribe === 'function') {
+  if (store && typeof store.subscribe === 'function') {
     store.subscribe(() => {
       if (getSession()) {
         navigateTo(currentModule);
