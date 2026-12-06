@@ -23,7 +23,7 @@
     </script>
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
-    <!-- jsPDF for Auto Kwitansi PDF Generation -->
+    <!-- jsPDF -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@0.454.0"></script>
@@ -38,32 +38,13 @@
         ::-webkit-scrollbar-track { background: #060913; }
         ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
         ::-webkit-scrollbar-thumb:hover { background: #334155; }
-
-        @media print {
-            @page { margin: 10mm 12mm; size: A4 portrait; }
-            body { background: white !important; color: black !important; font-size: 11px !important; }
-            .print\:hidden, aside, header, nav, .no-print, .modal-overlay { display: none !important; }
-            
-            body.printing-spk #printable-spk { display: block !important; position: static !important; width: 100% !important; visibility: visible !important; padding: 2mm !important; }
-            body.printing-spk #printable-rekon, body.printing-spk #printable-kwitansi { display: none !important; }
-
-            body.printing-rekon #printable-rekon { display: block !important; position: static !important; width: 100% !important; visibility: visible !important; padding: 2mm !important; }
-            body.printing-rekon #printable-spk, body.printing-rekon #printable-kwitansi { display: none !important; }
-
-            body.printing-kwitansi #printable-kwitansi { display: block !important; position: static !important; width: 100% !important; visibility: visible !important; padding: 4mm !important; }
-            body.printing-kwitansi #printable-spk, body.printing-kwitansi #printable-rekon { display: none !important; }
-
-            #printable-spk *, #printable-rekon *, #printable-kwitansi * { visibility: visible !important; }
-        }
     </style>
 </head>
-<body class="antialiased selection:bg-cyan-500 selection:text-slate-950"
-      :class="printMode === 'spk' ? 'printing-spk' : (printMode === 'rekon' ? 'printing-rekon' : (printMode === 'kwitansi' ? 'printing-kwitansi' : ''))"
-      x-data="acmErpApp()">
+<body class="antialiased selection:bg-cyan-500 selection:text-slate-950" x-data="acmErpApp()">
 
     <!-- LOGIN SCREEN -->
-    <div x-show="!isLoggedIn" class="fixed inset-0 z-50 flex items-center justify-center bg-[#060913]/95 backdrop-blur-xl px-4 print:hidden" x-cloak>
-        <div class="w-full max-w-md bg-[#0c1222] border border-slate-800 rounded-2xl shadow-2xl p-7 relative overflow-hidden">
+    <div x-show="!isLoggedIn" class="fixed inset-0 z-50 flex items-center justify-center bg-[#060913]/95 backdrop-blur-xl px-4" x-cloak>
+        <div class="w-full max-w-md bg-[#0c1222] border border-slate-800 rounded-2xl shadow-2xl p-7 relative">
             <div class="text-center mb-6">
                 <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-gradient-to-tr from-cyan-500 to-indigo-600 text-white shadow-lg shadow-cyan-500/20 mb-3">
                     <i data-lucide="network" class="w-6 h-6"></i>
@@ -75,73 +56,167 @@
             <form @submit.prevent="login" class="space-y-4">
                 <div>
                     <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Email / Username</label>
-                    <input type="text" x-model="loginForm.email" required placeholder="nama@acerocetha.co.id" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 transition">
+                    <input type="text" x-model="loginForm.email" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
                 </div>
                 <div>
                     <label class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Password</label>
-                    <input type="password" x-model="loginForm.password" required placeholder="••••••••" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500 transition">
+                    <input type="password" x-model="loginForm.password" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500">
                 </div>
                 <div>
                     <label class="block text-[10px] font-semibold text-cyan-400 uppercase tracking-wider mb-1.5">Mode Akses / Simulasi Login Divisi</label>
                     <select x-model="loginForm.demoRole" @change="applyDemoPreset()" class="w-full bg-slate-950 border border-cyan-500/30 rounded-lg px-3 py-2 text-xs text-cyan-300 focus:outline-none">
                         <option value="Super Admin">Super Admin (Akses Semua Menu Utama)</option>
-                        <option value="Project">Divisi Project (KHS Versi, Multi-Subcont BoQ, Project & Tagihan)</option>
-                        <option value="Accounting">Divisi Accounting (Notifikasi, Invoice Klien & Subcont, Cash & Bank)</option>
-                        <option value="Waspang">Divisi Waspang (Input Volume Harian per Subcont)</option>
-                        <option value="Document Control">Divisi Document Control (Update Status Dokumen Project)</option>
+                        <option value="Project">Divisi Project</option>
+                        <option value="Accounting">Divisi Accounting</option>
+                        <option value="Waspang">Divisi Waspang</option>
+                        <option value="Document Control">Divisi Document Control</option>
                     </select>
                 </div>
-                <button type="submit" :disabled="isLoading" class="w-full mt-2 bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white font-semibold py-2.5 rounded-lg shadow-lg shadow-cyan-600/20 transition duration-200 text-xs flex items-center justify-center gap-2">
+                <button type="submit" :disabled="isLoading" class="w-full mt-2 bg-gradient-to-r from-cyan-600 to-indigo-600 hover:from-cyan-500 hover:to-indigo-500 text-white font-semibold py-2.5 rounded-lg shadow-lg shadow-cyan-600/20 transition text-xs flex items-center justify-center gap-2">
                     <span x-show="isLoading" class="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></span>
-                    <span x-text="isLoading ? 'Memverifikasi Akses...' : 'Masuk Sesuai Divisi'"></span>
+                    <span x-text="isLoading ? 'Memverifikasi...' : 'Masuk Sesuai Divisi'"></span>
                 </button>
             </form>
         </div>
     </div>
 
     <!-- MAIN WORKSPACE -->
-    <div x-show="isLoggedIn" class="h-screen flex flex-col md:flex-row overflow-hidden print:hidden" x-cloak>
+    <div x-show="isLoggedIn" class="h-screen flex flex-col md:flex-row overflow-hidden" x-cloak>
+        <!-- Sidebar -->
         <aside class="w-64 bg-[#0c1222] border-r border-slate-800 flex flex-col justify-between shrink-0 h-screen overflow-y-auto">
-            <!-- Sidebar Navigation -->
             <div class="p-3 space-y-1 text-xs">
                 <div class="h-14 flex items-center px-3 border-b border-slate-800 mb-2">
-                    <span class="font-bold text-sm text-white">ACM-ERP V4.2</span>
+                    <span class="font-bold text-sm text-white tracking-wider">ACM-ERP V4.2</span>
                 </div>
-                <a href="#" @click.prevent="switchTab('dashboard')" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-slate-400 hover:text-white">Dashboard Utama</a>
-                <a href="#" @click.prevent="switchTab('prj-list')" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-slate-400 hover:text-white">Master Project</a>
-                <a href="#" @click.prevent="switchTab('acc-client-inv')" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-slate-400 hover:text-white">Invoice Klien & Cash Bank</a>
-                <a href="#" @click.prevent="switchTab('doccontrol')" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-slate-400 hover:text-white">Document Control</a>
+                <a href="#" @click.prevent="switchTab('dashboard')" :class="currentTab === 'dashboard' ? 'bg-cyan-500/10 text-cyan-400 font-semibold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg transition">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard Utama
+                </a>
+                <a href="#" @click.prevent="switchTab('prj-list')" :class="currentTab === 'prj-list' ? 'bg-cyan-500/10 text-cyan-400 font-semibold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg transition">
+                    <i data-lucide="folder-kanban" class="w-4 h-4"></i> Master Project
+                </a>
+                <a href="#" @click.prevent="switchTab('acc-client-inv')" :class="currentTab === 'acc-client-inv' ? 'bg-cyan-500/10 text-cyan-400 font-semibold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg transition">
+                    <i data-lucide="receipt" class="w-4 h-4"></i> Invoice Klien & Cash Bank
+                </a>
+                <a href="#" @click.prevent="switchTab('doccontrol')" :class="currentTab === 'doccontrol' ? 'bg-cyan-500/10 text-cyan-400 font-semibold' : 'text-slate-400 hover:text-white hover:bg-slate-800/50'" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg transition">
+                    <i data-lucide="file-text" class="w-4 h-4"></i> Document Control
+                </a>
+            </div>
+            <div class="p-3 border-t border-slate-800">
+                <button @click="logout()" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 transition text-xs font-semibold">
+                    <i data-lucide="log-out" class="w-4 h-4"></i> Keluar Sistem
+                </button>
             </div>
         </aside>
 
+        <!-- Main Content -->
         <main class="flex-1 flex flex-col min-w-0 h-full overflow-y-auto bg-[#060913]">
             <header class="h-14 border-b border-slate-800 bg-[#0c1222]/80 backdrop-blur sticky top-0 z-20 flex items-center justify-between px-6">
                 <h2 class="text-sm font-bold text-white" x-text="getTabTitle()"></h2>
-                <div class="text-xs text-cyan-400 font-semibold" x-text="'Divisi: ' + currentRole"></div>
+                <div class="flex items-center gap-3">
+                    <span class="text-xs text-cyan-400 font-semibold bg-cyan-950/50 border border-cyan-800/50 px-2.5 py-1 rounded-md" x-text="'Divisi: ' + currentRole"></span>
+                </div>
             </header>
-            <div class="p-6">
-                <!-- Konten Utama sesuai Tab -->
-                <div x-show="currentTab === 'dashboard'" class="text-white text-sm">Dashboard Utama ACM-ERP Aktif.</div>
-                <div x-show="currentTab === 'prj-list'" class="text-white text-sm">Master Project & Sinkronisasi Tab PROJECT01 Aktif[cite: 10].</div>
+
+            <div class="p-6 space-y-6">
+                <!-- TAB 1: DASHBOARD -->
+                <div x-show="currentTab === 'dashboard'" x-cloak class="space-y-6">
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div class="bg-[#0c1222] border border-slate-800 p-4 rounded-xl">
+                            <p class="text-slate-400 text-xs">Total Nilai Project</p>
+                            <h3 class="text-lg font-bold text-white mt-1">Rp 4.850.000.000</h3>
+                        </div>
+                        <div class="bg-[#0c1222] border border-slate-800 p-4 rounded-xl">
+                            <p class="text-slate-400 text-xs">Pengeluaran Project</p>
+                            <h3 class="text-lg font-bold text-amber-400 mt-1">Rp 1.920.000.000</h3>
+                        </div>
+                        <div class="bg-[#0c1222] border border-slate-800 p-4 rounded-xl">
+                            <p class="text-slate-400 text-xs">Invoice Tertagih</p>
+                            <h3 class="text-lg font-bold text-cyan-400 mt-1">Rp 3.100.000.000</h3>
+                        </div>
+                        <div class="bg-[#0c1222] border border-slate-800 p-4 rounded-xl">
+                            <p class="text-slate-400 text-xs">Progress Lapangan</p>
+                            <h3 class="text-lg font-bold text-emerald-400 mt-1">78.5%</h3>
+                        </div>
+                    </div>
+                    <div class="bg-[#0c1222] border border-slate-800 p-5 rounded-xl">
+                        <h3 class="text-sm font-bold text-white mb-2">Ringkasan Operasional FTTH Sumatra</h3>
+                        <p class="text-xs text-slate-400">Sistem terintegrasi aktif untuk memantau progres fisik lapangan, BoQ multi-subkontraktor, serta rekapitulasi keuangan regional.</p>
+                    </div>
+                </div>
+
+                <!-- TAB 2: MASTER PROJECT -->
+                <div x-show="currentTab === 'prj-list'" x-cloak class="space-y-4">
+                    <div class="bg-[#0c1222] border border-slate-800 p-4 rounded-xl flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-white">Daftar Master Project (Sync PROJECT01)</h3>
+                        <button @click="showToast('Sinkronisasi data project berhasil!')" class="bg-cyan-600 hover:bg-cyan-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold transition">Sync Google Sheets</button>
+                    </div>
+                    <div class="bg-[#0c1222] border border-slate-800 rounded-xl overflow-hidden">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="border-b border-slate-800 bg-slate-900/50 text-slate-400">
+                                    <th class="p-3">Kode Project</th>
+                                    <th class="p-3">Nama Area / Cluster</th>
+                                    <th class="p-3">Nilai Project</th>
+                                    <th class="p-3">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-800">
+                                <tr>
+                                    <td class="p-3 font-mono text-cyan-400">PRJ-PLB-01</td>
+                                    <td class="p-3 text-white">Cluster Palembang Kota</td>
+                                    <td class="p-3">Rp 1.500.000.000</td>
+                                    <td class="p-3"><span class="bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded text-[10px]">On Progress</span></td>
+                                </tr>
+                                <tr>
+                                    <td class="p-3 font-mono text-cyan-400">PRJ-PDG-02</td>
+                                    <td class="p-3 text-white">Cluster Padang Pariaman</td>
+                                    <td class="p-3">Rp 1.850.000.000</td>
+                                    <td class="p-3"><span class="bg-emerald-500/10 text-emerald-400 px-2 py-0.5 rounded text-[10px]">On Progress</span></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- TAB 3: INVOICE KLIEN & CASH BANK -->
+                <div x-show="currentTab === 'acc-client-inv'" x-cloak class="space-y-4">
+                    <div class="bg-[#0c1222] border border-slate-800 p-4 rounded-xl flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-white">Invoice Klien & Pembayaran Masuk</h3>
+                    </div>
+                    <div class="bg-[#0c1222] border border-slate-800 p-5 rounded-xl text-slate-400 text-xs">
+                        Modul pencatatan tagihan termin klien, BAST, serta rekapitulasi cash & bank operasional lapangan.
+                    </div>
+                </div>
+
+                <!-- TAB 4: DOCUMENT CONTROL -->
+                <div x-show="currentTab === 'doccontrol'" x-cloak class="space-y-4">
+                    <div class="bg-[#0c1222] border border-slate-800 p-4 rounded-xl">
+                        <h3 class="text-sm font-bold text-white">Document Control & Permit EMR / YOFC</h3>
+                    </div>
+                    <div class="bg-[#0c1222] border border-slate-800 p-5 rounded-xl text-slate-400 text-xs">
+                        Pusat arsip digital dokumen perizinan, SIKA, surat jalan material, dan Berita Acara Serah Terima.
+                    </div>
+                </div>
             </div>
         </main>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div x-show="toast.show" x-transition class="fixed bottom-5 right-5 z-50 bg-slate-900 border border-cyan-500 text-cyan-300 px-4 py-3 rounded-xl shadow-2xl text-xs flex items-center gap-2" x-cloak>
+        <i data-lucide="check-circle" class="w-4 h-4 text-cyan-400"></i>
+        <span x-text="toast.message"></span>
     </div>
 
     <script>
         function acmErpApp() {
             return {
-                isLoggedIn: false, // Ubah ke true jika ingin langsung masuk, atau false untuk halaman login
+                isLoggedIn: false,
                 currentRole: 'Super Admin',
                 currentUser: 'Rudi',
                 currentTab: 'dashboard',
-                activeModal: '',
-                printMode: '',
-                isLoading: false, // <-- Tambahkan ini untuk mengatasi error isLoading is not defined
+                isLoading: false,
                 toast: { show: false, message: '' },
                 loginForm: { email: 'admin@acerocetha.co.id', password: '', demoRole: 'Super Admin' },
-                masterProject: [],
-                clientInvoices: [],
-                subcontInvoices: [],
                 init() {
                     this.$nextTick(() => lucide.createIcons());
                 },
@@ -159,12 +234,19 @@
                         this.isLoggedIn = true;
                         this.currentRole = this.loginForm.demoRole;
                         this.showToast('Berhasil masuk sebagai ' + this.currentRole);
-                    }, 600);
+                        this.$nextTick(() => lucide.createIcons());
+                    }, 500);
                 },
                 logout() { 
                     this.isLoggedIn = false; 
                 },
-                getTabTitle() { return 'Workspace ACM-ERP'; },
+                getTabTitle() { 
+                    if(this.currentTab === 'dashboard') return 'Dashboard Utama';
+                    if(this.currentTab === 'prj-list') return 'Master Project';
+                    if(this.currentTab === 'acc-client-inv') return 'Invoice Klien & Cash Bank';
+                    if(this.currentTab === 'doccontrol') return 'Document Control';
+                    return 'Workspace ACM-ERP'; 
+                },
                 formatRupiah(v) { return 'Rp ' + (Number(v) || 0).toLocaleString('id-ID'); },
                 showToast(msg) {
                     this.toast = { show: true, message: msg };
