@@ -130,12 +130,13 @@
     <script>
         function acmErpApp() {
             return {
-                isLoggedIn: true,
+                isLoggedIn: false, // Ubah ke true jika ingin langsung masuk, atau false untuk halaman login
                 currentRole: 'Super Admin',
                 currentUser: 'Rudi',
                 currentTab: 'dashboard',
                 activeModal: '',
                 printMode: '',
+                isLoading: false, // <-- Tambahkan ini untuk mengatasi error isLoading is not defined
                 toast: { show: false, message: '' },
                 loginForm: { email: 'admin@acerocetha.co.id', password: '', demoRole: 'Super Admin' },
                 masterProject: [],
@@ -148,8 +149,21 @@
                     this.currentTab = tab;
                     this.$nextTick(() => lucide.createIcons());
                 },
-                login() { this.isLoggedIn = true; },
-                logout() { this.isLoggedIn = false; },
+                applyDemoPreset() {
+                    this.currentRole = this.loginForm.demoRole;
+                },
+                login() { 
+                    this.isLoading = true;
+                    setTimeout(() => {
+                        this.isLoading = false;
+                        this.isLoggedIn = true;
+                        this.currentRole = this.loginForm.demoRole;
+                        this.showToast('Berhasil masuk sebagai ' + this.currentRole);
+                    }, 600);
+                },
+                logout() { 
+                    this.isLoggedIn = false; 
+                },
                 getTabTitle() { return 'Workspace ACM-ERP'; },
                 formatRupiah(v) { return 'Rp ' + (Number(v) || 0).toLocaleString('id-ID'); },
                 showToast(msg) {
