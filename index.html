@@ -512,34 +512,29 @@
                 </div>
 
                 <!-- ==================== MENU PROJECT 3A: MASTER PROJECT ==================== -->
-<div x-show="currentTab === 'prj-list'" class="space-y-4" x-cloak>
-    <div class="flex flex-wrap items-center justify-between gap-3">
-        <div>
-            <h3 class="text-sm font-bold text-white">Master Project & Tim Subcont Pelaksana</h3>
-            <p class="text-[11px] text-slate-400 mt-0.5">
-                Kelola daftar proyek aktif, penugasan tim subcont, atau <span class="text-cyan-400 font-semibold">Import Data dari File CSV</span>
-            </p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-            <!-- Input File CSV Tersembunyi -->
-            <input type="file" x-ref="projectCsvInput" accept=".csv" @change="importProjectsCSV($event)" class="hidden">
-
-            <!-- Tombol Trigger Import CSV -->
-            <button type="button" @click="$refs.projectCsvInput.click()"
-                    class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3.5 py-2.5 rounded-lg shadow-lg shadow-indigo-600/20 flex items-center gap-1.5 transition">
-                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                <span>Import CSV</span>
-            </button>
-
-            <button type="button" @click="exportProjectsCSV()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3.5 py-2.5 rounded-lg flex items-center gap-1.5">
-                <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV / Excel
-            </button>
-            <button type="button" @click="openNewProjectModal()" class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-lg shadow-cyan-600/20 flex items-center gap-1.5">
-                <i data-lucide="plus" class="w-4 h-4"></i> Input Project Baru
-            </button>
-        </div>
-    </div>
-
+                <div x-show="currentTab === 'prj-list'" class="space-y-4" x-cloak>
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-sm font-bold text-white">Master Project & Tim Subcont Pelaksana</h3>
+                            <p class="text-[11px] text-slate-400 mt-0.5">
+                                Sumber Spreadsheet: <span class="text-cyan-400 font-semibold">Tab PROJECT01</span> (Kolom D, E, F, G) •
+                                <span x-text="lastSheetSync ? 'Terakhir Sync: ' + lastSheetSync : 'Menunggu sinkronisasi'"></span>
+                            </p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" @click="syncProjectsFromSheet(true)" :disabled="isSyncingSheet"
+                                    class="bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold px-3.5 py-2.5 rounded-lg shadow-lg shadow-indigo-600/20 flex items-center gap-1.5 transition">
+                                <i data-lucide="refresh-cw" class="w-3.5 h-3.5" :class="isSyncingSheet ? 'animate-spin' : ''"></i>
+                                <span x-text="isSyncingSheet ? 'Menarik Data...' : 'Sync Tab PROJECT01'"></span>
+                            </button>
+                            <button type="button" @click="exportProjectsCSV()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3.5 py-2.5 rounded-lg flex items-center gap-1.5">
+                                <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV / Excel
+                            </button>
+                            <button type="button" @click="openNewProjectModal()" class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-lg shadow-cyan-600/20 flex items-center gap-1.5">
+                                <i data-lucide="plus" class="w-4 h-4"></i> Input Project Baru
+                            </button>
+                        </div>
+                    </div>
 
                     <!-- MOBILE CARD VIEW: MASTER PROJECT -->
                     <div class="block md:hidden space-y-3">
@@ -606,14 +601,6 @@
                                         </button>
                                         <button type="button" @click="selectedBoqProject = prj.kodeProject; selectedBoqSubcontFilter = 'ALL'; switchTab('prj-boq')" class="px-3 py-2 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/40 text-cyan-300 border border-cyan-500/30 text-[11px] font-semibold">
                                             BoQ & SPK →
-                                        </button>
-                                        <button type="button" @click="openEditProjectCodeModal(prj)"
-                                            class="ml-1.5 text-amber-400 hover:text-amber-300 text-[10px] underline font-semibold">
-                                            Edit Kode/PO
-                                        </button>
-                                        <button type="button" @click="deleteProject(prj)"
-                                            class="ml-1.5 text-rose-400 hover:text-rose-300 text-[10px] underline font-semibold">
-                                            Hapus
                                         </button>
                                     </div>
                                 </div>
@@ -710,16 +697,6 @@
                                             <button type="button" @click="selectedBoqProject = prj.kodeProject; selectedBoqSubcontFilter = 'ALL'; switchTab('prj-boq')" class="bg-cyan-600/20 hover:bg-cyan-600/40 text-cyan-300 border border-cyan-500/30 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold">
                                                 BoQ & SPK →
                                             </button>
-                                            <button type="button" @click="openEditProjectCodeModal(prj)"
-                                                class="bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/30 px-2.5 py-1.5 rounded-lg text-[10px] font-semibold inline-flex items-center gap-1 transition"
-                                                title="Edit Kode Project & No PO">
-                                                <i data-lucide="edit-3" class="w-3 h-3"></i> Edit Kode/PO
-                                            </button>
-                                            <button type="button" @click="deleteProject(prj)"
-                                                class="bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 px-2.5 py-1 rounded text-[10px] font-semibold inline-flex items-center gap-1 transition"
-                                                    title="Hapus Project">
-                                                    <i data-lucide="trash-2" class="w-3 h-3"></i> Hapus
-                                             </button>
                                         </td>
                                     </tr>
                                 </template>
@@ -3338,63 +3315,6 @@ alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
 
         </div>
     </div>
-    <!-- MODAL: EDIT KODE PROJECT & NO PO (MIGRASI DRAFT KE KODE RESMI) -->
-<div x-show="activeModal === 'edit-project-code'" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4 modal-overlay" x-cloak>
-    <div class="bg-[#0c1222] border border-slate-800 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4">
-        <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-            <h4 class="text-sm font-bold text-white flex items-center gap-2">
-                <i data-lucide="edit-3" class="w-4 h-4 text-amber-400"></i>
-                <span>Edit Kode Project & Nomor PO</span>
-            </h4>
-            <button type="button" @click="activeModal = ''" class="text-slate-400 hover:text-white">
-                <i data-lucide="x" class="w-4 h-4"></i>
-            </button>
-        </div>
-
-        <div class="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20 text-[11px] text-amber-200">
-            Perubahan <strong>Kode Project</strong> akan otomatis memperbarui seluruh referensi di modul BoQ, SPK Subcont, Waspang, Invoice, dan Document Control.
-        </div>
-
-        <form @submit.prevent="saveEditedProjectCode()" class="space-y-3 text-xs">
-            <div>
-                <label class="block text-[10px] font-semibold text-slate-400 uppercase mb-1">Kode Project Lama</label>
-                <input type="text" x-model="editProjectForm.oldKodeProject" readonly
-                       class="w-full bg-slate-900/70 border border-slate-800 rounded-lg px-3 py-2 text-slate-400 font-mono cursor-not-allowed">
-            </div>
-
-            <div>
-                <label class="block text-[10px] font-semibold text-cyan-400 uppercase mb-1">Kode Project Baru (Resmi) *</label>
-                <input type="text" x-model="editProjectForm.newKodeProject" required placeholder="Contoh: PLB006710"
-                       class="w-full bg-slate-950 border border-cyan-500/40 rounded-lg px-3 py-2 text-white font-mono focus:outline-none focus:border-cyan-400">
-            </div>
-
-            <div>
-                <label class="block text-[10px] font-semibold text-slate-400 uppercase mb-1">Nomor PO Klien</label>
-                <input type="text" x-model="editProjectForm.noPO" placeholder="Contoh: POS25-26110012"
-                       class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono focus:outline-none focus:border-cyan-500">
-            </div>
-
-            <div>
-                <label class="block text-[10px] font-semibold text-slate-400 uppercase mb-1">Nama Project / Lokasi</label>
-                <input type="text" x-model="editProjectForm.projectName" required
-                       class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-cyan-500">
-            </div>
-
-            <div>
-                <label class="block text-[10px] font-semibold text-slate-400 uppercase mb-1">Area / Region</label>
-                <input type="text" x-model="editProjectForm.region" required
-                       class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 focus:outline-none focus:border-cyan-500">
-            </div>
-
-            <div class="pt-3 border-t border-slate-800 flex justify-end gap-2">
-                <button type="button" @click="activeModal = ''" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium">Batal</button>
-                <button type="submit" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white font-semibold shadow-lg shadow-cyan-600/20">
-                    Simpan & Sinkronkan Kode
-                </button>
-            </div>
-        </form>
-    </div>
-</div>
 
     <!-- ==================== 3. PRINTABLE SPK SUBCONT (MODE PRINTING-SPK) ==================== -->
     <div id="printable-spk" class="hidden text-black bg-white">
@@ -3831,7 +3751,16 @@ alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
                     { id: 'SR-05', subcontId: 'SUB-03', khsItemId: 'KHS-02', designator: 'AC-TIANG-7M', namaPekerjaan: 'Tanam Tiang Besi 7 Meter', satuan: 'Batang', hargaSubcont: 115000 }
                 ],
 
-               // --- 2. DATA PROJECT & MULTI-SUBCONT BOQ ---
+                // --- KONFIGURASI SYNC SPREADSHEET YOFC DATABASE (TAB PROJECT01) ---
+                sheetConfig: {
+                    spreadsheetId: '1jUOm5NNSufYcb4FDqWopaOCurpQr1TdbkXqn6yKElH8',
+                    sheetName: 'PROJECT01',
+                    gid: '818890248'
+                },
+                isSyncingSheet: false,
+                lastSheetSync: '',
+
+                // --- 2. DATA PROJECT & MULTI-SUBCONT BOQ ---
                 masterProject: [
                     { kodeProject: 'PRJ-PLB-01', noPO: 'PO-YOFC-2026-011', clientId: 'CLI-YOFC', khsVersionId: 'KHSV-YOFC-2026', region: 'Palembang', projectName: 'FTTH Rollout Cluster Jakabaring Selatan', subcontIds: ['SUB-01', 'SUB-03'] },
                     { kodeProject: 'PRJ-JMB-02', noPO: 'PO-YOFC-2026-019', clientId: 'CLI-YOFC', khsVersionId: 'KHSV-YOFC-2026', region: 'Jambi', projectName: 'Backbone FO Feeder Jambi Kota', subcontIds: ['SUB-02'] }
@@ -3875,141 +3804,6 @@ alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
                     items: [],
                     totalNilai: 0
                 },
-                // 1. Tambahkan di bagian state acmErpApp():
-                    editProjectForm: {
-                    oldKodeProject: '',
-                    newKodeProject: '',
-                    noPO: '',
-                    projectName: '',
-                    region: ''
-                    },
-
-                // 2. Tambahkan di bagian methods acmErpApp():
-                    openEditProjectCodeModal(prj) {
-                    this.editProjectForm = {
-                    oldKodeProject: prj.kodeProject,
-                    newKodeProject: prj.kodeProject,
-                    noPO: prj.noPO || '',
-                    projectName: prj.projectName || '',
-                    region: prj.region || ''
-                    };
-                    this.activeModal = 'edit-project-code';
-                    this.$nextTick(() => lucide.createIcons());
-                    },
-
-    saveEditedProjectCode() {
-    const oldCode = (this.editProjectForm.oldKodeProject || '').trim();
-    const newCode = (this.editProjectForm.newKodeProject || '').trim();
-    const newPO = (this.editProjectForm.noPO || '').trim() || '-';
-    const newName = (this.editProjectForm.projectName || '').trim();
-    const newRegion = (this.editProjectForm.region || '').trim();
-
-    if (!newCode) {
-        this.showToast('Kode Project baru tidak boleh kosong!');
-        return;
-    }
-
-    // Cegah duplikasi jika kode baru sudah dipakai oleh proyek lain
-    if (oldCode !== newCode && this.masterProject.some(p => p.kodeProject.toLowerCase() === newCode.toLowerCase())) {
-        this.showToast(`Kode Project "${newCode}" sudah terdaftar pada proyek lain!`);
-        return;
-    }
-    deleteProject(prj) {
-    if (!prj || !prj.kodeProject) return;
-    const kode = prj.kodeProject;
-    const nama = prj.projectName || kode;
-
-    const konfirmasi = confirm(
-        `Hapus Project "${kode} - ${nama}"?\n\nPerhatian: Data BoQ, SPK Subcont, Waspang, Rekon, dan Status Dokumen yang terkait dengan kode project ini juga akan dihapus.`
-    );
-    if (!konfirmasi) return;
-
-    // 1. Hapus dari Master Project
-    this.masterProject = this.masterProject.filter(p => p.kodeProject !== kode);
-
-    // 2. Bersihkan data relasi di modul terkait agar tidak menjadi data yatim
-    this.projectBoqLines = (this.projectBoqLines || []).filter(x => x.kodeProject !== kode);
-    this.subcontBoqLines = (this.subcontBoqLines || []).filter(x => x.kodeProject !== kode);
-    this.adendumLogs = (this.adendumLogs || []).filter(x => x.kodeProject !== kode);
-    this.rekonMaterials = (this.rekonMaterials || []).filter(x => x.kodeProject !== kode);
-    this.waspangLogs = (this.waspangLogs || []).filter(x => x.kodeProject !== kode);
-    this.subcontInvoices = (this.subcontInvoices || []).filter(x => x.kodeProject !== kode);
-    this.projectDocStatus = (this.projectDocStatus || []).filter(x => x.kodeProject !== kode);
-
-    // 3. Alihkan filter proyek aktif jika yang dihapus sedang dipilih
-    const fallbackCode = this.masterProject[0]?.kodeProject || '';
-    if (this.selectedBoqProject === kode) this.selectedBoqProject = fallbackCode;
-    if (this.selectedRekonProject === kode) this.selectedRekonProject = fallbackCode;
-
-    // 4. Simpan perubahan ke LocalStorage & Supabase Cloud
-    if (typeof this.saveLocalState === 'function') {
-        this.saveLocalState();
-    } else {
-        const snapshot = this.buildStateSnapshot();
-        localStorage.setItem('acm_erp_state_v43', JSON.stringify(snapshot));
-        this.schedulePushToSupabase(snapshot);
-    }
-
-    this.$nextTick(() => lucide.createIcons());
-    this.showToast(`Project ${kode} berhasil dihapus.`);
-},
-
-    // 1. Update Master Project
-    const targetPrj = this.masterProject.find(p => p.kodeProject === oldCode);
-    if (targetPrj) {
-        targetPrj.kodeProject = newCode;
-        targetPrj.noPO = newPO;
-        targetPrj.projectName = newName || targetPrj.projectName;
-        targetPrj.region = newRegion || targetPrj.region;
-    }
-
-    // 2. Cascade Update ke semua modul terkait jika Kode Project berubah
-    if (oldCode !== newCode) {
-        const updateRelasi = (arr) => {
-            if (!Array.isArray(arr)) return;
-            arr.forEach(item => {
-                if (item.kodeProject === oldCode) {
-                    item.kodeProject = newCode;
-                }
-            });
-        };
-
-        updateRelasi(this.projectBoqLines);
-        updateRelasi(this.subcontBoqLines);
-        updateRelasi(this.adendumLogs);
-        updateRelasi(this.rekonMaterials);
-        updateRelasi(this.waspangLogs);
-        updateRelasi(this.subcontInvoices);
-        updateRelasi(this.projectDocStatus);
-
-        // Update filter aktif jika sedang memilih kode lama
-        if (this.selectedBoqProject === oldCode) this.selectedBoqProject = newCode;
-        if (this.selectedRekonProject === oldCode) this.selectedRekonProject = newCode;
-    }
-
-    // Update No PO pada rekap invoice klien jika ada referensi
-    if (Array.isArray(this.clientInvoices)) {
-        this.clientInvoices.forEach(inv => {
-            if (inv.kodeProject === oldCode || inv.kodeProject === newCode) {
-                inv.kodeProject = newCode;
-                if (newPO && newPO !== '-') inv.noPO = newPO;
-            }
-        });
-    }
-
-    // Simpan ke LocalStorage & Supabase Realtime
-    if (typeof this.saveLocalState === 'function') {
-        this.saveLocalState();
-    } else {
-        const snapshot = this.buildStateSnapshot();
-        localStorage.setItem('acm_erp_state_v43', JSON.stringify(snapshot));
-        this.schedulePushToSupabase(snapshot);
-    }
-
-    this.activeModal = '';
-    this.$nextTick(() => lucide.createIcons());
-    this.showToast(`Kode Project berhasil diperbarui menjadi ${newCode}!`);
-},
 
                 // --- REKON PDF DRAFT UNTUK PREVIEW & CETAK PDF BERITA ACARA REKONSILIASI ---
                 rekonPdfDraft: {
@@ -4171,6 +3965,7 @@ alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
                         await this.pullFromSupabase(false);
                         this.subscribeSupabaseRealtime();
                     }
+                    this.syncProjectsFromSheet(false);
                     this.$nextTick(() => lucide.createIcons());
                 },
 
@@ -4405,148 +4200,83 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
                     this.showToast('Klien & KHS ' + prj.kodeProject + ' diperbarui');
                 },
 
-                // --- IMPORT MASTER PROJECT DARI FILE CSV ---
-importProjectsCSV(event) {
-    const file = event.target.files[0];
-    if (!file) return;
+                async syncProjectsFromSheet(showFeedback = true) {
+    if (this.isSyncingSheet) return;
+    this.isSyncingSheet = true;
+    try {
+        const url = `https://docs.google.com/spreadsheets/d/${this.sheetConfig.spreadsheetId}/gviz/tq?tqx=out:json&sheet=${encodeURIComponent(this.sheetConfig.sheetName)}&headers=1`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error('HTTP ' + response.status);
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-        try {
-            const rawText = e.target.result;
-            const lines = rawText.split(/\r?\n/).filter(line => line.trim() !== '');
-            if (lines.length < 2) {
-                this.showToast('File CSV kosong atau tidak memiliki baris data.');
-                event.target.value = '';
-                return;
-            }
+        const text = await response.text();
+        const jsonMatch = text.match(/google\.visualization\.Query\.setResponse\(([\s\S]*)\);?/);
+        if (!jsonMatch || !jsonMatch[1]) {
+            throw new Error('Format respons Google Sheets tidak valid.');
+        }
 
-            // Deteksi delimiter otomatis (; atau ,)
-            const delimiter = lines[0].includes(';') ? ';' : ',';
+        const data = JSON.parse(jsonMatch[1]);
+        const rows = data?.table?.rows || [];
+        
+        const existingByRowKey = new Map(this.masterProject.filter(p => p.rowKey).map(p => [String(p.rowKey), p]));
+        const existingByCode = new Map(this.masterProject.map(p => [String(p.kodeProject).trim(), p]));
+        
+        const syncedList = [];
 
-            // Fungsi parser baris CSV (aman terhadap tanda kutip)
-            const parseCSVLine = (line) => {
-                const result = [];
-                let current = '';
-                let inQuotes = false;
-                for (let i = 0; i < line.length; i++) {
-                    const char = line[i];
-                    if (char === '"') {
-                        inQuotes = !inQuotes;
-                    } else if (char === delimiter && !inQuotes) {
-                        result.push(current.trim());
-                        current = '';
-                    } else {
-                        current += char;
-                    }
-                }
-                result.push(current.trim());
-                return result.map(val => val.replace(/^"|"$/g, '').trim());
+        rows.forEach((row, rowIndex) => {
+            const cells = row.c || [];
+            const getCellVal = (idx) => {
+                const cell = cells[idx];
+                if (!cell || cell.v === null || cell.v === undefined) return '';
+                return String(cell.v).trim();
             };
 
-            const headers = parseCSVLine(lines[0]).map(h => h.toLowerCase());
+            // Indeks Kolom: D(3)=Region, E(4)=No PO, F(5)=Kode Project, G(6)=Nama Project
+            const region = getCellVal(3);
+            const noPO = getCellVal(4);
+            const rawKodeProject = getCellVal(5);
+            const projectName = getCellVal(6);
 
-            // Cari indeks kolom secara fleksibel berdasarkan header
-            const idxKode = headers.findIndex(h => h.includes('kode') || h.includes('id'));
-            const idxPO = headers.findIndex(h => h.includes('po'));
-            const idxKlien = headers.findIndex(h => h.includes('klien') || h.includes('client'));
-            const idxKhs = headers.findIndex(h => h.includes('khs') || h.includes('versi'));
-            const idxRegion = headers.findIndex(h => h.includes('region') || h.includes('area') || h.includes('kota'));
-            const idxNama = headers.findIndex(h => h.includes('nama') || h.includes('project') || h.includes('lokasi'));
+            // KUNCI PERBAIKAN: Gunakan Nama Project sebagai acuan utama agar baris tanpa kode site tetap terbaca
+            if (!projectName) return;
+            const upperName = projectName.toUpperCase();
+            if (upperName === 'PROJECT NAME' || upperName === 'NAMA PROJECT') return;
 
-            let addedCount = 0;
-            let updatedCount = 0;
+            // Jika kode project kosong (seperti baris permit di bawah), buatkan kode otomatis berbasis baris
+            const kodeProject = rawKodeProject || `AUTO-ROW-${rowIndex + 1}`;
 
-            for (let i = 1; i < lines.length; i++) {
-                const cols = parseCSVLine(lines[i]);
-                if (cols.length < 2) continue;
+            const rowKey = `ROW-${rowIndex + 1}-${kodeProject}`;
+            const prev = existingByRowKey.get(rowKey) || existingByCode.get(kodeProject);
 
-                // Fallback urutan kolom standar jika header tidak persis:
-                // [0] Kode Project | [1] No PO | [2] Nama Project | [3] Region | [4] Client ID | [5] Versi KHS
-                const kodeProject = (idxKode !== -1 ? cols[idxKode] : cols[0]) || '';
-                if (!kodeProject) continue;
+            syncedList.push({
+                rowKey: rowKey,
+                kodeProject: kodeProject,
+                noPO: noPO || (prev ? prev.noPO : ''),
+                region: region || (prev ? prev.region : '-'),
+                projectName: projectName,
+                clientId: prev ? prev.clientId : 'CLI-YOFC',
+                khsVersionId: prev ? prev.khsVersionId : 'KHSV-YOFC-2026',
+                subcontIds: prev && Array.isArray(prev.subcontIds) ? prev.subcontIds : []
+            });
+        });
 
-                const noPO = (idxPO !== -1 ? cols[idxPO] : cols[1]) || '-';
-                const projectName = (idxNama !== -1 ? cols[idxNama] : cols[2]) || kodeProject;
-                const region = (idxRegion !== -1 ? cols[idxRegion] : cols[3]) || 'Sumatera';
-
-                // Cocokkan Client ID atau Nama Klien
-                const rawClient = (idxKlien !== -1 ? cols[idxKlien] : cols[4]) || '';
-                const matchedClient = this.clients.find(c =>
-                    c.id.toLowerCase() === rawClient.toLowerCase() ||
-                    c.name.toLowerCase().includes(rawClient.toLowerCase()) ||
-                    c.code.toLowerCase() === rawClient.toLowerCase()
-                );
-                const clientId = matchedClient ? matchedClient.id : (this.clients[0]?.id || 'CLI-YOFC');
-
-                // Cocokkan Versi KHS
-                const rawKhs = (idxKhs !== -1 ? cols[idxKhs] : cols[5]) || '';
-                const matchedKhs = this.khsVersions.find(v =>
-                    v.clientId === clientId && (
-                        v.id.toLowerCase() === rawKhs.toLowerCase() ||
-                        v.versionName.toLowerCase().includes(rawKhs.toLowerCase())
-                    )
-                );
-                const defaultKhs = this.khsVersions.find(v => v.clientId === clientId && v.isDefault) ||
-                                   this.khsVersions.find(v => v.clientId === clientId);
-                const khsVersionId = matchedKhs ? matchedKhs.id : (defaultKhs?.id || 'KHSV-YOFC-2026');
-
-                const existingIdx = this.masterProject.findIndex(p => p.kodeProject === kodeProject);
-                if (existingIdx !== -1) {
-                    this.masterProject[existingIdx] = {
-                        ...this.masterProject[existingIdx],
-                        noPO,
-                        projectName,
-                        region,
-                        clientId,
-                        khsVersionId
-                    };
-                    updatedCount++;
-                } else {
-                    this.masterProject.push({
-                        kodeProject,
-                        noPO,
-                        clientId,
-                        khsVersionId,
-                        region,
-                        projectName,
-                        subcontIds: []
-                    });
-
-                    // Otomatis daftarkan ke Document Control jika belum ada
-                    if (!this.projectDocStatus.some(d => d.kodeProject === kodeProject)) {
-                        this.projectDocStatus.push({
-                            kodeProject,
-                            statusDoc: 'IMPLEMENTASI',
-                            updatedBy: this.currentUser || 'Import CSV',
-                            updatedAt: new Date().toLocaleString('id-ID')
-                        });
-                    }
-                    addedCount++;
-                }
+        if (syncedList.length > 0) {
+            this.masterProject = syncedList;
+            this.lastSheetSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+            this.saveLocalState();
+            if (showFeedback) {
+                this.showToast(`Berhasil menyinkronkan ${syncedList.length} baris project secara tuntas.`);
             }
-
-            // Simpan ke LocalStorage & Push ke Supabase Realtime
-            if (typeof this.saveLocalState === 'function') {
-                this.saveLocalState();
-            } else {
-                const snapshot = this.buildStateSnapshot();
-                localStorage.setItem('acm_erp_state_v43', JSON.stringify(snapshot));
-                this.schedulePushToSupabase(snapshot);
-            }
-
-            this.$nextTick(() => lucide.createIcons());
-            this.showToast(`Import CSV selesai: ${addedCount} project baru, ${updatedCount} diperbarui.`);
-        } catch (err) {
-            console.error('Error import CSV:', err);
-            this.showToast('Gagal memproses file CSV: ' + err.message);
-        } finally {
-            event.target.value = ''; // Reset input agar file yang sama bisa dipilih ulang
         }
-    };
-    reader.readAsText(file);
+    } catch (err) {
+        console.error('Gagal sync tab PROJECT01:', err);
+        if (showFeedback) {
+            this.showToast('Gagal sinkronisasi data. Periksa kembali koneksi atau akses spreadsheet.');
+        }
+    } finally {
+        this.isSyncingSheet = false;
+        this.$nextTick(() => lucide.createIcons());
+    }
 },
-
                 loadLocalState() {
                     try {
                         const raw = localStorage.getItem('acm_erp_state_v43');
