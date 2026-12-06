@@ -5,35 +5,33 @@ export const DEFAULT_USERS = [
   { username: 'pm', password: 'pm123', name: 'Project Manager ACM', role: 'project' },
   { username: 'waspang', password: 'waspang123', name: 'Tim Waspang Lapangan', role: 'waspang' },
   { username: 'warehouse', password: 'warehouse123', name: 'Admin Gudang / Logistik', role: 'warehouse' },
-  { username: 'accounting', password: 'acc123', name: 'Finance & Accounting', role: 'accounting' },
-  { username: 'doc', password: 'doc123', name: 'Document Control', role: 'doccontrol' }
+  { username: 'accounting', password: 'acc123', name: 'Finance & Accounting', role: 'accounting' }
 ];
 
 export const ROLE_MENUS = {
-  superadmin: [
-    { id: 'dashboard', label: 'Dashboard Utama', section: 'RINGKASAN' },
-    { id: 'master', label: 'Master KHS & Project', section: '1. PROJECT PM / OPS' },
-    { id: 'subcont', label: 'BoQ, SPK & Rekon Subcont', section: '1. PROJECT PM / OPS' },
-    { id: 'waspang', label: 'Update Waspang Lapangan', section: '1. PROJECT PM / OPS' },
-    { id: 'warehouse', label: 'Logistik & Gudang Material', section: '2. WAREHOUSE' },
-    { id: 'accounting', label: 'Invoice & Pencairan', section: '3. ACCOUNTING' }
-  ],
-  project: [
-    { id: 'dashboard', label: 'Dashboard Project', section: 'RINGKASAN' },
-    { id: 'master', label: 'Master KHS & Project', section: 'PROJECT PM / OPS' },
-    { id: 'subcont', label: 'BoQ, SPK & Rekon Subcont', section: 'PROJECT PM / OPS' }
-  ],
-  accounting: [
-    { id: 'dashboard', label: 'Dashboard Keuangan', section: 'RINGKASAN' },
-    { id: 'accounting', label: 'Invoice Klien & Subcont', section: 'ACCOUNTING' }
-  ],
-  waspang: [
-    { id: 'waspang', label: 'Input Volume Harian', section: 'LAPANGAN / WASPANG' }
-  ],
-  warehouse: [
-    { id: 'warehouse', label: 'Logistik & Gudang Material', section: 'WAREHOUSE' }
-  ]
+  superadmin: ['dashboard', 'master', 'project', 'subcont', 'waspang', 'warehouse', 'accounting'],
+  project: ['dashboard', 'master', 'project', 'subcont'],
+  waspang: ['waspang'],
+  warehouse: ['warehouse'],
+  accounting: ['dashboard', 'accounting']
 };
+
+export function getAllowedMenus(role) {
+  return ROLE_MENUS[role] || ['dashboard'];
+}
+
+export function canAccessModule(role, moduleKey) {
+  const allowed = getAllowedMenus(role);
+  if (moduleKey === 'master' || moduleKey === 'project') {
+    return allowed.includes('master') || allowed.includes('project');
+  }
+  return allowed.includes(moduleKey);
+}
+
+export function getDefaultModule(role) {
+  const allowed = getAllowedMenus(role);
+  return allowed[0] || 'dashboard';
+}
 
 export function getSession() {
   const saved = sessionStorage.getItem(SESSION_KEY);

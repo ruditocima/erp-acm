@@ -1,5 +1,5 @@
 import { store } from './core/state.js';
-import { login, logout, getSession } from './core/auth.js';
+import { login, logout, getSession, canAccessModule, getDefaultModule } from './core/auth.js';
 import { renderDashboardModule } from './modules/dashboard.js';
 import { renderMasterModule } from './modules/master.js';
 import { renderSubcontModule } from './modules/subcont.js';
@@ -69,6 +69,20 @@ function showLogin() {
   if (appWrapper) appWrapper.classList.add('hidden');
 }
 
+function applyRolePermissions(role) {
+  document.querySelectorAll('[data-nav]').forEach(btn => {
+    const navKey = btn.dataset.nav;
+    const isAllowed = canAccessModule(role, navKey);
+    btn.classList.toggle('hidden', !isAllowed);
+  });
+
+  // Sembunyikan header grup menu di sidebar jika semua tombol di bawahnya tersembunyi
+  document.querySelectorAll('[data-nav-group]').forEach(group => {
+    const visibleBtns = group.querySelectorAll('[data-nav]:not(.hidden)');
+    group.classList.toggle('hidden', visibleBtns.length === 0);
+  });
+}
+
 function showWorkspace(session) {
   const loginScreen = document.getElementById('login-screen') || document.getElementById('login-view');
   const appWrapper = document.getElementById('app-wrapper') || document.getElementById('app-view');
@@ -80,12 +94,23 @@ function showWorkspace(session) {
   const userRoleEl = document.getElementById('current-user-role') || document.getElementById('user-display-role');
 
   if (userNameEl) userNameEl.textContent = session.user || 'Administrator';
-  if (userRoleEl) userRoleEl.textContent = session.role || 'Management';
+  if (userRoleEl) userRoleEl.textContent = (session.role || 'Management').toUpperCase();
 
-  navigateTo(currentModule);
+  applyRolePermissions(session.role);
+
+  const initialModule = canAccessModule(session.role, currentModule)
+    ? currentModule
+    : getDefaultModule(session.role);
+
+  navigateTo(initialModule);
 }
 
 function navigateTo(moduleKey) {
+  const session = getSession();
+  if (session && !canAccessModule(session.role, moduleKey)) {
+    moduleKey = getDefaultModule(session.role);
+  }
+
   if (!MODULE_META[moduleKey]) moduleKey = 'dashboard';
   currentModule = moduleKey;
 
@@ -123,9 +148,10 @@ function bindGlobalEvents() {
       const session = login(username, password);
       if (session) {
         if (errBox) errBox.classList.add('hidden');
+        currentModule = getDefaultModule(session.role);
         showWorkspace(session);
       } else if (errBox) {
-        errBox.textContent = 'Username atau password tidak sesuai. (Coba: admin / admin123)';
+        errBox.textContent = 'Username atau password tidak sesuai.';
         errBox.classList.remove('hidden');
       }
     });
