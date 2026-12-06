@@ -31,6 +31,13 @@
     <!-- Modul JavaScript Terpisah -->
     <script src="js/helpers.js"></script>
     <script src="js/data.js"></script>
+    <script src="js/modules/dashboard.js"></script>
+    <script src="js/modules/project.js"></script>
+    <script src="js/modules/rekon.js"></script>
+    <script src="js/modules/waspang.js"></script>
+    <script src="js/modules/accounting.js"></script>
+    <script src="js/modules/document-control.js"></script>
+    <script src="js/modules/modals-prints.js"></script>
     <script src="js/app.js"></script>
 </head>
 <body class="antialiased selection:bg-cyan-500 selection:text-slate-950"
@@ -51,20 +58,181 @@
                     <label class="block text-[10px] font-semibold text-slate-400 uppercase mb-1">Password</label>
                     <input type="password" x-model="loginForm.password" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-xs text-slate-200">
                 </div>
-                <button type="submit" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-semibold py-2.5 rounded-lg text-xs">Masuk Sesuai Divisi</button>
+                <div>
+                    <label class="block text-[10px] font-semibold text-slate-400 uppercase mb-1">Divisi / Role</label>
+                    <select x-model="loginForm.demoRole" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3.5 py-2.5 text-xs text-slate-200">
+                        <option value="Super Admin">Super Admin</option>
+                        <option value="Project">Project Manager</option>
+                        <option value="Accounting">Accounting / Keuangan</option>
+                        <option value="Waspang">Waspang Lapangan</option>
+                        <option value="Document Control">Document Control</option>
+                    </select>
+                </div>
+                <button type="submit" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-semibold py-2.5 rounded-lg text-xs transition-all shadow-lg shadow-cyan-900/40">Masuk Sesuai Divisi</button>
             </form>
         </div>
     </div>
 
-    <!-- MAIN WORKSPACE CONTAINER (Contoh Navigasi Tab) -->
+    <!-- MAIN WORKSPACE CONTAINER -->
     <div x-show="isLoggedIn" class="h-screen flex flex-col md:flex-row overflow-hidden print:hidden" x-cloak>
+        <!-- SIDEBAR -->
         <aside class="w-64 bg-[#0c1222] border-r border-slate-800 flex flex-col justify-between shrink-0 h-screen">
-            <div class="p-4 font-bold text-white">ACM-ERP WORKSPACE</div>
-            <div class="p-4 border-t border-slate-800 text-xs text-slate-400" x-text="currentUser"></div>
+            <div>
+                <div class="p-5 border-b border-slate-800 flex items-center gap-3">
+                    <div class="w-8 h-8 rounded-lg bg-cyan-600/20 border border-cyan-500/40 flex items-center justify-center text-cyan-400 font-bold">ACM</div>
+                    <div>
+                        <h1 class="text-xs font-bold text-white tracking-wider">ACM ENTERPRISE</h1>
+                        <p class="text-[10px] text-slate-400">FTTH Fiber Construction</p>
+                    </div>
+                </div>
+                <nav class="p-3 space-y-1 text-xs">
+                    <button @click="switchTab('dashboard')" :class="currentTab === 'dashboard' ? 'bg-cyan-600/20 text-cyan-400 border-cyan-500/40' : 'text-slate-400 hover:bg-slate-900 hover:text-white'" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-transparent font-medium transition-all">
+                        <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard Utama
+                    </button>
+                    <button @click="switchTab('prj-list')" :class="currentTab === 'prj-list' ? 'bg-cyan-600/20 text-cyan-400 border-cyan-500/40' : 'text-slate-400 hover:bg-slate-900 hover:text-white'" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-transparent font-medium transition-all">
+                        <i data-lucide="folder-kanban" class="w-4 h-4"></i> Master Project & KHS
+                    </button>
+                    <button @click="switchTab('rekon-material')" :class="currentTab === 'rekon-material' ? 'bg-cyan-600/20 text-cyan-400 border-cyan-500/40' : 'text-slate-400 hover:bg-slate-900 hover:text-white'" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-transparent font-medium transition-all">
+                        <i data-lucide="git-pull-request" class="w-4 h-4"></i> Rekon & Material
+                    </button>
+                    <button @click="switchTab('waspang-daily')" :class="currentTab === 'waspang-daily' ? 'bg-cyan-600/20 text-cyan-400 border-cyan-500/40' : 'text-slate-400 hover:bg-slate-900 hover:text-white'" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-transparent font-medium transition-all">
+                        <i data-lucide="hard-hat" class="w-4 h-4"></i> Waspang Lapangan
+                    </button>
+                    <button @click="switchTab('acc-notif')" :class="currentTab === 'acc-notif' ? 'bg-cyan-600/20 text-cyan-400 border-cyan-500/40' : 'text-slate-400 hover:bg-slate-900 hover:text-white'" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-transparent font-medium transition-all">
+                        <i data-lucide="receipt" class="w-4 h-4"></i> Accounting & Invoicing
+                    </button>
+                    <button @click="switchTab('doccontrol')" :class="currentTab === 'doccontrol' ? 'bg-cyan-600/20 text-cyan-400 border-cyan-500/40' : 'text-slate-400 hover:bg-slate-900 hover:text-white'" class="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border border-transparent font-medium transition-all">
+                        <i data-lucide="file-check" class="w-4 h-4"></i> Document Control
+                    </button>
+                </nav>
+            </div>
+            <div class="p-4 border-t border-slate-800 flex items-center justify-between">
+                <div>
+                    <p class="text-xs font-bold text-white" x-text="currentUser"></p>
+                    <p class="text-[10px] text-cyan-400" x-text="currentRole"></p>
+                </div>
+                <button @click="logout" class="p-2 hover:bg-red-500/20 text-slate-400 hover:text-red-400 rounded-lg transition-all" title="Keluar">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                </button>
+            </div>
         </aside>
-        <main class="flex-1 p-6 overflow-y-auto">
-            <h2 class="text-lg font-bold text-white">Selamat Datang di Dashboard Utama</h2>
-            <p class="text-xs text-slate-400 mt-1">Modul berhasil dipecah dan siap digunakan dengan logika penuh Alpine.js & Supabase.</p>
+
+        <!-- CONTENT AREA -->
+        <main class="flex-1 flex flex-col h-screen overflow-hidden bg-[#060913]">
+            <header class="h-16 border-b border-slate-800 bg-[#0c1222] px-6 flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-3">
+                    <h2 class="text-sm font-bold text-white uppercase tracking-wider" x-text="currentTab"></h2>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button @click="pullFromSupabase(true)" class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 border border-slate-800 px-3 py-1.5 rounded-lg text-xs text-slate-300">
+                        <i data-lucide="refresh-cw" class="w-3.5 h-3.5" :class="isSyncingSupabase ? 'animate-spin' : ''"></i> Sync Cloud
+                    </button>
+                </div>
+            </header>
+
+            <div class="flex-1 overflow-y-auto p-6">
+                <!-- TAB 1: DASHBOARD -->
+                <div x-show="currentTab === 'dashboard'" class="space-y-6" x-cloak>
+                    <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                        <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-5">
+                            <p class="text-xs text-slate-400">Total Project</p>
+                            <h3 class="text-2xl font-bold text-white mt-1" x-text="masterProject.length">0</h3>
+                        </div>
+                        <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-5">
+                            <p class="text-xs text-slate-400">Total KHS Items</p>
+                            <h3 class="text-2xl font-bold text-cyan-400 mt-1" x-text="khsItems.length">0</h3>
+                        </div>
+                        <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-5">
+                            <p class="text-xs text-slate-400">Log Waspang</p>
+                            <h3 class="text-2xl font-bold text-emerald-400 mt-1" x-text="waspangLogs.length">0</h3>
+                        </div>
+                        <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-5">
+                            <p class="text-xs text-slate-400">Invoice Klien</p>
+                            <h3 class="text-2xl font-bold text-amber-400 mt-1" x-text="clientInvoices.length">0</h3>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 2: PROJECT & KHS -->
+                <div x-show="currentTab === 'prj-list'" class="space-y-6" x-cloak>
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-sm font-bold text-white">Master Project & KHS 2026</h3>
+                        <div class="flex gap-2">
+                            <button @click="addMasterProject" class="bg-cyan-600 hover:bg-cyan-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">Tambah Project</button>
+                            <button @click="addKhsItem" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold">Tambah Item KHS</button>
+                        </div>
+                    </div>
+                    <div class="bg-[#0c1222] border border-slate-800 rounded-xl overflow-hidden">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-slate-900 text-slate-400 uppercase font-semibold">
+                                <tr>
+                                    <th class="p-3">Kode Project</th>
+                                    <th class="p-3">No PO</th>
+                                    <th class="p-3">Region</th>
+                                    <th class="p-3">Nama Project</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-800">
+                                <template x-for="p in masterProject" :key="p.kodeProject">
+                                    <tr class="hover:bg-slate-900/50">
+                                        <td class="p-3 font-mono font-medium text-cyan-400" x-text="p.kodeProject"></td>
+                                        <td class="p-3 text-slate-300" x-text="p.noPO"></td>
+                                        <td class="p-3 text-slate-300" x-text="p.region"></td>
+                                        <td class="p-3 text-white" x-text="p.projectName"></td>
+                                    </tr>
+                                </template>
+                                <template x-if="masterProject.length === 0">
+                                    <tr><td colspan="4" class="p-6 text-center text-slate-500">Belum ada data project. Klik Tambah Project atau Sync Google Sheets.</td></tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- TAB 3: REKON & MATERIAL -->
+                <div x-show="currentTab === 'rekon-material'" class="space-y-6" x-cloak>
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-sm font-bold text-white">Rekonsiliasi Material</h3>
+                        <button @click="addRekonMaterial" class="bg-cyan-600 hover:bg-cyan-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">Catat Material</button>
+                    </div>
+                    <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-5 text-slate-300 text-xs">
+                        Modul Rekon & Material aktif. Gunakan tombol di atas untuk mencatat penggunaan material proyek.
+                    </div>
+                </div>
+
+                <!-- TAB 4: WASPANG -->
+                <div x-show="currentTab === 'waspang-daily'" class="space-y-6" x-cloak>
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-sm font-bold text-white">Pengawasan Lapangan (Waspang)</h3>
+                        <button @click="addWaspangLog" class="bg-cyan-600 hover:bg-cyan-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">Tambah Log Waspang</button>
+                    </div>
+                    <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-5 text-slate-300 text-xs">
+                        Modul Waspang aktif. Catat laporan kemajuan fisik lapangan harian di sini.
+                    </div>
+                </div>
+
+                <!-- TAB 5: ACCOUNTING -->
+                <div x-show="currentTab === 'acc-notif'" class="space-y-6" x-cloak>
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-sm font-bold text-white">Accounting & Invoicing</h3>
+                        <button @click="addClientInvoice" class="bg-cyan-600 hover:bg-cyan-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">Buat Invoice</button>
+                    </div>
+                    <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-5 text-slate-300 text-xs">
+                        Modul Accounting aktif. Kelola penagihan klien dan pembayaran subkontraktor di sini.
+                    </div>
+                </div>
+
+                <!-- TAB 6: DOCUMENT CONTROL -->
+                <div x-show="currentTab === 'doccontrol'" class="space-y-6" x-cloak>
+                    <div class="flex justify-between items-center">
+                        <h3 class="text-sm font-bold text-white">Document Control</h3>
+                        <button @click="addDocStatus" class="bg-cyan-600 hover:bg-cyan-500 text-white px-3 py-1.5 rounded-lg text-xs font-semibold">Tambah Dokumen</button>
+                    </div>
+                    <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-5 text-slate-300 text-xs">
+                        Modul Document Control aktif. Kelola status dokumen SPK, BAST, dan Berita Acara Rekon.
+                    </div>
+                </div>
+            </div>
         </main>
     </div>
 
@@ -72,5 +240,11 @@
     <div x-show="toast.show" x-transition class="fixed bottom-5 right-5 z-50 bg-slate-900 border border-cyan-500/40 text-white px-4 py-3 rounded-xl shadow-2xl text-xs print:hidden" x-cloak>
         <span x-text="toast.message"></span>
     </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.lucide) lucide.createIcons();
+        });
+    </script>
 </body>
 </html>
