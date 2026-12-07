@@ -6174,5 +6174,115 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
             };
         }
     </script>
+    <!-- FITUR CARI PROJECT OTOMATIS (NON-INTRUSIVE) -->
+<script>
+(function() {
+  // Fungsi untuk memfilter baris tabel & kartu secara real-time
+  function filterSectionElements(container, keyword) {
+    const term = keyword.toLowerCase().trim();
+    
+    // 1. Filter baris tabel (<tr> di dalam <tbody>)
+    const rows = container.querySelectorAll('tbody tr');
+    rows.forEach(row => {
+      // Abaikan baris pesan kosong ("Belum ada data...")
+      if (row.cells.length <= 1) return;
+      const text = row.innerText.toLowerCase();
+      row.style.display = text.includes(term) ? '' : 'none';
+    });
+
+    // 2. Filter kartu project jika tampilan berbentuk card/grid
+    const cards = container.querySelectorAll('[class*="card"], [class*="project-item"]');
+    cards.forEach(card => {
+      if (card.querySelector('table')) return; // Hindari menyembunyikan pembungkus tabel
+      const text = card.innerText.toLowerCase();
+      card.style.display = text.includes(term) ? '' : 'none';
+    });
+  }
+
+  // Fungsi untuk membuat UI kotak pencarian yang serasi dengan tampilan ERP
+  function createSearchInput(placeholderText, targetContainer) {
+    if (targetContainer.querySelector('.acm-project-search-wrapper')) return;
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'acm-project-search-wrapper';
+    wrapper.style.cssText = 'margin: 10px 0; display: flex; align-items: center; gap: 8px; max-width: 400px;';
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.placeholder = placeholderText;
+    input.style.cssText = `
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 13px;
+      outline: none;
+      background-color: #ffffff;
+      color: #1e293b;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+    `;
+
+    // Efek fokus
+    input.addEventListener('focus', () => input.style.borderColor = '#2563eb');
+    input.addEventListener('blur', () => input.style.borderColor = '#cbd5e1');
+
+    // Event ketik langsung filter
+    input.addEventListener('input', (e) => {
+      filterSectionElements(targetContainer, e.target.value);
+    });
+
+    wrapper.appendChild(input);
+    return wrapper;
+  }
+
+  // Injeksi kotak pencarian ke 4 modul yang diminta
+  function initProjectSearch() {
+    const targetSections = [
+      {
+        headingText: 'Master Project & Tim Subcont Pelaksana',
+        placeholder: '🔍 Cari Kode Project, No PO, Nama Project...'
+      },
+      {
+        headingText: 'Keuangan Project, Margin & Realisasi Pembayaran', // Bagian BoQ | SPK Subcont
+        placeholder: '🔍 Cari Project / No PO pada BoQ & SPK...'
+      },
+      {
+        headingText: 'Proses Verifikasi & Pencairan Tagihan Subcont', // Bagian Accounting
+        placeholder: '🔍 Cari Project, No Tagihan, atau Subcont...'
+      },
+      {
+        headingText: 'Document Control • Update Status Dokumen Project',
+        placeholder: '🔍 Cari Kode Project / PO / Nama Project...'
+      }
+    ];
+
+    // Cari semua heading (h1 - h4) di halaman
+    const headings = Array.from(document.querySelectorAll('h1, h2, h3, h4'));
+
+    targetSections.forEach(target => {
+      const matchedHeading = headings.find(h => h.innerText.includes(target.headingText));
+      if (matchedHeading) {
+        // Ambil parent container terdekat dari section tersebut
+        const sectionContainer = matchedHeading.closest('section, div[class*="panel"], div[class*="container"], div') || matchedHeading.parentElement;
+        
+        if (sectionContainer && !sectionContainer.querySelector('.acm-project-search-wrapper')) {
+          const searchBox = createSearchInput(target.placeholder, sectionContainer);
+          if (searchBox) {
+            matchedHeading.insertAdjacentElement('afterend', searchBox);
+          }
+        }
+      }
+    });
+  }
+
+  // Jalankan saat halaman dimuat dan pantau perubahan DOM (untuk SPA / tab switching)
+  window.addEventListener('DOMContentLoaded', initProjectSearch);
+  const observer = new MutationObserver(() => {
+    initProjectSearch();
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+
 </body>
 </html>
