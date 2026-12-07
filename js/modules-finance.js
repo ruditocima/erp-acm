@@ -117,8 +117,13 @@ window.ACM_ModulesFinance = {
                 ensureKwitansiMetadata(inv) {
                     const year = (inv.tanggalBayar || new Date().toISOString().split('T')[0]).slice(0, 4);
                     if (!inv.noKwitansi) {
-                        const paidSeq = this.subcontInvoices.filter(i => i.status === 'Paid' && i.noKwitansi).length + 1;
-                        inv.noKwitansi = 'KWT/ACM/' + year + '/' + String(paidSeq).padStart(3, '0');
+                        const maxSeq = this.subcontInvoices.reduce((max, item) => {
+                            if (!item.noKwitansi) return max;
+                            const parts = item.noKwitansi.split('/');
+                            const num = parseInt(parts[parts.length - 1], 10);
+                            return (!isNaN(num) && num > max) ? num : max;
+                        }, 0);
+                        inv.noKwitansi = 'KWT/ACM/' + year + '/' + String(maxSeq + 1).padStart(3, '0');
                     }
                     if (!inv.paidBy) {
                         inv.paidBy = this.currentUser || 'Finance & Accounting';
@@ -421,6 +426,15 @@ window.ACM_ModulesFinance = {
                 markClientInvoicePaid(inv) {
                     inv.statusPembayaran = 'LUNAS';
                     inv.tglCb = new Date().toISOString().split('T')[0];
+                    this.notifications.unshift({
+                        id: 'NTF-' + Date.now(),
+                        type: 'CLIENT_PAID',
+                        title: 'Pembayaran Klien Lunas: ' + (inv.noInvoice || inv.noPO),
+                        nominal: Number(inv.nettTerima) || 0,
+                        detail: inv.lokasiPekerjaan + ' • ' + inv.termInv + ' • Tgl CB: ' + inv.tglCb,
+                        timestamp: 'Baru saja',
+                        isRead: false
+                    });
                     this.saveLocalState();
                     this.showToast('Invoice ' + (inv.noInvoice || inv.noPO) + ' ditandai LUNAS (Cash & Bank diterima).');
                 },
