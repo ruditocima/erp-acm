@@ -117,6 +117,7 @@ window.ACM_AuthSync = {
                 async pushToSupabaseNow(snapshot, showFeedback = false) {
                     if (!supabaseClient) return false;
                     this.isSyncingSupabase = true;
+                    this.isLocalPushing = true;
                     try {
                         const wsId = this.getActiveWorkspaceId();
                         const { error } = await supabaseClient
@@ -144,6 +145,7 @@ window.ACM_AuthSync = {
                         return false;
                     } finally {
                         this.isSyncingSupabase = false;
+                        setTimeout(() => { this.isLocalPushing = false; }, 1200);
                     }
                 },
 
@@ -165,6 +167,7 @@ window.ACM_AuthSync = {
                                     filter: 'workspace_id=eq.' + wsId
                                 },
                                 (payload) => {
+                                    if (this.isLocalPushing) return;
                                     const newRow = payload.new;
                                     if (newRow && newRow.payload && Object.keys(newRow.payload).length > 0) {
                                         this.applyStateSnapshot(newRow.payload);
