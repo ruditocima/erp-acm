@@ -521,9 +521,6 @@
                                 <span x-text="lastCsvImport ? 'Terakhir Import: ' + lastCsvImport : 'Siap import file .csv'"></span>
                             </p>
                         </div>
-                        <div class="relative w-64">
-                            <input type="text" x-model="searchMasterProject" placeholder="Cari master project..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500">
-                        </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <input type="file" id="csvProjectInput" accept=".csv" @change="importProjectsFromCSV($event)" class="hidden">
     
@@ -619,7 +616,7 @@
 
                     <!-- DESKTOP TABLE VIEW: MASTER PROJECT -->
                     <div class="hidden md:block bg-[#0c1222] border border-slate-800 rounded-xl overflow-x-auto">
-                        <table id="tableMasterProject" class="w-full text-left border-collapse whitespace-nowrap">
+                        <table class="w-full text-left border-collapse whitespace-nowrap">
                             <thead>
                                 <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase bg-slate-900/70">
                                     <th class="p-3">Kode Project / No PO</th>
@@ -893,10 +890,6 @@
                                 </select>
                             </div>
                             <div>
-                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Cari / Filter Project</label>
-                                <input type="text" x-model="searchBoqProject" placeholder="Cari project BoQ..." class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
-                            </div>
-                            <div>
                                 <label class="block text-[10px] text-slate-400 uppercase mb-1">Tipe Nilai BoQ</label>
                                 <div class="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800">
                                     <button type="button" @click="boqMode = 'awal'" :class="boqMode === 'awal' ? 'bg-cyan-600 text-white' : 'text-slate-400'" class="px-3 py-1 rounded text-xs font-medium transition">Nilai Awal</button>
@@ -987,7 +980,7 @@
 
                         <!-- Desktop Table Bagian A -->
                         <div class="hidden md:block overflow-x-auto">
-                            <table id="tableBoqSpk" class="w-full text-left border-collapse">
+                            <table class="w-full text-left border-collapse">
                                 <thead>
                                     <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase bg-slate-900/70">
                                         <th class="p-3">Designator</th>
@@ -1678,9 +1671,6 @@
                         <div>
                             <h3 class="text-sm font-bold text-white">Document Control &bull; Update Status Dokumen Project</h3>
                         </div>
-                        <div class="relative w-64">
-                            <input type="text" x-model="searchDocControl" placeholder="Cari status dokumen project..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500">
-                        </div>
                         <div class="flex items-center gap-2 bg-sky-500/10 border border-sky-500/30 text-sky-300 px-3 py-1.5 rounded-full text-[10px] font-semibold">
                             <i data-lucide="folder-check" class="w-3.5 h-3.5"></i> Divisi Document Control
                         </div>
@@ -1708,7 +1698,7 @@
 
                     <!-- Tabel Update Status Dokumen per Project -->
                     <div class="bg-[#0c1222] border border-slate-800 rounded-xl overflow-x-auto">
-                        <table id="tableDocControl" class="w-full text-left border-collapse">
+                        <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase bg-slate-900/70">
                                     <th class="p-3">Kode Project / PO</th>
@@ -2017,14 +2007,10 @@
                         <div>
                             <h3 class="text-sm font-bold text-white">Proses Verifikasi & Pencairan Tagihan Subcont</h3>
                         </div>
-                        <div class="relative w-64">
-                            <input type="text" x-model="searchSubcontPay" placeholder="Cari tagihan subcont..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500">
-                        </div>
                         <button type="button" @click="exportSubcontInvoicesCSV()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5">
                             <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Tagihan CSV
                         </button>
                     </div>
-                        
 
                     <!-- Mobile Card View Subcont Payment -->
                     <div class="block md:hidden space-y-3">
@@ -2069,7 +2055,7 @@
 
                     <!-- Desktop Table Subcont Payment -->
                     <div class="hidden md:block bg-[#0c1222] border border-slate-800 rounded-xl overflow-x-auto">
-                        <table id="tablePembayaran" class="w-full text-left border-collapse">
+                        <table class="w-full text-left border-collapse">
                             <thead>
                                 <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase bg-slate-900/70">
                                     <th class="p-3">No Tagihan</th>
@@ -3739,32 +3725,6 @@ alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
             }
         }
         let supabaseClient = createSupabaseInstance();
-        function filterTable(inputId, tableId) {
-    const input = document.getElementById(inputId);
-    const filter = input.value.toLowerCase();
-    const table = document.getElementById(tableId);
-    if (!table) return;
-    
-    const tbody = table.getElementsByTagName('tbody')[0];
-    if (!tbody) return;
-    
-    const tr = tbody.getElementsByTagName('tr');
-
-    for (let i = 0; i < tr.length; i++) {
-        let match = false;
-        const td = tr[i].getElementsByTagName('td');
-        for (let j = 0; j < td.length; j++) {
-            if (td[j]) {
-                const txtValue = td[j].textContent || td[j].innerText;
-                if (txtValue.toLowerCase().indexOf(filter) > -1) {
-                    match = true;
-                    break;
-                }
-            }
-        }
-        tr[i].style.display = match ? "" : "none";
-    }
-}
 
         function acmErpApp() {
             return {
