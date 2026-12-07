@@ -114,14 +114,21 @@ window.ACM_ModulesProject = {
                 },
 
                 executePrintSpk() {
-                    this.printMode = 'spk';
-                    this.$nextTick(() => {
-                        setTimeout(() => {
-                            window.print();
-                            setTimeout(() => { this.printMode = ''; }, 500);
-                        }, 150);
-                    });
-                },
+                // Set judul dokumen browser agar saat di-Save as PDF namanya sesuai nomor SPK
+                if (this.spkDraft && this.spkDraft.noSpk) {
+                    document.title = this.spkDraft.noSpk.replace(/[/\\?%*:|"<>]/g, '_');
+                }
+                this.printMode = 'spk';
+                this.$nextTick(() => {
+                    setTimeout(() => {
+                    window.print();
+                    setTimeout(() => { 
+                        this.printMode = ''; 
+                        document.title = 'ERP ACM - PT Acero Cetha Metalindo'; // Kembalikan ke judul default
+                    }, 500);
+                }, 150);
+            });
+        },
 
                 // --- ACTIONS: BERITA ACARA REKON SUBCONT PREVIEW & PDF EXPORT ---
                 openRekonPdfPreviewModal() {
