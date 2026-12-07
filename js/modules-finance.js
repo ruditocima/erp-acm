@@ -608,4 +608,3 @@ window.ACM_ModulesFinance = {
                     setTimeout(() => { this.toast.show = false; }, 3500);
                 }
             };
-};
