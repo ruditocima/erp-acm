@@ -194,46 +194,118 @@ window.ACM_ModulesProject = {
                         }, 150);
                     });
                 },
+                // --- ACTIONS: EDIT PROJECT & NO PO ---
+                openEditProjectModal(prj) {
+                    this.modalTitle = 'Edit Kode Project & No PO (' + prj.kodeProject + ')';
+                    this.formEditProject = {
+                        oldKodeProject: prj.kodeProject,
+                        oldNoPO: prj.noPO || '',
+                        kodeProject: prj.kodeProject,
+                        noPO: prj.noPO || '',
+                        region: prj.region || '',
+                        projectName: prj.projectName || ''
+                    };
+                    this.activeModal = 'edit-project';
+                    this.$nextTick(() => lucide.createIcons());
+                },
 
+                saveEditProject() {
+                    const oldCode = this.formEditProject.oldKodeProject;
+                    const newCode = (this.formEditProject.kodeProject || '').trim();
+                    const oldPO = this.formEditProject.oldNoPO;
+                    const newPO = (this.formEditProject.noPO || '').trim();
+                    const newRegion = (this.formEditProject.region || '').trim();
+                    const newName = (this.formEditProject.projectName || '').trim();
+
+                    if (!newCode) {
+                        this.showToast('Kode Project tidak boleh kosong.');
+                        return;
+                    }
+                    if (newCode !== oldCode && this.masterProject.some(p => p.kodeProject === newCode)) {
+                        this.showToast('Kode Project "' + newCode + '" sudah digunakan project lain!');
+                        return;
+                    }
+
+                    const prj = this.masterProject.find(p => p.kodeProject === oldCode);
+                    if (!prj) return;
+                    prj.kodeProject = newCode;
+                    prj.noPO = newPO;
+                    prj.region = newRegion;
+                    prj.projectName = newName;
+
+                    if (newCode !== oldCode) {
+                        this.projectBoqLines.forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+                        this.subcontBoqLines.forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+                        this.adendumLogs.forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+                        this.rekonMaterials.forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+                        this.waspangLogs.forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
+                        this.subcontInvoices.forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
+                        this.projectDocStatus.forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+
+                        if (this.selectedBoqProject === oldCode) this.selectedBoqProject = newCode;
+                        if (this.selectedRekonProject === oldCode) this.selectedRekonProject = newCode;
+                        if (this.waspangForm.kodeProject === oldCode) this.waspangForm.kodeProject = newCode;
+                    }
+
+                    if (oldPO && newPO !== oldPO) {
+                        this.clientInvoices.forEach(inv => {
+                            if (inv.noPO === oldPO) {
+                                inv.noPO = newPO;
+                                inv.lokasiPekerjaan = newName;
+                                inv.area = newRegion;
+                            }
+                        });
+                    }
+
+                    this.saveLocalState();
+                    this.activeModal = '';
+                    this.showToast('Data Project & No PO berhasil diperbarui!');
+                    this.$nextTick(() => lucide.createIcons());
+                },
                 // --- ACTIONS: FILE ATTACHMENT UPLOAD & PREVIEW ---
                 handleFileUpload(event, target) {
-    const file = event.target.files[0];
-    if (!file) return;
+                    const file = event.target.files[0];
+                    if (!file) return;
 
-    const applyUrl = (url, name) => {
-        if (target === 'waspang') {
-            this.waspangForm.attachmentUrl = url;
-            this.waspangForm.attachmentName = name;
-        } else if (target === 'subcont-inv') {
-            this.formSubcontInv.attachmentUrl = url;
-            this.formSubcontInv.attachmentName = name;
-        }
-        this.showToast('Lampiran "' + name + '" siap disimpan.');
-    };
+                    const applyUrl = (url, name) => {
+                        if (target === 'waspang') {
+                            this.waspangForm.attachmentUrl = url;
+                            this.waspangForm.attachmentName = name;
+                        } else if (target === 'subcont-inv') {
+                            this.formSubcontInv.attachmentUrl = url;
+                            this.formSubcontInv.attachmentName = name;
+                        }
+                        this.showToast('Lampiran "' + name + '" siap disimpan.');
+                    };
 
-    if (file.type.startsWith('image/')) {
-        const reader = new FileReader();
-        reader.onload = (e) => {
-            const img = new Image();
-            img.onload = () => {
-                const canvas = document.createElement('canvas');
-                const maxW = 900;
-                const scale = img.width > maxW ? maxW / img.width : 1;
-                canvas.width = img.width * scale;
-                canvas.height = img.height * scale;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.65);
-                applyUrl(compressedDataUrl, file.name);
-            };
-            img.src = e.target.result;
-        };
-        reader.readAsDataURL(file);
-    } else {
-        const objectUrl = URL.createObjectURL(file);
-        applyUrl(objectUrl, file.name);
-    }
-},
+                    if (file.type.startsWith('image/')) {
+                        const reader = new FileReader();
+                        reader.onload = (e) => {
+                            const img = new Image();
+                            img.onload = () => {
+                                const canvas = document.createElement('canvas');
+                                const maxW = 900;
+                                const scale = img.width > maxW ? maxW / img.width : 1;
+                                canvas.width = img.width * scale;
+                                canvas.height = img.height * scale;
+                                const ctx = canvas.getContext('2d');
+                                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                                applyUrl(canvas.toDataURL('image/jpeg', 0.65), file.name);
+                            };
+                            img.src = e.target.result;
+                        };
+                        reader.readAsDataURL(file);
+                    } else {
+                        if (file.size > 1.5 * 1024 * 1024) {
+                            this.showToast('Ukuran PDF/dokumen maksimal 1.5 MB agar tersimpan di Cloud Sync.');
+                            event.target.value = '';
+                            return;
+                        }
+                        const reader = new FileReader();
+                        reader.onload = (e) => applyUrl(e.target.result, file.name);
+                        reader.readAsDataURL(file);
+                    }
+                },
 
                 openAttachmentPreview(title, url, name) {
                     this.modalTitle = title;
