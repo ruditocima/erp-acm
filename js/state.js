@@ -23,7 +23,24 @@ window.ACM_State = {
     printMode: '',
     toast: { show: false, message: '' },
 
-    loginForm: { email: 'admin@acerocetha.co.id', password: 'password123', demoRole: 'Super Admin' },
+    loginForm: {
+    email: '',
+    password: ''
+},
+currentProfile: {
+    id: '',
+    nama: '',
+    email: '',
+    jabatan: '',
+    role: '',
+    divisi: '',
+    region: ''
+},
+changePasswordForm: {
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+},
 
     // --- 1. DATA MASTER KLIEN, MULTI-VERSI KHS & MULTI-SUBCONT ---
     clients: [
