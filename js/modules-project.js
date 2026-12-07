@@ -65,32 +65,49 @@ window.ACM_ModulesProject = {
                 },
 
                 openSpkPreviewModal(kodeProject, subcontId) {
-                    const prj = this.getProjectByCode(kodeProject);
-                    if (!prj) return;
-                    const sub = this.subconts.find(s => s.id === subcontId);
-                    const items = this.getSubcontBoqLines(kodeProject, subcontId);
-                    const totalNilai = items.reduce((s, it) => s + ((Number(it.volAwal) || 0) * (Number(it.hargaSubcont) || 0)), 0);
-                    const year = new Date().getFullYear();
+    const prj = this.getProjectByCode(kodeProject);
+    if (!prj) return;
+    const sub = this.subconts.find(s => s.id === subcontId);
+    const items = this.getSubcontBoqLines(kodeProject, subcontId);
+    const totalNilai = items.reduce((s, it) => s + ((Number(it.volAwal) || 0) * (Number(it.hargaSubcont) || 0)), 0);
+    
+    // Format YYMM dari tanggal hari ini atau spkDraft
+    const tglObj = new Date();
+    const yy = String(tglObj.getFullYear()).slice(-2);
+    const mm = String(tglObj.getMonth() + 1).padStart(2, '0');
+    const yymm = yy + mm;
 
-                    this.spkDraft = {
-                        kodeProject: prj.kodeProject,
-                        projectName: prj.projectName,
-                        noPO: prj.noPO || '-',
-                        region: prj.region,
-                        subcontId: subcontId,
-                        subcontName: sub ? sub.name : subcontId,
-                        subcontArea: sub ? sub.area : prj.region,
-                        noSpk: `SPK/ACM/${prj.kodeProject}/${subcontId}/${year}`,
-                        tanggal: new Date().toISOString().split('T')[0],
-                        durasiKerja: '30 Hari Kalender',
-                        items: items,
-                        totalNilai: totalNilai
-                    };
+    // Hitung nomor urut otomatis pada bulan & tahun tersebut untuk subcont ini
+    // Bisa disimpan di localStorage / state atau dihitung dari list SPK/transaksi subcont
+    if (!window._acmSpkCounters) window._acmSpkCounters = {};
+    const counterKey = `${yymm}-${subcontId}`;
+    if (!window._acmSpkCounters[counterKey]) {
+        window._acmSpkCounters[counterKey] = 1;
+    }
+    const noUrut = String(window._acmSpkCounters[counterKey]).padStart(2, '0');
+    
+    // Format nomor SPK: SPK260201-SUB01
+    const autoNoSpk = `SPK${yymm}${noUrut}-${subcontId}`;
 
-                    this.modalTitle = 'Pratinjau & Export PDF Surat Perintah Kerja (SPK) Subcont';
-                    this.activeModal = 'spk-preview';
-                    this.$nextTick(() => lucide.createIcons());
-                },
+    this.spkDraft = {
+        kodeProject: prj.kodeProject,
+        projectName: prj.projectName,
+        noPO: prj.noPO || '-',
+        region: prj.region,
+        subcontId: subcontId,
+        subcontName: sub ? sub.name : subcontId,
+        subcontArea: sub ? sub.area : prj.region,
+        noSpk: autoNoSpk,
+        tanggal: tglObj.toISOString().split('T')[0],
+        durasiKerja: '30 Hari Kalender',
+        items: items,
+        totalNilai: totalNilai
+    };
+
+    this.modalTitle = 'Pratinjau & Export PDF Surat Perintah Kerja (SPK) Subcont';
+    this.activeModal = 'spk-preview';
+    this.$nextTick(() => lucide.createIcons());
+},
 
                 refreshSpkDraftData() {
                     this.openSpkPreviewModal(this.spkDraft.kodeProject, this.spkDraft.subcontId);
@@ -129,62 +146,61 @@ window.ACM_ModulesProject = {
                 },
 
                 buildRekonPdfDraft(kodeProject, subcontId) {
-                    const prj = this.getProjectByCode(kodeProject);
-                    if (!prj) return;
-                    const sub = this.subconts.find(s => s.id === subcontId);
-                    const year = new Date().getFullYear();
+    const prj = this.getProjectByCode(kodeProject);
+    if (!prj) return;
+    const sub = this.subconts.find(s => s.id === subcontId);
 
-                    const jasaRows = this.subcontBoqLines
-                        .filter(s => s.kodeProject === kodeProject && s.subcontId === subcontId)
-                        .map(s => {
-                            const volAwal = Number(s.volAwal) || 0;
-                            const volRekon = Number(s.volAkhir) || 0;
-                            const hargaSubcont = Number(s.hargaSubcont) || 0;
-                            const volTambah = volRekon > volAwal ? (volRekon - volAwal) : 0;
-                            const volKurang = volRekon < volAwal ? (volAwal - volRekon) : 0;
-                            const nilaiAwal = volAwal * hargaSubcont;
-                            const nilaiRekon = volRekon * hargaSubcont;
-                            return { ...s, volAwal, volRekon, volTambah, volKurang, hargaSubcont, nilaiAwal, nilaiRekon, nilaiSelisih: nilaiRekon - nilaiAwal };
-                        });
+    // Cari atau tentukan nomor SPK terkait untuk subcont ini
+    const tglObj = new Date();
+    const yy = String(tglObj.getFullYear()).slice(-2);
+    const mm = String(tglObj.getMonth() + 1).padStart(2, '0');
+    const yymm = yy + mm;
+    const defaultSpkNo = `SPK${yymm}01-${subcontId}`;
 
-                    const materialRows = this.rekonMaterials.filter(m => m.kodeProject === kodeProject && m.subcontId === subcontId);
-                    const invRows = this.subcontInvoices.filter(i => i.kodeProject === kodeProject && i.subcontId === subcontId);
+    const jasaRows = this.subcontBoqLines
+        .filter(s => s.kodeProject === kodeProject && s.subcontId === subcontId)
+        .map(s => {
+            const volAwal = Number(s.volAwal) || 0;
+            const volRekon = Number(s.volAkhir) || 0;
+            const hargaSubcont = Number(s.hargaSubcont) || 0;
+            const volTambah = volRekon > volAwal ? (volRekon - volAwal) : 0;
+            const volKurang = volRekon < volAwal ? (volAwal - volRekon) : 0;
+            const nilaiAwal = volAwal * hargaSubcont;
+            const nilaiRekon = volRekon * hargaSubcont;
+            return { ...s, volAwal, volRekon, volTambah, volKurang, hargaSubcont, nilaiAwal, nilaiRekon, nilaiSelisih: nilaiRekon - nilaiAwal };
+        });
 
-                    const nilaiKontrakAwal = jasaRows.reduce((s, r) => s + r.nilaiAwal, 0);
-                    const nilaiTambah = jasaRows.reduce((s, r) => s + (r.volTambah * r.hargaSubcont), 0);
-                    const nilaiKurang = jasaRows.reduce((s, r) => s + (r.volKurang * r.hargaSubcont), 0);
-                    const totalJasaRekon = jasaRows.reduce((s, r) => s + r.nilaiRekon, 0);
-                    const potonganMaterial = materialRows.reduce((s, m) => s + this.calcMaterialPotongan(m), 0);
-                    const totalSudahDitagih = invRows.reduce((s, i) => s + (Number(i.nominal) || 0), 0);
-                    const sisaTagihanSubcont = totalJasaRekon - potonganMaterial - totalSudahDitagih;
+    const materialRows = this.rekonMaterials.filter(m => m.kodeProject === kodeProject && m.subcontId === subcontId);
+    const invRows = this.subcontInvoices.filter(i => i.kodeProject === kodeProject && i.subcontId === subcontId);
 
-                    this.rekonPdfDraft = {
-                        kodeProject: prj.kodeProject,
-                        projectName: prj.projectName,
-                        noPO: prj.noPO || '-',
-                        region: prj.region,
-                        subcontId: subcontId,
-                        subcontName: sub ? sub.name : subcontId,
-                        subcontArea: sub ? sub.area : prj.region,
-                        noBaRekon: `BA-REKON/ACM/${prj.kodeProject}/${subcontId}/${year}`,
-                        noSpk: `SPK/ACM/${prj.kodeProject}/${subcontId}/${year}`,
-                        tanggal: new Date().toISOString().split('T')[0],
-                        waspangName: this.rekonPdfDraft.waspangName || 'Rudi (Waspang Area)',
-                        jasaRows,
-                        materialRows,
-                        summary: {
-                            nilaiKontrakAwal,
-                            nilaiTambah,
-                            nilaiKurang,
-                            nilaiTambahKurang: nilaiTambah - nilaiKurang,
-                            totalJasaRekon,
-                            potonganMaterial,
-                            totalSudahDitagih,
-                            sisaTagihanSubcont
-                        }
-                    };
-                },
+    const nilaiKontrakAwal = jasaRows.reduce((s, r) => s + r.nilaiAwal, 0);
+    const nilaiTambah = jasaRows.reduce((s, r) => s + (r.volTambah * r.hargaSubcont), 0);
+    const nilaiKurang = jasaRows.reduce((s, r) => s + (r.volKurang * r.hargaSubcont), 0);
+    const totalJasaRekon = jasaRows.reduce((s, r) => s + r.nilaiRekon, 0);
+    const potonganMaterial = materialRows.reduce((s, m) => s + this.calcMaterialPotongan(m), 0);
+    const totalSudahDitagih = invRows.reduce((s, i) => s + (Number(i.nominal) || 0), 0);
+    const sisaTagihanSubcont = totalJasaRekon - potonganMaterial - totalSudahDitagih;
 
+    const matchedSpkNo = (this.spkDraft && this.spkDraft.subcontId === subcontId && this.spkDraft.noSpk) ? this.spkDraft.noSpk : defaultSpkNo;
+    const autoNoBaRekon = `REKON-${matchedSpkNo}`;
+
+    this.rekonPdfDraft = {
+        kodeProject: prj.kodeProject,
+        projectName: prj.projectName,
+        noPO: prj.noPO || '-',
+        region: prj.region,
+        subcontId: subcontId,
+        subcontName: sub ? sub.name : subcontId,
+        subcontArea: sub ? sub.area : prj.region,
+        noBaRekon: autoNoBaRekon,
+        noSpk: matchedSpkNo,
+        tanggal: tglObj.toISOString().split('T')[0],
+        waspangName: this.rekonPdfDraft.waspangName || 'Rudi (Waspang Area)',
+        jasaRows: jasaRows,
+        materialRows: materialRows,
+        summary: { nilaiKontrakAwal, nilaiTambah, nilaiKurang, nilaiTambahKurang: nilaiTambah - nilaiKurang, totalJasaRekon, potonganMaterial, totalSudahDitagih, sisaTagihanSubcont }
+    };
+},
                 executePrintRekon() {
                     this.printMode = 'rekon';
                     this.$nextTick(() => {
