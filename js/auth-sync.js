@@ -344,23 +344,7 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
                     try {
                         const raw = localStorage.getItem('acm_erp_state_v43');
                         if (raw) {
-                            const parsed = JSON.parse(raw);
-                            if (parsed.clients) this.clients = parsed.clients;
-                            if (parsed.khsVersions) this.khsVersions = parsed.khsVersions;
-                            if (parsed.khsItems) this.khsItems = parsed.khsItems;
-                            if (parsed.subconts) this.subconts = parsed.subconts;
-                            if (parsed.subcontRates) this.subcontRates = parsed.subcontRates;
-                            if (parsed.masterProject) this.masterProject = parsed.masterProject;
-                            if (parsed.projectBoqLines) this.projectBoqLines = parsed.projectBoqLines;
-                            if (parsed.subcontBoqLines) this.subcontBoqLines = parsed.subcontBoqLines;
-                            if (parsed.adendumLogs) this.adendumLogs = parsed.adendumLogs;
-                            if (parsed.rekonMaterials) this.rekonMaterials = parsed.rekonMaterials;
-                            if (parsed.waspangLogs) this.waspangLogs = parsed.waspangLogs;
-                            if (parsed.masterBarang) this.masterBarang = parsed.masterBarang;
-                            if (parsed.notifications) this.notifications = parsed.notifications;
-                            if (parsed.subcontInvoices) this.subcontInvoices = parsed.subcontInvoices;
-                            if (parsed.clientInvoices) this.clientInvoices = parsed.clientInvoices;
-                            if (parsed.projectDocStatus) this.projectDocStatus = parsed.projectDocStatus;
+                            this.applyStateSnapshot(JSON.parse(raw));
                         }
                     } catch (e) {
                         console.warn('Gagal memuat localStorage state:', e);
