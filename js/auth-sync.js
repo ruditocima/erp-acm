@@ -1,21 +1,216 @@
 window.ACM_AuthSync = {
                 // --- INITIALIZATION & AUTH ---
                 async init() {
-                    this.loadLocalState();
-                    const savedRole = localStorage.getItem('acm_erp_role');
-                    const savedUser = localStorage.getItem('acm_erp_user');
-                    if (savedRole && savedUser) {
-                        this.currentRole = savedRole;
-                        this.currentUser = savedUser;
-                        this.isLoggedIn = true;
-                        this.redirectDefaultTabByRole();
-                    }
-                    if (supabaseClient) {
-                        await this.pullFromSupabase(false);
-                        this.subscribeSupabaseRealtime();
-                    }
-                    this.$nextTick(() => lucide.createIcons());
-                },
+    if (typeof this.loadLocalState === 'function') {
+        this.loadLocalState();
+    }
+
+    if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        if (session && session.user) {
+            const loaded = await this.syncProfileFromSupabase(session.user);
+            if (loaded) {
+                this.isLoggedIn = true;
+                if (typeof this.redirectDefaultTabByRole === 'function') {
+                    this.redirectDefaultTabByRole();
+                }
+            }
+        }
+        if (typeof this.pullFromSupabase === 'function') {
+            await this.pullFromSupabase(false);
+        }
+        if (typeof this.subscribeSupabaseRealtime === 'function') {
+            this.subscribeSupabaseRealtime();
+        }
+    }
+
+    this.$nextTick(() => {
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+    });
+},
+  async syncProfileFromSupabase(authUser) {
+    if (!supabaseClient || !authUser) return false;
+
+    const { data, error } = await supabaseClient
+        .from('user_profiles')
+        .select('id, nama, email, jabatan, role, divisi, region, is_active')
+        .eq('id', authUser.id)
+        .maybeSingle();
+
+    if (error || !data) {
+        return false;
+    }
+
+    if (data.is_active === false) {
+        throw new Error('Akun Anda dinonaktifkan. Hubungi Super Admin.');
+    }
+
+    this.currentProfile = {
+        id: data.id,
+        nama: data.nama || authUser.email,
+        email: data.email || authUser.email,
+        jabatan: data.jabatan || '',
+        role: data.role,
+        divisi: data.divisi || '',
+        region: data.region || 'Sumatera Integrated'
+    };
+    this.currentUser = this.currentProfile.nama;
+    this.currentRole = this.currentProfile.role;
+
+    localStorage.setItem('acm_erp_user', this.currentUser);
+    localStorage.setItem('acm_erp_role', this.currentRole);
+    return true;
+},
+
+async login() {
+    const email = (this.loginForm.email || '').trim();
+    const password = this.loginForm.password || '';
+
+    if (!email || !password) {
+        if (typeof this.showToast === 'function') {
+            this.showToast('Email dan Password wajib diisi.');
+        }
+        return;
+    }
+
+    if (typeof supabaseClient === 'undefined' || !supabaseClient) {
+        if (typeof this.showToast === 'function') {
+            this.showToast('Koneksi Supabase belum aktif. Hubungi Super Admin.');
+        }
+        return;
+    }
+
+    this.isLoading = true;
+    try {
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+            email,
+            password
+        });
+        if (error) {
+            throw new Error(error.message || 'Email atau password tidak valid.');
+        }
+
+        const profileOk = await this.syncProfileFromSupabase(data?.user);
+        if (!profileOk) {
+            await supabaseClient.auth.signOut();
+            throw new Error('Profil user belum terdaftar di sistem. Hubungi Super Admin.');
+        }
+
+        this.isLoggedIn = true;
+        this.loginForm.password = '';
+        if (typeof this.redirectDefaultTabByRole === 'function') {
+            this.redirectDefaultTabByRole();
+        }
+        if (typeof this.showToast === 'function') {
+            this.showToast(`Selamat datang, ${this.currentUser} (${this.currentRole})`);
+        }
+        this.$nextTick(() => {
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        });
+    } catch (err) {
+        this.isLoggedIn = false;
+        if (typeof this.showToast === 'function') {
+            this.showToast('Gagal login: ' + (err.message || 'Periksa kredensial Anda.'));
+        }
+    } finally {
+        this.isLoading = false;
+    }
+},
+  async logout() {
+    if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+        await supabaseClient.auth.signOut();
+    }
+    this.isLoggedIn = false;
+    this.currentUser = '';
+    this.currentRole = '';
+    this.currentProfile = { id: '', nama: '', email: '', jabatan: '', role: '', divisi: '', region: '' };
+    localStorage.removeItem('acm_erp_role');
+    localStorage.removeItem('acm_erp_user');
+    localStorage.removeItem('acm_erp_profile');
+},
+
+openChangePasswordModal() {
+    if (!this.isLoggedIn) return;
+    this.changePasswordForm = {
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: ''
+    };
+    this.modalTitle = 'Ubah Password Akun';
+    this.activeModal = 'change-password';
+    this.$nextTick(() => {
+        if (typeof lucide !== 'undefined') lucide.createIcons();
+    });
+},
+
+async changePassword() {
+    if (!this.isLoggedIn) return;
+    if (typeof supabaseClient === 'undefined' || !supabaseClient) {
+        if (typeof this.showToast === 'function') {
+            this.showToast('Koneksi Supabase belum aktif.');
+        }
+        return;
+    }
+
+    const { currentPassword, newPassword, confirmPassword } = this.changePasswordForm;
+
+    if (!currentPassword) {
+        if (typeof this.showToast === 'function') {
+            this.showToast('Masukkan password saat ini.');
+        }
+        return;
+    }
+
+    if (!newPassword || newPassword.length < 6) {
+        if (typeof this.showToast === 'function') {
+            this.showToast('Password baru minimal 6 karakter.');
+        }
+        return;
+    }
+
+    if (newPassword !== confirmPassword) {
+        if (typeof this.showToast === 'function') {
+            this.showToast('Konfirmasi password baru tidak cocok.');
+        }
+        return;
+    }
+
+    this.isLoading = true;
+    try {
+        const activeEmail = this.currentProfile?.email || (this.loginForm.email || '').trim();
+        if (!activeEmail) {
+            throw new Error('Email akun aktif tidak ditemukan.');
+        }
+
+        // Verifikasi password lama sebelum memperbarui password
+        const { error: reauthErr } = await supabaseClient.auth.signInWithPassword({
+            email: activeEmail,
+            password: currentPassword
+        });
+        if (reauthErr) {
+            throw new Error('Password saat ini salah.');
+        }
+
+        const { error: updErr } = await supabaseClient.auth.updateUser({
+            password: newPassword
+        });
+        if (updErr) {
+            throw new Error(updErr.message || 'Gagal memperbarui password.');
+        }
+
+        this.activeModal = '';
+        this.changePasswordForm = { currentPassword: '', newPassword: '', confirmPassword: '' };
+        if (typeof this.showToast === 'function') {
+            this.showToast('Password berhasil diperbarui.');
+        }
+    } catch (err) {
+        if (typeof this.showToast === 'function') {
+            this.showToast('Gagal ubah password: ' + (err.message || 'Terjadi kesalahan.'));
+        }
+    } finally {
+        this.isLoading = false;
+    }
+},
 
                 // --- SUPABASE CLOUD & REALTIME SYNC ENGINE ---
                 getActiveWorkspaceId() {
@@ -364,17 +559,6 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
                         console.warn('Kapasitas penyimpanan browser penuh:', e);
                     }
                     this.schedulePushToSupabase(snapshot);
-                },
-
-                applyDemoPreset() {
-                    const roleEmails = {
-                        'Super Admin': 'admin@acerocetha.co.id',
-                        'Project': 'project.ops@acerocetha.co.id',
-                        'Accounting': 'finance.acc@acerocetha.co.id',
-                        'Waspang': 'waspang.lapangan@acerocetha.co.id',
-                        'Document Control': 'doc.control@acerocetha.co.id'
-                    };
-                    this.loginForm.email = roleEmails[this.loginForm.demoRole] || 'user@acerocetha.co.id';
                 },
 
                 login() {
