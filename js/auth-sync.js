@@ -618,7 +618,7 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
                 },
 
                 userRegion() {
-                    return 'Sumatera Integrated';
+                    return this.currentProfile?.region || 'Sumatera Integrated';
                 },
 
                 getTabTitle() {
