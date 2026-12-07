@@ -7,24 +7,29 @@ window.ACM_Helpers = {
                 },
 
                 terbilangRupiah(angka) {
-                    const num = Math.floor(Math.abs(Number(angka) || 0));
-                    if (num === 0) return 'nol rupiah';
-                    const satuan = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
-                    const konversi = (n) => {
-                        if (n < 12) return satuan[n];
-                        if (n < 20) return konversi(n - 10) + ' belas';
-                        if (n < 100) return konversi(Math.floor(n / 10)) + ' puluh ' + konversi(n % 10);
-                        if (n < 200) return 'seratus ' + konversi(n - 100);
-                        if (n < 1000) return konversi(Math.floor(n / 100)) + ' ratus ' + konversi(n % 100);
-                        if (n < 2000) return 'seribu ' + konversi(n - 1000);
-                        if (n < 1000000) return konversi(Math.floor(n / 1000)) + ' ribu ' + konversi(n % 1000);
-                        if (n < 1000000000) return konversi(Math.floor(n / 1000000)) + ' juta ' + konversi(n % 1000000);
-                        if (n < 1000000000000) return konversi(Math.floor(n / 1000000000)) + ' miliar ' + konversi(n % 1000000000);
-                        return konversi(Math.floor(n / 1000000000000)) + ' triliun ' + konversi(n % 1000000000000);
-                    };
-                    return konversi(num).replace(/\s+/g, ' ').trim() + ' rupiah';
-                },
-
+    const rawNum = Number(angka) || 0;
+    const isNegative = rawNum < 0;
+    const num = Math.floor(Math.abs(rawNum));
+    
+    if (num === 0) return 'nol rupiah';
+    
+    const satuan = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+    const konversi = (n) => {
+        if (n < 12) return satuan[n];
+        if (n < 20) return konversi(n - 10) + ' belas';
+        if (n < 100) return konversi(Math.floor(n / 10)) + ' puluh ' + konversi(n % 10);
+        if (n < 200) return 'seratus ' + konversi(n - 100);
+        if (n < 1000) return konversi(Math.floor(n / 100)) + ' ratus ' + konversi(n % 100);
+        if (n < 2000) return 'seribu ' + konversi(n - 1000);
+        if (n < 1000000) return konversi(Math.floor(n / 1000)) + ' ribu ' + konversi(n % 1000);
+        if (n < 1000000000) return konversi(Math.floor(n / 1000000)) + ' juta ' + konversi(n % 1000000);
+        if (n < 1000000000000) return konversi(Math.floor(n / 1000000000)) + ' miliar ' + konversi(n % 1000000000);
+        return konversi(Math.floor(n / 1000000000000)) + ' triliun ' + konversi(n % 1000000000000);
+    };
+    
+    const hasilTerbilang = konversi(num).replace(/\s+/g, ' ').trim() + ' rupiah';
+    return isNegative ? 'minus ' + hasilTerbilang : hasilTerbilang;
+},
                 getClientName(clientId) {
                     const c = this.clients.find(x => x.id === clientId);
                     return c ? c.name : clientId;
