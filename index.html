@@ -521,6 +521,9 @@
                                 <span x-text="lastCsvImport ? 'Terakhir Import: ' + lastCsvImport : 'Siap import file .csv'"></span>
                             </p>
                         </div>
+                        <div class="relative w-64">
+                            <input type="text" x-model="searchMasterProject" placeholder="Cari master project..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500">
+                        </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <input type="file" id="csvProjectInput" accept=".csv" @change="importProjectsFromCSV($event)" class="hidden">
     
@@ -888,6 +891,10 @@
                                         <option :value="p.kodeProject" x-text="p.kodeProject + ' - ' + p.projectName"></option>
                                     </template>
                                 </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Cari / Filter Project</label>
+                                <input type="text" x-model="searchBoqProject" placeholder="Cari project BoQ..." class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
                             </div>
                             <div>
                                 <label class="block text-[10px] text-slate-400 uppercase mb-1">Tipe Nilai BoQ</label>
@@ -1671,6 +1678,9 @@
                         <div>
                             <h3 class="text-sm font-bold text-white">Document Control &bull; Update Status Dokumen Project</h3>
                         </div>
+                        <div class="relative w-64">
+                            <input type="text" x-model="searchDocControl" placeholder="Cari status dokumen project..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500">
+                        </div>
                         <div class="flex items-center gap-2 bg-sky-500/10 border border-sky-500/30 text-sky-300 px-3 py-1.5 rounded-full text-[10px] font-semibold">
                             <i data-lucide="folder-check" class="w-3.5 h-3.5"></i> Divisi Document Control
                         </div>
@@ -2007,10 +2017,14 @@
                         <div>
                             <h3 class="text-sm font-bold text-white">Proses Verifikasi & Pencairan Tagihan Subcont</h3>
                         </div>
+                        <div class="relative w-64">
+                            <input type="text" x-model="searchSubcontPay" placeholder="Cari tagihan subcont..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-500">
+                        </div>
                         <button type="button" @click="exportSubcontInvoicesCSV()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5">
                             <i data-lucide="download" class="w-3.5 h-3.5"></i> Export Tagihan CSV
                         </button>
                     </div>
+                        
 
                     <!-- Mobile Card View Subcont Payment -->
                     <div class="block md:hidden space-y-3">
@@ -3725,6 +3739,32 @@ alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
             }
         }
         let supabaseClient = createSupabaseInstance();
+        function filterTable(inputId, tableId) {
+    const input = document.getElementById(inputId);
+    const filter = input.value.toLowerCase();
+    const table = document.getElementById(tableId);
+    if (!table) return;
+    
+    const tbody = table.getElementsByTagName('tbody')[0];
+    if (!tbody) return;
+    
+    const tr = tbody.getElementsByTagName('tr');
+
+    for (let i = 0; i < tr.length; i++) {
+        let match = false;
+        const td = tr[i].getElementsByTagName('td');
+        for (let j = 0; j < td.length; j++) {
+            if (td[j]) {
+                const txtValue = td[j].textContent || td[j].innerText;
+                if (txtValue.toLowerCase().indexOf(filter) > -1) {
+                    match = true;
+                    break;
+                }
+            }
+        }
+        tr[i].style.display = match ? "" : "none";
+    }
+}
 
         function acmErpApp() {
             return {
@@ -6174,115 +6214,5 @@ alter publication supabase_realtime add table public.erp_state_snapshots;`;
             };
         }
     </script>
-    <!-- FITUR CARI PROJECT OTOMATIS (NON-INTRUSIVE) -->
-<script>
-(function() {
-  // Fungsi untuk memfilter baris tabel & kartu secara real-time
-  function filterSectionElements(container, keyword) {
-    const term = keyword.toLowerCase().trim();
-    
-    // 1. Filter baris tabel (<tr> di dalam <tbody>)
-    const rows = container.querySelectorAll('tbody tr');
-    rows.forEach(row => {
-      // Abaikan baris pesan kosong ("Belum ada data...")
-      if (row.cells.length <= 1) return;
-      const text = row.innerText.toLowerCase();
-      row.style.display = text.includes(term) ? '' : 'none';
-    });
-
-    // 2. Filter kartu project jika tampilan berbentuk card/grid
-    const cards = container.querySelectorAll('[class*="card"], [class*="project-item"]');
-    cards.forEach(card => {
-      if (card.querySelector('table')) return; // Hindari menyembunyikan pembungkus tabel
-      const text = card.innerText.toLowerCase();
-      card.style.display = text.includes(term) ? '' : 'none';
-    });
-  }
-
-  // Fungsi untuk membuat UI kotak pencarian yang serasi dengan tampilan ERP
-  function createSearchInput(placeholderText, targetContainer) {
-    if (targetContainer.querySelector('.acm-project-search-wrapper')) return;
-
-    const wrapper = document.createElement('div');
-    wrapper.className = 'acm-project-search-wrapper';
-    wrapper.style.cssText = 'margin: 10px 0; display: flex; align-items: center; gap: 8px; max-width: 400px;';
-
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.placeholder = placeholderText;
-    input.style.cssText = `
-      width: 100%;
-      padding: 8px 12px;
-      border: 1px solid #cbd5e1;
-      border-radius: 6px;
-      font-size: 13px;
-      outline: none;
-      background-color: #ffffff;
-      color: #1e293b;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.05);
-    `;
-
-    // Efek fokus
-    input.addEventListener('focus', () => input.style.borderColor = '#2563eb');
-    input.addEventListener('blur', () => input.style.borderColor = '#cbd5e1');
-
-    // Event ketik langsung filter
-    input.addEventListener('input', (e) => {
-      filterSectionElements(targetContainer, e.target.value);
-    });
-
-    wrapper.appendChild(input);
-    return wrapper;
-  }
-
-  // Injeksi kotak pencarian ke 4 modul yang diminta
-  function initProjectSearch() {
-    const targetSections = [
-      {
-        headingText: 'Master Project & Tim Subcont Pelaksana',
-        placeholder: '🔍 Cari Kode Project, No PO, Nama Project...'
-      },
-      {
-        headingText: 'Keuangan Project, Margin & Realisasi Pembayaran', // Bagian BoQ | SPK Subcont
-        placeholder: '🔍 Cari Project / No PO pada BoQ & SPK...'
-      },
-      {
-        headingText: 'Proses Verifikasi & Pencairan Tagihan Subcont', // Bagian Accounting
-        placeholder: '🔍 Cari Project, No Tagihan, atau Subcont...'
-      },
-      {
-        headingText: 'Document Control • Update Status Dokumen Project',
-        placeholder: '🔍 Cari Kode Project / PO / Nama Project...'
-      }
-    ];
-
-    // Cari semua heading (h1 - h4) di halaman
-    const headings = Array.from(document.querySelectorAll('h1, h2, h3, h4'));
-
-    targetSections.forEach(target => {
-      const matchedHeading = headings.find(h => h.innerText.includes(target.headingText));
-      if (matchedHeading) {
-        // Ambil parent container terdekat dari section tersebut
-        const sectionContainer = matchedHeading.closest('section, div[class*="panel"], div[class*="container"], div') || matchedHeading.parentElement;
-        
-        if (sectionContainer && !sectionContainer.querySelector('.acm-project-search-wrapper')) {
-          const searchBox = createSearchInput(target.placeholder, sectionContainer);
-          if (searchBox) {
-            matchedHeading.insertAdjacentElement('afterend', searchBox);
-          }
-        }
-      }
-    });
-  }
-
-  // Jalankan saat halaman dimuat dan pantau perubahan DOM (untuk SPA / tab switching)
-  window.addEventListener('DOMContentLoaded', initProjectSearch);
-  const observer = new MutationObserver(() => {
-    initProjectSearch();
-  });
-  observer.observe(document.body, { childList: true, subtree: true });
-})();
-</script>
-
 </body>
 </html>
