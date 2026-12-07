@@ -65,6 +65,9 @@ window.ACM_AuthSync = {
 
                 async pullFromSupabase(showFeedback = false) {
                     if (!supabaseClient) return false;
+                    if (typeof this.pullRelationalFromSupabase === 'function') {
+                        return await this.pullRelationalFromSupabase(showFeedback);
+                    }
                     this.isSyncingSupabase = true;
                     try {
                         const wsId = this.getActiveWorkspaceId();
@@ -84,7 +87,6 @@ window.ACM_AuthSync = {
                                 this.showToast('Data terbaru berhasil ditarik dari Supabase!');
                             }
                         } else {
-                            // Jika workspace di Supabase masih kosong, unggah data awal lokal ke Supabase
                             await this.pushToSupabaseNow(this.buildStateSnapshot(), false);
                             if (showFeedback) {
                                 this.showToast('Inisialisasi data awal ke Supabase berhasil!');
@@ -116,6 +118,9 @@ window.ACM_AuthSync = {
 
                 async pushToSupabaseNow(snapshot, showFeedback = false) {
                     if (!supabaseClient) return false;
+                    if (typeof this.pushRelationalToSupabaseNow === 'function') {
+                        return await this.pushRelationalToSupabaseNow(snapshot, showFeedback);
+                    }
                     this.isSyncingSupabase = true;
                     this.isLocalPushing = true;
                     try {
