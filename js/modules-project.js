@@ -209,14 +209,21 @@ window.ACM_ModulesProject = {
     };
 },
                 executePrintRekon() {
-                    this.printMode = 'rekon';
-                    this.$nextTick(() => {
-                        setTimeout(() => {
-                            window.print();
-                            setTimeout(() => { this.printMode = ''; }, 500);
-                        }, 150);
-                    });
-                },
+    // Set judul dokumen browser agar saat di-Save as PDF namanya sesuai nomor BA Rekon
+    if (this.rekonPdfDraft && this.rekonPdfDraft.noBaRekon) {
+        document.title = this.rekonPdfDraft.noBaRekon.replace(/[/\\?%*:|"<>]/g, '_');
+    }
+    this.printMode = 'rekon';
+    this.$nextTick(() => {
+        setTimeout(() => {
+            window.print();
+            setTimeout(() => { 
+                this.printMode = ''; 
+                document.title = 'ERP ACM - PT Acero Cetha Metalindo'; // Kembalikan ke judul default
+            }, 500);
+        }, 150);
+    });
+},
                 // --- ACTIONS: EDIT PROJECT & NO PO ---
                 openEditProjectModal(prj) {
                     this.modalTitle = 'Edit Kode Project & No PO (' + prj.kodeProject + ')';
