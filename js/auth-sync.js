@@ -353,13 +353,13 @@ window.ACM_AuthSync = {
     },
 
     async saveSupabaseConfig() {
-        const url = (this.supaConfigForm.url || '').trim();
-        const key = (this.supaConfigForm.anonKey || '').trim();
+        const url = (this.supaConfigForm.url || (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : '') || '').trim();
+        const key = (this.supaConfigForm.anonKey || (typeof SUPABASE_ANON_KEY !== 'undefined' ? SUPABASE_ANON_KEY : '') || '').trim();
         if (!url || !key) {
             this.showToast('URL dan Anon Key Supabase wajib diisi.');
             return;
         }
-        supabaseClient = window.supabase.createClient(url, key);
+        supabaseClient = createSupabaseInstance(url, key);
         const ok = await this.pullFromSupabase(true);
         if (ok) {
             this.subscribeSupabaseRealtime();
