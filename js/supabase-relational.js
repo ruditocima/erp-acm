@@ -384,7 +384,6 @@ window.ACM_RelationalSync = {
             noFakturPajak: r.no_faktur_pajak || '',
             nilaiDpp: Number(r.nilai_dpp) || 0,
             pph175: Number(r.pph_175) || 0,
-            ppn_11: Number(r.ppn_11) || 0,
             ppn11: Number(r.ppn_11) || 0,
             nettTerima: Number(r.nett_terima) || 0,
             tglCb: r.tgl_cb || '',
@@ -489,22 +488,45 @@ window.ACM_RelationalSync = {
                 if (resCliInv.data?.length) this.clientInvoices = resCliInv.data.map(this.mapClientInvFromDb);
                 if (resNotif.data?.length) this.notifications = resNotif.data.map(this.mapNotificationFromDb);
 
-                localStorage.setItem('acm_erp_state_v43', JSON.stringify(this.buildStateSnapshot()));
                 if (showFeedback) {
                     this.showToast('Data terbaru berhasil ditarik dari tabel relasional Supabase!');
                 }
             } else {
-                // Seed data awal lokal ke tabel relasional jika tabel masih kosong
+                // Seed data awal ke tabel relasional jika tabel masih kosong
                 await this.pushRelationalToSupabaseNow(this.buildStateSnapshot(), false);
                 if (showFeedback) {
                     this.showToast('Data awal berhasil diinisialisasi ke tabel relasional Supabase!');
                 }
             }
 
+            if (this.clients.length && !this.selectedKhsClient) {
+                this.selectedKhsClient = this.clients[0].id;
+            }
+            if (this.clients.length && !this.formKhsVersion.clientId) {
+                this.formKhsVersion.clientId = this.clients[0].id;
+            }
+            if (this.khsVersions.length && !this.selectedKhsVersionId) {
+                const vForClient = this.khsVersions.filter(v => v.clientId === this.selectedKhsClient);
+                const def = vForClient.find(v => v.isDefault) || vForClient[0] || this.khsVersions[0];
+                this.selectedKhsVersionId = def ? def.id : '';
+            }
+            if (this.subconts.length && !this.selectedSubcontId) {
+                this.selectedSubcontId = this.subconts[0].id;
+            }
+            if (this.masterProject.length && !this.selectedBoqProject) {
+                this.selectedBoqProject = this.masterProject[0].kodeProject;
+                this.selectedRekonProject = this.masterProject[0].kodeProject;
+            }
+            if (this.masterProject.length && !this.waspangForm.kodeProject) {
+                this.waspangForm.kodeProject = this.masterProject[0].kodeProject;
+            }
+
             this.supabaseReady = true;
             this.supabaseSyncStatus = 'Connected';
             this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
-            this.$nextTick(() => lucide.createIcons());
+            this.$nextTick(() => {
+                if (window.lucide) lucide.createIcons();
+            });
             return true;
         } catch (err) {
             console.error('Supabase relational pull error:', err);
