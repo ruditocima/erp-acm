@@ -20,6 +20,9 @@ window.ACM_State = {
     userEmail: '',
     userUsername: '',
     currentRole: '',
+    userJabatan: '',
+    userDivisi: '',
+    userRegionName: 'Sumatera Integrated',
     // Form Profil & Pengaturan
     profileSaving: false,
     passwordSaving: false,
