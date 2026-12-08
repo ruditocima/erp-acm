@@ -35,6 +35,9 @@ window.ACM_AuthSync = {
         this.userEmail = '';
         this.userUsername = '';
         this.currentRole = '';
+        this.userJabatan = '';
+        this.userDivisi = '';
+        this.userRegionName = 'Sumatera Integrated';
     },
 
     async fetchUserProfileFromSupabase(authUser) {
@@ -42,14 +45,14 @@ window.ACM_AuthSync = {
 
         let { data, error } = await supabaseClient
             .from('user_profiles')
-            .select('id, email, username, full_name, role')
+            .select('id, nama, email, jabatan, role, divisi, region, is_active')
             .eq('id', authUser.id)
             .maybeSingle();
 
         if (!data && authUser.email) {
             const byEmail = await supabaseClient
                 .from('user_profiles')
-                .select('id, email, username, full_name, role')
+                .select('id, nama, email, jabatan, role, divisi, region, is_active')
                 .ilike('email', authUser.email)
                 .maybeSingle();
             data = byEmail.data;
@@ -63,6 +66,14 @@ window.ACM_AuthSync = {
     async hydrateUserProfileAndRole(authUser) {
         try {
             const profile = await this.fetchUserProfileFromSupabase(authUser);
+
+            if (profile && profile.is_active === false) {
+                this.loginError = 'Akun Anda dinonaktifkan. Hubungi Super Admin.';
+                await supabaseClient.auth.signOut();
+                this.clearSessionState();
+                return false;
+            }
+
             const matchedRole = (profile?.role || authUser.user_metadata?.role || '').trim();
 
             if (!matchedRole) {
@@ -74,9 +85,12 @@ window.ACM_AuthSync = {
 
             this.currentUserId = authUser.id;
             this.userEmail = authUser.email || profile?.email || '';
-            this.userUsername = profile?.username || '';
-            this.currentUser = (profile?.full_name || authUser.user_metadata?.full_name || this.userUsername || this.userEmail.split('@')[0] || 'User').toUpperCase();
+            this.userUsername = '';
+            this.currentUser = (profile?.nama || authUser.user_metadata?.nama || authUser.user_metadata?.full_name || this.userEmail.split('@')[0] || 'User').toUpperCase();
             this.currentRole = matchedRole;
+            this.userJabatan = profile?.jabatan || '';
+            this.userDivisi = profile?.divisi || '';
+            this.userRegionName = profile?.region || 'Sumatera Integrated';
             this.isLoggedIn = true;
             this.loginError = '';
 
@@ -105,7 +119,7 @@ window.ACM_AuthSync = {
             const rawIdentifier = (this.loginForm.identifier || '').trim();
             const password = this.loginForm.password || '';
             if (!rawIdentifier || !password) {
-                throw new Error('Email / Username dan Password wajib diisi.');
+                throw new Error('Email dan Password wajib diisi.');
             }
 
             let emailToLogin = rawIdentifier;
@@ -113,13 +127,13 @@ window.ACM_AuthSync = {
             if (!rawIdentifier.includes('@')) {
                 const { data: userRow, error: lookupErr } = await supabaseClient
                     .from('user_profiles')
-                    .select('email, username')
-                    .ilike('username', rawIdentifier)
+                    .select('email')
+                    .ilike('nama', rawIdentifier)
                     .maybeSingle();
 
                 if (lookupErr) throw lookupErr;
                 if (!userRow?.email) {
-                    throw new Error('Username tidak ditemukan di database Supabase.');
+                    throw new Error('Gunakan alamat Email terdaftar untuk login.');
                 }
                 emailToLogin = userRow.email;
             }
@@ -130,7 +144,7 @@ window.ACM_AuthSync = {
             });
 
             if (authErr) {
-                throw new Error('Email/Username atau Password tidak valid.');
+                throw new Error('Email atau Password tidak valid.');
             }
 
             const ok = await this.hydrateUserProfileAndRole(authData.user);
@@ -192,13 +206,13 @@ window.ACM_AuthSync = {
         try {
             const { error } = await supabaseClient
                 .from('user_profiles')
-                .update({ full_name: newName, updated_at: new Date().toISOString() })
+                .update({ nama: newName, updated_at: new Date().toISOString() })
                 .eq('id', this.currentUserId);
 
             if (error) throw error;
 
             await supabaseClient.auth.updateUser({
-                data: { full_name: newName }
+                data: { nama: newName, full_name: newName }
             });
 
             this.currentUser = newName.toUpperCase();
@@ -349,6 +363,10 @@ window.ACM_AuthSync = {
     },
 
     openSupabaseConfigModal() {
+        if (this.isLoggedIn && !this.canPerm('admin_config', 'R')) {
+            this.showToast('Akses ditolak: Hanya Super Admin yang dapat mengelola konfigurasi.');
+            return;
+        }
         this.modalTitle = 'Koneksi & Sinkronisasi Database Supabase';
         this.activeModal = 'supabase-config';
         this.$nextTick(() => {
@@ -357,6 +375,10 @@ window.ACM_AuthSync = {
     },
 
     async saveSupabaseConfig() {
+        if (this.isLoggedIn && !this.canPerm('admin_config', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengubah konfigurasi.');
+            return;
+        }
         const url = (this.supaConfigForm.url || (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : '') || '').trim();
         const key = (this.supaConfigForm.anonKey || (typeof SUPABASE_ANON_KEY !== 'undefined' ? SUPABASE_ANON_KEY : '') || '').trim();
         if (!url || !key) {
@@ -372,6 +394,10 @@ window.ACM_AuthSync = {
     },
 
     disconnectSupabase() {
+        if (this.isLoggedIn && !this.canPerm('admin_config', 'D')) {
+            this.showToast('Akses ditolak: Hanya Super Admin yang dapat memutuskan koneksi.');
+            return;
+        }
         if (this.supabaseRealtimeChannel && supabaseClient) {
             supabaseClient.removeChannel(this.supabaseRealtimeChannel);
             this.supabaseRealtimeChannel = null;
@@ -388,6 +414,10 @@ window.ACM_AuthSync = {
     },
 
     onProjectInlineClientChange(prj) {
+        if (!this.canPerm('project_list', 'U')) {
+            this.showToast('Akses ditolak: Role Anda hanya memiliki izin baca (Read-Only).');
+            return;
+        }
         const versions = this.khsVersions.filter(v => v.clientId === prj.clientId);
         const def = versions.find(v => v.isDefault) || versions[0];
         prj.khsVersionId = def ? def.id : '';
@@ -395,26 +425,107 @@ window.ACM_AuthSync = {
         this.showToast('Klien & KHS ' + prj.kodeProject + ' diperbarui');
     },
 
+    // ==================== RBAC MATRIX ENGINE ====================
+    getNormalizedRoleKey() {
+        const r = (this.currentRole || '').trim();
+        const map = {
+            'Super Admin': 'SUPER_ADMIN',
+            'BOD': 'BOD',
+            'Project Manager': 'PM',
+            'Project': 'PM',
+            'Accounting': 'ACC',
+            'Document Control': 'DC',
+            'Supervisor': 'SPV',
+            'Waspang': 'SPV',
+            'Site Manager': 'SM',
+            'Mitra': 'MITRA'
+        };
+        return map[r] || '';
+    },
+
+    getRbacMatrix() {
+        return {
+            admin_config:         { SUPER_ADMIN: 'CRUD' },
+            dashboard:            { SUPER_ADMIN: 'R', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', MITRA: 'R' },
+            khs:                  { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R' },
+            project_list:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R' },
+            project_create:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU' },
+            project_export:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R' },
+            project_import:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU' },
+            project_finance:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', SM: 'R' },
+            subcont_data:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R' },
+            subcont_boq_spk:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SM: 'R' },
+            subcont_inv_input:    { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', ACC: 'CRU', SM: 'CRU' },
+            ba_rekon:             { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', SM: 'CRU' },
+            pekerjaan_tk:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', SM: 'CRU' },
+            rekon_material:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', SM: 'CRU' },
+            sisa_tagihan_subcont: { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SM: 'CRU' },
+            waspang_update:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', SPV: 'CRUD', SM: 'CRUD', MITRA: 'CR' },
+            accounting_main:      { SUPER_ADMIN: 'CRUD', BOD: 'R', ACC: 'CRUD' },
+            doc_control:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', DC: 'CRUD' }
+        };
+    },
+
+    canPerm(permKey, action = 'R') {
+        const roleKey = this.getNormalizedRoleKey();
+        if (!roleKey) return false;
+        const allowed = this.getRbacMatrix()[permKey]?.[roleKey] || '';
+        return allowed.includes(String(action).toUpperCase());
+    },
+
+    canAccessTab(tab) {
+        const tabPermMap = {
+            'dashboard': 'dashboard',
+            'prj-khs': 'khs',
+            'prj-list': 'project_list',
+            'prj-keuangan': 'project_finance',
+            'prj-subcont': 'subcont_data',
+            'prj-boq': 'subcont_boq_spk',
+            'prj-subcont-inv': 'subcont_inv_input',
+            'prj-rekon': ['ba_rekon', 'pekerjaan_tk', 'rekon_material', 'sisa_tagihan_subcont'],
+            'waspang-daily': 'waspang_update',
+            'acc-notif': 'accounting_main',
+            'acc-client-inv': 'accounting_main',
+            'acc-subcont-pay': 'accounting_main',
+            'acc-rekap-bulanan': 'accounting_main',
+            'doccontrol': 'doc_control'
+        };
+        const req = tabPermMap[tab];
+        if (!req) return false;
+        if (Array.isArray(req)) return req.some(k => this.canPerm(k, 'R'));
+        return this.canPerm(req, 'R');
+    },
+
     canAccessModule(mod) {
-        const role = (this.currentRole || '').trim();
-        if (role === 'Super Admin') return true;
-        if (mod === 'project' && role === 'Project') return true;
-        if (mod === 'accounting' && role === 'Accounting') return true;
-        if (mod === 'waspang' && (role === 'Waspang' || role === 'Project')) return true;
-        if (mod === 'doccontrol' && role === 'Document Control') return true;
+        if (mod === 'project') {
+            return ['khs', 'project_list', 'project_finance', 'subcont_data', 'subcont_boq_spk', 'subcont_inv_input', 'ba_rekon', 'pekerjaan_tk', 'rekon_material', 'sisa_tagihan_subcont']
+                .some(k => this.canPerm(k, 'R'));
+        }
+        if (mod === 'subcont_group') {
+            return ['subcont_data', 'subcont_boq_spk', 'subcont_inv_input', 'ba_rekon', 'pekerjaan_tk', 'rekon_material', 'sisa_tagihan_subcont']
+                .some(k => this.canPerm(k, 'R'));
+        }
+        if (mod === 'waspang') return this.canPerm('waspang_update', 'R');
+        if (mod === 'accounting') return this.canPerm('accounting_main', 'R');
+        if (mod === 'doccontrol') return this.canPerm('doc_control', 'R');
+        if (mod === 'admin') return this.canPerm('admin_config', 'R');
         return false;
     },
 
     redirectDefaultTabByRole() {
-        const role = (this.currentRole || '').trim();
-        if (role === 'Project') this.currentTab = 'prj-list';
-        else if (role === 'Accounting') this.currentTab = 'acc-notif';
-        else if (role === 'Waspang') this.currentTab = 'waspang-daily';
-        else if (role === 'Document Control') this.currentTab = 'doccontrol';
+        const roleKey = this.getNormalizedRoleKey();
+        if (roleKey === 'PM' || roleKey === 'SM') this.currentTab = 'prj-list';
+        else if (roleKey === 'ACC') this.currentTab = 'acc-notif';
+        else if (roleKey === 'SPV' || roleKey === 'MITRA') this.currentTab = 'waspang-daily';
+        else if (roleKey === 'DC') this.currentTab = 'doccontrol';
         else this.currentTab = 'dashboard';
     },
 
     switchTab(tab) {
+        if (!this.canAccessTab(tab)) {
+            this.showToast('Akses ditolak: Role "' + this.currentRole + '" tidak memiliki izin membuka menu ini.');
+            return;
+        }
         this.currentTab = tab;
         this.mobileMenuOpen = false;
         if (this.isSubcontGroupActive()) {
@@ -437,7 +548,7 @@ window.ACM_AuthSync = {
     },
 
     userRegion() {
-        return 'Sumatera Integrated';
+        return this.userRegionName || 'Sumatera Integrated';
     },
 
     getTabTitle() {
