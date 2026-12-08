@@ -33,7 +33,7 @@
                     <i data-lucide="network" class="w-6 h-6"></i>
                 </div>
                 <h1 class="text-xl font-bold tracking-tight text-white">ACM ENTERPRISE ERP</h1>
-                <p class="text-xs text-slate-400 mt-1">PT Acero Cetha Metalindo • Multi-Subcont FTTH Operations</p>
+                <p class="text-xs text-slate-400 mt-1">PT Acero Cetha Metalindo • FTTH Operations</p>
             </div>
 
             <form @submit.prevent="login" class="space-y-4">
@@ -55,7 +55,7 @@
             </form>
 
             <div class="mt-5 pt-4 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-500">
-                <span>Divisi YOFC • V4.2 Supabase Connected</span>
+                <span>Divisi YOFC • V4.2</span>
                 <span>by: Rudi</span>
             </div>
         </div>
@@ -79,7 +79,7 @@
                         </div>
                         <div>
                             <span class="font-bold text-sm tracking-wide text-white">ACM-ERP</span>
-                            <span class="block text-[9px] text-cyan-400 font-semibold uppercase tracking-widest" x-text="'DIVISI ' + currentRole.toUpperCase()"></span>
+                            <span class="block text-[9px] text-cyan-400 font-semibold uppercase tracking-widest" x-text="'DIVISI: ' + userDivisi.toUpperCase()"></span>
                         </div>
                     </div>
                     <button type="button" @click="mobileMenuOpen = false" class="md:hidden text-slate-400 hover:text-white p-1.5 rounded-lg">
@@ -221,7 +221,7 @@
                         <div class="w-8 h-8 rounded-full bg-slate-800 border border-cyan-500/30 flex items-center justify-center font-bold text-cyan-400 text-xs shrink-0" x-text="(currentUser || 'US').substring(0,2).toUpperCase()"></div>
                         <div class="overflow-hidden">
                             <p class="text-[11px] font-semibold text-white truncate" x-text="currentUser"></p>
-                            <p class="text-[9px] text-cyan-400 font-medium truncate" x-text="'Role: ' + currentRole"></p>
+                            <p class="text-[9px] text-cyan-400 font-medium truncate" x-text="userJabatan"></p>
                         </div>
                     </div>
                     <button type="button" @click="logout" class="text-slate-400 hover:text-rose-400 p-2 rounded-lg hover:bg-slate-800 transition" title="Keluar Sistem">
@@ -2099,7 +2099,7 @@
                         <div class="font-bold text-white" x-text="currentUser || '-'"></div>
                         <div class="text-[10px] text-slate-400 font-mono" x-text="userEmail || userUsername || '-'"></div>
                     </div>
-                    <span class="px-2.5 py-1 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 text-[10px] font-bold" x-text="'Role: ' + currentRole"></span>
+                    <span class="px-2.5 py-1 rounded-full bg-cyan-500/10 text-cyan-300 border border-cyan-500/30 text-[10px] font-bold" x-text="userJabatan"></span>
                 </div>
 
                 <!-- Form Ubah Nama -->
