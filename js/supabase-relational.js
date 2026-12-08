@@ -448,6 +448,7 @@ window.ACM_RelationalSync = {
     async pullRelationalFromSupabase(showFeedback = false) {
         if (!supabaseClient) return false;
         this.isSyncingSupabase = true;
+        this.supabaseSyncStatus = 'Syncing';
         try {
             const tableNames = [
                 'clients', 'khs_versions', 'khs_items', 'subconts', 'subcont_rates',
@@ -488,13 +489,13 @@ window.ACM_RelationalSync = {
                 if (resCliInv.data?.length) this.clientInvoices = resCliInv.data.map(this.mapClientInvFromDb);
                 if (resNotif.data?.length) this.notifications = resNotif.data.map(this.mapNotificationFromDb);
 
-                if (showFeedback) {
+                if (showFeedback && typeof this.showToast === 'function') {
                     this.showToast('Data terbaru berhasil ditarik dari tabel relasional Supabase!');
                 }
             } else {
                 // Seed data awal ke tabel relasional jika tabel masih kosong
                 await this.pushRelationalToSupabaseNow(this.buildStateSnapshot(), false);
-                if (showFeedback) {
+                if (showFeedback && typeof this.showToast === 'function') {
                     this.showToast('Data awal berhasil diinisialisasi ke tabel relasional Supabase!');
                 }
             }
@@ -531,7 +532,7 @@ window.ACM_RelationalSync = {
         } catch (err) {
             console.error('Supabase relational pull error:', err);
             this.supabaseSyncStatus = 'Error';
-            if (showFeedback) {
+            if (showFeedback && typeof this.showToast === 'function') {
                 this.showToast('Gagal tarik data relasional: ' + (err.message || 'Periksa tabel & RLS SQL.'));
             }
             return false;
@@ -546,6 +547,7 @@ window.ACM_RelationalSync = {
         const snap = snapshot || this.buildStateSnapshot();
         this.isSyncingSupabase = true;
         this.isLocalPushing = true;
+        this.supabaseSyncStatus = 'Syncing';
         try {
             // 1. Master Klien & Versi KHS (berurutan agar Foreign Key aman)
             await this.syncTableWithDeletes('clients', 'id', (snap.clients || []).map(this.mapClientToDb));
@@ -576,14 +578,15 @@ window.ACM_RelationalSync = {
             this.supabaseReady = true;
             this.supabaseSyncStatus = 'Connected';
             this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
-            if (showFeedback) {
+            if (showFeedback && typeof this.showToast === 'function') {
                 this.showToast('Perubahan tersimpan ke tabel relasional Supabase!');
             }
             return true;
         } catch (err) {
             console.error('Supabase relational push error:', err);
-            if (showFeedback) {
-                this.showToast('Gagal simpan ke tabel relasional: ' + (err.message || 'Error'));
+            this.supabaseSyncStatus = 'Error';
+            if (typeof this.showToast === 'function') {
+                this.showToast('Gagal simpan ke Supabase: ' + (err.message || 'Periksa RLS / skema tabel'));
             }
             return false;
         } finally {
