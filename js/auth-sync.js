@@ -333,30 +333,29 @@ window.ACM_AuthSync = {
             if (this.supabaseRealtimeChannel) {
                 supabaseClient.removeChannel(this.supabaseRealtimeChannel);
             }
-            this.supabaseRealtimeChannel = supabaseClient
-                .channel('acm-erp-relational-live')
-                .on(
+            const watchedTables = [
+                'master_projects',
+                'project_boq_lines',
+                'subcont_boq_lines',
+                'waspang_logs',
+                'rekon_materials',
+                'subcont_invoices',
+                'client_invoices',
+                'project_doc_status'
+            ];
+
+            let channel = supabaseClient.channel('acm-erp-relational-live');
+            watchedTables.forEach((tbl) => {
+                channel = channel.on(
                     'postgres_changes',
-                    { event: '*', schema: 'public', table: 'master_projects' },
+                    { event: '*', schema: 'public', table: tbl },
                     () => {
                         if (!this.isLocalPushing) this.pullFromSupabase(false);
                     }
-                )
-                .on(
-                    'postgres_changes',
-                    { event: '*', schema: 'public', table: 'subcont_invoices' },
-                    () => {
-                        if (!this.isLocalPushing) this.pullFromSupabase(false);
-                    }
-                )
-                .on(
-                    'postgres_changes',
-                    { event: '*', schema: 'public', table: 'client_invoices' },
-                    () => {
-                        if (!this.isLocalPushing) this.pullFromSupabase(false);
-                    }
-                )
-                .subscribe();
+                );
+            });
+
+            this.supabaseRealtimeChannel = channel.subscribe();
         } catch (err) {
             console.warn('Supabase Realtime warning:', err);
         }
