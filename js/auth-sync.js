@@ -1,7 +1,7 @@
 window.ACM_AuthSync = {
     async init() {
-        if (!supabaseClient && this.supaConfigForm.url && this.supaConfigForm.anonKey && window.supabase) {
-            supabaseClient = window.supabase.createClient(this.supaConfigForm.url, this.supaConfigForm.anonKey);
+        if (!supabaseClient && this.supaConfigForm.url && this.supaConfigForm.anonKey) {
+            supabaseClient = createSupabaseInstance(this.supaConfigForm.url, this.supaConfigForm.anonKey);
         }
 
         if (supabaseClient) {
@@ -27,6 +27,7 @@ window.ACM_AuthSync = {
             if (window.lucide) lucide.createIcons();
         });
     },
+
     clearSessionState() {
         this.isLoggedIn = false;
         this.currentUserId = '';
@@ -35,10 +36,10 @@ window.ACM_AuthSync = {
         this.userUsername = '';
         this.currentRole = '';
     },
+
     async fetchUserProfileFromSupabase(authUser) {
         if (!supabaseClient || !authUser) return null;
 
-        // Cari profil berdasarkan id (auth.uid) atau email
         let { data, error } = await supabaseClient
             .from('user_profiles')
             .select('id, email, username, full_name, role')
@@ -58,6 +59,7 @@ window.ACM_AuthSync = {
         if (error) throw error;
         return data;
     },
+
     async hydrateUserProfileAndRole(authUser) {
         try {
             const profile = await this.fetchUserProfileFromSupabase(authUser);
@@ -89,6 +91,7 @@ window.ACM_AuthSync = {
             return false;
         }
     },
+
     async login() {
         this.loginError = '';
         if (!supabaseClient) {
@@ -107,7 +110,6 @@ window.ACM_AuthSync = {
 
             let emailToLogin = rawIdentifier;
 
-            // Jika input bukan email, lookup email berdasarkan username di tabel user_profiles Supabase
             if (!rawIdentifier.includes('@')) {
                 const { data: userRow, error: lookupErr } = await supabaseClient
                     .from('user_profiles')
@@ -148,6 +150,7 @@ window.ACM_AuthSync = {
             });
         }
     },
+
     async logout() {
         try {
             if (supabaseClient) {
@@ -161,6 +164,7 @@ window.ACM_AuthSync = {
             this.showToast('Anda telah keluar dari sistem.');
         }
     },
+
     // --- PROFIL & PENGATURAN (UBAH NAMA SENDIRI & PASSWORD) ---
     openProfileSettingsModal() {
         this.profileForm.fullName = this.currentUser || '';
@@ -240,7 +244,7 @@ window.ACM_AuthSync = {
         }
     },
 
-    // --- SUPABASE CLOUD & REALTIME SYNC ENGINE (TANPA LOCALSTORAGE) ---
+    // --- SUPABASE CLOUD & REALTIME SYNC ENGINE ---
     getActiveWorkspaceId() {
         return (this.supaConfigForm.workspaceId || (typeof SUPABASE_WORKSPACE_ID !== 'undefined' ? SUPABASE_WORKSPACE_ID : 'ACM-YOFC-MAIN')).trim() || 'ACM-YOFC-MAIN';
     },
@@ -366,6 +370,19 @@ window.ACM_AuthSync = {
             this.activeModal = '';
         }
     },
+
+    disconnectSupabase() {
+        if (this.supabaseRealtimeChannel && supabaseClient) {
+            supabaseClient.removeChannel(this.supabaseRealtimeChannel);
+            this.supabaseRealtimeChannel = null;
+        }
+        supabaseClient = null;
+        this.supabaseReady = false;
+        this.supabaseSyncStatus = 'Disconnected';
+        this.lastSupabaseSync = '';
+        this.showToast('Koneksi Supabase diputuskan.');
+    },
+
     async manualSyncSupabase() {
         await this.pullFromSupabase(true);
     },
@@ -442,8 +459,4 @@ window.ACM_AuthSync = {
         };
         return map[this.currentTab] || 'ACM-ERP';
     }
-};
-                    return map[this.currentTab] || 'ACM-ERP';
-                },
-
 };
