@@ -11,16 +11,26 @@ window.ACM_ModulesProject = {
     },
 
     getProjectPayModalInvoices() {
-        if (!this.selectedProjectPayModal.kodeProject) return [];
+        const kodeProject = this.selectedProjectPayModal?.kodeProject;
+        if (!kodeProject || !Array.isArray(this.subcontInvoices)) return [];
         return this.subcontInvoices.filter(inv => {
-            if (inv.kodeProject !== this.selectedProjectPayModal.kodeProject) return false;
+            if (inv.kodeProject !== kodeProject) return false;
             if (this.selectedProjectPaySubcontFilter !== 'ALL' && inv.subcontId !== this.selectedProjectPaySubcontFilter) return false;
             return true;
         });
     },
 
     getProjectPayModalSummary() {
-        const kodeProject = this.selectedProjectPayModal.kodeProject;
+        const kodeProject = this.selectedProjectPayModal?.kodeProject;
+        if (!kodeProject) {
+            return {
+                totalBoqSubcont: 0,
+                totalCairAccounting: 0,
+                totalPendingAccounting: 0,
+                sisaBelumCair: 0,
+                jumlahTerminCair: 0
+            };
+        }
         const subFilter = this.selectedProjectPaySubcontFilter;
         const totalBoqSubcont = subFilter === 'ALL'
             ? this.getAllSubcontsProjectBoqTotal(kodeProject, 'awal')
@@ -44,6 +54,7 @@ window.ACM_ModulesProject = {
     },
 
     getFilteredSubcontInvoicesList() {
+        if (!Array.isArray(this.subcontInvoices)) return [];
         return this.subcontInvoices.filter(inv => {
             if (this.subcontInvProjectFilter !== 'ALL' && inv.kodeProject !== this.subcontInvProjectFilter) return false;
             if (this.subcontInvStatusFilter === 'Paid' && inv.status !== 'Paid') return false;
@@ -69,8 +80,8 @@ window.ACM_ModulesProject = {
     openSpkPreviewModal(kodeProject, subcontId) {
         const prj = this.getProjectByCode(kodeProject);
         if (!prj) return;
-        const sub = this.subconts.find(s => s.id === subcontId);
-        const items = this.getSubcontBoqLines(kodeProject, subcontId);
+        const sub = (this.subconts || []).find(s => s.id === subcontId);
+        const items = this.getSubcontBoqLines(kodeProject, subcontId) || [];
         const totalNilai = items.reduce((s, it) => s + ((Number(it.volAwal) || 0) * (Number(it.hargaSubcont) || 0)), 0);
 
         const tglObj = new Date();
@@ -109,6 +120,7 @@ window.ACM_ModulesProject = {
     },
 
     refreshSpkDraftData() {
+        if (!this.spkDraft) return;
         this.openSpkPreviewModal(this.spkDraft.kodeProject, this.spkDraft.subcontId);
     },
 
@@ -149,13 +161,14 @@ window.ACM_ModulesProject = {
     },
 
     refreshRekonPdfDraft() {
+        if (!this.rekonPdfDraft) return;
         this.buildRekonPdfDraft(this.rekonPdfDraft.kodeProject, this.rekonPdfDraft.subcontId);
     },
 
     buildRekonPdfDraft(kodeProject, subcontId) {
         const prj = this.getProjectByCode(kodeProject);
         if (!prj) return;
-        const sub = this.subconts.find(s => s.id === subcontId);
+        const sub = (this.subconts || []).find(s => s.id === subcontId);
 
         const tglObj = new Date();
         const yy = String(tglObj.getFullYear()).slice(-2);
@@ -163,7 +176,7 @@ window.ACM_ModulesProject = {
         const yymm = yy + mm;
         const defaultSpkNo = `SPK${yymm}01-${subcontId}`;
 
-        const jasaRows = this.subcontBoqLines
+        const jasaRows = (this.subcontBoqLines || [])
             .filter(s => s.kodeProject === kodeProject && s.subcontId === subcontId)
             .map(s => {
                 const volAwal = Number(s.volAwal) || 0;
@@ -176,8 +189,8 @@ window.ACM_ModulesProject = {
                 return { ...s, volAwal, volRekon, volTambah, volKurang, hargaSubcont, nilaiAwal, nilaiRekon, nilaiSelisih: nilaiRekon - nilaiAwal };
             });
 
-        const materialRows = this.rekonMaterials.filter(m => m.kodeProject === kodeProject && m.subcontId === subcontId);
-        const invRows = this.subcontInvoices.filter(i => i.kodeProject === kodeProject && i.subcontId === subcontId);
+        const materialRows = (this.rekonMaterials || []).filter(m => m.kodeProject === kodeProject && m.subcontId === subcontId);
+        const invRows = (this.subcontInvoices || []).filter(i => i.kodeProject === kodeProject && i.subcontId === subcontId);
 
         const nilaiKontrakAwal = jasaRows.reduce((s, r) => s + r.nilaiAwal, 0);
         const nilaiTambah = jasaRows.reduce((s, r) => s + (r.volTambah * r.hargaSubcont), 0);
@@ -201,7 +214,7 @@ window.ACM_ModulesProject = {
             noBaRekon: autoNoBaRekon,
             noSpk: matchedSpkNo,
             tanggal: tglObj.toISOString().split('T')[0],
-            waspangName: this.rekonPdfDraft.waspangName || 'Rudi (Waspang Area)',
+            waspangName: (this.rekonPdfDraft && this.rekonPdfDraft.waspangName) || 'Rudi (Waspang Area)',
             jasaRows: jasaRows,
             materialRows: materialRows,
             summary: { nilaiKontrakAwal, nilaiTambah, nilaiKurang, nilaiTambahKurang: nilaiTambah - nilaiKurang, totalJasaRekon, potonganMaterial, totalSudahDitagih, sisaTagihanSubcont }
@@ -253,12 +266,12 @@ window.ACM_ModulesProject = {
             this.showToast('Kode Project tidak boleh kosong.');
             return;
         }
-        if (newCode !== oldCode && this.masterProject.some(p => p.kodeProject === newCode)) {
+        if (newCode !== oldCode && (this.masterProject || []).some(p => p.kodeProject === newCode)) {
             this.showToast('Kode Project "' + newCode + '" sudah digunakan project lain!');
             return;
         }
 
-        const prj = this.masterProject.find(p => p.kodeProject === oldCode);
+        const prj = this.getProjectByCode(oldCode);
         if (!prj) return;
         prj.kodeProject = newCode;
         prj.noPO = newPO;
@@ -266,21 +279,21 @@ window.ACM_ModulesProject = {
         prj.projectName = newName;
 
         if (newCode !== oldCode) {
-            this.projectBoqLines.forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
-            this.subcontBoqLines.forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
-            this.adendumLogs.forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
-            this.rekonMaterials.forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
-            this.waspangLogs.forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
-            this.subcontInvoices.forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
-            this.projectDocStatus.forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+            (this.projectBoqLines || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+            (this.subcontBoqLines || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+            (this.adendumLogs || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+            (this.rekonMaterials || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+            (this.waspangLogs || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
+            (this.subcontInvoices || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
+            (this.projectDocStatus || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
 
             if (this.selectedBoqProject === oldCode) this.selectedBoqProject = newCode;
             if (this.selectedRekonProject === oldCode) this.selectedRekonProject = newCode;
-            if (this.waspangForm.kodeProject === oldCode) this.waspangForm.kodeProject = newCode;
+            if (this.waspangForm && this.waspangForm.kodeProject === oldCode) this.waspangForm.kodeProject = newCode;
         }
 
         if (oldPO && newPO !== oldPO) {
-            this.clientInvoices.forEach(inv => {
+            (this.clientInvoices || []).forEach(inv => {
                 if (inv.noPO === oldPO) {
                     inv.noPO = newPO;
                     inv.lokasiPekerjaan = newName;
@@ -299,7 +312,7 @@ window.ACM_ModulesProject = {
 
     // --- ACTIONS: FILE ATTACHMENT UPLOAD & PREVIEW ---
     handleFileUpload(event, target) {
-        const file = event.target.files[0];
+        const file = event.target?.files?.[0];
         if (!file) return;
 
         const applyUrl = (url, name) => {
@@ -364,8 +377,15 @@ window.ACM_ModulesProject = {
     },
 
     saveClient() {
-        const newId = 'CLI-' + (this.formClient.code || Date.now()).toUpperCase();
-        this.clients.push({ id: newId, name: this.formClient.name, code: this.formClient.code.toUpperCase() });
+        const name = (this.formClient?.name || '').trim();
+        const code = (this.formClient?.code || '').trim().toUpperCase();
+        if (!name || !code) {
+            this.showToast('Nama dan Kode Klien wajib diisi.');
+            return;
+        }
+        const newId = 'CLI-' + code;
+        if (!Array.isArray(this.clients)) this.clients = [];
+        this.clients.push({ id: newId, name, code });
         this.selectedKhsClient = newId;
         this.saveLocalState();
         this.activeModal = '';
@@ -379,7 +399,13 @@ window.ACM_ModulesProject = {
     },
 
     saveKhsVersion() {
+        const versionName = (this.formKhsVersion?.versionName || '').trim();
+        if (!versionName) {
+            this.showToast('Nama Versi KHS wajib diisi.');
+            return;
+        }
         const newId = 'KHSV-' + Date.now();
+        if (!Array.isArray(this.khsVersions)) this.khsVersions = [];
         if (this.formKhsVersion.isDefault) {
             this.khsVersions.forEach(v => {
                 if (v.clientId === this.formKhsVersion.clientId) v.isDefault = false;
@@ -388,20 +414,31 @@ window.ACM_ModulesProject = {
         this.khsVersions.push({
             id: newId,
             clientId: this.formKhsVersion.clientId,
-            versionName: this.formKhsVersion.versionName,
-            isDefault: this.formKhsVersion.isDefault
+            versionName,
+            isDefault: Boolean(this.formKhsVersion.isDefault)
         });
         this.selectedKhsClient = this.formKhsVersion.clientId;
         this.selectedKhsVersionId = newId;
         this.saveLocalState();
         this.activeModal = '';
-        this.showToast('Versi KHS baru "' + this.formKhsVersion.versionName + '" berhasil dibuat.');
+        this.showToast('Versi KHS baru "' + versionName + '" berhasil dibuat.');
     },
 
     openKhsItemModal() {
         this.modalTitle = 'Tambah Item Master KHS (' + this.getClientName(this.selectedKhsClient) + ')';
-        this.formKhs = { khsVersionId: this.selectedKhsVersionId, designator: '', namaPekerjaan: '', satuan: 'Meter', isClientMaterial: false, hargaMaterial: 0, hargaJasa: 0 };
+        this.formKhs = {
+            khsVersionId: this.selectedKhsVersionId,
+            designator: '',
+            namaPekerjaan: '',
+            satuan: 'Meter',
+            isClientMaterial: false,
+            hargaMaterial: 0,
+            hargaJasa: 0
+        };
         this.activeModal = 'khs';
+        this.$nextTick(() => {
+            if (window.lucide) lucide.createIcons();
+        });
     },
 
     async saveKhsItem() {
@@ -495,7 +532,6 @@ window.ACM_ModulesProject = {
                 this.saveLocalState();
             }
 
-            // Reset field input form KHS agar siap untuk input berikutnya
             if (this.formKhs && typeof this.formKhs === 'object') {
                 this.formKhs.designator = '';
                 this.formKhs.namaPekerjaan = '';
@@ -525,6 +561,7 @@ window.ACM_ModulesProject = {
             this._isSavingKhs = false;
         }
     },
+
     openSubcontModal() {
         this.modalTitle = 'Tambah Tim Subcont Baru';
         this.formSubcont = { name: '', area: '' };
@@ -532,8 +569,15 @@ window.ACM_ModulesProject = {
     },
 
     saveSubcont() {
+        const name = (this.formSubcont?.name || '').trim();
+        const area = (this.formSubcont?.area || '').trim();
+        if (!name) {
+            this.showToast('Nama Tim Subcont wajib diisi.');
+            return;
+        }
+        if (!Array.isArray(this.subconts)) this.subconts = [];
         const newId = 'SUB-' + (this.subconts.length + 1).toString().padStart(2, '0');
-        this.subconts.push({ id: newId, name: this.formSubcont.name, area: this.formSubcont.area });
+        this.subconts.push({ id: newId, name, area });
         this.selectedSubcontId = newId;
         this.saveLocalState();
         this.activeModal = '';
@@ -547,8 +591,9 @@ window.ACM_ModulesProject = {
     },
 
     saveSubcontRate() {
-        const khs = this.khsItems.find(x => x.id === this.formSubcontRate.khsItemId);
+        const khs = (this.khsItems || []).find(x => x.id === this.formSubcontRate.khsItemId);
         if (!khs) return;
+        if (!Array.isArray(this.subcontRates)) this.subcontRates = [];
         this.subcontRates.push({
             id: 'SR-' + Date.now(),
             subcontId: this.selectedSubcontId,
@@ -564,15 +609,15 @@ window.ACM_ModulesProject = {
     },
 
     onFormProjectClientChange() {
-        const list = this.khsVersions.filter(v => v.clientId === this.formProject.clientId);
+        const list = (this.khsVersions || []).filter(v => v.clientId === this.formProject.clientId);
         const def = list.find(v => v.isDefault) || list[0];
         this.formProject.khsVersionId = def ? def.id : '';
     },
 
     openNewProjectModal() {
         this.modalTitle = 'Input Project Baru (Multi-Subcont & Versi KHS)';
-        const defClient = this.clients[0]?.id || 'CLI-YOFC';
-        const defVers = this.khsVersions.find(v => v.clientId === defClient && v.isDefault)?.id || '';
+        const defClient = this.clients?.[0]?.id || 'CLI-YOFC';
+        const defVers = (this.khsVersions || []).find(v => v.clientId === defClient && v.isDefault)?.id || '';
         this.formProject = { kodeProject: '', noPO: '', clientId: defClient, khsVersionId: defVers, region: 'Palembang', projectName: '', subcontIds: [] };
         this.activeModal = 'project';
     },
@@ -583,7 +628,7 @@ window.ACM_ModulesProject = {
             this.showToast('Kode Project wajib diisi.');
             return;
         }
-        if (this.masterProject.some(p => p.kodeProject === kode)) {
+        if ((this.masterProject || []).some(p => p.kodeProject === kode)) {
             this.showToast('Kode Project "' + kode + '" sudah terdaftar.');
             return;
         }
@@ -591,13 +636,15 @@ window.ACM_ModulesProject = {
         const payload = {
             ...this.formProject,
             kodeProject: kode,
-            subcontIds: [...this.formProject.subcontIds]
+            subcontIds: [...(this.formProject.subcontIds || [])]
         };
 
+        if (!Array.isArray(this.masterProject)) this.masterProject = [];
         this.masterProject.unshift(payload);
         this.selectedBoqProject = kode;
 
         const subNames = payload.subcontIds.map(id => this.getSubcontName(id)).join(', ') || 'Belum ditentukan';
+        if (!Array.isArray(this.notifications)) this.notifications = [];
         this.notifications.unshift({
             id: 'NTF-' + Date.now(),
             type: 'NEW_PROJECT',
@@ -629,7 +676,7 @@ window.ACM_ModulesProject = {
     saveManageProjectSubconts() {
         const prj = this.getProjectByCode(this.manageSubcontProject.kodeProject);
         if (prj) {
-            prj.subcontIds = [...this.manageSubcontProject.subcontIds];
+            prj.subcontIds = [...(this.manageSubcontProject.subcontIds || [])];
         }
         this.saveLocalState();
         this.activeModal = '';
@@ -643,9 +690,10 @@ window.ACM_ModulesProject = {
     },
 
     saveBoqFromKhs() {
-        const khs = this.khsItems.find(x => x.id === this.formBoqKhs.khsItemId);
+        const khs = (this.khsItems || []).find(x => x.id === this.formBoqKhs.khsItemId);
         if (!khs) return;
         const vol = Number(this.formBoqKhs.volAwal) || 0;
+        if (!Array.isArray(this.projectBoqLines)) this.projectBoqLines = [];
         this.projectBoqLines.push({
             id: 'BOQ-' + Date.now(),
             kodeProject: this.selectedBoqProject,
@@ -679,7 +727,7 @@ window.ACM_ModulesProject = {
     },
 
     saveBoqAdendum() {
-        const line = this.projectBoqLines.find(l => l.id === this.formAdendum.id);
+        const line = (this.projectBoqLines || []).find(l => l.id === this.formAdendum.id);
         if (!line) return;
 
         const oldVol = Number(line.volAwal) || 0;
@@ -690,6 +738,7 @@ window.ACM_ModulesProject = {
         line.hargaMaterial = line.isClientMaterial ? 0 : (Number(this.formAdendum.hargaMaterial) || 0);
         line.hargaJasa = Number(this.formAdendum.hargaJasa) || 0;
 
+        if (!Array.isArray(this.adendumLogs)) this.adendumLogs = [];
         this.adendumLogs.unshift({
             id: 'REV-' + Date.now(),
             kodeProject: line.kodeProject,
@@ -719,16 +768,16 @@ window.ACM_ModulesProject = {
     },
 
     onSelectBoqLineForSubcont() {
-        const line = this.projectBoqLines.find(x => x.id === this.formSubcontBoq.boqLineId);
+        const line = (this.projectBoqLines || []).find(x => x.id === this.formSubcontBoq.boqLineId);
         if (!line) return;
         const sisa = Math.max(0, line.volAwal - this.getAllocatedSubcontVolumeForDesignator(this.selectedBoqProject, line.designator));
         this.formSubcontBoq.volAwal = sisa;
-        const rate = this.subcontRates.find(r => r.subcontId === this.formSubcontBoq.subcontId && r.designator === line.designator);
+        const rate = (this.subcontRates || []).find(r => r.subcontId === this.formSubcontBoq.subcontId && r.designator === line.designator);
         this.formSubcontBoq.hargaSubcont = rate ? rate.hargaSubcont : Math.round(line.hargaJasa * 0.5);
     },
 
     saveSubcontBoqAllocation() {
-        const line = this.projectBoqLines.find(x => x.id === this.formSubcontBoq.boqLineId);
+        const line = (this.projectBoqLines || []).find(x => x.id === this.formSubcontBoq.boqLineId);
         if (!line || !this.formSubcontBoq.subcontId) return;
 
         const vol = Number(this.formSubcontBoq.volAwal) || 0;
@@ -738,10 +787,14 @@ window.ACM_ModulesProject = {
         }
 
         const prj = this.getProjectByCode(this.selectedBoqProject);
-        if (prj && !prj.subcontIds.includes(this.formSubcontBoq.subcontId)) {
-            prj.subcontIds.push(this.formSubcontBoq.subcontId);
+        if (prj) {
+            if (!Array.isArray(prj.subcontIds)) prj.subcontIds = [];
+            if (!prj.subcontIds.includes(this.formSubcontBoq.subcontId)) {
+                prj.subcontIds.push(this.formSubcontBoq.subcontId);
+            }
         }
 
+        if (!Array.isArray(this.subcontBoqLines)) this.subcontBoqLines = [];
         this.subcontBoqLines.push({
             id: 'SBOQ-' + Date.now(),
             kodeProject: this.selectedBoqProject,
@@ -760,7 +813,7 @@ window.ACM_ModulesProject = {
     },
 
     removeSubcontBoqLine(id) {
-        this.subcontBoqLines = this.subcontBoqLines.filter(x => x.id !== id);
+        this.subcontBoqLines = (this.subcontBoqLines || []).filter(x => x.id !== id);
         this.saveLocalState();
         this.showToast('Alokasi item subcont dihapus.');
     },
@@ -777,7 +830,7 @@ window.ACM_ModulesProject = {
     },
 
     getRekonJasaRows() {
-        return this.subcontBoqLines
+        return (this.subcontBoqLines || [])
             .filter(s => {
                 if (s.kodeProject !== this.selectedRekonProject) return false;
                 if (this.selectedRekonSubcont !== 'ALL' && s.subcontId !== this.selectedRekonSubcont) return false;
@@ -807,7 +860,7 @@ window.ACM_ModulesProject = {
     },
 
     getFilteredRekonMaterials() {
-        return this.rekonMaterials.filter(m => {
+        return (this.rekonMaterials || []).filter(m => {
             if (m.kodeProject !== this.selectedRekonProject) return false;
             if (this.selectedRekonSubcont !== 'ALL' && m.subcontId !== this.selectedRekonSubcont) return false;
             return true;
@@ -826,7 +879,7 @@ window.ACM_ModulesProject = {
     },
 
     getFilteredRekonInvoices() {
-        return this.subcontInvoices.filter(inv => {
+        return (this.subcontInvoices || []).filter(inv => {
             if (inv.kodeProject !== this.selectedRekonProject) return false;
             if (this.selectedRekonSubcont !== 'ALL' && inv.subcontId !== this.selectedRekonSubcont) return false;
             return true;
@@ -912,7 +965,7 @@ window.ACM_ModulesProject = {
     },
 
     onSelectExistingLineForRekon() {
-        const line = this.subcontBoqLines.find(x => x.id === this.formRekonAdjust.subcontBoqLineId);
+        const line = (this.subcontBoqLines || []).find(x => x.id === this.formRekonAdjust.subcontBoqLineId);
         if (!line) return;
         this.formRekonAdjust.volAwalRef = Number(line.volAwal) || 0;
         this.formRekonAdjust.volRekonBaru = Number(line.volAkhir) || 0;
@@ -920,19 +973,20 @@ window.ACM_ModulesProject = {
 
     saveRekonAdjust() {
         if (this.formRekonAdjust.mode === 'existing') {
-            const line = this.subcontBoqLines.find(x => x.id === this.formRekonAdjust.subcontBoqLineId);
+            const line = (this.subcontBoqLines || []).find(x => x.id === this.formRekonAdjust.subcontBoqLineId);
             if (!line) return;
             line.volAkhir = Number(this.formRekonAdjust.volRekonBaru) || 0;
 
-            const totalSubVol = this.subcontBoqLines
+            const totalSubVol = (this.subcontBoqLines || [])
                 .filter(s => s.kodeProject === this.selectedRekonProject && s.designator === line.designator)
                 .reduce((sum, s) => sum + (Number(s.volAkhir) || 0), 0);
-            const mainBoq = this.projectBoqLines.find(b => b.kodeProject === this.selectedRekonProject && b.designator === line.designator);
+            const mainBoq = (this.projectBoqLines || []).find(b => b.kodeProject === this.selectedRekonProject && b.designator === line.designator);
             if (mainBoq) mainBoq.volAkhir = totalSubVol;
 
             this.showToast('Volume hasil rekon item ' + line.designator + ' berhasil diperbarui.');
         } else {
             if (!this.formRekonAdjust.subcontId) return;
+            if (!Array.isArray(this.subcontBoqLines)) this.subcontBoqLines = [];
             this.subcontBoqLines.push({
                 id: 'SBOQ-' + Date.now(),
                 kodeProject: this.selectedRekonProject,
@@ -959,7 +1013,7 @@ window.ACM_ModulesProject = {
         this.modalTitle = 'Input Rekonsiliasi Material & Pemotongan Selisih';
         this.formRekonMat = {
             subcontId: defaultSub,
-            kodeBarang: this.masterBarang[0]?.kodeBarang || '',
+            kodeBarang: this.masterBarang?.[0]?.kodeBarang || '',
             qtyAmbil: 0,
             qtyTerpasang: 0,
             qtyReturn: 0,
@@ -970,7 +1024,8 @@ window.ACM_ModulesProject = {
     },
 
     saveRekonMaterial() {
-        const brg = this.masterBarang.find(b => b.kodeBarang === this.formRekonMat.kodeBarang);
+        const brg = (this.masterBarang || []).find(b => b.kodeBarang === this.formRekonMat.kodeBarang);
+        if (!Array.isArray(this.rekonMaterials)) this.rekonMaterials = [];
         this.rekonMaterials.push({
             id: 'RMAT-' + Date.now(),
             kodeProject: this.selectedRekonProject,
@@ -990,7 +1045,7 @@ window.ACM_ModulesProject = {
     },
 
     removeRekonMaterial(id) {
-        this.rekonMaterials = this.rekonMaterials.filter(m => m.id !== id);
+        this.rekonMaterials = (this.rekonMaterials || []).filter(m => m.id !== id);
         this.saveLocalState();
         this.showToast('Baris rekon material dihapus.');
     },
@@ -1005,7 +1060,7 @@ window.ACM_ModulesProject = {
         this.formSubcontInv = {
             kodeProject: this.selectedRekonProject,
             subcontId: subId,
-            noInvoice: 'INV-REKON-' + (this.subcontInvoices.length + 1).toString().padStart(3, '0'),
+            noInvoice: 'INV-REKON-' + ((this.subcontInvoices?.length || 0) + 1).toString().padStart(3, '0'),
             termin: 'Pelunasan Hasil Rekon Akhir (100%)',
             nominal: sisa,
             attachmentUrl: '',
