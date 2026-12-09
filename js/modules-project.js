@@ -410,16 +410,26 @@ window.ACM_ModulesProject = {
 
         try {
             const clientId = this.selectedKhsClient || null;
-            const khsVersionId = this.formKhs.khsVersionId || this.selectedKhsVersionId || null;
-            const designator = (this.formKhs.designator || '').trim();
-            const namaPekerjaan = (this.formKhs.namaPekerjaan || '').trim();
-            const satuan = (this.formKhs.satuan || 'Meter').trim();
-            const isClientMaterial = Boolean(this.formKhs.isClientMaterial);
-            const hargaMaterial = isClientMaterial ? 0 : (Number(this.formKhs.hargaMaterial) || 0);
-            const hargaJasa = Number(this.formKhs.hargaJasa) || 0;
+            const khsVersionId = (this.formKhs && this.formKhs.khsVersionId) || this.selectedKhsVersionId || null;
+            const designator = ((this.formKhs && this.formKhs.designator) || '').trim();
+            const namaPekerjaan = ((this.formKhs && this.formKhs.namaPekerjaan) || '').trim();
+            const satuan = ((this.formKhs && this.formKhs.satuan) || 'Meter').trim();
+            const isClientMaterial = Boolean(this.formKhs && this.formKhs.isClientMaterial);
+
+            const cleanNum = (val) => {
+                if (typeof val === 'number') return Number.isFinite(val) ? val : 0;
+                const cleaned = String(val ?? '').replace(/[^\d.-]/g, '');
+                const num = Number(cleaned);
+                return Number.isFinite(num) ? num : 0;
+            };
+
+            const hargaMaterial = isClientMaterial ? 0 : cleanNum(this.formKhs && this.formKhs.hargaMaterial);
+            const hargaJasa = cleanNum(this.formKhs && this.formKhs.hargaJasa);
 
             if (!designator || !namaPekerjaan) {
-                this.showToast('Designator dan Nama Pekerjaan wajib diisi.');
+                if (typeof this.showToast === 'function') {
+                    this.showToast('Designator dan Nama Pekerjaan wajib diisi.');
+                }
                 return;
             }
 
@@ -435,7 +445,13 @@ window.ACM_ModulesProject = {
                 hargaJasa
             };
 
-            if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+            const sb =
+                (typeof supabaseClient !== 'undefined' && supabaseClient) ||
+                this.supabaseClient ||
+                window.supabaseClient ||
+                null;
+
+            if (sb && typeof sb.from === 'function') {
                 const dbRow = {
                     id: newItem.id,
                     client_id: clientId,
@@ -448,40 +464,63 @@ window.ACM_ModulesProject = {
                     harga_jasa: newItem.hargaJasa
                 };
 
-                const { data, error } = await supabaseClient
+                const { data, error } = await sb
                     .from('khs_items')
                     .upsert(dbRow, { onConflict: 'id' })
                     .select();
 
                 if (error) {
                     console.error('Supabase upsert khs_items error:', error);
-                    this.showToast('Gagal simpan ke Supabase: ' + error.message);
+                    if (typeof this.showToast === 'function') {
+                        this.showToast('Gagal simpan ke Supabase: ' + error.message);
+                    }
                     return;
                 }
 
                 if (!data || data.length === 0) {
                     console.warn('Upsert status 200 tetapi data kosong (kemungkinan diblokir RLS / policy).', dbRow);
-                    this.showToast('Respons 200 tapi data tidak tersimpan di DB. Cek RLS policy tabel khs_items.');
+                    if (typeof this.showToast === 'function') {
+                        this.showToast('Respons 200 tapi data tidak tersimpan di DB. Cek RLS policy tabel khs_items.');
+                    }
                     return;
                 }
             }
 
+            if (!Array.isArray(this.khsItems)) {
+                this.khsItems = [];
+            }
             this.khsItems.push(newItem);
-            this.saveLocalState();
+
+            if (typeof this.saveLocalState === 'function') {
+                this.saveLocalState();
+            }
+
+            // Reset field input form KHS agar siap untuk input berikutnya
+            if (this.formKhs && typeof this.formKhs === 'object') {
+                this.formKhs.designator = '';
+                this.formKhs.namaPekerjaan = '';
+                this.formKhs.hargaMaterial = 0;
+                this.formKhs.hargaJasa = 0;
+                this.formKhs.isClientMaterial = false;
+            }
 
             const versionName = typeof this.getKhsVersionNameById === 'function'
                 ? this.getKhsVersionNameById(newItem.khsVersionId)
                 : (newItem.khsVersionId || '-');
 
             this.activeModal = '';
-            this.showToast('Item KHS baru disimpan pada versi ' + versionName);
+            if (typeof this.showToast === 'function') {
+                this.showToast('Item KHS baru disimpan pada versi ' + versionName);
+            }
 
             this.$nextTick(() => {
                 if (window.lucide) lucide.createIcons();
             });
         } catch (err) {
             console.error('saveKhsItem unexpected error:', err);
-            this.showToast('Terjadi kesalahan saat menyimpan item KHS: ' + (err.message || err));
+            if (typeof this.showToast === 'function') {
+                this.showToast('Terjadi kesalahan saat menyimpan item KHS: ' + (err.message || err));
+            }
         } finally {
             this._isSavingKhs = false;
         }
