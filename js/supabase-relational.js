@@ -132,7 +132,7 @@ window.ACM_RelationalSync = {
         console.log('Upsert master_projects payload:', dbRow);
         try {
     const sess = await Promise.race([
-        client.auth.getSession(),
+        
         new Promise((_, rej) => setTimeout(() => rej(new Error('getSession timeout 3s')), 3000))
     ]);
     console.log('Session check ok, user:', sess?.data?.session?.user?.id || 'anon');
