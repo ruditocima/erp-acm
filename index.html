@@ -3014,7 +3014,7 @@
             </form>
 
             <!-- Modal: Input Project Baru (Multi-Subcont Checkboxes + Versi KHS) -->
-            <form x-show="activeModal === 'project'" @submit.prevent="saveNewProject()" class="space-y-3">
+            <form x-show="activeModal === 'project'" @submit.prevent="saveNewProject()" novalidate class="space-y-3">
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label class="block text-[10px] text-amber-400 font-bold uppercase mb-1">Masa (Kalender)</label>
