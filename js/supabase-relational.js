@@ -35,8 +35,8 @@ window.ACM_RelationalSync = {
     mapKhsItemToDb(i) {
         return {
             id: i.id,
-            client_id: i.clientId,
-            khs_version_id: i.khsVersionId,
+            client_id: i.clientId || null,
+            khs_version_id: i.khsVersionId || null,
             designator: i.designator,
             nama_pekerjaan: i.namaPekerjaan,
             satuan: i.satuan,
@@ -48,8 +48,8 @@ window.ACM_RelationalSync = {
     mapKhsItemFromDb(r) {
         return {
             id: r.id,
-            clientId: r.client_id,
-            khsVersionId: r.khs_version_id,
+            clientId: r.client_id || '',
+            khsVersionId: r.khs_version_id || '',
             designator: r.designator,
             namaPekerjaan: r.nama_pekerjaan,
             satuan: r.satuan,
