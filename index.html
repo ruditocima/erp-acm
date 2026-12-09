@@ -450,32 +450,32 @@
                 </div>
 
                 <!-- ==================== MENU PROJECT 3A: MASTER PROJECT ==================== -->
-                <div x-show="currentTab === 'prj-list'" class="space-y-4" x-cloak>
-                    <div class="flex flex-wrap items-center justify-between gap-3">
-                        <div>
-                            <h3 class="text-sm font-bold text-white">Master Project & Tim Subcont Pelaksana</h3>
-                            <p class="text-[11px] text-slate-400 mt-0.5">
-                                Sumber Data: <span class="text-cyan-400 font-semibold">File CSV Lokal</span> •
-                                <span x-text="lastCsvImport ? 'Terakhir Import: ' + lastCsvImport : 'Siap import file .csv'"></span>
-                            </p>
-                        </div>
-                        <div class="flex flex-wrap items-center gap-2">
-                            <input type="file" id="csvProjectInput" accept=".csv" @change="importProjectsFromCSV($event)" class="hidden">
-    
-                            <!-- Tombol panggil pakai document.getElementById -->
-                            <button type="button" x-show="canPerm('project_import', 'C')" @click="document.getElementById('csvProjectInput').click()"
-                                class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3.5 py-2.5 rounded-lg shadow-lg shadow-indigo-600/20 flex items-center gap-1.5 transition">
-                                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
-                                <span>Import CSV</span>
-                            </button>
-                            <button type="button" x-show="canPerm('project_export', 'R')" @click="exportProjectsCSV()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3.5 py-2.5 rounded-lg flex items-center gap-1.5">
-                                <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV / Excel
-                            </button>
-                            <button type="button" x-show="canPerm('project_create', 'C')" @click="openNewProjectModal()" class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-lg shadow-cyan-600/20 flex items-center gap-1.5">
-                                <i data-lucide="plus" class="w-4 h-4"></i> Input Project Baru
-                            </button>
-                        </div>
-                    </div>
+<div x-show="currentTab === 'prj-list'" class="space-y-4" x-cloak>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h3 class="text-sm font-bold text-white">Master Project & Tim Subcont Pelaksana</h3>
+            <p class="text-[11px] text-slate-400 mt-0.5">
+                Sumber Data: <span class="text-cyan-400 font-semibold">File CSV Lokal</span> •
+                <span x-text="lastCsvImport ? 'Terakhir Import: ' + lastCsvImport : 'Siap import file .csv'"></span>
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <input type="file" id="csvProjectInput" accept=".csv" @change="importProjectsFromCSV($event)" class="hidden">
+
+            <!-- Tombol panggil pakai document.getElementById -->
+            <button type="button" x-show="canPerm('project_import', 'C')" @click="document.getElementById('csvProjectInput').click()"
+                class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3.5 py-2.5 rounded-lg shadow-lg shadow-indigo-600/20 flex items-center gap-1.5 transition">
+                <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+                <span>Import CSV</span>
+            </button>
+            <button type="button" x-show="canPerm('project_export', 'R')" @click="exportProjectsCSV()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3.5 py-2.5 rounded-lg flex items-center gap-1.5">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV / Excel
+            </button>
+            <button type="button" x-show="canPerm('project_create', 'C')" @click="openNewProjectModal()" class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold px-4 py-2.5 rounded-lg shadow-lg shadow-cyan-600/20 flex items-center gap-1.5">
+                <i data-lucide="plus" class="w-4 h-4"></i> Input Project Baru
+            </button>
+        </div>
+    </div>
 
                     <!-- MOBILE CARD VIEW: MASTER PROJECT -->
                     <div class="block md:hidden space-y-3">
@@ -483,6 +483,7 @@
                             <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-4 space-y-3">
                                 <div class="flex items-start justify-between gap-2">
                                     <div>
+                                        <span class="text-[10px] font-mono text-amber-300 block mb-0.5" x-text="'Masa: ' + (prj.masa || '-')"></span>
                                         <span class="font-mono font-bold text-cyan-400 text-xs" x-text="prj.kodeProject"></span>
                                         <span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-800 text-[9px] text-slate-300" x-text="prj.region"></span>
                                         <div class="text-[10px] text-slate-400 font-mono mt-0.5" x-text="'PO: ' + (prj.noPO || '-')"></div>
@@ -557,6 +558,7 @@
                         <table class="w-full text-left border-collapse whitespace-nowrap">
                             <thead>
                                 <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase bg-slate-900/70">
+                                    <th class="p-3">Masa</th>
                                     <th class="p-3">Kode Project / No PO</th>
                                     <th class="p-3">Klien | Versi KHS</th>
                                     <th class="p-3">Nama Project | Region</th>
@@ -570,6 +572,7 @@
                             <tbody class="divide-y divide-slate-800/60 text-xs">
                                 <template x-for="prj in masterProject" :key="'mprj-' + prj.kodeProject">
                                     <tr class="hover:bg-slate-800/30 align-top">
+                                        <td class="p-3 font-mono text-amber-300" x-text="prj.masa || '-'"></td>
                                         <td class="p-3">
                                             <div class="font-mono font-bold text-cyan-400" x-text="prj.kodeProject"></div>
                                             <div class="text-[10px] text-slate-400 font-mono mt-0.5" x-text="'PO: ' + (prj.noPO || '-')"></div>
@@ -695,6 +698,7 @@
                             <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-4 space-y-3">
                                 <div class="flex items-start justify-between gap-2">
                                     <div>
+                                        <span class="text-[10px] font-mono text-amber-300 block mb-0.5" x-text="'Masa: ' + (prj.masa || '-')"></span>
                                         <span class="font-mono font-bold text-cyan-400 text-xs" x-text="prj.kodeProject"></span>
                                         <div class="text-[10px] text-slate-400 font-mono" x-text="'PO: ' + (prj.noPO || '-')"></div>
                                     </div>
@@ -2188,6 +2192,10 @@
     </div>
     <div class="grid grid-cols-2 gap-3">
         <div>
+            <label class="block text-[10px] text-amber-400 font-bold uppercase mb-1">Masa (Kalender)</label>
+            <input type="date" x-model="formEditProject.masa" required class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-3 py-2 text-xs text-white font-mono">
+        </div>
+        <div>
             <label class="block text-[10px] text-cyan-400 font-bold uppercase mb-1">Kode Project</label>
             <input type="text" x-model="formEditProject.kodeProject" required class="w-full bg-slate-950 border border-cyan-500/40 rounded-lg px-3 py-2 text-xs text-white font-mono font-bold">
         </div>
@@ -3008,6 +3016,10 @@
             <!-- Modal: Input Project Baru (Multi-Subcont Checkboxes + Versi KHS) -->
             <form x-show="activeModal === 'project'" @submit.prevent="saveNewProject()" class="space-y-3">
                 <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] text-amber-400 font-bold uppercase mb-1">Masa (Kalender)</label>
+                        <input type="date" x-model="formProject.masa" required class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-3 py-2 text-xs text-white font-mono">
+                    </div>
                     <div>
                         <label class="block text-[10px] text-slate-400 uppercase mb-1">Kode Project</label>
                         <input type="text" x-model="formProject.kodeProject" required placeholder="PRJ-PLB-09" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
