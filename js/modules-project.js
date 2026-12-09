@@ -404,23 +404,60 @@ window.ACM_ModulesProject = {
         this.activeModal = 'khs';
     },
 
-    saveKhsItem() {
-        this.khsItems.push({
+    async saveKhsItem() {
+        const clientId = this.selectedKhsClient || null;
+        const khsVersionId = this.formKhs.khsVersionId || this.selectedKhsVersionId || null;
+        const isClientMaterial = Boolean(this.formKhs.isClientMaterial);
+        const hargaMaterial = isClientMaterial ? 0 : (Number(this.formKhs.hargaMaterial) || 0);
+        const hargaJasa = Number(this.formKhs.hargaJasa) || 0;
+
+        const newItem = {
             id: 'KHS-' + Date.now(),
-            clientId: this.selectedKhsClient,
-            khsVersionId: this.formKhs.khsVersionId || this.selectedKhsVersionId,
-            designator: this.formKhs.designator,
-            namaPekerjaan: this.formKhs.namaPekerjaan,
-            satuan: this.formKhs.satuan,
-            isClientMaterial: this.formKhs.isClientMaterial,
-            hargaMaterial: this.formKhs.isClientMaterial ? 0 : (Number(this.formKhs.hargaMaterial) || 0),
-            hargaJasa: Number(this.formKhs.hargaJasa) || 0
-        });
+            clientId: clientId || '',
+            khsVersionId: khsVersionId || '',
+            designator: (this.formKhs.designator || '').trim(),
+            namaPekerjaan: (this.formKhs.namaPekerjaan || '').trim(),
+            satuan: (this.formKhs.satuan || 'Meter').trim(),
+            isClientMaterial,
+            hargaMaterial,
+            hargaJasa
+        };
+
+        this.khsItems.push(newItem);
+
+        if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+            const dbRow = typeof this.mapKhsItemToDb === 'function'
+                ? this.mapKhsItemToDb(newItem)
+                : {
+                    id: newItem.id,
+                    client_id: clientId,
+                    khs_version_id: khsVersionId,
+                    designator: newItem.designator,
+                    nama_pekerjaan: newItem.namaPekerjaan,
+                    satuan: newItem.satuan,
+                    is_client_material: newItem.isClientMaterial,
+                    harga_material: newItem.hargaMaterial,
+                    harga_jasa: newItem.hargaJasa
+                };
+
+            const { error } = await supabaseClient
+                .from('khs_items')
+                .upsert(dbRow, { onConflict: 'id' });
+
+            if (error) {
+                console.error('Gagal menyimpan item KHS ke Supabase:', error);
+                this.showToast('Gagal simpan ke Supabase: ' + (error.message || 'Cek RLS / Foreign Key'));
+                return;
+            }
+        }
+
         this.saveLocalState();
         this.activeModal = '';
-        this.showToast('Item KHS baru disimpan pada versi ' + this.getKhsVersionNameById(this.formKhs.khsVersionId));
+        this.showToast('Item KHS baru disimpan pada versi ' + this.getKhsVersionNameById(newItem.khsVersionId));
+        this.$nextTick(() => {
+            if (window.lucide) lucide.createIcons();
+        });
     },
-
     openSubcontModal() {
         this.modalTitle = 'Tambah Tim Subcont Baru';
         this.formSubcont = { name: '', area: '' };
