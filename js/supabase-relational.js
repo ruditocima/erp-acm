@@ -130,15 +130,7 @@ window.ACM_RelationalSync = {
     try {
         const dbRow = typeof this.mapProjectToDb === 'function' ? this.mapProjectToDb(projectObj) : projectObj;
         console.log('Upsert master_projects payload:', dbRow);
-        try {
-    const sess = await Promise.race([
         
-        new Promise((_, rej) => setTimeout(() => rej(new Error('getSession timeout 3s')), 3000))
-    ]);
-    console.log('Session check ok, user:', sess?.data?.session?.user?.id || 'anon');
-} catch (sErr) {
-    console.warn('Session check warning:', sErr.message);
-}
 const queryPromise = client
     .from('master_projects')
     .upsert(dbRow, { onConflict: 'kode_project' })
