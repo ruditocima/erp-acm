@@ -29,3 +29,6 @@ function createSupabaseInstance(customUrl = '', customKey = '') {
 }
 
 let supabaseClient = createSupabaseInstance();
+if (supabaseClient) {
+    window.supabaseClient = supabaseClient;
+}
