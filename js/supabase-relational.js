@@ -130,13 +130,17 @@ window.ACM_RelationalSync = {
     try {
         const dbRow = typeof this.mapProjectToDb === 'function' ? this.mapProjectToDb(projectObj) : projectObj;
         console.log('Upsert master_projects payload:', dbRow);
-        const upsertPromise = client
-            .from('master_projects')
-            .upsert(dbRow, { onConflict: 'kode_project' })
-            .select();
-        console.log('Upsert promise created');
-const { data, error } = await upsertPromise;
-console.log('Upsert result:', { data, error });
+const queryPromise = client
+    .from('master_projects')
+    .upsert(dbRow, { onConflict: 'kode_project' })
+    .select();
+
+const timeoutPromise = new Promise((_, reject) =>
+    setTimeout(() => reject(new Error('Timeout 8s saat menunggu respons Supabase upsert master_projects')), 8000)
+);
+
+const { data, error } = await Promise.race([queryPromise, timeoutPromise]);
+console.log('Upsert master_projects result:', { data, error });
 
         if (error) throw error;
         if (!data || data.length === 0) {
