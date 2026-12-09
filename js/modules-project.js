@@ -405,30 +405,38 @@ window.ACM_ModulesProject = {
     },
 
     async saveKhsItem() {
-        const clientId = this.selectedKhsClient || null;
-        const khsVersionId = this.formKhs.khsVersionId || this.selectedKhsVersionId || null;
-        const isClientMaterial = Boolean(this.formKhs.isClientMaterial);
-        const hargaMaterial = isClientMaterial ? 0 : (Number(this.formKhs.hargaMaterial) || 0);
-        const hargaJasa = Number(this.formKhs.hargaJasa) || 0;
+        if (this._isSavingKhs) return;
+        this._isSavingKhs = true;
 
-        const newItem = {
-            id: 'KHS-' + Date.now(),
-            clientId: clientId || '',
-            khsVersionId: khsVersionId || '',
-            designator: (this.formKhs.designator || '').trim(),
-            namaPekerjaan: (this.formKhs.namaPekerjaan || '').trim(),
-            satuan: (this.formKhs.satuan || 'Meter').trim(),
-            isClientMaterial,
-            hargaMaterial,
-            hargaJasa
-        };
+        try {
+            const clientId = this.selectedKhsClient || null;
+            const khsVersionId = this.formKhs.khsVersionId || this.selectedKhsVersionId || null;
+            const designator = (this.formKhs.designator || '').trim();
+            const namaPekerjaan = (this.formKhs.namaPekerjaan || '').trim();
+            const satuan = (this.formKhs.satuan || 'Meter').trim();
+            const isClientMaterial = Boolean(this.formKhs.isClientMaterial);
+            const hargaMaterial = isClientMaterial ? 0 : (Number(this.formKhs.hargaMaterial) || 0);
+            const hargaJasa = Number(this.formKhs.hargaJasa) || 0;
 
-        this.khsItems.push(newItem);
+            if (!designator || !namaPekerjaan) {
+                this.showToast('Designator dan Nama Pekerjaan wajib diisi.');
+                return;
+            }
 
-        if (typeof supabaseClient !== 'undefined' && supabaseClient) {
-            const dbRow = typeof this.mapKhsItemToDb === 'function'
-                ? this.mapKhsItemToDb(newItem)
-                : {
+            const newItem = {
+                id: 'KHS-' + Date.now(),
+                clientId: clientId || '',
+                khsVersionId: khsVersionId || '',
+                designator,
+                namaPekerjaan,
+                satuan,
+                isClientMaterial,
+                hargaMaterial,
+                hargaJasa
+            };
+
+            if (typeof supabaseClient !== 'undefined' && supabaseClient) {
+                const dbRow = {
                     id: newItem.id,
                     client_id: clientId,
                     khs_version_id: khsVersionId,
@@ -440,23 +448,43 @@ window.ACM_ModulesProject = {
                     harga_jasa: newItem.hargaJasa
                 };
 
-            const { error } = await supabaseClient
-                .from('khs_items')
-                .upsert(dbRow, { onConflict: 'id' });
+                const { data, error } = await supabaseClient
+                    .from('khs_items')
+                    .upsert(dbRow, { onConflict: 'id' })
+                    .select();
 
-            if (error) {
-                console.error('Gagal menyimpan item KHS ke Supabase:', error);
-                this.showToast('Gagal simpan ke Supabase: ' + (error.message || 'Cek RLS / Foreign Key'));
-                return;
+                if (error) {
+                    console.error('Supabase upsert khs_items error:', error);
+                    this.showToast('Gagal simpan ke Supabase: ' + error.message);
+                    return;
+                }
+
+                if (!data || data.length === 0) {
+                    console.warn('Upsert status 200 tetapi data kosong (kemungkinan diblokir RLS / policy).', dbRow);
+                    this.showToast('Respons 200 tapi data tidak tersimpan di DB. Cek RLS policy tabel khs_items.');
+                    return;
+                }
             }
-        }
 
-        this.saveLocalState();
-        this.activeModal = '';
-        this.showToast('Item KHS baru disimpan pada versi ' + this.getKhsVersionNameById(newItem.khsVersionId));
-        this.$nextTick(() => {
-            if (window.lucide) lucide.createIcons();
-        });
+            this.khsItems.push(newItem);
+            this.saveLocalState();
+
+            const versionName = typeof this.getKhsVersionNameById === 'function'
+                ? this.getKhsVersionNameById(newItem.khsVersionId)
+                : (newItem.khsVersionId || '-');
+
+            this.activeModal = '';
+            this.showToast('Item KHS baru disimpan pada versi ' + versionName);
+
+            this.$nextTick(() => {
+                if (window.lucide) lucide.createIcons();
+            });
+        } catch (err) {
+            console.error('saveKhsItem unexpected error:', err);
+            this.showToast('Terjadi kesalahan saat menyimpan item KHS: ' + (err.message || err));
+        } finally {
+            this._isSavingKhs = false;
+        }
     },
     openSubcontModal() {
         this.modalTitle = 'Tambah Tim Subcont Baru';
