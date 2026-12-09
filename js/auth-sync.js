@@ -334,6 +334,9 @@ window.ACM_AuthSync = {
                 supabaseClient.removeChannel(this.supabaseRealtimeChannel);
             }
             const watchedTables = [
+                'clients',
+                'khs_versions',
+                'khs_items',
                 'master_projects',
                 'project_boq_lines',
                 'subcont_boq_lines',
