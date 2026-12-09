@@ -677,7 +677,12 @@ window.ACM_ModulesProject = {
         this.masterProject.unshift(payload);
         this.selectedBoqProject = kode;
 
-        const subNames = payload.subcontIds.map(id => this.getSubcontName(id)).join(', ') || 'Belum ditentukan';
+        const subList = this.subconts || this.subcontractors || [];
+        const subNames = payload.subcontIds.map(id => {
+            const found = subList.find(s => s.id === id);
+            return found ? (found.name || id) : id;
+        }).join(', ') || 'Belum ditentukan';
+
         if (!Array.isArray(this.notifications)) this.notifications = [];
         this.notifications.unshift({
             id: 'NTF-' + Date.now(),
