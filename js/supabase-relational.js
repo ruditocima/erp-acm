@@ -18,7 +18,7 @@ window.ACM_RelationalSync = {
     mapKhsVersionToDb(v) {
         return {
             id: v.id,
-            client_id: v.clientId,
+            client_id: v.clientId || null,
             version_name: v.versionName,
             is_default: Boolean(v.isDefault)
         };
@@ -26,7 +26,7 @@ window.ACM_RelationalSync = {
     mapKhsVersionFromDb(r) {
         return {
             id: r.id,
-            clientId: r.client_id,
+            clientId: r.client_id || '',
             versionName: r.version_name,
             isDefault: Boolean(r.is_default)
         };
