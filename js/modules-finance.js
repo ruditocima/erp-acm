@@ -477,8 +477,9 @@ window.ACM_ModulesFinance = {
     },
 
     exportProjectsCSV() {
-        const headers = ['Kode Project', 'No PO Klien', 'Klien', 'Region', 'Nama Project', 'Tim Subcont', 'BoQ Klien Awal', 'BoQ Klien Akhir', 'Total BoQ Subcont Awal', 'Progress Fisik (%)', 'Cair Klien', 'Bayar Subcont Cair'];
+        const headers = ['Masa', 'Kode Project', 'No PO Klien', 'Klien', 'Region', 'Nama Project', 'Tim Subcont', 'BoQ Klien Awal', 'BoQ Klien Akhir', 'Total BoQ Subcont Awal', 'Progress Fisik (%)', 'Cair Klien', 'Bayar Subcont Cair'];
         const rows = this.masterProject.map(p => [
+            p.masa || '-',
             p.kodeProject,
             p.noPO || '-',
             this.getClientName(p.clientId),
