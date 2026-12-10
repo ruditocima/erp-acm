@@ -97,8 +97,9 @@ window.ACM_RelationalSync = {
         };
     },
 
-    mapProjectToDb(p) {
+        mapProjectToDb(p) {
         return {
+            masa: p.masa || null,
             kode_project: p.kodeProject,
             no_po: p.noPO || '',
             client_id: p.clientId || null,
@@ -108,8 +109,9 @@ window.ACM_RelationalSync = {
             subcont_ids: Array.isArray(p.subcontIds) ? p.subcontIds : []
         };
     },
-    mapProjectFromDb(r) {
+        mapProjectFromDb(r) {
         return {
+            masa: r.masa || '',
             kodeProject: r.kode_project,
             noPO: r.no_po || '',
             clientId: r.client_id || '',
