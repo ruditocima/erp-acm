@@ -638,25 +638,31 @@ window.ACM_ModulesProject = {
     if (this._isSavingProject) return;
     this._isSavingProject = true;
 
+    const withTimeout = (promise, ms = 12000) =>
+        Promise.race([
+            promise,
+            new Promise((_, reject) =>
+                setTimeout(() => reject(new Error('Koneksi ke Supabase timeout (lebih dari 12 detik).')), ms)
+            )
+        ]);
+
     try {
-        const kode = (this.formProject.kodeProject || '').trim();
+        const kode = ((this.formProject && this.formProject.kodeProject) || '').trim();
         if (!kode) {
-            this.showToast('Kode Project wajib diisi.');
-            return;
-        }
-        if ((this.masterProject || []).some(p => p.kodeProject === kode)) {
-            this.showToast('Kode Project "' + kode + '" sudah terdaftar.');
+            if (typeof this.showToast === 'function') this.showToast('Kode Project wajib diisi.');
             return;
         }
 
         const payload = {
-            ...this.formProject,
-            masa: this.formProject.masa || '',
+            ...(this.formProject || {}),
+            masa: (this.formProject && this.formProject.masa) || '',
             kodeProject: kode,
-            noPO: (this.formProject.noPO || '').trim(),
-            region: (this.formProject.region || '').trim(),
-            projectName: (this.formProject.projectName || '').trim(),
-            subcontIds: [...(this.formProject.subcontIds || [])]
+            noPO: ((this.formProject && this.formProject.noPO) || '').trim(),
+            region: ((this.formProject && this.formProject.region) || '').trim(),
+            projectName: ((this.formProject && this.formProject.projectName) || '').trim(),
+            subcontIds: Array.isArray(this.formProject && this.formProject.subcontIds)
+                ? [...this.formProject.subcontIds]
+                : []
         };
 
         const sb =
@@ -665,65 +671,96 @@ window.ACM_ModulesProject = {
             window.supabaseClient ||
             null;
 
-        if (sb && typeof sb.from === 'function') {
-            const dbRow = typeof this.mapProjectToDb === 'function'
-                ? this.mapProjectToDb(payload)
-                : {
-                    masa: payload.masa || null,
-                    kode_project: payload.kodeProject,
-                    no_po: payload.noPO || '',
-                    client_id: payload.clientId || null,
-                    khs_version_id: payload.khsVersionId || null,
-                    region: payload.region || '',
-                    project_name: payload.projectName,
-                    subcont_ids: payload.subcontIds
-                };
+        if (!sb || typeof sb.from !== 'function') {
+            console.error('Supabase client tidak ditemukan:', sb);
+            if (typeof this.showToast === 'function') {
+                this.showToast('Koneksi Supabase belum siap.');
+            }
+            return;
+        }
 
-            const { data, error } = await sb
+        const dbRow = typeof this.mapProjectToDb === 'function'
+            ? this.mapProjectToDb(payload)
+            : {
+                masa: payload.masa || null,
+                kode_project: payload.kodeProject,
+                no_po: payload.noPO || '',
+                client_id: payload.clientId || null,
+                khs_version_id: payload.khsVersionId || null,
+                region: payload.region || '',
+                project_name: payload.projectName,
+                subcont_ids: payload.subcontIds
+            };
+
+        console.log('Mengirim upsert master_projects:', dbRow);
+
+        const { data, error } = await withTimeout(
+            sb
                 .from('master_projects')
                 .upsert(dbRow, { onConflict: 'kode_project' })
-                .select();
+                .select()
+        );
 
-            if (error) {
-                console.error('Supabase upsert master_projects error:', error);
+        console.log('Hasil upsert master_projects:', { data, error });
+
+        if (error) {
+            console.error('Supabase upsert error:', error);
+            if (typeof this.showToast === 'function') {
                 this.showToast('Gagal simpan ke Supabase: ' + error.message);
-                return;
             }
+            return;
+        }
 
-            if (!data || data.length === 0) {
-                console.warn('Upsert master_projects kosong (cek RLS policy / workspace_id).', dbRow);
-                this.showToast('Data tidak tersimpan di DB. Cek RLS policy tabel master_projects.');
-                return;
+        if (!data || data.length === 0) {
+            if (typeof this.showToast === 'function') {
+                this.showToast('Tidak ada baris tersimpan (cek RLS policy tabel master_projects).');
             }
+            return;
         }
 
         if (!Array.isArray(this.masterProject)) this.masterProject = [];
-        this.masterProject.unshift(payload);
+        const existingIdx = this.masterProject.findIndex(p => p.kodeProject === kode);
+        if (existingIdx >= 0) {
+            this.masterProject[existingIdx] = payload;
+        } else {
+            this.masterProject.unshift(payload);
+        }
+
         this.selectedBoqProject = kode;
 
-        const subNames = payload.subcontIds.map(id => this.getSubcontName(id)).join(', ') || 'Belum ditentukan';
+        const subNames = payload.subcontIds
+            .map(id => (typeof this.getSubcontName === 'function' ? this.getSubcontName(id) : id))
+            .join(', ') || 'Belum ditentukan';
+
         if (!Array.isArray(this.notifications)) this.notifications = [];
         this.notifications.unshift({
             id: 'NTF-' + Date.now(),
             type: 'NEW_PROJECT',
-            title: 'Project Baru Diinput: ' + payload.projectName,
+            title: 'Project Baru Diinput: ' + (payload.projectName || kode),
             nominal: 0,
-            detail: 'Kode: ' + kode + ' • PO: ' + payload.noPO + ' • Tim Subcont: ' + subNames,
+            detail: 'Kode: ' + kode + ' • PO: ' + (payload.noPO || '-') + ' • Tim Subcont: ' + subNames,
             timestamp: 'Baru saja',
             isRead: false
         });
 
-        if (typeof this.saveLocalState === 'function') {
-            this.saveLocalState();
-        }
         this.activeModal = '';
-        this.showToast('Project baru tersimpan ke Supabase & notifikasi dikirim ke Accounting!');
-        this.$nextTick(() => {
-            if (window.lucide) lucide.createIcons();
-        });
+
+        try {
+            if (typeof this.saveLocalState === 'function') {
+                this.saveLocalState();
+            }
+        } catch (e) {
+            console.warn('saveLocalState warning:', e);
+        }
+
+        if (typeof this.showToast === 'function') {
+            this.showToast('Project tersimpan ke Supabase & notifikasi dikirim ke Accounting!');
+        }
     } catch (err) {
-        console.error('saveNewProject unexpected error:', err);
-        this.showToast('Terjadi kesalahan saat menyimpan project: ' + (err.message || err));
+        console.error('saveNewProject error:', err);
+        if (typeof this.showToast === 'function') {
+            this.showToast('Gagal menyimpan: ' + (err.message || err));
+        }
     } finally {
         this._isSavingProject = false;
     }
