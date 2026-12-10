@@ -1,6 +1,7 @@
 window.ACM_State = {
     isLoggedIn: false,
     isLoading: false,
+    _isSavingProject: false,
     loginError: '',
     supabaseReady: !!supabaseClient,
     supabaseSyncStatus: supabaseClient ? 'Connected' : 'Disconnected',
