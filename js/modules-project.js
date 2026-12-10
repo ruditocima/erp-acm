@@ -1080,5 +1080,74 @@ window.ACM_ModulesProject = {
             attachmentName: ''
         };
         this.activeModal = 'subcont-inv';
+    },
+
+    // --- FILTER & SORTING MASTER PROJECT (NAMA PROJECT + BULAN & TAHUN MASA) ---
+    getMasterProjectYears() {
+        const years = new Set();
+        (this.masterProject || []).forEach(p => {
+            if (p && p.masa && typeof p.masa === 'string' && p.masa.length >= 4) {
+                const yr = p.masa.slice(0, 4);
+                if (/^\d{4}$/.test(yr)) years.add(yr);
+            }
+        });
+        return Array.from(years).sort((a, b) => b.localeCompare(a));
+    },
+
+    resetMasterProjectFilters() {
+        this.masterProjectSearchName = '';
+        this.masterProjectFilterMonth = 'ALL';
+        this.masterProjectFilterYear = 'ALL';
+        this.masterProjectSortMasa = 'NONE';
+    },
+
+    getFilteredMasterProjects() {
+        const list = Array.isArray(this.masterProject) ? [...this.masterProject] : [];
+        const queryName = (this.masterProjectSearchName || '').trim().toLowerCase();
+        const selMonth = this.masterProjectFilterMonth || 'ALL';
+        const selYear = this.masterProjectFilterYear || 'ALL';
+        const sortMode = this.masterProjectSortMasa || 'NONE';
+
+        const filtered = list.filter(prj => {
+            if (!prj) return false;
+
+            if (queryName) {
+                const nameMatch = (prj.projectName || '').toLowerCase().includes(queryName);
+                if (!nameMatch) return false;
+            }
+
+            const masaStr = typeof prj.masa === 'string' ? prj.masa : '';
+            const parts = masaStr.split('-');
+            const prjYear = parts[0] || '';
+            const prjMonth = parts[1] || '';
+
+            if (selYear !== 'ALL' && prjYear !== selYear) {
+                return false;
+            }
+
+            if (selMonth !== 'ALL' && prjMonth !== selMonth) {
+                return false;
+            }
+
+            return true;
+        });
+
+        if (sortMode === 'ASC' || sortMode === 'DESC') {
+            filtered.sort((a, b) => {
+                const ma = a?.masa || '';
+                const mb = b?.masa || '';
+
+                if (!ma && !mb) return 0;
+                if (!ma) return 1;
+                if (!mb) return -1;
+
+                const ymA = ma.slice(0, 7);
+                const ymB = mb.slice(0, 7);
+                const cmp = ymA !== ymB ? ymA.localeCompare(ymB) : ma.localeCompare(mb);
+                return sortMode === 'ASC' ? cmp : -cmp;
+            });
+        }
+
+        return filtered;
     }
 };
