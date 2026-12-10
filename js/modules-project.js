@@ -647,22 +647,30 @@ window.ACM_ModulesProject = {
         ]);
 
     try {
-        const kode = ((this.formProject && this.formProject.kodeProject) || '').trim();
+        const kode = (((this.formProject && this.formProject.kodeProject) || '') + '').trim();
         if (!kode) {
-            if (typeof this.showToast === 'function') this.showToast('Kode Project wajib diisi.');
+            if (typeof this.showToast === 'function') {
+                this.showToast('Kode Project wajib diisi.');
+            }
             return;
         }
 
+        if ((this.masterProject || []).some(p => p && p.kodeProject === kode)) {
+            if (typeof this.showToast === 'function') {
+                this.showToast('Kode Project "' + kode + '" sudah terdaftar.');
+            }
+            return;
+        }
+
+        const srcForm = this.formProject || {};
         const payload = {
-            ...(this.formProject || {}),
-            masa: (this.formProject && this.formProject.masa) || '',
+            ...srcForm,
+            masa: srcForm.masa || '',
             kodeProject: kode,
-            noPO: ((this.formProject && this.formProject.noPO) || '').trim(),
-            region: ((this.formProject && this.formProject.region) || '').trim(),
-            projectName: ((this.formProject && this.formProject.projectName) || '').trim(),
-            subcontIds: Array.isArray(this.formProject && this.formProject.subcontIds)
-                ? [...this.formProject.subcontIds]
-                : []
+            noPO: (srcForm.noPO || '').trim(),
+            region: (srcForm.region || '').trim(),
+            projectName: (srcForm.projectName || '').trim(),
+            subcontIds: Array.isArray(srcForm.subcontIds) ? [...srcForm.subcontIds] : []
         };
 
         const sb =
