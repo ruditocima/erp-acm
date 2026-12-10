@@ -243,6 +243,7 @@ window.ACM_ModulesProject = {
         this.formEditProject = {
             oldKodeProject: prj.kodeProject,
             oldNoPO: prj.noPO || '',
+            masa: prj.masa || '',
             kodeProject: prj.kodeProject,
             noPO: prj.noPO || '',
             region: prj.region || '',
@@ -259,6 +260,7 @@ window.ACM_ModulesProject = {
         const newCode = (this.formEditProject.kodeProject || '').trim();
         const oldPO = this.formEditProject.oldNoPO;
         const newPO = (this.formEditProject.noPO || '').trim();
+        const newMasa = this.formEditProject.masa || '';
         const newRegion = (this.formEditProject.region || '').trim();
         const newName = (this.formEditProject.projectName || '').trim();
 
@@ -273,6 +275,7 @@ window.ACM_ModulesProject = {
 
         const prj = this.getProjectByCode(oldCode);
         if (!prj) return;
+        prj.masa = newMasa;
         prj.kodeProject = newCode;
         prj.noPO = newPO;
         prj.region = newRegion;
@@ -618,7 +621,16 @@ window.ACM_ModulesProject = {
         this.modalTitle = 'Input Project Baru (Multi-Subcont & Versi KHS)';
         const defClient = this.clients?.[0]?.id || 'CLI-YOFC';
         const defVers = (this.khsVersions || []).find(v => v.clientId === defClient && v.isDefault)?.id || '';
-        this.formProject = { kodeProject: '', noPO: '', clientId: defClient, khsVersionId: defVers, region: 'Palembang', projectName: '', subcontIds: [] };
+        this.formProject = {
+            masa: '',
+            kodeProject: '',
+            noPO: '',
+            clientId: defClient,
+            khsVersionId: defVers,
+            region: 'Palembang',
+            projectName: '',
+            subcontIds: []
+        };
         this.activeModal = 'project';
     },
 
@@ -635,6 +647,7 @@ window.ACM_ModulesProject = {
 
         const payload = {
             ...this.formProject,
+            masa: this.formProject.masa || '',
             kodeProject: kode,
             subcontIds: [...(this.formProject.subcontIds || [])]
         };
