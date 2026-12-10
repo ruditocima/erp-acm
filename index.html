@@ -3149,7 +3149,12 @@
                 </div>
                 <div class="flex justify-end gap-2 pt-3">
                     <button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button>
-                    <button type="submit" class="px-4 py-2 bg-cyan-600 text-white font-semibold rounded-lg text-xs">Simpan & Kirim Notif ke Accounting</button>
+                    <button type="button"
+        :disabled="_isSavingProject"
+        @click="saveNewProject()"
+        class="bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white text-xs font-semibold px-4 py-2 rounded-lg">
+    <span x-text="_isSavingProject ? 'Menyimpan...' : 'Simpan & Kirim Notif ke Accounting'"></span>
+</button>
                 </div>
             </form>
 
