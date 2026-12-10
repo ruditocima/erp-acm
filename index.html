@@ -3154,11 +3154,10 @@
         Batal
     </button>
     <button type="button"
-            :disabled="_isSavingProject"
-            @click="saveNewProject()"
-            class="bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white text-xs font-semibold px-4 py-2 rounded-lg">
-        <span x-text="_isSavingProject ? 'Menyimpan...' : 'Simpan & Kirim Notif ke Accounting'"></span>
-    </button>
+        @click="saveNewProject()"
+        class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold px-4 py-2 rounded-lg">
+    Simpan & Kirim Notif ke Accounting
+</button>
 </div>
             </form>
 
