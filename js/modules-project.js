@@ -634,7 +634,11 @@ window.ACM_ModulesProject = {
         this.activeModal = 'project';
     },
 
-    saveNewProject() {
+    async saveNewProject() {
+    if (this._isSavingProject) return;
+    this._isSavingProject = true;
+
+    try {
         const kode = (this.formProject.kodeProject || '').trim();
         if (!kode) {
             this.showToast('Kode Project wajib diisi.');
@@ -649,8 +653,49 @@ window.ACM_ModulesProject = {
             ...this.formProject,
             masa: this.formProject.masa || '',
             kodeProject: kode,
+            noPO: (this.formProject.noPO || '').trim(),
+            region: (this.formProject.region || '').trim(),
+            projectName: (this.formProject.projectName || '').trim(),
             subcontIds: [...(this.formProject.subcontIds || [])]
         };
+
+        const sb =
+            (typeof supabaseClient !== 'undefined' && supabaseClient) ||
+            this.supabaseClient ||
+            window.supabaseClient ||
+            null;
+
+        if (sb && typeof sb.from === 'function') {
+            const dbRow = typeof this.mapProjectToDb === 'function'
+                ? this.mapProjectToDb(payload)
+                : {
+                    masa: payload.masa || null,
+                    kode_project: payload.kodeProject,
+                    no_po: payload.noPO || '',
+                    client_id: payload.clientId || null,
+                    khs_version_id: payload.khsVersionId || null,
+                    region: payload.region || '',
+                    project_name: payload.projectName,
+                    subcont_ids: payload.subcontIds
+                };
+
+            const { data, error } = await sb
+                .from('master_projects')
+                .upsert(dbRow, { onConflict: 'kode_project' })
+                .select();
+
+            if (error) {
+                console.error('Supabase upsert master_projects error:', error);
+                this.showToast('Gagal simpan ke Supabase: ' + error.message);
+                return;
+            }
+
+            if (!data || data.length === 0) {
+                console.warn('Upsert master_projects kosong (cek RLS policy / workspace_id).', dbRow);
+                this.showToast('Data tidak tersimpan di DB. Cek RLS policy tabel master_projects.');
+                return;
+            }
+        }
 
         if (!Array.isArray(this.masterProject)) this.masterProject = [];
         this.masterProject.unshift(payload);
@@ -668,14 +713,21 @@ window.ACM_ModulesProject = {
             isRead: false
         });
 
-        this.saveLocalState();
+        if (typeof this.saveLocalState === 'function') {
+            this.saveLocalState();
+        }
         this.activeModal = '';
-        this.showToast('Project baru disimpan & notifikasi dikirim ke Accounting!');
+        this.showToast('Project baru tersimpan ke Supabase & notifikasi dikirim ke Accounting!');
         this.$nextTick(() => {
             if (window.lucide) lucide.createIcons();
         });
-    },
-
+    } catch (err) {
+        console.error('saveNewProject unexpected error:', err);
+        this.showToast('Terjadi kesalahan saat menyimpan project: ' + (err.message || err));
+    } finally {
+        this._isSavingProject = false;
+    }
+},
     openManageProjectSubconts(prj) {
         this.modalTitle = 'Kelola Tim Subcont pada Project';
         this.manageSubcontProject = {
