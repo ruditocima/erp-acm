@@ -485,11 +485,7 @@ window.ACM_ModulesProject = {
                 hargaJasa
             };
 
-            const sb =
-                (typeof supabaseClient !== 'undefined' && supabaseClient) ||
-                this.supabaseClient ||
-                window.supabaseClient ||
-                null;
+            
 
             if (sb && typeof sb.from === 'function') {
                 const dbRow = {
@@ -674,9 +670,9 @@ window.ACM_ModulesProject = {
         };
 
         const sb =
-            (typeof supabaseClient !== 'undefined' && supabaseClient) ||
-            this.supabaseClient ||
-            window.supabaseClient ||
+            (window.supabaseClient && typeof window.supabaseClient.from === 'function' && window.supabaseClient) ||
+            (this.supabaseClient && typeof this.supabaseClient.from === 'function' && this.supabaseClient) ||
+            (typeof supabaseClient !== 'undefined' && supabaseClient && typeof supabaseClient.from === 'function' && supabaseClient) ||
             null;
 
         if (!sb || typeof sb.from !== 'function') {
