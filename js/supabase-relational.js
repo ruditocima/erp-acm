@@ -99,7 +99,6 @@ window.ACM_RelationalSync = {
 
     mapProjectToDb(p) {
         return {
-            masa: p.masa || null,
             kode_project: p.kodeProject,
             no_po: p.noPO || '',
             client_id: p.clientId || null,
@@ -111,7 +110,6 @@ window.ACM_RelationalSync = {
     },
     mapProjectFromDb(r) {
         return {
-            masa: r.masa || '',
             kodeProject: r.kode_project,
             noPO: r.no_po || '',
             clientId: r.client_id || '',
@@ -121,57 +119,6 @@ window.ACM_RelationalSync = {
             subcontIds: Array.isArray(r.subcont_ids) ? r.subcont_ids : []
         };
     },
-    async saveMasterProjectToSupabase(projectObj, oldKodeProject = '') {
-    const client = window.supabaseClient || (typeof supabaseClient !== 'undefined' ? supabaseClient : null);
-    if (!client || !projectObj?.kodeProject) return false;
-    this.isSyncingSupabase = true;
-    this.isLocalPushing = true;
-    this.supabaseSyncStatus = 'Syncing';
-    try {
-        const dbRow = typeof this.mapProjectToDb === 'function' ? this.mapProjectToDb(projectObj) : projectObj;
-        console.log('Upsert master_projects payload:', dbRow);
-        
-const queryPromise = client
-    .from('master_projects')
-    .upsert(dbRow, { onConflict: 'kode_project' })
-    .select();
-
-const timeoutPromise = new Promise((_, reject) =>
-    setTimeout(() => reject(new Error('Timeout 8s saat menunggu respons Supabase upsert master_projects')), 8000)
-);
-
-const { data, error } = await Promise.race([queryPromise, timeoutPromise]);
-console.log('Upsert master_projects result:', { data, error });
-
-        if (error) throw error;
-        if (!data || data.length === 0) {
-            throw new Error('Perubahan master_projects tidak tersimpan. Periksa policy RLS tabel master_projects.');
-        }
-
-        if (oldKodeProject && oldKodeProject !== projectObj.kodeProject) {
-            const { error: delOldErr } = await client
-                .from('master_projects')
-                .delete()
-                .eq('kode_project', oldKodeProject);
-            if (delOldErr) throw delOldErr;
-        }
-
-        this.supabaseReady = true;
-        this.supabaseSyncStatus = 'Connected';
-        this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
-        return true;
-    } catch (err) {
-        console.error('Gagal menyimpan master_projects ke Supabase:', err);
-        this.supabaseSyncStatus = 'Error';
-        if (typeof this.showToast === 'function') {
-            this.showToast('Gagal simpan Master Project ke Supabase: ' + (err.message || 'Cek RLS / kolom masa'));
-        }
-        return false;
-    } finally {
-        this.isSyncingSupabase = false;
-        setTimeout(() => { this.isLocalPushing = false; }, 600);
-    }
-},
 
     mapDocStatusToDb(d) {
         return {
