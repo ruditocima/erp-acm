@@ -54,6 +54,10 @@ window.ACM_State = {
 
     // --- 2. DATA PROJECT & MULTI-SUBCONT BOQ ---
     masterProject: [],
+    masterProjectSearchName: '',     // Filter pencarian Nama Project
+    masterProjectFilterMonth: 'ALL',   // 'ALL' atau '01'..'12'
+    masterProjectFilterYear: 'ALL',    // 'ALL' atau 'YYYY' (contoh: '2026')
+    masterProjectSortMasa: 'NONE',     // 'NONE' | 'ASC' | 'DESC'
     selectedBoqProject: '',
     selectedBoqSubcontFilter: 'ALL',
     boqMode: 'awal',
