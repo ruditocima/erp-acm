@@ -483,6 +483,14 @@
                             <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-4 space-y-3">
                                 <div class="flex items-start justify-between gap-2">
                                     <div>
+                                    <span class="text-[9px] text-slate-400 uppercase block">Masa</span>
+                                    <input type="date"
+                                       :disabled="!canPerm('project_list', 'U')"
+                                       x-model="prj.masa"
+                                       @change="saveLocalState()"
+                                   class="bg-slate-950 border border-slate-800 rounded px-2 py-0.5 text-[10px] text-cyan-200 font-mono">
+                                    </div>
+                                    <div>
                                         <span class="font-mono font-bold text-cyan-400 text-xs" x-text="prj.kodeProject"></span>
                                         <span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-800 text-[9px] text-slate-300" x-text="prj.region"></span>
                                         <div class="text-[10px] text-slate-400 font-mono mt-0.5" x-text="'PO: ' + (prj.noPO || '-')"></div>
@@ -557,6 +565,7 @@
                         <table class="w-full text-left border-collapse whitespace-nowrap">
                             <thead>
                                 <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase bg-slate-900/70">
+                                    <th class="p-3">Masa</th>
                                     <th class="p-3">Kode Project / No PO</th>
                                     <th class="p-3">Klien | Versi KHS</th>
                                     <th class="p-3">Nama Project | Region</th>
@@ -570,6 +579,13 @@
                             <tbody class="divide-y divide-slate-800/60 text-xs">
                                 <template x-for="prj in masterProject" :key="'mprj-' + prj.kodeProject">
                                     <tr class="hover:bg-slate-800/30 align-top">
+                                        <td class="p-3">
+                                            <input type="date"
+                                                   :disabled="!canPerm('project_list', 'U')"
+                                                   x-model="prj.masa"
+                                                   @change="saveLocalState(); showToast('Masa ' + prj.kodeProject + ' diperbarui')"
+                                                   class="bg-slate-950 border border-slate-700 hover:border-cyan-500/50 rounded-lg px-2 py-1 text-[11px] text-cyan-200 font-mono focus:outline-none focus:border-cyan-500">
+                                        </td>
                                         <td class="p-3">
                                             <div class="font-mono font-bold text-cyan-400" x-text="prj.kodeProject"></div>
                                             <div class="text-[10px] text-slate-400 font-mono mt-0.5" x-text="'PO: ' + (prj.noPO || '-')"></div>
@@ -694,6 +710,14 @@
                         <template x-for="prj in masterProject" :key="'mob-fprj-' + prj.kodeProject">
                             <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-4 space-y-3">
                                 <div class="flex items-start justify-between gap-2">
+                                    <div>
+                                        <span class="text-[9px] text-slate-400 uppercase block">Masa</span>
+                                        <input type="date"
+                                        :disabled="!canPerm('project_list', 'U')"
+                                       x-model="prj.masa"
+                                       @change="saveLocalState()"
+                                       class="bg-slate-950 border border-slate-800 rounded px-2 py-0.5 text-[10px] text-cyan-200 font-mono">
+                                    </div>
                                     <div>
                                         <span class="font-mono font-bold text-cyan-400 text-xs" x-text="prj.kodeProject"></span>
                                         <div class="text-[10px] text-slate-400 font-mono" x-text="'PO: ' + (prj.noPO || '-')"></div>
@@ -2188,6 +2212,10 @@
     </div>
     <div class="grid grid-cols-2 gap-3">
         <div>
+            <label class="block text-[10px] text-slate-400 uppercase mb-1">Masa (Tanggal Kalender)</label>
+            <input type="date" x-model="formEditProject.masa" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
+        </div>
+        <div>
             <label class="block text-[10px] text-cyan-400 font-bold uppercase mb-1">Kode Project</label>
             <input type="text" x-model="formEditProject.kodeProject" required class="w-full bg-slate-950 border border-cyan-500/40 rounded-lg px-3 py-2 text-xs text-white font-mono font-bold">
         </div>
@@ -3008,6 +3036,10 @@
             <!-- Modal: Input Project Baru (Multi-Subcont Checkboxes + Versi KHS) -->
             <form x-show="activeModal === 'project'" @submit.prevent="saveNewProject()" class="space-y-3">
                 <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] text-slate-400 uppercase mb-1">Masa (Tanggal Kalender)</label>
+                        <input type="date" x-model="formProject.masa" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
+                    </div>
                     <div>
                         <label class="block text-[10px] text-slate-400 uppercase mb-1">Kode Project</label>
                         <input type="text" x-model="formProject.kodeProject" required placeholder="PRJ-PLB-09" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
