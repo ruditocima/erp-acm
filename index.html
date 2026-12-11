@@ -3120,8 +3120,8 @@
                     <div>
                         <label class="block text-[10px] text-amber-400 font-bold uppercase mb-1">Versi KHS Acuan Project</label>
                         <select x-model="formProject.khsVersionId" class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-3 py-2 text-xs text-amber-300 font-semibold">
-                            <template x-for="v in khsVersions.filter(x => x.clientId === formProject.clientId)" :key="v.id">
-                                <option :value="v.id" x-text="v.versionName"></option>
+                            <template x-for="v in getFormProjectKhsVersions()" :key="'fp-khs-' + v.id">
+                                <option :value="v.id" :selected="v.id === formProject.khsVersionId" x-text="v.versionName"></option>
                             </template>
                         </select>
                     </div>
