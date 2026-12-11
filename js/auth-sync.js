@@ -18,7 +18,9 @@ window.ACM_AuthSync = {
                 if (event === 'SIGNED_OUT' || !session?.user) {
                     this.clearSessionState();
                 } else if (session?.user) {
-                    await this.hydrateUserProfileAndRole(session.user);
+                    if (this.currentUserId !== session.user.id || !this.isLoggedIn) {
+                        await this.hydrateUserProfileAndRole(session.user);
+                    }
                 }
             });
         }
@@ -27,7 +29,6 @@ window.ACM_AuthSync = {
             if (window.lucide) lucide.createIcons();
         });
     },
-
     clearSessionState() {
         this.isLoggedIn = false;
         this.currentUserId = '';
@@ -95,6 +96,9 @@ window.ACM_AuthSync = {
             this.loginError = '';
 
             this.redirectDefaultTabByRole();
+            if (!this.isSyncingSupabase) {
+                await this.pullFromSupabase(false);
+            }
             this.$nextTick(() => {
                 if (window.lucide) lucide.createIcons();
             });
@@ -337,14 +341,19 @@ window.ACM_AuthSync = {
                 'clients',
                 'khs_versions',
                 'khs_items',
+                'subconts',
+                'subcont_rates',
                 'master_projects',
                 'project_boq_lines',
                 'subcont_boq_lines',
+                'adendum_logs',
                 'waspang_logs',
+                'master_barang',
                 'rekon_materials',
                 'subcont_invoices',
                 'client_invoices',
-                'project_doc_status'
+                'project_doc_status',
+                'notifications'
             ];
 
             let channel = supabaseClient.channel('acm-erp-relational-live');
