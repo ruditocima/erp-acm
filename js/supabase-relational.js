@@ -114,16 +114,28 @@ window.ACM_RelationalSync = {
         return row;
     },
     mapProjectFromDb(r) {
+        let parsedSubcontIds = [];
+        if (Array.isArray(r.subcont_ids)) {
+            parsedSubcontIds = r.subcont_ids;
+        } else if (typeof r.subcont_ids === 'string' && r.subcont_ids.trim()) {
+            try {
+                const tmp = JSON.parse(r.subcont_ids);
+                if (Array.isArray(tmp)) parsedSubcontIds = tmp;
+            } catch {
+                parsedSubcontIds = r.subcont_ids.split(',').map(x => x.trim()).filter(Boolean);
+            }
+        }
+        const rawMasa = r.masa ? String(r.masa).slice(0, 10) : '';
         return {
             id: r.id || '',
-            masa: r.masa || '',
-            kodeProject: r.kode_project,
+            masa: rawMasa,
+            kodeProject: r.kode_project || '',
             noPO: r.no_po || '',
             clientId: r.client_id || '',
             khsVersionId: r.khs_version_id || '',
             region: r.region || '',
-            projectName: r.project_name,
-            subcontIds: Array.isArray(r.subcont_ids) ? r.subcont_ids : []
+            projectName: r.project_name || '',
+            subcontIds: parsedSubcontIds
         };
     },
 
@@ -464,39 +476,64 @@ window.ACM_RelationalSync = {
         }
     },
 
-    // --- PULL DARI SELURUH TABEL RELASIONAL ---
+    // --- PULL DARI SELURUH TABEL RELASIONAL (ISOLATED PER-TABLE) ---
     async pullRelationalFromSupabase(showFeedback = false) {
         if (!supabaseClient) return false;
-        this.isSyncingSupabase = true;
-        this.supabaseSyncStatus = 'Syncing';
-        try {
-            const tableNames = [
-                'clients', 'khs_versions', 'khs_items', 'subconts', 'subcont_rates',
-                'master_projects', 'project_doc_status', 'project_boq_lines',
-                'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'master_barang',
-                'rekon_materials', 'subcont_invoices', 'client_invoices', 'notifications'
-            ];
 
-            const results = await Promise.all(
-                tableNames.map(tbl => supabaseClient.from(tbl).select('*'))
-            );
-            const firstErr = results.find(res => res.error);
-            if (firstErr) throw firstErr.error;
+        if (this._activePullPromise) {
+            try {
+                await this._activePullPromise;
+            } catch (_) {}
+        }
 
-            const [
-                resClients, resKhsVer, resKhsItems, resSubconts, resSubRates,
-                resProjects, resDocStatus, resBoqLines, resSubBoq, resAdendum,
-                resWaspang, resBarang, resRekonMat, resSubInv, resCliInv, resNotif
-            ] = results;
+        const runPull = async () => {
+            this.isSyncingSupabase = true;
+            this.supabaseSyncStatus = 'Syncing';
+            try {
+                const tableNames = [
+                    'clients', 'khs_versions', 'khs_items', 'subconts', 'subcont_rates',
+                    'master_projects', 'project_doc_status', 'project_boq_lines',
+                    'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'master_barang',
+                    'rekon_materials', 'subcont_invoices', 'client_invoices', 'notifications'
+                ];
 
-            const hasAnyData = results.some(r => Array.isArray(r.data) && r.data.length > 0);
+                const results = await Promise.all(
+                    tableNames.map(async (tbl) => {
+                        try {
+                            const res = await supabaseClient.from(tbl).select('*');
+                            return { tbl, ...res };
+                        } catch (err) {
+                            return { tbl, data: null, error: err };
+                        }
+                    })
+                );
 
-            if (hasAnyData) {
-                if (Array.isArray(resClients.data)) this.clients = resClients.data.map(this.mapClientFromDb);
-                if (Array.isArray(resKhsVer.data)) {
+                const resMap = {};
+                const failedTables = [];
+                let anyTableSucceeded = false;
+                let hasAnyData = false;
+
+                results.forEach((res) => {
+                    if (res.error) {
+                        failedTables.push({ table: res.tbl, message: res.error.message || String(res.error) });
+                        console.warn(`[Supabase Pull] Tabel "${res.tbl}" gagal dimuat:`, res.error);
+                    } else {
+                        anyTableSucceeded = true;
+                        resMap[res.tbl] = Array.isArray(res.data) ? res.data : [];
+                        if (resMap[res.tbl].length > 0) hasAnyData = true;
+                    }
+                });
+
+                if (!anyTableSucceeded && failedTables.length > 0) {
+                    throw new Error(failedTables[0].message);
+                }
+
+                if (resMap.clients) this.clients = resMap.clients.map(this.mapClientFromDb);
+
+                if (resMap.khs_versions) {
                     const seenVerIds = new Set();
                     const seenVerKeys = new Set();
-                    this.khsVersions = resKhsVer.data
+                    this.khsVersions = resMap.khs_versions
                         .map(this.mapKhsVersionFromDb)
                         .filter(v => {
                             if (!v.id || seenVerIds.has(v.id)) return false;
@@ -507,57 +544,89 @@ window.ACM_RelationalSync = {
                             return true;
                         });
                 }
-                if (Array.isArray(resKhsItems.data)) this.khsItems = resKhsItems.data.map(this.mapKhsItemFromDb);
-                // ... sisa assignment tabel lain tetap sama seperti semula ...
-            } else {
-                const snap = this.buildStateSnapshot();
-                const hasLocalData = Object.values(snap).some(arr => Array.isArray(arr) && arr.length > 0);
-                if (hasLocalData) {
-                    await this.pushRelationalToSupabaseNow(snap, false);
-                    if (showFeedback && typeof this.showToast === 'function') {
-                        this.showToast('Data awal berhasil diinisialisasi ke Supabase!');
+
+                if (resMap.khs_items) this.khsItems = resMap.khs_items.map(this.mapKhsItemFromDb);
+                if (resMap.subconts) this.subconts = resMap.subconts.map(this.mapSubcontFromDb);
+                if (resMap.subcont_rates) this.subcontRates = resMap.subcont_rates.map(this.mapSubcontRateFromDb);
+                if (resMap.master_projects) this.masterProject = resMap.master_projects.map(this.mapProjectFromDb);
+                if (resMap.project_doc_status) this.projectDocStatus = resMap.project_doc_status.map(this.mapDocStatusFromDb);
+                if (resMap.project_boq_lines) this.projectBoqLines = resMap.project_boq_lines.map(this.mapProjectBoqFromDb);
+                if (resMap.subcont_boq_lines) this.subcontBoqLines = resMap.subcont_boq_lines.map(this.mapSubcontBoqFromDb);
+                if (resMap.adendum_logs) this.adendumLogs = resMap.adendum_logs.map(this.mapAdendumFromDb);
+                if (resMap.waspang_logs) this.waspangLogs = resMap.waspang_logs.map(this.mapWaspangFromDb);
+                if (resMap.master_barang) this.masterBarang = resMap.master_barang.map(this.mapBarangFromDb);
+                if (resMap.rekon_materials) this.rekonMaterials = resMap.rekon_materials.map(this.mapRekonMaterialFromDb);
+                if (resMap.subcont_invoices) this.subcontInvoices = resMap.subcont_invoices.map(this.mapSubcontInvFromDb);
+                if (resMap.client_invoices) this.clientInvoices = resMap.client_invoices.map(this.mapClientInvFromDb);
+                if (resMap.notifications) this.notifications = resMap.notifications.map(this.mapNotificationFromDb);
+
+                if (!hasAnyData && failedTables.length === 0 && this.isLoggedIn) {
+                    const snap = this.buildStateSnapshot();
+                    const hasLocalData = Object.values(snap).some(arr => Array.isArray(arr) && arr.length > 0);
+                    if (hasLocalData) {
+                        await this.pushRelationalToSupabaseNow(snap, false);
                     }
                 }
-            }
 
-            if (this.clients.length && !this.selectedKhsClient) {
-                this.selectedKhsClient = this.clients[0].id;
-            }
-            if (this.clients.length && !this.formKhsVersion.clientId) {
-                this.formKhsVersion.clientId = this.clients[0].id;
-            }
-            if (this.khsVersions.length && !this.selectedKhsVersionId) {
-                const vForClient = this.khsVersions.filter(v => v.clientId === this.selectedKhsClient);
-                const def = vForClient.find(v => v.isDefault) || vForClient[0] || this.khsVersions[0];
-                this.selectedKhsVersionId = def ? def.id : '';
-            }
-            if (this.subconts.length && !this.selectedSubcontId) {
-                this.selectedSubcontId = this.subconts[0].id;
-            }
-            if (this.masterProject.length && !this.selectedBoqProject) {
-                this.selectedBoqProject = this.masterProject[0].kodeProject;
-                this.selectedRekonProject = this.masterProject[0].kodeProject;
-            }
-            if (this.masterProject.length && !this.waspangForm.kodeProject) {
-                this.waspangForm.kodeProject = this.masterProject[0].kodeProject;
-            }
+                if (this.clients.length && (!this.selectedKhsClient || !this.clients.some(c => c.id === this.selectedKhsClient))) {
+                    this.selectedKhsClient = this.clients[0].id;
+                }
+                if (this.clients.length && !this.formKhsVersion.clientId) {
+                    this.formKhsVersion.clientId = this.clients[0].id;
+                }
+                if (this.khsVersions.length && (!this.selectedKhsVersionId || !this.khsVersions.some(v => v.id === this.selectedKhsVersionId))) {
+                    const vForClient = this.khsVersions.filter(v => v.clientId === this.selectedKhsClient);
+                    const def = vForClient.find(v => v.isDefault) || vForClient[0] || this.khsVersions[0];
+                    this.selectedKhsVersionId = def ? def.id : '';
+                }
+                if (this.subconts.length && (!this.selectedSubcontId || !this.subconts.some(s => s.id === this.selectedSubcontId))) {
+                    this.selectedSubcontId = this.subconts[0].id;
+                }
+                if (this.masterProject.length && (!this.selectedBoqProject || !this.masterProject.some(p => p.kodeProject === this.selectedBoqProject))) {
+                    this.selectedBoqProject = this.masterProject[0].kodeProject;
+                }
+                if (this.masterProject.length && (!this.selectedRekonProject || !this.masterProject.some(p => p.kodeProject === this.selectedRekonProject))) {
+                    this.selectedRekonProject = this.masterProject[0].kodeProject;
+                }
+                if (this.masterProject.length && !this.waspangForm.kodeProject) {
+                    this.waspangForm.kodeProject = this.masterProject[0].kodeProject;
+                }
 
-            this.supabaseReady = true;
-            this.supabaseSyncStatus = 'Connected';
-            this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
-            this.$nextTick(() => {
-                if (window.lucide) lucide.createIcons();
-            });
-            return true;
-        } catch (err) {
-            console.error('Supabase relational pull error:', err);
-            this.supabaseSyncStatus = 'Error';
-            if (showFeedback && typeof this.showToast === 'function') {
-                this.showToast('Gagal tarik data: ' + (err.message || 'Periksa tabel & RLS SQL.'));
+                const criticalErrors = failedTables.filter(f => ['master_projects', 'subconts'].includes(f.table));
+                if (criticalErrors.length > 0 && typeof this.showToast === 'function') {
+                    this.showToast('Gagal memuat ' + criticalErrors.map(e => e.table).join(', ') + ': ' + criticalErrors[0].message);
+                } else if (showFeedback && typeof this.showToast === 'function') {
+                    this.showToast('Data terbaru berhasil ditarik dari Supabase!');
+                }
+
+                this.supabaseReady = true;
+                this.supabaseSyncStatus = failedTables.length > 0 ? 'Partial' : 'Connected';
+                this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+                this.$nextTick(() => {
+                    if (this.subconts.length && this.selectedSubcontId) {
+                        const tmpSub = this.selectedSubcontId;
+                        this.selectedSubcontId = tmpSub;
+                    }
+                    if (window.lucide) lucide.createIcons();
+                });
+                return true;
+            } catch (err) {
+                console.error('Supabase relational pull error:', err);
+                this.supabaseSyncStatus = 'Error';
+                if (showFeedback && typeof this.showToast === 'function') {
+                    this.showToast('Gagal tarik data: ' + (err.message || 'Periksa tabel & RLS SQL.'));
+                }
+                return false;
+            } finally {
+                this.isSyncingSupabase = false;
             }
-            return false;
+        };
+
+        this._activePullPromise = runPull();
+        try {
+            return await this._activePullPromise;
         } finally {
-            this.isSyncingSupabase = false;
+            this._activePullPromise = null;
         }
     },
 
