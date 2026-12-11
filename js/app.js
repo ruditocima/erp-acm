@@ -5,7 +5,10 @@ function acmErpApp() {
     delete relational.saveLocalState;
 
     return Object.assign(
-        {},
+        {
+            isSavingProject: false,
+            projectFormError: ''
+        },
         window.ACM_State || {},
         relational,
         window.ACM_AuthSync || {},
