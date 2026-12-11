@@ -49,6 +49,21 @@ window.ACM_Helpers = {
     getFilteredKhsVersions() {
         return this.khsVersions.filter(v => v.clientId === this.selectedKhsClient);
     },
+    getFormProjectKhsVersions() {
+        const cid = this.formProject?.clientId || '';
+        const seenIds = new Set();
+        const seenNames = new Set();
+        return (this.khsVersions || []).filter(v => {
+            if (!v || v.clientId !== cid) return false;
+            const idKey = String(v.id || '').trim();
+            const nameKey = String(v.versionName || '').trim().toLowerCase();
+            if (!idKey || seenIds.has(idKey)) return false;
+            if (nameKey && seenNames.has(nameKey)) return false;
+            seenIds.add(idKey);
+            if (nameKey) seenNames.add(nameKey);
+            return true;
+        });
+    },
 
     onClientFilterChange() {
         const list = this.getFilteredKhsVersions();
