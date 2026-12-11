@@ -251,6 +251,9 @@ window.ACM_ModulesProject = {
     // --- ACTIONS: DIRECT SAVE & EDIT MASTER PROJECT ---
     async updateProjectDirect(prj, toastMsg = '') {
         if (!prj) return false;
+        if (!supabaseClient && this.supaConfigForm?.url && this.supaConfigForm?.anonKey) {
+            supabaseClient = createSupabaseInstance(this.supaConfigForm.url, this.supaConfigForm.anonKey);
+        }
         if (supabaseClient) {
             this.isLocalPushing = true;
             this.isSyncingSupabase = true;
@@ -267,13 +270,25 @@ window.ACM_ModulesProject = {
                 } else {
                     res = await supabaseClient
                         .from('master_projects')
-                        .upsert(dbPayload, { onConflict: 'kode_project' })
+                        .update(dbPayload)
+                        .eq('kode_project', prj.kodeProject)
                         .select()
-                        .single();
+                        .maybeSingle();
+
+                    if (!res.error && !res.data) {
+                        res = await supabaseClient
+                            .from('master_projects')
+                            .upsert(dbPayload, { onConflict: 'kode_project' })
+                            .select()
+                            .single();
+                    }
                 }
 
                 if (res.error) throw res.error;
-                if (res.data?.id) prj.id = res.data.id;
+                if (!res.data) throw new Error('Baris tidak terupdate di database. Periksa RLS policy.');
+                if (res.data.id) prj.id = res.data.id;
+                prj.clientId = res.data.client_id || '';
+                prj.khsVersionId = res.data.khs_version_id || '';
                 this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
             } catch (err) {
                 console.error('updateProjectDirect error:', err);
@@ -824,6 +839,7 @@ window.ACM_ModulesProject = {
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     },
+
     openSubcontRateModal() {
         this.modalTitle = 'Set Harga Item Subcont (' + this.getSubcontName(this.selectedSubcontId) + ')';
         this.formSubcontRate = { khsItemId: '', hargaSubcont: 0 };
@@ -942,7 +958,6 @@ window.ACM_ModulesProject = {
                 .select()
                 .single();
 
-            // Fallback jika kolom id di Supabase belum dipasang DEFAULT gen_random_uuid()
             if (error && (error.code === '23502' || (error.message && error.message.toLowerCase().includes('null value in column "id"')))) {
                 dbRow = { ...dbRow, id: this.generateUuidFallback() };
                 const retryRes = await supabaseClient
@@ -987,13 +1002,12 @@ window.ACM_ModulesProject = {
                 await this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id');
             } catch (notifErr) {
                 const msg = String(notifErr?.message || notifErr || '');
-                // Fallback jika kolom id bertipe UUID atau timestamp bertipe timestamptz di Supabase
                 if (msg.includes('uuid') || msg.includes('22P02') || msg.includes('timestamp') || msg.includes('22007')) {
                     try {
                         const fallbackNotif = {
                             ...notif,
-                            id: msg.includes('uuid') || msg.includes('22P02') ? this.generateUuidFallback() : notif.id,
-                            timestamp: msg.includes('timestamp') || msg.includes('22007') ? new Date().toISOString() : notif.timestamp
+                            id: (msg.includes('uuid') || msg.includes('22P02')) ? this.generateUuidFallback() : notif.id,
+                            timestamp: (msg.includes('timestamp') || msg.includes('22007')) ? new Date().toISOString() : notif.timestamp
                         };
                         await this.upsertRows('notifications', [this.mapNotificationToDb(fallbackNotif)], 'id');
                         notif.id = fallbackNotif.id;
@@ -1035,6 +1049,7 @@ window.ACM_ModulesProject = {
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     },
+
     openManageProjectSubconts(prj) {
         this.modalTitle = 'Kelola Tim Subcont pada Project';
         this.manageSubcontProject = {
