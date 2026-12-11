@@ -1,3 +1,5 @@
+window._acmActivePullPromise = null;
+
 window.ACM_RelationalSync = {
     // --- MAPPER: FRONTEND (CAMELCASE) <-> SUPABASE (SNAKE_CASE) ---
     mapClientToDb(c) {
@@ -433,7 +435,6 @@ window.ACM_RelationalSync = {
         };
     },
 
-    // --- HELPER DIRECT SAVE & UPSERT AMAN ---
     async upsertRows(table, rows, conflictCol) {
         if (!supabaseClient || !rows || !rows.length) return [];
         const { data, error } = await supabaseClient
@@ -454,7 +455,6 @@ window.ACM_RelationalSync = {
         return true;
     },
 
-    // Sync khusus master_projects menggunakan kolom id otomatis dari Supabase
     async syncMasterProjects(projects) {
         if (!supabaseClient || !Array.isArray(projects) || projects.length === 0) return;
 
@@ -480,9 +480,9 @@ window.ACM_RelationalSync = {
     async pullRelationalFromSupabase(showFeedback = false) {
         if (!supabaseClient) return false;
 
-        if (this._activePullPromise) {
+        if (window._acmActivePullPromise) {
             try {
-                await this._activePullPromise;
+                await window._acmActivePullPromise;
             } catch (_) {}
         }
 
@@ -622,11 +622,11 @@ window.ACM_RelationalSync = {
             }
         };
 
-        this._activePullPromise = runPull();
+        window._acmActivePullPromise = runPull();
         try {
-            return await this._activePullPromise;
+            return await window._acmActivePullPromise;
         } finally {
-            this._activePullPromise = null;
+            window._acmActivePullPromise = null;
         }
     },
 
@@ -638,20 +638,16 @@ window.ACM_RelationalSync = {
         this.isLocalPushing = true;
         this.supabaseSyncStatus = 'Syncing';
         try {
-            // 1. Master Klien & Versi KHS
             await this.upsertRows('clients', (snap.clients || []).map(this.mapClientToDb), 'id');
             await this.upsertRows('khs_versions', (snap.khsVersions || []).map(this.mapKhsVersionToDb), 'id');
             await this.upsertRows('khs_items', (snap.khsItems || []).map(this.mapKhsItemToDb), 'id');
 
-            // 2. Master Subcont & Tarif
             await this.upsertRows('subconts', (snap.subconts || []).map(this.mapSubcontToDb), 'id');
             await this.upsertRows('subcont_rates', (snap.subcontRates || []).map(this.mapSubcontRateToDb), 'id');
 
-            // 3. Master Barang & Master Project (pakai kolom id otomatis)
             await this.upsertRows('master_barang', (snap.masterBarang || []).map(this.mapBarangToDb), 'kode_barang');
             await this.syncMasterProjects(snap.masterProject || []);
 
-            // 4. Child Tables Project & Keuangan
             await Promise.all([
                 this.upsertRows('project_doc_status', (snap.projectDocStatus || []).map(this.mapDocStatusToDb), 'kode_project'),
                 this.upsertRows('project_boq_lines', (snap.projectBoqLines || []).map(this.mapProjectBoqToDb), 'id'),
