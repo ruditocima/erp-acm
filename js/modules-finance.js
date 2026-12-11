@@ -1,11 +1,11 @@
 window.ACM_ModulesFinance = {
-    // --- ACTIONS: WASPANG HARIAN PER SUBCONT (DENGAN VALIDASI BATAS TARGET & LAMPIRAN) ---
+    // --- ACTIONS: WASPANG HARIAN PER SUBCONT ---
     getSelectedWaspangBoqLine() {
         if (!this.waspangForm.subcontBoqLineId) return null;
         return this.subcontBoqLines.find(x => x.id === this.waspangForm.subcontBoqLineId) || null;
     },
 
-    submitWaspangDaily() {
+    async submitWaspangDaily() {
         const sline = this.getSelectedWaspangBoqLine();
         const prj = this.getProjectByCode(this.waspangForm.kodeProject);
         if (!sline || !prj) return;
@@ -22,9 +22,11 @@ window.ACM_ModulesFinance = {
             return;
         }
 
-        sline.volAkhir = (Number(sline.volAkhir) || 0) + addVol;
+        const prevSlineVol = Number(sline.volAkhir) || 0;
+        sline.volAkhir = prevSlineVol + addVol;
 
         const mainBoq = this.projectBoqLines.find(b => b.kodeProject === this.waspangForm.kodeProject && b.designator === sline.designator);
+        const prevMainVol = mainBoq ? (Number(mainBoq.volAkhir) || 0) : 0;
         if (mainBoq) {
             const totalSubVol = this.subcontBoqLines
                 .filter(s => s.kodeProject === this.waspangForm.kodeProject && s.designator === sline.designator)
@@ -34,7 +36,7 @@ window.ACM_ModulesFinance = {
 
         const subId = this.waspangForm.subcontId || sline.subcontId;
         const subName = this.getSubcontName(subId);
-        this.waspangLogs.unshift({
+        const newLog = {
             id: 'WSP-' + Date.now(),
             tanggal: this.waspangForm.tanggal,
             kodeProject: this.waspangForm.kodeProject,
@@ -47,16 +49,27 @@ window.ACM_ModulesFinance = {
             waspangName: this.currentUser + ' (Waspang)',
             attachmentUrl: this.waspangForm.attachmentUrl || '',
             attachmentName: this.waspangForm.attachmentName || ''
-        });
+        };
 
-        this.waspangForm.volume = '';
-        this.waspangForm.attachmentUrl = '';
-        this.waspangForm.attachmentName = '';
-        this.saveLocalState();
-        this.showToast('Progress Waspang untuk ' + subName + ' tercatat (+' + addVol + ')!');
-        this.$nextTick(() => {
-            if (window.lucide) lucide.createIcons();
-        });
+        try {
+            if (supabaseClient) {
+                await this.upsertRows('subcont_boq_lines', [this.mapSubcontBoqToDb(sline)], 'id');
+                if (mainBoq) await this.upsertRows('project_boq_lines', [this.mapProjectBoqToDb(mainBoq)], 'id');
+                await this.upsertRows('waspang_logs', [this.mapWaspangToDb(newLog)], 'id');
+            }
+            this.waspangLogs.unshift(newLog);
+            this.waspangForm.volume = '';
+            this.waspangForm.attachmentUrl = '';
+            this.waspangForm.attachmentName = '';
+            this.showToast('Progress Waspang untuk ' + subName + ' tersimpan (+' + addVol + ')!');
+            this.$nextTick(() => {
+                if (window.lucide) lucide.createIcons();
+            });
+        } catch (err) {
+            sline.volAkhir = prevSlineVol;
+            if (mainBoq) mainBoq.volAkhir = prevMainVol;
+            this.showToast('Gagal simpan Waspang ke Supabase: ' + (err.message || err));
+        }
     },
 
     // --- ACTIONS: TAGIHAN SUBCONT & VERIFIKASI ACCOUNTING ---
@@ -66,10 +79,10 @@ window.ACM_ModulesFinance = {
         this.activeModal = 'subcont-inv';
     },
 
-    saveSubcontInvoice() {
+    async saveSubcontInvoice() {
         const prj = this.getProjectByCode(this.formSubcontInv.kodeProject);
         const subName = this.getSubcontName(this.formSubcontInv.subcontId);
-        this.subcontInvoices.unshift({
+        const newInv = {
             id: 'SINV-' + Date.now(),
             noInvoice: this.formSubcontInv.noInvoice,
             tanggal: new Date().toISOString().split('T')[0],
@@ -84,9 +97,8 @@ window.ACM_ModulesFinance = {
             catatanBayar: '',
             attachmentUrl: this.formSubcontInv.attachmentUrl || '',
             attachmentName: this.formSubcontInv.attachmentName || ''
-        });
-
-        this.notifications.unshift({
+        };
+        const notif = {
             id: 'NTF-' + Date.now(),
             type: 'SUBCONT_INV',
             title: 'Tagihan Baru dari ' + subName + ' (' + this.formSubcontInv.kodeProject + ')',
@@ -94,14 +106,23 @@ window.ACM_ModulesFinance = {
             detail: this.formSubcontInv.noInvoice + ' • ' + this.formSubcontInv.termin,
             timestamp: 'Baru saja',
             isRead: false
-        });
+        };
 
-        this.saveLocalState();
-        this.activeModal = '';
-        this.showToast('Tagihan Subcont diajukan & notifikasi otomatis dikirim ke Accounting!');
-        this.$nextTick(() => {
-            if (window.lucide) lucide.createIcons();
-        });
+        try {
+            if (supabaseClient) {
+                await this.upsertRows('subcont_invoices', [this.mapSubcontInvToDb(newInv)], 'id');
+                await this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id');
+            }
+            this.subcontInvoices.unshift(newInv);
+            this.notifications.unshift(notif);
+            this.activeModal = '';
+            this.showToast('Tagihan Subcont diajukan & tersimpan di Supabase!');
+            this.$nextTick(() => {
+                if (window.lucide) lucide.createIcons();
+            });
+        } catch (err) {
+            this.showToast('Gagal simpan tagihan subcont: ' + (err.message || err));
+        }
     },
 
     openPaySubcontConfirmModal(inv) {
@@ -135,22 +156,23 @@ window.ACM_ModulesFinance = {
         }
     },
 
-    confirmPaySubcontInvoice() {
+    async confirmPaySubcontInvoice() {
         const inv = this.subcontInvoices.find(x => x.id === this.paySubcontDraft.id);
         if (!inv) return;
         inv.tanggalBayar = this.paySubcontDraft.tanggalBayar || new Date().toISOString().split('T')[0];
         inv.catatanBayar = this.paySubcontDraft.catatanBayar || '';
         inv.paidBy = this.currentUser || inv.paidBy || 'Finance & Accounting';
-        this.processSubcontInvoice(inv, 'Paid', inv.tanggalBayar, true);
+        await this.processSubcontInvoice(inv, 'Paid', inv.tanggalBayar, true);
         this.activeModal = '';
     },
 
-    processSubcontInvoice(inv, newStatus, customPayDate, autoDownloadPdf = false) {
+    async processSubcontInvoice(inv, newStatus, customPayDate, autoDownloadPdf = false) {
         inv.status = newStatus;
+        let notif = null;
         if (newStatus === 'Paid') {
             inv.tanggalBayar = customPayDate || inv.tanggalBayar || new Date().toISOString().split('T')[0];
             this.ensureKwitansiMetadata(inv);
-            this.notifications.unshift({
+            notif = {
                 id: 'NTF-' + Date.now(),
                 type: 'SUBCONT_PAID',
                 title: 'Pencairan Subcont Lunas & Kwitansi PDF Terbit: ' + inv.subcontName + ' (' + inv.kodeProject + ')',
@@ -158,17 +180,25 @@ window.ACM_ModulesFinance = {
                 detail: inv.noKwitansi + ' • ' + inv.noInvoice + ' • ' + inv.termin + ' • Cair Tgl: ' + inv.tanggalBayar,
                 timestamp: 'Baru saja',
                 isRead: false
-            });
-            this.saveLocalState();
-            if (autoDownloadPdf) {
+            };
+            this.notifications.unshift(notif);
+        }
+
+        try {
+            if (supabaseClient) {
+                await this.upsertRows('subcont_invoices', [this.mapSubcontInvToDb(inv)], 'id');
+                if (notif) await this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id');
+            }
+            if (newStatus === 'Paid' && autoDownloadPdf) {
                 this.downloadKwitansiPdf(inv, true, false);
             }
-        } else {
-            this.saveLocalState();
+            this.showToast(newStatus === 'Paid'
+                ? ('Tagihan ' + inv.noInvoice + ' LUNAS & tersimpan di Supabase!')
+                : ('Status tagihan ' + inv.noInvoice + ' diperbarui menjadi ' + newStatus));
+        } catch (err) {
+            this.showToast('Gagal update tagihan di Supabase: ' + (err.message || err));
         }
-        this.showToast(newStatus === 'Paid'
-            ? ('Tagihan ' + inv.noInvoice + ' LUNAS! Kwitansi PDF (' + inv.noKwitansi + ') otomatis dibuat & tersedia di Divisi Project.')
-            : ('Status tagihan ' + inv.noInvoice + ' diperbarui menjadi ' + newStatus));
+
         this.$nextTick(() => {
             if (window.lucide) lucide.createIcons();
         });
@@ -177,24 +207,22 @@ window.ACM_ModulesFinance = {
     downloadKwitansiPdf(inv, isAuto = false, shouldSave = true) {
         if (!inv) return;
         this.ensureKwitansiMetadata(inv);
-        if (shouldSave) {
-            this.saveLocalState();
+        if (shouldSave && supabaseClient) {
+            this.upsertRows('subcont_invoices', [this.mapSubcontInvToDb(inv)], 'id').catch(() => {});
         }
 
         if (window.jspdf && window.jspdf.jsPDF) {
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a5' });
-            const w = doc.internal.pageSize.getWidth(); // 210mm
-            const h = doc.internal.pageSize.getHeight(); // 148mm
+            const w = doc.internal.pageSize.getWidth();
+            const h = doc.internal.pageSize.getHeight();
 
-            // Outer double border
             doc.setDrawColor(15, 23, 42);
             doc.setLineWidth(0.7);
             doc.rect(7, 7, w - 14, h - 14);
             doc.setLineWidth(0.25);
             doc.rect(8.5, 8.5, w - 17, h - 17);
 
-            // Header Left: Company
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(12);
             doc.setTextColor(15, 23, 42);
@@ -206,7 +234,6 @@ window.ACM_ModulesFinance = {
             doc.text('Telecommunication Infrastructure, FTTH Rollout & Engineering Services', 13, 20.5);
             doc.text('Divisi Finance & Accounting • Sumatera Region', 13, 24);
 
-            // Header Right: Kwitansi Badge
             doc.setDrawColor(4, 120, 87);
             doc.setFillColor(236, 253, 245);
             doc.setLineWidth(0.5);
@@ -221,12 +248,10 @@ window.ACM_ModulesFinance = {
             doc.setTextColor(15, 23, 42);
             doc.text('No: ' + inv.noKwitansi, w - 13, 24.5, { align: 'right' });
 
-            // Divider line
             doc.setDrawColor(15, 23, 42);
             doc.setLineWidth(0.5);
             doc.line(13, 27.5, w - 13, 27.5);
 
-            // Body Details
             const labelX = 13;
             const colonX = 63;
             const valX = 66;
@@ -249,7 +274,6 @@ window.ACM_ModulesFinance = {
 
             drawRow('Sudah Dibayarkan Kepada', inv.subcontName, true);
 
-            // Terbilang shaded box
             const terbilangStr = this.terbilangRupiah(inv.nominal);
             const terbilangLines = doc.splitTextToSize(terbilangStr.charAt(0).toUpperCase() + terbilangStr.slice(1), maxValW - 4);
             const boxH = Math.max(7.5, terbilangLines.length * 4.5 + 3);
@@ -272,13 +296,11 @@ window.ACM_ModulesFinance = {
             drawRow('Tanggal Pencairan / Lunas', inv.tanggalBayar || '-', true);
             drawRow('Referensi Transfer / Catatan', inv.catatanBayar || 'Transfer Bank Lunas', false);
 
-            // Footer Section: Amount Box (Left) & Signature + PAID Stamp (Right)
             const footerY = Math.max(y + 3, 98);
             doc.setDrawColor(203, 213, 225);
             doc.setLineWidth(0.3);
             doc.line(13, footerY - 2, w - 13, footerY - 2);
 
-            // Nominal Box
             doc.setFillColor(248, 250, 252);
             doc.setDrawColor(15, 23, 42);
             doc.setLineWidth(0.6);
@@ -292,7 +314,6 @@ window.ACM_ModulesFinance = {
             doc.setTextColor(4, 120, 87);
             doc.text(this.formatRupiah(inv.nominal), 17, footerY + 16.5);
 
-            // Stamp PAID
             doc.setDrawColor(4, 120, 87);
             doc.setLineWidth(0.6);
             doc.roundedRect(13, footerY + 25, 42, 7.5, 1, 1, 'D');
@@ -301,7 +322,6 @@ window.ACM_ModulesFinance = {
             doc.setTextColor(4, 120, 87);
             doc.text('STATUS: LUNAS / PAID', 34, footerY + 29.8, { align: 'center' });
 
-            // Signature Right
             const sigCenterX = w - 45;
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(8);
@@ -310,7 +330,6 @@ window.ACM_ModulesFinance = {
             doc.setFont('helvetica', 'bold');
             doc.text('PT ACERO CETHA METALINDO', sigCenterX, footerY + 9.5, { align: 'center' });
 
-            // Digital Verified Stamp inside signature area
             doc.setDrawColor(16, 185, 129);
             doc.setTextColor(4, 120, 87);
             doc.setFontSize(7);
@@ -414,27 +433,34 @@ window.ACM_ModulesFinance = {
         this.activeModal = 'client-inv';
     },
 
-    saveClientInvoice() {
+    async saveClientInvoice() {
         const dpp = Number(this.formClientInv.nilaiDpp) || 0;
         const { pph175, ppn11, nettTerima } = this.calcClientInvoiceTaxes(dpp);
-
-        this.clientInvoices.unshift({
+        const newInv = {
             id: 'CINV-' + Date.now(),
             ...this.formClientInv,
             nilaiDpp: dpp,
             pph175,
             ppn11,
             nettTerima
-        });
-        this.saveLocalState();
-        this.activeModal = '';
-        this.showToast('Invoice Klien & Rekap Cash Bank berhasil disimpan.');
+        };
+
+        try {
+            if (supabaseClient) {
+                await this.upsertRows('client_invoices', [this.mapClientInvToDb(newInv)], 'id');
+            }
+            this.clientInvoices.unshift(newInv);
+            this.activeModal = '';
+            this.showToast('Invoice Klien & Rekap Cash Bank tersimpan di Supabase.');
+        } catch (err) {
+            this.showToast('Gagal simpan invoice klien: ' + (err.message || err));
+        }
     },
 
-    markClientInvoicePaid(inv) {
+    async markClientInvoicePaid(inv) {
         inv.statusPembayaran = 'LUNAS';
         inv.tglCb = new Date().toISOString().split('T')[0];
-        this.notifications.unshift({
+        const notif = {
             id: 'NTF-' + Date.now(),
             type: 'CLIENT_PAID',
             title: 'Pembayaran Klien Lunas: ' + (inv.noInvoice || inv.noPO),
@@ -442,15 +468,29 @@ window.ACM_ModulesFinance = {
             detail: inv.lokasiPekerjaan + ' • ' + inv.termInv + ' • Tgl CB: ' + inv.tglCb,
             timestamp: 'Baru saja',
             isRead: false
-        });
-        this.saveLocalState();
-        this.showToast('Invoice ' + (inv.noInvoice || inv.noPO) + ' ditandai LUNAS (Cash & Bank diterima).');
+        };
+        try {
+            if (supabaseClient) {
+                await this.upsertRows('client_invoices', [this.mapClientInvToDb(inv)], 'id');
+                await this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id');
+            }
+            this.notifications.unshift(notif);
+            this.showToast('Invoice ' + (inv.noInvoice || inv.noPO) + ' ditandai LUNAS & tersimpan!');
+        } catch (err) {
+            this.showToast('Gagal update invoice klien: ' + (err.message || err));
+        }
     },
 
-    markAllNotificationsRead() {
+    async markAllNotificationsRead() {
         this.notifications.forEach(n => n.isRead = true);
-        this.saveLocalState();
-        this.showToast('Semua notifikasi ditandai sudah dibaca.');
+        try {
+            if (supabaseClient && this.notifications.length) {
+                await this.upsertRows('notifications', this.notifications.map(this.mapNotificationToDb), 'id');
+            }
+            this.showToast('Semua notifikasi ditandai sudah dibaca.');
+        } catch (err) {
+            this.showToast('Gagal update notifikasi: ' + (err.message || err));
+        }
     },
 
     // --- EXPORT CSV / EXCEL FUNCTIONS ---
