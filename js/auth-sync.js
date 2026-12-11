@@ -188,6 +188,7 @@ window.ACM_AuthSync = {
         }
     },
 
+    // --- PROFIL & PENGATURAN (UBAH NAMA SENDIRI & PASSWORD) ---
     openProfileSettingsModal() {
         this.profileForm.fullName = this.currentUser || '';
         this.profileForm.newPassword = '';
@@ -266,6 +267,7 @@ window.ACM_AuthSync = {
         }
     },
 
+    // --- SUPABASE CLOUD & REALTIME SYNC ENGINE ---
     getActiveWorkspaceId() {
         return (this.supaConfigForm.workspaceId || (typeof SUPABASE_WORKSPACE_ID !== 'undefined' ? SUPABASE_WORKSPACE_ID : 'ACM-YOFC-MAIN')).trim() || 'ACM-YOFC-MAIN';
     },
@@ -427,17 +429,43 @@ window.ACM_AuthSync = {
         await this.pullFromSupabase(true);
     },
 
-    async onProjectInlineClientChange(prj) {
+    async onProjectInlineClientChange(prj, newClientId) {
         if (!this.canPerm('project_list', 'U')) {
             this.showToast('Akses ditolak: Role Anda hanya memiliki izin baca (Read-Only).');
             return;
         }
-        const versions = this.khsVersions.filter(v => v.clientId === prj.clientId);
+        const prevClientId = prj.clientId;
+        const prevKhsVersionId = prj.khsVersionId;
+
+        if (typeof newClientId === 'string') {
+            prj.clientId = newClientId;
+        }
+        const versions = (this.khsVersions || []).filter(v => v.clientId === prj.clientId);
         const def = versions.find(v => v.isDefault) || versions[0];
         prj.khsVersionId = def ? def.id : '';
-        await this.updateProjectDirect(prj, 'Klien & KHS ' + prj.kodeProject + ' diperbarui di Supabase');
+
+        const ok = await this.updateProjectDirect(prj, 'Klien & KHS ' + prj.kodeProject + ' disimpan ke Supabase');
+        if (!ok) {
+            prj.clientId = prevClientId;
+            prj.khsVersionId = prevKhsVersionId;
+        }
     },
 
+    async onProjectInlineKhsChange(prj, newKhsVersionId) {
+        if (!this.canPerm('project_list', 'U')) {
+            this.showToast('Akses ditolak: Role Anda hanya memiliki izin baca (Read-Only).');
+            return;
+        }
+        const prevKhsVersionId = prj.khsVersionId;
+        prj.khsVersionId = newKhsVersionId || '';
+
+        const ok = await this.updateProjectDirect(prj, 'Versi KHS ' + prj.kodeProject + ' disimpan ke Supabase');
+        if (!ok) {
+            prj.khsVersionId = prevKhsVersionId;
+        }
+    },
+
+    // ==================== RBAC MATRIX ENGINE ====================
     getNormalizedRoleKey() {
         const r = (this.currentRole || '').trim();
         const map = {
