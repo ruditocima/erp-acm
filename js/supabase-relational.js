@@ -97,20 +97,25 @@ window.ACM_RelationalSync = {
         };
     },
 
-        mapProjectToDb(p) {
-        return {
+    mapProjectToDb(p, includeId = true) {
+        const row = {
             masa: p.masa || null,
             kode_project: p.kodeProject,
-            no_po: p.noPO || '',
+            no_po: p.noPO || null,
             client_id: p.clientId || null,
             khs_version_id: p.khsVersionId || null,
-            region: p.region || '',
+            region: p.region || null,
             project_name: p.projectName,
             subcont_ids: Array.isArray(p.subcontIds) ? p.subcontIds : []
         };
+        if (includeId && p.id) {
+            row.id = p.id;
+        }
+        return row;
     },
-        mapProjectFromDb(r) {
+    mapProjectFromDb(r) {
         return {
+            id: r.id || '',
             masa: r.masa || '',
             kodeProject: r.kode_project,
             noPO: r.no_po || '',
@@ -233,7 +238,7 @@ window.ACM_RelationalSync = {
     mapWaspangToDb(w) {
         return {
             id: w.id,
-            tanggal: w.tanggal,
+            tanggal: w.tanggal || null,
             kode_project: w.kodeProject,
             project_name: w.projectName || '',
             subcont_id: w.subcontId || null,
@@ -249,7 +254,7 @@ window.ACM_RelationalSync = {
     mapWaspangFromDb(r) {
         return {
             id: r.id,
-            tanggal: r.tanggal,
+            tanggal: r.tanggal || '',
             kodeProject: r.kode_project,
             projectName: r.project_name || '',
             subcontId: r.subcont_id || '',
@@ -416,33 +421,46 @@ window.ACM_RelationalSync = {
         };
     },
 
-    // --- HELPER UPSERT & SYNC DELETE ---
+    // --- HELPER DIRECT SAVE & UPSERT AMAN ---
     async upsertRows(table, rows, conflictCol) {
-        if (!rows || !rows.length) return;
-        const { error } = await supabaseClient
+        if (!supabaseClient || !rows || !rows.length) return [];
+        const { data, error } = await supabaseClient
             .from(table)
-            .upsert(rows, { onConflict: conflictCol });
+            .upsert(rows, { onConflict: conflictCol })
+            .select();
         if (error) throw new Error(`[${table}] ${error.message}`);
+        return data || [];
     },
 
-    async syncTableWithDeletes(table, pkCol, mappedRows) {
-        await this.upsertRows(table, mappedRows, pkCol);
-        const { data: existing, error: fetchErr } = await supabaseClient
+    async deleteRowDirect(table, pkCol, pkVal) {
+        if (!supabaseClient || !pkVal) return true;
+        const { error } = await supabaseClient
             .from(table)
-            .select(pkCol);
-        if (fetchErr) throw new Error(`[${table} select] ${fetchErr.message}`);
+            .delete()
+            .eq(pkCol, pkVal);
+        if (error) throw new Error(`[${table} delete] ${error.message}`);
+        return true;
+    },
 
-        const keepKeys = new Set(mappedRows.map(r => r[pkCol]));
-        const toDelete = (existing || [])
-            .map(r => r[pkCol])
-            .filter(key => !keepKeys.has(key));
+    // Sync khusus master_projects menggunakan kolom id otomatis dari Supabase
+    async syncMasterProjects(projects) {
+        if (!supabaseClient || !Array.isArray(projects) || projects.length === 0) return;
 
-        if (toDelete.length > 0) {
-            const { error: delErr } = await supabaseClient
-                .from(table)
-                .delete()
-                .in(pkCol, toDelete);
-            if (delErr) throw new Error(`[${table} delete] ${delErr.message}`);
+        const withId = projects.filter(p => Boolean(p.id));
+        const withoutId = projects.filter(p => !p.id);
+
+        if (withId.length > 0) {
+            const rows = withId.map(p => this.mapProjectToDb(p, true));
+            await this.upsertRows('master_projects', rows, 'id');
+        }
+
+        if (withoutId.length > 0) {
+            const rows = withoutId.map(p => this.mapProjectToDb(p, false));
+            const saved = await this.upsertRows('master_projects', rows, 'kode_project');
+            saved.forEach(dbRow => {
+                const local = withoutId.find(x => x.kodeProject === dbRow.kode_project);
+                if (local && dbRow.id) local.id = dbRow.id;
+            });
         }
     },
 
@@ -474,31 +492,30 @@ window.ACM_RelationalSync = {
             const hasAnyData = results.some(r => Array.isArray(r.data) && r.data.length > 0);
 
             if (hasAnyData) {
-                if (resClients.data?.length) this.clients = resClients.data.map(this.mapClientFromDb);
-                if (resKhsVer.data?.length) this.khsVersions = resKhsVer.data.map(this.mapKhsVersionFromDb);
-                if (resKhsItems.data?.length) this.khsItems = resKhsItems.data.map(this.mapKhsItemFromDb);
-                if (resSubconts.data?.length) this.subconts = resSubconts.data.map(this.mapSubcontFromDb);
-                if (resSubRates.data?.length) this.subcontRates = resSubRates.data.map(this.mapSubcontRateFromDb);
-                if (resProjects.data?.length) this.masterProject = resProjects.data.map(this.mapProjectFromDb);
-                if (resDocStatus.data?.length) this.projectDocStatus = resDocStatus.data.map(this.mapDocStatusFromDb);
-                if (resBoqLines.data?.length) this.projectBoqLines = resBoqLines.data.map(this.mapProjectBoqFromDb);
-                if (resSubBoq.data?.length) this.subcontBoqLines = resSubBoq.data.map(this.mapSubcontBoqFromDb);
-                if (resAdendum.data?.length) this.adendumLogs = resAdendum.data.map(this.mapAdendumFromDb);
-                if (resWaspang.data?.length) this.waspangLogs = resWaspang.data.map(this.mapWaspangFromDb);
-                if (resBarang.data?.length) this.masterBarang = resBarang.data.map(this.mapBarangFromDb);
-                if (resRekonMat.data?.length) this.rekonMaterials = resRekonMat.data.map(this.mapRekonMaterialFromDb);
-                if (resSubInv.data?.length) this.subcontInvoices = resSubInv.data.map(this.mapSubcontInvFromDb);
-                if (resCliInv.data?.length) this.clientInvoices = resCliInv.data.map(this.mapClientInvFromDb);
-                if (resNotif.data?.length) this.notifications = resNotif.data.map(this.mapNotificationFromDb);
+                if (Array.isArray(resClients.data)) this.clients = resClients.data.map(this.mapClientFromDb);
+                if (Array.isArray(resKhsVer.data)) this.khsVersions = resKhsVer.data.map(this.mapKhsVersionFromDb);
+                if (Array.isArray(resKhsItems.data)) this.khsItems = resKhsItems.data.map(this.mapKhsItemFromDb);
+                if (Array.isArray(resSubconts.data)) this.subconts = resSubconts.data.map(this.mapSubcontFromDb);
+                if (Array.isArray(resSubRates.data)) this.subcontRates = resSubRates.data.map(this.mapSubcontRateFromDb);
+                if (Array.isArray(resProjects.data)) this.masterProject = resProjects.data.map(this.mapProjectFromDb);
+                if (Array.isArray(resDocStatus.data)) this.projectDocStatus = resDocStatus.data.map(this.mapDocStatusFromDb);
+                if (Array.isArray(resBoqLines.data)) this.projectBoqLines = resBoqLines.data.map(this.mapProjectBoqFromDb);
+                if (Array.isArray(resSubBoq.data)) this.subcontBoqLines = resSubBoq.data.map(this.mapSubcontBoqFromDb);
+                if (Array.isArray(resAdendum.data)) this.adendumLogs = resAdendum.data.map(this.mapAdendumFromDb);
+                if (Array.isArray(resWaspang.data)) this.waspangLogs = resWaspang.data.map(this.mapWaspangFromDb);
+                if (Array.isArray(resBarang.data)) this.masterBarang = resBarang.data.map(this.mapBarangFromDb);
+                if (Array.isArray(resRekonMat.data)) this.rekonMaterials = resRekonMat.data.map(this.mapRekonMaterialFromDb);
+                if (Array.isArray(resSubInv.data)) this.subcontInvoices = resSubInv.data.map(this.mapSubcontInvFromDb);
+                if (Array.isArray(resCliInv.data)) this.clientInvoices = resCliInv.data.map(this.mapClientInvFromDb);
+                if (Array.isArray(resNotif.data)) this.notifications = resNotif.data.map(this.mapNotificationFromDb);
 
                 if (showFeedback && typeof this.showToast === 'function') {
-                    this.showToast('Data terbaru berhasil ditarik dari tabel relasional Supabase!');
+                    this.showToast('Data terbaru berhasil ditarik dari Supabase!');
                 }
             } else {
-                // Seed data awal ke tabel relasional jika tabel masih kosong
                 await this.pushRelationalToSupabaseNow(this.buildStateSnapshot(), false);
                 if (showFeedback && typeof this.showToast === 'function') {
-                    this.showToast('Data awal berhasil diinisialisasi ke tabel relasional Supabase!');
+                    this.showToast('Data awal berhasil diinisialisasi ke Supabase!');
                 }
             }
 
@@ -535,7 +552,7 @@ window.ACM_RelationalSync = {
             console.error('Supabase relational pull error:', err);
             this.supabaseSyncStatus = 'Error';
             if (showFeedback && typeof this.showToast === 'function') {
-                this.showToast('Gagal tarik data relasional: ' + (err.message || 'Periksa tabel & RLS SQL.'));
+                this.showToast('Gagal tarik data: ' + (err.message || 'Periksa tabel & RLS SQL.'));
             }
             return false;
         } finally {
@@ -543,7 +560,7 @@ window.ACM_RelationalSync = {
         }
     },
 
-    // --- PUSH KE SELURUH TABEL RELASIONAL ---
+    // --- PUSH KE TABEL RELASIONAL (AMAN DARI FK CONFLICT) ---
     async pushRelationalToSupabaseNow(snapshot, showFeedback = false) {
         if (!supabaseClient) return false;
         const snap = snapshot || this.buildStateSnapshot();
@@ -551,37 +568,37 @@ window.ACM_RelationalSync = {
         this.isLocalPushing = true;
         this.supabaseSyncStatus = 'Syncing';
         try {
-            // 1. Master Klien & Versi KHS (berurutan agar Foreign Key aman)
-            await this.syncTableWithDeletes('clients', 'id', (snap.clients || []).map(this.mapClientToDb));
-            await this.syncTableWithDeletes('khs_versions', 'id', (snap.khsVersions || []).map(this.mapKhsVersionToDb));
-            await this.syncTableWithDeletes('khs_items', 'id', (snap.khsItems || []).map(this.mapKhsItemToDb));
+            // 1. Master Klien & Versi KHS
+            await this.upsertRows('clients', (snap.clients || []).map(this.mapClientToDb), 'id');
+            await this.upsertRows('khs_versions', (snap.khsVersions || []).map(this.mapKhsVersionToDb), 'id');
+            await this.upsertRows('khs_items', (snap.khsItems || []).map(this.mapKhsItemToDb), 'id');
 
             // 2. Master Subcont & Tarif
-            await this.syncTableWithDeletes('subconts', 'id', (snap.subconts || []).map(this.mapSubcontToDb));
-            await this.syncTableWithDeletes('subcont_rates', 'id', (snap.subcontRates || []).map(this.mapSubcontRateToDb));
+            await this.upsertRows('subconts', (snap.subconts || []).map(this.mapSubcontToDb), 'id');
+            await this.upsertRows('subcont_rates', (snap.subcontRates || []).map(this.mapSubcontRateToDb), 'id');
 
-            // 3. Master Barang & Master Project
-            await this.syncTableWithDeletes('master_barang', 'kode_barang', (snap.masterBarang || []).map(this.mapBarangToDb));
-            await this.syncTableWithDeletes('master_projects', 'kode_project', (snap.masterProject || []).map(this.mapProjectToDb));
+            // 3. Master Barang & Master Project (pakai kolom id otomatis)
+            await this.upsertRows('master_barang', (snap.masterBarang || []).map(this.mapBarangToDb), 'kode_barang');
+            await this.syncMasterProjects(snap.masterProject || []);
 
             // 4. Child Tables Project & Keuangan
             await Promise.all([
-                this.syncTableWithDeletes('project_doc_status', 'kode_project', (snap.projectDocStatus || []).map(this.mapDocStatusToDb)),
-                this.syncTableWithDeletes('project_boq_lines', 'id', (snap.projectBoqLines || []).map(this.mapProjectBoqToDb)),
-                this.syncTableWithDeletes('subcont_boq_lines', 'id', (snap.subcontBoqLines || []).map(this.mapSubcontBoqToDb)),
-                this.syncTableWithDeletes('adendum_logs', 'id', (snap.adendumLogs || []).map(this.mapAdendumToDb)),
-                this.syncTableWithDeletes('waspang_logs', 'id', (snap.waspangLogs || []).map(this.mapWaspangToDb)),
-                this.syncTableWithDeletes('rekon_materials', 'id', (snap.rekonMaterials || []).map(this.mapRekonMaterialToDb)),
-                this.syncTableWithDeletes('subcont_invoices', 'id', (snap.subcontInvoices || []).map(this.mapSubcontInvToDb)),
-                this.syncTableWithDeletes('client_invoices', 'id', (snap.clientInvoices || []).map(this.mapClientInvToDb)),
-                this.syncTableWithDeletes('notifications', 'id', (snap.notifications || []).map(this.mapNotificationToDb))
+                this.upsertRows('project_doc_status', (snap.projectDocStatus || []).map(this.mapDocStatusToDb), 'kode_project'),
+                this.upsertRows('project_boq_lines', (snap.projectBoqLines || []).map(this.mapProjectBoqToDb), 'id'),
+                this.upsertRows('subcont_boq_lines', (snap.subcontBoqLines || []).map(this.mapSubcontBoqToDb), 'id'),
+                this.upsertRows('adendum_logs', (snap.adendumLogs || []).map(this.mapAdendumToDb), 'id'),
+                this.upsertRows('waspang_logs', (snap.waspangLogs || []).map(this.mapWaspangToDb), 'id'),
+                this.upsertRows('rekon_materials', (snap.rekonMaterials || []).map(this.mapRekonMaterialToDb), 'id'),
+                this.upsertRows('subcont_invoices', (snap.subcontInvoices || []).map(this.mapSubcontInvToDb), 'id'),
+                this.upsertRows('client_invoices', (snap.clientInvoices || []).map(this.mapClientInvToDb), 'id'),
+                this.upsertRows('notifications', (snap.notifications || []).map(this.mapNotificationToDb), 'id')
             ]);
 
             this.supabaseReady = true;
             this.supabaseSyncStatus = 'Connected';
             this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
             if (showFeedback && typeof this.showToast === 'function') {
-                this.showToast('Perubahan tersimpan ke tabel relasional Supabase!');
+                this.showToast('Perubahan tersimpan ke Supabase!');
             }
             return true;
         } catch (err) {
