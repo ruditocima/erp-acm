@@ -415,7 +415,7 @@ window.ACM_AuthSync = {
         await this.pullFromSupabase(true);
     },
 
-    onProjectInlineClientChange(prj) {
+    async onProjectInlineClientChange(prj) {
         if (!this.canPerm('project_list', 'U')) {
             this.showToast('Akses ditolak: Role Anda hanya memiliki izin baca (Read-Only).');
             return;
@@ -423,8 +423,7 @@ window.ACM_AuthSync = {
         const versions = this.khsVersions.filter(v => v.clientId === prj.clientId);
         const def = versions.find(v => v.isDefault) || versions[0];
         prj.khsVersionId = def ? def.id : '';
-        this.saveLocalState();
-        this.showToast('Klien & KHS ' + prj.kodeProject + ' diperbarui');
+        await this.updateProjectDirect(prj, 'Klien & KHS ' + prj.kodeProject + ' diperbarui di Supabase');
     },
 
     // ==================== RBAC MATRIX ENGINE ====================
