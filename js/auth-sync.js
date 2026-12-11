@@ -34,6 +34,7 @@ window.ACM_AuthSync = {
             if (window.lucide) lucide.createIcons();
         });
     },
+
     clearSessionState() {
         this.isLoggedIn = false;
         this.currentUserId = '';
@@ -101,8 +102,8 @@ window.ACM_AuthSync = {
             this.loginError = '';
 
             this.redirectDefaultTabByRole();
-                await this.pullFromSupabase(false);
-            }
+            await this.pullFromSupabase(false);
+
             this.$nextTick(() => {
                 if (window.lucide) lucide.createIcons();
             });
@@ -187,7 +188,6 @@ window.ACM_AuthSync = {
         }
     },
 
-    // --- PROFIL & PENGATURAN (UBAH NAMA SENDIRI & PASSWORD) ---
     openProfileSettingsModal() {
         this.profileForm.fullName = this.currentUser || '';
         this.profileForm.newPassword = '';
@@ -266,7 +266,6 @@ window.ACM_AuthSync = {
         }
     },
 
-    // --- SUPABASE CLOUD & REALTIME SYNC ENGINE ---
     getActiveWorkspaceId() {
         return (this.supaConfigForm.workspaceId || (typeof SUPABASE_WORKSPACE_ID !== 'undefined' ? SUPABASE_WORKSPACE_ID : 'ACM-YOFC-MAIN')).trim() || 'ACM-YOFC-MAIN';
     },
@@ -439,7 +438,6 @@ window.ACM_AuthSync = {
         await this.updateProjectDirect(prj, 'Klien & KHS ' + prj.kodeProject + ' diperbarui di Supabase');
     },
 
-    // ==================== RBAC MATRIX ENGINE ====================
     getNormalizedRoleKey() {
         const r = (this.currentRole || '').trim();
         const map = {
