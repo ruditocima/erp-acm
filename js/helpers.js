@@ -49,6 +49,7 @@ window.ACM_Helpers = {
     getFilteredKhsVersions() {
         return this.khsVersions.filter(v => v.clientId === this.selectedKhsClient);
     },
+
     getFormProjectKhsVersions() {
         const cid = this.formProject?.clientId || '';
         const seenIds = new Set();
@@ -61,6 +62,20 @@ window.ACM_Helpers = {
             if (nameKey && seenNames.has(nameKey)) return false;
             seenIds.add(idKey);
             if (nameKey) seenNames.add(nameKey);
+            return true;
+        });
+    },
+
+    getProjectKhsVersionsForProject(prj) {
+        if (!prj) return [];
+        const all = Array.isArray(this.khsVersions) ? this.khsVersions : [];
+        const matched = prj.clientId
+            ? all.filter(v => v.clientId === prj.clientId || v.id === prj.khsVersionId)
+            : all;
+        const seen = new Set();
+        return matched.filter(v => {
+            if (!v || !v.id || seen.has(v.id)) return false;
+            seen.add(v.id);
             return true;
         });
     },
