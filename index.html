@@ -2263,38 +2263,41 @@
                 </form>
             </div>
             
-            <!-- Modal: Edit Kode Project, No PO & Info Project -->
-<form x-show="activeModal === 'edit-project'" @submit.prevent="saveEditProject()" class="space-y-3">
-    <div class="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200">
-        Perubahan <strong>Kode Project</strong> atau <strong>No PO</strong> akan otomatis disinkronkan ke BoQ, Waspang, Invoice Subcont, Invoice Klien, dan Document Control.
-    </div>
-    <div class="grid grid-cols-2 gap-3">
-        <div>
-            <label class="block text-[10px] text-slate-400 uppercase mb-1">Masa (Tanggal Kalender)</label>
-            <input type="date" x-model="formEditProject.masa" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
-        </div>
-        <div>
-            <label class="block text-[10px] text-cyan-400 font-bold uppercase mb-1">Kode Project</label>
-            <input type="text" x-model="formEditProject.kodeProject" required class="w-full bg-slate-950 border border-cyan-500/40 rounded-lg px-3 py-2 text-xs text-white font-mono font-bold">
-        </div>
-        <div>
-            <label class="block text-[10px] text-amber-400 font-bold uppercase mb-1">Nomor PO Klien</label>
-            <input type="text" x-model="formEditProject.noPO" required class="w-full bg-slate-950 border border-amber-500/40 rounded-lg px-3 py-2 text-xs text-white font-mono font-bold">
-        </div>
-    </div>
-    <div>
-        <label class="block text-[10px] text-slate-400 uppercase mb-1">Area / Region</label>
-        <input type="text" x-model="formEditProject.region" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
-    </div>
-    <div>
-        <label class="block text-[10px] text-slate-400 uppercase mb-1">Nama Project / Lokasi Pekerjaan</label>
-        <input type="text" x-model="formEditProject.projectName" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
-    </div>
-    <div class="flex justify-end gap-2 pt-3">
-        <button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button>
-        <button type="submit" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-white font-semibold rounded-lg text-xs">Simpan Perubahan</button>
-    </div>
-</form>
+                        <!-- Modal: Edit Kode Project, No PO & Info Project -->
+            <form x-show="activeModal === 'edit-project'" @submit.prevent="saveEditProject()" class="space-y-3">
+                <div class="p-2.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200">
+                    Perubahan <strong>Kode Project</strong> atau <strong>No PO</strong> akan otomatis disinkronkan ke BoQ, Waspang, Invoice Subcont, Invoice Klien, dan Document Control.
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] text-slate-400 uppercase mb-1">Masa (Tanggal Kalender)</label>
+                        <input type="date" x-model="formEditProject.masa" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-cyan-400 font-bold uppercase mb-1">Kode Project</label>
+                        <input type="text" x-model="formEditProject.kodeProject" required class="w-full bg-slate-950 border border-cyan-500/40 rounded-lg px-3 py-2 text-xs text-white font-mono font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-amber-400 font-bold uppercase mb-1">Nomor PO Klien</label>
+                        <input type="text" x-model="formEditProject.noPO" required class="w-full bg-slate-950 border border-amber-500/40 rounded-lg px-3 py-2 text-xs text-white font-mono font-bold">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-slate-400 uppercase mb-1">Area / Region</label>
+                        <input type="text" x-model="formEditProject.region" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Nama Project / Lokasi Pekerjaan</label>
+                    <input type="text" x-model="formEditProject.projectName" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                </div>
+                <p x-show="projectFormError" class="text-[11px] text-rose-300 bg-rose-500/15 border border-rose-500/40 rounded-lg px-3 py-2" x-text="projectFormError"></p>
+                <div class="flex justify-end gap-2 pt-3">
+                    <button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button>
+                    <button type="button" @click.prevent="saveEditProject()" :disabled="isSavingProject" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-50 text-white font-semibold rounded-lg text-xs">
+                        <span x-text="isSavingProject ? 'Menyimpan...' : 'Simpan Perubahan'"></span>
+                    </button>
+                </div>
+            </form>
 
             <!-- MODAL KHUSUS: RINCIAN PEMBAYARAN SUBCONT PER PROJECT (UNTUK DIVISI PROJECT) -->
             <div x-show="activeModal === 'project-subcont-payments'" class="flex-1 flex flex-col overflow-hidden space-y-4">
@@ -3091,7 +3094,7 @@
                 </div>
             </form>
 
-            <!-- Modal: Input Project Baru (Multi-Subcont Checkboxes + Versi KHS) -->
+                        <!-- Modal: Input Project Baru (Multi-Subcont & Versi KHS) -->
             <form x-show="activeModal === 'project'" @submit.prevent="saveNewProject()" class="space-y-3">
                 <div class="grid grid-cols-2 gap-3">
                     <div>
@@ -3102,10 +3105,10 @@
                         <label class="block text-[10px] text-slate-400 uppercase mb-1">Kode Project</label>
                         <input type="text" x-model="formProject.kodeProject" required placeholder="PRJ-PLB-09" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
                     </div>
-                    <div>
-                        <label class="block text-[10px] text-slate-400 uppercase mb-1">Nomor PO Klien</label>
-                        <input type="text" x-model="formProject.noPO" required placeholder="PO-2026-0881" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
-                    </div>
+                </div>
+                <div>
+                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Nomor PO Klien</label>
+                    <input type="text" x-model="formProject.noPO" required placeholder="PO-2026-0881" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
                 </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
@@ -3116,7 +3119,7 @@
                     </div>
                     <div>
                         <label class="block text-[10px] text-amber-400 font-bold uppercase mb-1">Versi KHS Acuan Project</label>
-                        <select x-model="formProject.khsVersionId" required class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-3 py-2 text-xs text-amber-300 font-semibold">
+                        <select x-model="formProject.khsVersionId" class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-3 py-2 text-xs text-amber-300 font-semibold">
                             <template x-for="v in khsVersions.filter(x => x.clientId === formProject.clientId)" :key="v.id">
                                 <option :value="v.id" x-text="v.versionName"></option>
                             </template>
@@ -3142,20 +3145,14 @@
                         </template>
                     </div>
                 </div>
+                <p x-show="projectFormError" class="text-[11px] text-rose-300 bg-rose-500/15 border border-rose-500/40 rounded-lg px-3 py-2" x-text="projectFormError"></p>
                 <div class="flex justify-end gap-2 pt-3">
-    <button type="button"
-            @click="activeModal = ''"
-            class="px-4 py-2 bg-slate-800 rounded-lg text-xs">
-        Batal
-    </button>
-    <button type="button"
-        @click="saveNewProject()"
-        class="bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold px-4 py-2 rounded-lg">
-    Simpan & Kirim Notif ke Accounting
-</button>
-</div>
+                    <button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button>
+                    <button type="button" @click.prevent="saveNewProject()" :disabled="isSavingProject" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white font-semibold rounded-lg text-xs">
+                        <span x-text="isSavingProject ? 'Menyimpan ke Supabase...' : 'Simpan & Kirim Notif ke Accounting'"></span>
+                    </button>
+                </div>
             </form>
-
             <!-- Modal: Kelola Daftar Tim Subcont pada Project Existing -->
             <form x-show="activeModal === 'manage-prj-subconts'" @submit.prevent="saveManageProjectSubconts()" class="space-y-3">
                 <p class="text-xs text-slate-300">Centang tim subcont yang ditugaskan mengerjakan project <strong class="text-cyan-400" x-text="manageSubcontProject.projectName"></strong>:</p>
