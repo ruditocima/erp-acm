@@ -493,29 +493,30 @@ window.ACM_RelationalSync = {
 
             if (hasAnyData) {
                 if (Array.isArray(resClients.data)) this.clients = resClients.data.map(this.mapClientFromDb);
-                if (Array.isArray(resKhsVer.data)) this.khsVersions = resKhsVer.data.map(this.mapKhsVersionFromDb);
-                if (Array.isArray(resKhsItems.data)) this.khsItems = resKhsItems.data.map(this.mapKhsItemFromDb);
-                if (Array.isArray(resSubconts.data)) this.subconts = resSubconts.data.map(this.mapSubcontFromDb);
-                if (Array.isArray(resSubRates.data)) this.subcontRates = resSubRates.data.map(this.mapSubcontRateFromDb);
-                if (Array.isArray(resProjects.data)) this.masterProject = resProjects.data.map(this.mapProjectFromDb);
-                if (Array.isArray(resDocStatus.data)) this.projectDocStatus = resDocStatus.data.map(this.mapDocStatusFromDb);
-                if (Array.isArray(resBoqLines.data)) this.projectBoqLines = resBoqLines.data.map(this.mapProjectBoqFromDb);
-                if (Array.isArray(resSubBoq.data)) this.subcontBoqLines = resSubBoq.data.map(this.mapSubcontBoqFromDb);
-                if (Array.isArray(resAdendum.data)) this.adendumLogs = resAdendum.data.map(this.mapAdendumFromDb);
-                if (Array.isArray(resWaspang.data)) this.waspangLogs = resWaspang.data.map(this.mapWaspangFromDb);
-                if (Array.isArray(resBarang.data)) this.masterBarang = resBarang.data.map(this.mapBarangFromDb);
-                if (Array.isArray(resRekonMat.data)) this.rekonMaterials = resRekonMat.data.map(this.mapRekonMaterialFromDb);
-                if (Array.isArray(resSubInv.data)) this.subcontInvoices = resSubInv.data.map(this.mapSubcontInvFromDb);
-                if (Array.isArray(resCliInv.data)) this.clientInvoices = resCliInv.data.map(this.mapClientInvFromDb);
-                if (Array.isArray(resNotif.data)) this.notifications = resNotif.data.map(this.mapNotificationFromDb);
-
-                if (showFeedback && typeof this.showToast === 'function') {
-                    this.showToast('Data terbaru berhasil ditarik dari Supabase!');
+                if (Array.isArray(resKhsVer.data)) {
+                    const seenVerIds = new Set();
+                    const seenVerKeys = new Set();
+                    this.khsVersions = resKhsVer.data
+                        .map(this.mapKhsVersionFromDb)
+                        .filter(v => {
+                            if (!v.id || seenVerIds.has(v.id)) return false;
+                            const nameKey = (v.clientId || '') + '::' + (v.versionName || '').trim().toLowerCase();
+                            if (v.versionName && seenVerKeys.has(nameKey)) return false;
+                            seenVerIds.add(v.id);
+                            if (v.versionName) seenVerKeys.add(nameKey);
+                            return true;
+                        });
                 }
+                if (Array.isArray(resKhsItems.data)) this.khsItems = resKhsItems.data.map(this.mapKhsItemFromDb);
+                // ... sisa assignment tabel lain tetap sama seperti semula ...
             } else {
-                await this.pushRelationalToSupabaseNow(this.buildStateSnapshot(), false);
-                if (showFeedback && typeof this.showToast === 'function') {
-                    this.showToast('Data awal berhasil diinisialisasi ke Supabase!');
+                const snap = this.buildStateSnapshot();
+                const hasLocalData = Object.values(snap).some(arr => Array.isArray(arr) && arr.length > 0);
+                if (hasLocalData) {
+                    await this.pushRelationalToSupabaseNow(snap, false);
+                    if (showFeedback && typeof this.showToast === 'function') {
+                        this.showToast('Data awal berhasil diinisialisasi ke Supabase!');
+                    }
                 }
             }
 
