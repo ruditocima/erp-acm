@@ -654,33 +654,45 @@ window.ACM_ModulesProject = {
 
     async saveKhsVersion() {
         const versionName = (this.formKhsVersion?.versionName || '').trim();
-        if (!versionName) {
-            this.showToast('Nama Versi KHS wajib diisi.');
+        const clientId = this.formKhsVersion?.clientId || this.selectedKhsClient;
+        if (!versionName || !clientId) {
+            this.showToast('Klien dan Nama Versi KHS wajib diisi.');
             return;
         }
+
+        const alreadyExists = (this.khsVersions || []).some(
+            v => v.clientId === clientId && (v.versionName || '').trim().toLowerCase() === versionName.toLowerCase()
+        );
+        if (alreadyExists) {
+            this.showToast('Versi KHS "' + versionName + '" sudah ada untuk klien ini.');
+            return;
+        }
+
         const newVer = {
             id: 'KHSV-' + Date.now(),
-            clientId: this.formKhsVersion.clientId,
+            clientId,
             versionName,
             isDefault: Boolean(this.formKhsVersion.isDefault)
         };
 
+        const prevVersions = (this.khsVersions || []).map(v => ({ ...v }));
+        const nextVersions = prevVersions.map(v => ({
+            ...v,
+            isDefault: (newVer.isDefault && v.clientId === newVer.clientId) ? false : v.isDefault
+        }));
+        nextVersions.push(newVer);
+
         try {
-            if (!Array.isArray(this.khsVersions)) this.khsVersions = [];
-            if (newVer.isDefault) {
-                this.khsVersions.forEach(v => {
-                    if (v.clientId === newVer.clientId) v.isDefault = false;
-                });
-            }
-            this.khsVersions.push(newVer);
             if (supabaseClient) {
-                await this.upsertRows('khs_versions', this.khsVersions.map(this.mapKhsVersionToDb), 'id');
+                await this.upsertRows('khs_versions', nextVersions.map(this.mapKhsVersionToDb), 'id');
             }
+            this.khsVersions = nextVersions;
             this.selectedKhsClient = newVer.clientId;
             this.selectedKhsVersionId = newVer.id;
             this.activeModal = '';
             this.showToast('Versi KHS baru "' + versionName + '" berhasil disimpan.');
         } catch (err) {
+            this.khsVersions = prevVersions;
             this.showToast('Gagal simpan versi KHS: ' + (err.message || err));
         }
     },
@@ -835,17 +847,24 @@ window.ACM_ModulesProject = {
     },
 
     onFormProjectClientChange() {
-        const list = (this.khsVersions || []).filter(v => v.clientId === this.formProject.clientId);
+        const list = typeof this.getFormProjectKhsVersions === 'function'
+            ? this.getFormProjectKhsVersions()
+            : (this.khsVersions || []).filter(v => v.clientId === this.formProject.clientId);
         const def = list.find(v => v.isDefault) || list[0];
-        this.formProject.khsVersionId = def ? def.id : '';
+        const nextVer = def ? def.id : '';
+        this.formProject.khsVersionId = nextVer;
+        this.$nextTick(() => {
+            this.formProject.khsVersionId = nextVer;
+        });
     },
 
     openNewProjectModal() {
         this.projectFormError = '';
         this.isSavingProject = false;
         this.modalTitle = 'Input Project Baru (Multi-Subcont & Versi KHS)';
-        const defClient = this.clients?.[0]?.id || 'CLI-YOFC';
-        const defVers = (this.khsVersions || []).find(v => v.clientId === defClient && v.isDefault)?.id || (this.khsVersions || []).find(v => v.clientId === defClient)?.id || '';
+        const defClient = this.clients?.[0]?.id || '';
+        const clientVersions = (this.khsVersions || []).filter(v => v.clientId === defClient);
+        const defVers = clientVersions.find(v => v.isDefault)?.id || clientVersions[0]?.id || '';
         this.formProject = {
             masa: '',
             kodeProject: '',
@@ -858,6 +877,7 @@ window.ACM_ModulesProject = {
         };
         this.activeModal = 'project';
         this.$nextTick(() => {
+            this.formProject.khsVersionId = defVers;
             if (window.lucide) lucide.createIcons();
         });
     },
@@ -882,6 +902,15 @@ window.ACM_ModulesProject = {
             return;
         }
 
+        if (!supabaseClient && this.supaConfigForm?.url && this.supaConfigForm?.anonKey) {
+            supabaseClient = createSupabaseInstance(this.supaConfigForm.url, this.supaConfigForm.anonKey);
+        }
+        if (!supabaseClient) {
+            this.projectFormError = 'Koneksi Supabase belum aktif. Silakan cek pengaturan Supabase.';
+            this.showToast(this.projectFormError);
+            return;
+        }
+
         let payload = {
             ...this.formProject,
             masa: this.formProject.masa || '',
@@ -893,79 +922,110 @@ window.ACM_ModulesProject = {
         };
 
         this.isSavingProject = true;
-        if (supabaseClient) {
-            this.isLocalPushing = true;
-            this.isSyncingSupabase = true;
-            try {
-                let dbRow = this.mapProjectToDb(payload, false);
-                let { data, error } = await supabaseClient
+        this.isLocalPushing = true;
+        this.isSyncingSupabase = true;
+
+        try {
+            let dbRow = this.mapProjectToDb(payload, false);
+            let { data, error } = await supabaseClient
+                .from('master_projects')
+                .insert(dbRow)
+                .select()
+                .single();
+
+            // Fallback jika kolom id di Supabase belum dipasang DEFAULT gen_random_uuid()
+            if (error && (error.code === '23502' || (error.message && error.message.toLowerCase().includes('null value in column "id"')))) {
+                dbRow = { ...dbRow, id: this.generateUuidFallback() };
+                const retryRes = await supabaseClient
                     .from('master_projects')
                     .insert(dbRow)
                     .select()
                     .single();
-
-                // Fallback jika kolom id di Supabase belum dipasang DEFAULT gen_random_uuid()
-                if (error && (error.code === '23502' || (error.message && error.message.toLowerCase().includes('null value in column "id"')))) {
-                    dbRow = { ...dbRow, id: this.generateUuidFallback() };
-                    const retryRes = await supabaseClient
-                        .from('master_projects')
-                        .insert(dbRow)
-                        .select()
-                        .single();
-                    data = retryRes.data;
-                    error = retryRes.error;
-                }
-
-                if (error) throw error;
-                if (!data) throw new Error('Data tidak tersimpan di database. Periksa RLS policy tabel master_projects.');
-                payload = this.mapProjectFromDb(data);
-                this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
-            } catch (err) {
-                console.error('saveNewProject Supabase error:', err);
-                this.projectFormError = 'Gagal simpan ke Supabase: ' + (err.message || err);
-                this.showToast(this.projectFormError);
-                this.isSavingProject = false;
-                this.isSyncingSupabase = false;
-                this.isLocalPushing = false;
-                return;
-            } finally {
-                this.isSyncingSupabase = false;
-                setTimeout(() => { this.isLocalPushing = false; }, 1000);
+                data = retryRes.data;
+                error = retryRes.error;
             }
-        }
 
-        if (!Array.isArray(this.masterProject)) this.masterProject = [];
-        this.masterProject.unshift(payload);
-        this.selectedBoqProject = kode;
-        if (!this.selectedRekonProject) this.selectedRekonProject = kode;
+            if (error) {
+                if (error.code === '23505') {
+                    throw new Error('Kode Project "' + kode + '" sudah ada di database Supabase.');
+                }
+                throw error;
+            }
+            if (!data) {
+                throw new Error('Data tidak tersimpan di database. Periksa RLS policy tabel master_projects.');
+            }
 
-        const subNames = payload.subcontIds.map(id => this.getSubcontName(id)).join(', ') || 'Belum ditentukan';
-        const notif = {
-            id: 'NTF-' + Date.now(),
-            type: 'NEW_PROJECT',
-            title: 'Project Baru Diinput: ' + payload.projectName,
-            nominal: 0,
-            detail: 'Kode: ' + kode + ' • PO: ' + (payload.noPO || '-') + ' • Tim Subcont: ' + subNames,
-            timestamp: 'Baru saja',
-            isRead: false
-        };
-        if (!Array.isArray(this.notifications)) this.notifications = [];
-        this.notifications.unshift(notif);
-        if (supabaseClient) {
-            this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch((err) => {
-                console.warn('Notif sync warning:', err);
+            payload = this.mapProjectFromDb(data);
+            if (!Array.isArray(this.masterProject)) this.masterProject = [];
+            this.masterProject.unshift(payload);
+            this.selectedBoqProject = kode;
+            if (!this.selectedRekonProject) this.selectedRekonProject = kode;
+
+            const subNames = payload.subcontIds.map(id => this.getSubcontName(id)).join(', ') || 'Belum ditentukan';
+            const notif = {
+                id: 'NTF-' + Date.now(),
+                type: 'NEW_PROJECT',
+                title: 'Project Baru Diinput: ' + payload.projectName,
+                nominal: 0,
+                detail: 'Kode: ' + kode + ' • PO: ' + (payload.noPO || '-') + ' • Tim Subcont: ' + subNames,
+                timestamp: new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+                isRead: false
+            };
+
+            let notifSaved = true;
+            let notifErrorMsg = '';
+            try {
+                await this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id');
+            } catch (notifErr) {
+                const msg = String(notifErr?.message || notifErr || '');
+                // Fallback jika kolom id bertipe UUID atau timestamp bertipe timestamptz di Supabase
+                if (msg.includes('uuid') || msg.includes('22P02') || msg.includes('timestamp') || msg.includes('22007')) {
+                    try {
+                        const fallbackNotif = {
+                            ...notif,
+                            id: msg.includes('uuid') || msg.includes('22P02') ? this.generateUuidFallback() : notif.id,
+                            timestamp: msg.includes('timestamp') || msg.includes('22007') ? new Date().toISOString() : notif.timestamp
+                        };
+                        await this.upsertRows('notifications', [this.mapNotificationToDb(fallbackNotif)], 'id');
+                        notif.id = fallbackNotif.id;
+                        notif.timestamp = fallbackNotif.timestamp;
+                    } catch (retryNotifErr) {
+                        notifSaved = false;
+                        notifErrorMsg = retryNotifErr?.message || String(retryNotifErr);
+                    }
+                } else {
+                    notifSaved = false;
+                    notifErrorMsg = msg;
+                }
+            }
+
+            if (!Array.isArray(this.notifications)) this.notifications = [];
+            this.notifications.unshift(notif);
+
+            this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+            this.projectFormError = '';
+            this.activeModal = '';
+
+            if (notifSaved) {
+                this.showToast('Project "' + kode + '" & notifikasi ke Accounting tersimpan di Supabase!');
+            } else {
+                console.warn('Notif Supabase warning:', notifErrorMsg);
+                this.showToast('Project "' + kode + '" tersimpan di Supabase, namun notifikasi gagal masuk ke tabel notifications: ' + notifErrorMsg);
+            }
+
+            this.$nextTick(() => {
+                if (window.lucide) lucide.createIcons();
             });
+        } catch (err) {
+            console.error('saveNewProject Supabase error:', err);
+            this.projectFormError = 'Gagal simpan ke Supabase: ' + (err.message || err);
+            this.showToast(this.projectFormError);
+        } finally {
+            this.isSavingProject = false;
+            this.isSyncingSupabase = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
-
-        this.isSavingProject = false;
-        this.projectFormError = '';
-        this.activeModal = '';
-        this.showToast('Project "' + kode + '" tersimpan di Supabase & notifikasi dikirim ke Accounting!');
-        this.$nextTick(() => {
-            if (window.lucide) lucide.createIcons();
-        });
     },
-
     openManageProjectSubconts(prj) {
         this.modalTitle = 'Kelola Tim Subcont pada Project';
         this.manageSubcontProject = {
