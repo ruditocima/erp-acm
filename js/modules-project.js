@@ -796,25 +796,34 @@ window.ACM_ModulesProject = {
             this.showToast('Nama Tim Subcont wajib diisi.');
             return;
         }
+        if (!supabaseClient && this.supaConfigForm?.url && this.supaConfigForm?.anonKey) {
+            supabaseClient = createSupabaseInstance(this.supaConfigForm.url, this.supaConfigForm.anonKey);
+        }
         if (!Array.isArray(this.subconts)) this.subconts = [];
         const newSub = {
-            id: 'SUB-' + Date.now().toString().slice(-4),
+            id: 'SUB-' + Date.now().toString().slice(-6),
             name,
             area
         };
         try {
             if (supabaseClient) {
+                this.isLocalPushing = true;
                 await this.upsertRows('subconts', [this.mapSubcontToDb(newSub)], 'id');
             }
             this.subconts.push(newSub);
             this.selectedSubcontId = newSub.id;
             this.activeModal = '';
             this.showToast('Tim Subcont baru tersimpan ke Supabase.');
+            this.$nextTick(() => {
+                this.selectedSubcontId = newSub.id;
+                if (window.lucide) lucide.createIcons();
+            });
         } catch (err) {
             this.showToast('Gagal simpan Subcont: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     },
-
     openSubcontRateModal() {
         this.modalTitle = 'Set Harga Item Subcont (' + this.getSubcontName(this.selectedSubcontId) + ')';
         this.formSubcontRate = { khsItemId: '', hargaSubcont: 0 };
