@@ -6,6 +6,8 @@ window.ACM_State = {
     supabaseSyncStatus: supabaseClient ? 'Connected' : 'Disconnected',
     isSyncingSupabase: false,
     isLocalPushing: false,
+    isSavingProject: false,
+    projectFormError: '',
     lastSupabaseSync: '',
     supabaseRealtimeChannel: null,
     supabasePushTimer: null,
@@ -14,7 +16,6 @@ window.ACM_State = {
         anonKey: typeof SUPABASE_ANON_KEY !== 'undefined' && SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY' ? SUPABASE_ANON_KEY : '',
         workspaceId: typeof SUPABASE_WORKSPACE_ID !== 'undefined' ? SUPABASE_WORKSPACE_ID : 'ACM-YOFC-MAIN'
     },
-    // Identitas & role diambil langsung dari Supabase
     currentUserId: '',
     currentUser: '',
     userEmail: '',
@@ -23,7 +24,6 @@ window.ACM_State = {
     userJabatan: '',
     userDivisi: '',
     userRegionName: 'Sumatera Integrated',
-    // Form Profil & Pengaturan
     profileSaving: false,
     passwordSaving: false,
     profileForm: {
@@ -54,10 +54,10 @@ window.ACM_State = {
 
     // --- 2. DATA PROJECT & MULTI-SUBCONT BOQ ---
     masterProject: [],
-    masterProjectSearchName: '',     // Filter pencarian Nama Project
-    masterProjectFilterMonth: 'ALL',   // 'ALL' atau '01'..'12'
-    masterProjectFilterYear: 'ALL',    // 'ALL' atau 'YYYY' (contoh: '2026')
-    masterProjectSortMasa: 'NONE',     // 'NONE' | 'ASC' | 'DESC'
+    masterProjectSearchName: '',
+    masterProjectFilterMonth: 'ALL',
+    masterProjectFilterYear: 'ALL',
+    masterProjectSortMasa: 'NONE',
     selectedBoqProject: '',
     selectedBoqSubcontFilter: 'ALL',
     boqMode: 'awal',

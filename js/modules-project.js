@@ -1,4 +1,15 @@
 window.ACM_ModulesProject = {
+    generateUuidFallback() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+            return window.crypto.randomUUID();
+        }
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+            const r = Math.random() * 16 | 0;
+            const v = c === 'x' ? r : (r & 0x3 | 0x8);
+            return v.toString(16);
+        });
+    },
+
     // --- MODAL & FILTER RINCIAN PEMBAYARAN SUBCONT UNTUK DIVISI PROJECT ---
     openProjectSubcontPaymentsModal(prj) {
         this.selectedProjectPayModal = prj;
@@ -278,6 +289,8 @@ window.ACM_ModulesProject = {
     },
 
     openEditProjectModal(prj) {
+        this.projectFormError = '';
+        this.isSavingProject = false;
         this.modalTitle = 'Edit Kode Project & No PO (' + prj.kodeProject + ')';
         this.formEditProject = {
             id: prj.id || '',
@@ -296,6 +309,9 @@ window.ACM_ModulesProject = {
     },
 
     async saveEditProject() {
+        if (this.isSavingProject) return;
+        this.projectFormError = '';
+
         const prjId = this.formEditProject.id || '';
         const oldCode = this.formEditProject.oldKodeProject;
         const newCode = (this.formEditProject.kodeProject || '').trim();
@@ -306,18 +322,24 @@ window.ACM_ModulesProject = {
         const newName = (this.formEditProject.projectName || '').trim();
 
         if (!newCode || !newName) {
-            this.showToast('Kode Project dan Nama Project tidak boleh kosong.');
+            this.projectFormError = 'Kode Project dan Nama Project tidak boleh kosong.';
+            this.showToast(this.projectFormError);
             return;
         }
 
         const prj = (this.masterProject || []).find(p => (prjId && p.id === prjId) || p.kodeProject === oldCode);
-        if (!prj) return;
-
-        if (newCode !== oldCode && (this.masterProject || []).some(p => p !== prj && p.kodeProject === newCode)) {
-            this.showToast('Kode Project "' + newCode + '" sudah digunakan project lain!');
+        if (!prj) {
+            this.projectFormError = 'Data project tidak ditemukan di state.';
             return;
         }
 
+        if (newCode !== oldCode && (this.masterProject || []).some(p => p !== prj && p.kodeProject === newCode)) {
+            this.projectFormError = 'Kode Project "' + newCode + '" sudah digunakan project lain!';
+            this.showToast(this.projectFormError);
+            return;
+        }
+
+        this.isSavingProject = true;
         if (supabaseClient) {
             this.isLocalPushing = true;
             this.isSyncingSupabase = true;
@@ -356,7 +378,9 @@ window.ACM_ModulesProject = {
                 this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
             } catch (err) {
                 console.error('saveEditProject Supabase error:', err);
-                this.showToast('Gagal update ke Supabase: ' + (err.message || err));
+                this.projectFormError = 'Gagal update ke Supabase: ' + (err.message || err);
+                this.showToast(this.projectFormError);
+                this.isSavingProject = false;
                 this.isSyncingSupabase = false;
                 this.isLocalPushing = false;
                 return;
@@ -400,6 +424,8 @@ window.ACM_ModulesProject = {
             }
         }
 
+        this.isSavingProject = false;
+        this.projectFormError = '';
         this.activeModal = '';
         this.showToast('Data Project & No PO berhasil diperbarui di Supabase!');
         this.$nextTick(() => {
@@ -815,9 +841,11 @@ window.ACM_ModulesProject = {
     },
 
     openNewProjectModal() {
+        this.projectFormError = '';
+        this.isSavingProject = false;
         this.modalTitle = 'Input Project Baru (Multi-Subcont & Versi KHS)';
         const defClient = this.clients?.[0]?.id || 'CLI-YOFC';
-        const defVers = (this.khsVersions || []).find(v => v.clientId === defClient && v.isDefault)?.id || '';
+        const defVers = (this.khsVersions || []).find(v => v.clientId === defClient && v.isDefault)?.id || (this.khsVersions || []).find(v => v.clientId === defClient)?.id || '';
         this.formProject = {
             masa: '',
             kodeProject: '',
@@ -829,17 +857,28 @@ window.ACM_ModulesProject = {
             subcontIds: []
         };
         this.activeModal = 'project';
+        this.$nextTick(() => {
+            if (window.lucide) lucide.createIcons();
+        });
     },
 
     async saveNewProject() {
+        if (this.isSavingProject) return;
+        this.projectFormError = '';
+
         const kode = (this.formProject.kodeProject || '').trim();
+        const noPO = (this.formProject.noPO || '').trim();
+        const region = (this.formProject.region || '').trim();
         const projectName = (this.formProject.projectName || '').trim();
-        if (!kode || !projectName) {
-            this.showToast('Kode Project dan Nama Project wajib diisi.');
+
+        if (!kode || !noPO || !region || !projectName) {
+            this.projectFormError = 'Kode Project, Nomor PO, Area/Region, dan Nama Project wajib diisi.';
+            this.showToast(this.projectFormError);
             return;
         }
-        if ((this.masterProject || []).some(p => p.kodeProject === kode)) {
-            this.showToast('Kode Project "' + kode + '" sudah terdaftar.');
+        if ((this.masterProject || []).some(p => (p.kodeProject || '').trim().toLowerCase() === kode.toLowerCase())) {
+            this.projectFormError = 'Kode Project "' + kode + '" sudah terdaftar di Master Project.';
+            this.showToast(this.projectFormError);
             return;
         }
 
@@ -847,28 +886,45 @@ window.ACM_ModulesProject = {
             ...this.formProject,
             masa: this.formProject.masa || '',
             kodeProject: kode,
+            noPO,
+            region,
             projectName,
             subcontIds: [...(this.formProject.subcontIds || [])]
         };
 
+        this.isSavingProject = true;
         if (supabaseClient) {
             this.isLocalPushing = true;
             this.isSyncingSupabase = true;
             try {
-                const dbRow = this.mapProjectToDb(payload, false);
-                const { data, error } = await supabaseClient
+                let dbRow = this.mapProjectToDb(payload, false);
+                let { data, error } = await supabaseClient
                     .from('master_projects')
                     .insert(dbRow)
                     .select()
                     .single();
 
+                // Fallback jika kolom id di Supabase belum dipasang DEFAULT gen_random_uuid()
+                if (error && (error.code === '23502' || (error.message && error.message.toLowerCase().includes('null value in column "id"')))) {
+                    dbRow = { ...dbRow, id: this.generateUuidFallback() };
+                    const retryRes = await supabaseClient
+                        .from('master_projects')
+                        .insert(dbRow)
+                        .select()
+                        .single();
+                    data = retryRes.data;
+                    error = retryRes.error;
+                }
+
                 if (error) throw error;
-                if (!data) throw new Error('Data tidak tersimpan di database. Periksa RLS policy.');
+                if (!data) throw new Error('Data tidak tersimpan di database. Periksa RLS policy tabel master_projects.');
                 payload = this.mapProjectFromDb(data);
                 this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
             } catch (err) {
                 console.error('saveNewProject Supabase error:', err);
-                this.showToast('Gagal simpan project ke Supabase: ' + (err.message || err));
+                this.projectFormError = 'Gagal simpan ke Supabase: ' + (err.message || err);
+                this.showToast(this.projectFormError);
+                this.isSavingProject = false;
                 this.isSyncingSupabase = false;
                 this.isLocalPushing = false;
                 return;
@@ -896,11 +952,15 @@ window.ACM_ModulesProject = {
         if (!Array.isArray(this.notifications)) this.notifications = [];
         this.notifications.unshift(notif);
         if (supabaseClient) {
-            this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
+            this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch((err) => {
+                console.warn('Notif sync warning:', err);
+            });
         }
 
+        this.isSavingProject = false;
+        this.projectFormError = '';
         this.activeModal = '';
-        this.showToast('Project baru tersimpan di Supabase & notifikasi dikirim ke Accounting!');
+        this.showToast('Project "' + kode + '" tersimpan di Supabase & notifikasi dikirim ke Accounting!');
         this.$nextTick(() => {
             if (window.lucide) lucide.createIcons();
         });
