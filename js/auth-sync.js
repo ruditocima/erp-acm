@@ -6,13 +6,15 @@ window.ACM_AuthSync = {
 
         if (supabaseClient) {
             this.supabaseReady = true;
-            await this.pullFromSupabase(false);
-            this.subscribeSupabaseRealtime();
 
             const { data: { session } } = await supabaseClient.auth.getSession();
             if (session?.user) {
                 await this.hydrateUserProfileAndRole(session.user);
+            } else {
+                await this.pullFromSupabase(false);
             }
+
+            this.subscribeSupabaseRealtime();
 
             supabaseClient.auth.onAuthStateChange(async (event, session) => {
                 if (event === 'SIGNED_OUT' || !session?.user) {
@@ -20,6 +22,9 @@ window.ACM_AuthSync = {
                 } else if (session?.user) {
                     if (this.currentUserId !== session.user.id || !this.isLoggedIn) {
                         await this.hydrateUserProfileAndRole(session.user);
+                        this.subscribeSupabaseRealtime();
+                    } else if (event === 'TOKEN_REFRESHED') {
+                        await this.pullFromSupabase(false);
                     }
                 }
             });
@@ -96,7 +101,6 @@ window.ACM_AuthSync = {
             this.loginError = '';
 
             this.redirectDefaultTabByRole();
-            if (!this.isSyncingSupabase) {
                 await this.pullFromSupabase(false);
             }
             this.$nextTick(() => {
