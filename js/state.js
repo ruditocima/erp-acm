@@ -1,7 +1,6 @@
 window.ACM_State = {
     isLoggedIn: false,
     isLoading: false,
-    _isSavingProject: false,
     loginError: '',
     supabaseReady: !!supabaseClient,
     supabaseSyncStatus: supabaseClient ? 'Connected' : 'Disconnected',
@@ -108,7 +107,7 @@ window.ACM_State = {
     formSubcont: { name: '', area: '' },
     formSubcontRate: { khsItemId: '', hargaSubcont: 0 },
     formProject: { masa: '', kodeProject: '', noPO: '', clientId: '', khsVersionId: '', region: '', projectName: '', subcontIds: [] },
-    formEditProject: { oldKodeProject: '', oldNoPO: '', masa: '', kodeProject: '', noPO: '', region: '', projectName: '' },
+    formEditProject: { id: '', oldKodeProject: '', oldNoPO: '', masa: '', kodeProject: '', noPO: '', region: '', projectName: '' },
     manageSubcontProject: { kodeProject: '', projectName: '', subcontIds: [] },
     formBoqKhs: { khsItemId: '', volAwal: 0 },
     formAdendum: { id: '', designator: '', namaPekerjaan: '', isClientMaterial: false, volAwal: 0, hargaMaterial: 0, hargaJasa: 0, alasan: '' },
