@@ -353,9 +353,21 @@ window.ACM_ModulesWarehouse = {
             this.formWarehouseTx.jenisTx,
             this.formWarehouseTx.tanggal
         );
+        this.modalTitle = 'Catat Mutasi Gudang (' + this.getWarehouseTxLabel(this.formWarehouseTx.jenisTx) + ')';
         if (this.formWarehouseTx.jenisTx !== 'KELUAR_SUBCONT' && this.formWarehouseTx.jenisTx !== 'RETURN_SUBCONT') {
             this.formWarehouseTx.kodeProject = '';
             this.formWarehouseTx.subcontId = '';
+        }
+    },
+
+    selectProjectForWarehouseTx(kodeProject) {
+        this.warehouseFormError = '';
+        this.formWarehouseTx.kodeProject = kodeProject || '';
+        const prj = this.getProjectByCode(this.formWarehouseTx.kodeProject);
+        if (prj && Array.isArray(prj.subcontIds) && prj.subcontIds.length > 0) {
+            if (!this.formWarehouseTx.subcontId || !prj.subcontIds.includes(this.formWarehouseTx.subcontId)) {
+                this.formWarehouseTx.subcontId = prj.subcontIds[0];
+            }
         }
     },
 
