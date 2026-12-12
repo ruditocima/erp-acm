@@ -1,5 +1,17 @@
 window.ACM_AuthSync = {
     async init() {
+        // Render ikon Lucide otomatis saat tab, modal, atau status login berubah (mendukung lazy x-if)
+        if (typeof this.$watch === 'function') {
+            const refreshIcons = () => {
+                this.$nextTick(() => {
+                    if (window.lucide) lucide.createIcons();
+                });
+            };
+            this.$watch('isLoggedIn', refreshIcons);
+            this.$watch('currentTab', refreshIcons);
+            this.$watch('activeModal', refreshIcons);
+        }
+
         if (!supabaseClient && this.supaConfigForm.url && this.supaConfigForm.anonKey) {
             supabaseClient = createSupabaseInstance(this.supaConfigForm.url, this.supaConfigForm.anonKey);
         }
@@ -10,16 +22,14 @@ window.ACM_AuthSync = {
             const { data: { session } } = await supabaseClient.auth.getSession();
             if (session?.user) {
                 await this.hydrateUserProfileAndRole(session.user);
-            } else {
-                await this.pullFromSupabase(false);
+                this.subscribeSupabaseRealtime();
             }
-
-            this.subscribeSupabaseRealtime();
 
             supabaseClient.auth.onAuthStateChange(async (event, session) => {
                 if (event === 'SIGNED_OUT' || !session?.user) {
                     this.clearSessionState();
                 } else if (session?.user) {
+                    if (this._isLoggingIn) return;
                     if (this.currentUserId !== session.user.id || !this.isLoggedIn) {
                         await this.hydrateUserProfileAndRole(session.user);
                         this.subscribeSupabaseRealtime();
@@ -98,11 +108,13 @@ window.ACM_AuthSync = {
             this.userJabatan = profile?.jabatan || '';
             this.userDivisi = profile?.divisi || '';
             this.userRegionName = profile?.region || 'Sumatera Integrated';
-            this.isLoggedIn = true;
             this.loginError = '';
 
             this.redirectDefaultTabByRole();
-            await this.pullFromSupabase(false);
+            this.isLoggedIn = true;
+
+            // Tarik data cloud setelah UI workspace tampil agar terasa instan
+            this.pullFromSupabase(false);
 
             this.$nextTick(() => {
                 if (window.lucide) lucide.createIcons();
@@ -124,6 +136,7 @@ window.ACM_AuthSync = {
         }
 
         this.isLoading = true;
+        this._isLoggingIn = true;
         try {
             const rawIdentifier = (this.loginForm.identifier || '').trim();
             const password = this.loginForm.password || '';
@@ -161,12 +174,14 @@ window.ACM_AuthSync = {
                 throw new Error(this.loginError || 'Role akun belum terdaftar.');
             }
 
+            this.subscribeSupabaseRealtime();
             this.loginForm.password = '';
             this.showToast('Login berhasil • Role: ' + this.currentRole);
         } catch (err) {
             this.loginError = err.message || 'Gagal login ke sistem.';
             this.showToast(this.loginError);
         } finally {
+            this._isLoggingIn = false;
             this.isLoading = false;
             this.$nextTick(() => {
                 if (window.lucide) lucide.createIcons();
@@ -176,6 +191,10 @@ window.ACM_AuthSync = {
 
     async logout() {
         try {
+            if (this.supabaseRealtimeChannel && supabaseClient) {
+                supabaseClient.removeChannel(this.supabaseRealtimeChannel);
+                this.supabaseRealtimeChannel = null;
+            }
             if (supabaseClient) {
                 await supabaseClient.auth.signOut();
             }
@@ -367,7 +386,13 @@ window.ACM_AuthSync = {
                     'postgres_changes',
                     { event: '*', schema: 'public', table: tbl },
                     () => {
-                        if (!this.isLocalPushing) this.pullFromSupabase(false);
+                        if (this.isLocalPushing || !this.isLoggedIn) return;
+                        if (this._realtimePullTimer) clearTimeout(this._realtimePullTimer);
+                        this._realtimePullTimer = setTimeout(() => {
+                            if (!this.isLocalPushing && this.isLoggedIn) {
+                                this.pullFromSupabase(false);
+                            }
+                        }, 800);
                     }
                 );
             });
