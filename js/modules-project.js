@@ -1661,14 +1661,19 @@ window.ACM_ModulesProject = {
             if (this.formRekonAdjust.mode === 'existing') {
                 const line = (this.subcontBoqLines || []).find(x => x.id === this.formRekonAdjust.subcontBoqLineId);
                 if (!line) return;
-                line.volAkhir = Number(this.formRekonAdjust.volRekonBaru) || 0;
 
-                const totalSubVol = (this.subcontBoqLines || [])
+                const prevTotalSubVol = (this.subcontBoqLines || [])
                     .filter(s => s.kodeProject === this.selectedRekonProject && s.designator === line.designator)
                     .reduce((sum, s) => sum + (Number(s.volAkhir) || 0), 0);
                 const mainBoq = (this.projectBoqLines || []).find(b => b.kodeProject === this.selectedRekonProject && b.designator === line.designator);
-                if (mainBoq) mainBoq.volAkhir = totalSubVol;
+                const existingInternalVol = mainBoq ? Math.max(0, (Number(mainBoq.volAkhir) || 0) - prevTotalSubVol) : 0;
 
+                line.volAkhir = Number(this.formRekonAdjust.volRekonBaru) || 0;
+
+                const newTotalSubVol = (this.subcontBoqLines || [])
+                    .filter(s => s.kodeProject === this.selectedRekonProject && s.designator === line.designator)
+                    .reduce((sum, s) => sum + (Number(s.volAkhir) || 0), 0);
+                if (mainBoq) mainBoq.volAkhir = newTotalSubVol + existingInternalVol;
                 if (supabaseClient) {
                     this.isLocalPushing = true;
                     await this.upsertRows('subcont_boq_lines', [this.mapSubcontBoqToDb(line)], 'id');
