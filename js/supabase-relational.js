@@ -303,6 +303,196 @@ window.ACM_RelationalSync = {
         };
     },
 
+    mapWarehouseTxToDb(tx) {
+        return {
+            id: tx.id,
+            tanggal: tx.tanggal || null,
+            jenis_tx: tx.jenisTx,
+            kode_barang: tx.kodeBarang,
+            nama_barang: tx.namaBarang || '',
+            satuan: tx.satuan || '',
+            qty: Number(tx.qty) || 0,
+            kode_project: tx.kodeProject || null,
+            subcont_id: tx.subcontId || null,
+            no_dokumen: tx.noDokumen || '',
+            keterangan: tx.keterangan || '',
+            created_by: tx.createdBy || '',
+            created_at: tx.createdAt || ''
+        };
+    },
+    mapWarehouseTxFromDb(r) {
+        return {
+            id: r.id,
+            tanggal: r.tanggal ? String(r.tanggal).slice(0, 10) : '',
+            jenisTx: r.jenis_tx || 'MASUK',
+            kodeBarang: r.kode_barang || '',
+            namaBarang: r.nama_barang || '',
+            satuan: r.satuan || '',
+            qty: Number(r.qty) || 0,
+            kodeProject: r.kode_project || '',
+            subcontId: r.subcont_id || '',
+            noDokumen: r.no_dokumen || '',
+            keterangan: r.keterangan || '',
+            createdBy: r.created_by || '',
+            createdAt: r.created_at || ''
+        };
+    },
+
+    mapSpkDocToDb(doc) {
+        return {
+            id: doc.id,
+            no_spk: doc.noSpk,
+            seq_period: doc.seqPeriod || '',
+            seq_number: Number(doc.seqNumber) || 1,
+            kode_project: doc.kodeProject,
+            project_name: doc.projectName || '',
+            no_po: doc.noPO || '',
+            region: doc.region || '',
+            subcont_id: doc.subcontId,
+            subcont_name: doc.subcontName || '',
+            subcont_area: doc.subcontArea || '',
+            tanggal: doc.tanggal || '',
+            durasi_kerja: doc.durasiKerja || '',
+            items_json: Array.isArray(doc.items) ? doc.items : [],
+            total_nilai: Number(doc.totalNilai) || 0,
+            status: doc.status || 'Draft',
+            created_by: doc.createdBy || '',
+            created_by_id: doc.createdById || '',
+            created_by_role: doc.createdByRole || '',
+            created_at: doc.createdAt || '',
+            approved_by: doc.approvedBy || '',
+            approved_by_id: doc.approvedById || '',
+            approved_by_role: doc.approvedByRole || '',
+            approved_at: doc.approvedAt || '',
+            rejected_by: doc.rejectedBy || '',
+            rejected_reason: doc.rejectedReason || '',
+            notes: doc.notes || ''
+        };
+    },
+    mapSpkDocFromDb(r) {
+        let items = [];
+        if (Array.isArray(r.items_json)) items = r.items_json;
+        else if (typeof r.items_json === 'string' && r.items_json.trim()) {
+            try { items = JSON.parse(r.items_json); } catch { items = []; }
+        }
+        return {
+            id: r.id,
+            noSpk: r.no_spk || '',
+            seqPeriod: r.seq_period || '',
+            seqNumber: Number(r.seq_number) || 1,
+            kodeProject: r.kode_project || '',
+            projectName: r.project_name || '',
+            noPO: r.no_po || '',
+            region: r.region || '',
+            subcontId: r.subcont_id || '',
+            subcontName: r.subcont_name || '',
+            subcontArea: r.subcont_area || '',
+            tanggal: r.tanggal || '',
+            durasiKerja: r.durasi_kerja || '30 Hari Kalender',
+            items,
+            totalNilai: Number(r.total_nilai) || 0,
+            status: r.status || 'Draft',
+            createdBy: r.created_by || '',
+            createdById: r.created_by_id || '',
+            createdByRole: r.created_by_role || '',
+            createdAt: r.created_at || '',
+            approvedBy: r.approved_by || '',
+            approvedById: r.approved_by_id || '',
+            approvedByRole: r.approved_by_role || '',
+            approvedAt: r.approved_at || '',
+            rejectedBy: r.rejected_by || '',
+            rejectedReason: r.rejected_reason || '',
+            notes: r.notes || ''
+        };
+    },
+
+    mapBaRekonDocToDb(doc) {
+        return {
+            id: doc.id,
+            no_ba_rekon: doc.noBaRekon,
+            seq_period: doc.seqPeriod || '',
+            seq_number: Number(doc.seqNumber) || 1,
+            spk_id: doc.spkId || '',
+            no_spk: doc.noSpk || '',
+            kode_project: doc.kodeProject,
+            project_name: doc.projectName || '',
+            no_po: doc.noPO || '',
+            region: doc.region || '',
+            subcont_id: doc.subcontId,
+            subcont_name: doc.subcontName || '',
+            subcont_area: doc.subcontArea || '',
+            tanggal: doc.tanggal || '',
+            waspang_name: doc.waspangName || '',
+            jasa_rows_json: Array.isArray(doc.jasaRows) ? doc.jasaRows : [],
+            material_rows_json: Array.isArray(doc.materialRows) ? doc.materialRows : [],
+            summary_json: doc.summary || {},
+            status: doc.status || 'Draft',
+            created_by: doc.createdBy || '',
+            created_by_id: doc.createdById || '',
+            created_by_role: doc.createdByRole || '',
+            created_at: doc.createdAt || '',
+            approved_l1_by: doc.approvedL1By || '',
+            approved_l1_id: doc.approvedL1Id || '',
+            approved_l1_role: doc.approvedL1Role || '',
+            approved_l1_at: doc.approvedL1At || '',
+            approved_l2_by: doc.approvedL2By || '',
+            approved_l2_id: doc.approvedL2Id || '',
+            approved_l2_role: doc.approvedL2Role || '',
+            approved_l2_at: doc.approvedL2At || '',
+            rejected_by: doc.rejectedBy || '',
+            rejected_reason: doc.rejectedReason || ''
+        };
+    },
+    mapBaRekonDocFromDb(r) {
+        const parseArr = (v) => {
+            if (Array.isArray(v)) return v;
+            if (typeof v === 'string' && v.trim()) {
+                try { const p = JSON.parse(v); return Array.isArray(p) ? p : []; } catch { return []; }
+            }
+            return [];
+        };
+        let summary = {};
+        if (r.summary_json && typeof r.summary_json === 'object') summary = r.summary_json;
+        else if (typeof r.summary_json === 'string' && r.summary_json.trim()) {
+            try { summary = JSON.parse(r.summary_json); } catch { summary = {}; }
+        }
+        return {
+            id: r.id,
+            noBaRekon: r.no_ba_rekon || '',
+            seqPeriod: r.seq_period || '',
+            seqNumber: Number(r.seq_number) || 1,
+            spkId: r.spk_id || '',
+            noSpk: r.no_spk || '',
+            kodeProject: r.kode_project || '',
+            projectName: r.project_name || '',
+            noPO: r.no_po || '',
+            region: r.region || '',
+            subcontId: r.subcont_id || '',
+            subcontName: r.subcont_name || '',
+            subcontArea: r.subcont_area || '',
+            tanggal: r.tanggal || '',
+            waspangName: r.waspang_name || '',
+            jasaRows: parseArr(r.jasa_rows_json),
+            materialRows: parseArr(r.material_rows_json),
+            summary,
+            status: r.status || 'Draft',
+            createdBy: r.created_by || '',
+            createdById: r.created_by_id || '',
+            createdByRole: r.created_by_role || '',
+            createdAt: r.created_at || '',
+            approvedL1By: r.approved_l1_by || '',
+            approvedL1Id: r.approved_l1_id || '',
+            approvedL1Role: r.approved_l1_role || '',
+            approvedL1At: r.approved_l1_at || '',
+            approvedL2By: r.approved_l2_by || '',
+            approvedL2Id: r.approved_l2_id || '',
+            approvedL2Role: r.approved_l2_role || '',
+            approvedL2At: r.approved_l2_at || '',
+            rejectedBy: r.rejected_by || '',
+            rejectedReason: r.rejected_reason || ''
+        };
+    },
+
     mapRekonMaterialToDb(m) {
         return {
             id: m.id,
@@ -494,6 +684,7 @@ window.ACM_RelationalSync = {
                     'clients', 'khs_versions', 'khs_items', 'subconts', 'subcont_rates',
                     'master_projects', 'project_doc_status', 'project_boq_lines',
                     'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'master_barang',
+                    'warehouse_transactions', 'spk_documents', 'ba_rekon_documents',
                     'rekon_materials', 'subcont_invoices', 'client_invoices', 'notifications'
                 ];
 
@@ -523,6 +714,11 @@ window.ACM_RelationalSync = {
                         if (resMap[res.tbl].length > 0) hasAnyData = true;
                     }
                 });
+
+                const extTables = ['warehouse_transactions', 'spk_documents', 'ba_rekon_documents'];
+                this.missingExtensionTables = failedTables
+                    .filter(f => extTables.includes(f.table))
+                    .map(f => f.table);
 
                 if (!anyTableSucceeded && failedTables.length > 0) {
                     throw new Error(failedTables[0].message);
@@ -555,6 +751,21 @@ window.ACM_RelationalSync = {
                 if (resMap.adendum_logs) this.adendumLogs = resMap.adendum_logs.map(this.mapAdendumFromDb);
                 if (resMap.waspang_logs) this.waspangLogs = resMap.waspang_logs.map(this.mapWaspangFromDb);
                 if (resMap.master_barang) this.masterBarang = resMap.master_barang.map(this.mapBarangFromDb);
+                if (resMap.warehouse_transactions) {
+                    this.warehouseTransactions = resMap.warehouse_transactions
+                        .map(this.mapWarehouseTxFromDb)
+                        .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
+                }
+                if (resMap.spk_documents) {
+                    this.spkDocuments = resMap.spk_documents
+                        .map(this.mapSpkDocFromDb)
+                        .sort((a, b) => (b.seqPeriod || '').localeCompare(a.seqPeriod || '') || (b.seqNumber || 0) - (a.seqNumber || 0));
+                }
+                if (resMap.ba_rekon_documents) {
+                    this.baRekonDocuments = resMap.ba_rekon_documents
+                        .map(this.mapBaRekonDocFromDb)
+                        .sort((a, b) => (b.seqPeriod || '').localeCompare(a.seqPeriod || '') || (b.seqNumber || 0) - (a.seqNumber || 0));
+                }
                 if (resMap.rekon_materials) this.rekonMaterials = resMap.rekon_materials.map(this.mapRekonMaterialFromDb);
                 if (resMap.subcont_invoices) this.subcontInvoices = resMap.subcont_invoices.map(this.mapSubcontInvFromDb);
                 if (resMap.client_invoices) this.clientInvoices = resMap.client_invoices.map(this.mapClientInvFromDb);
@@ -670,6 +881,22 @@ window.ACM_RelationalSync = {
                 this.upsertRows('client_invoices', (snap.clientInvoices || []).map(this.mapClientInvToDb), 'id'),
                 this.upsertRows('notifications', (snap.notifications || []).map(this.mapNotificationToDb), 'id')
             ]);
+
+            // Push tabel ekstensi secara terisolasi agar tidak memblokir data inti jika migrasi SQL belum dijalankan
+            const extTasks = [
+                { tbl: 'warehouse_transactions', rows: (snap.warehouseTransactions || []).map(this.mapWarehouseTxToDb), pk: 'id' },
+                { tbl: 'spk_documents', rows: (snap.spkDocuments || []).map(this.mapSpkDocToDb), pk: 'id' },
+                { tbl: 'ba_rekon_documents', rows: (snap.baRekonDocuments || []).map(this.mapBaRekonDocToDb), pk: 'id' }
+            ];
+            for (const task of extTasks) {
+                if (task.rows.length > 0) {
+                    try {
+                        await this.upsertRows(task.tbl, task.rows, task.pk);
+                    } catch (extErr) {
+                        console.warn(`[Supabase Push] Tabel ekstensi ${task.tbl}:`, extErr.message || extErr);
+                    }
+                }
+            }
 
             this.supabaseReady = true;
             this.supabaseSyncStatus = 'Connected';
