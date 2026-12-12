@@ -73,6 +73,7 @@ window.ACM_ModulesProject = {
 
     getFilteredSubcontInvoicesList() {
         if (!Array.isArray(this.subcontInvoices)) return [];
+        if (!this.subcontInvProjectFilter) return [];
         return this.subcontInvoices.filter(inv => {
             if (this.subcontInvProjectFilter !== 'ALL' && inv.kodeProject !== this.subcontInvProjectFilter) return false;
             if (this.subcontInvStatusFilter === 'Paid' && inv.status !== 'Paid') return false;
@@ -83,6 +84,10 @@ window.ACM_ModulesProject = {
 
     // --- ACTIONS: SPK SUBCONT PREVIEW & PDF EXPORT ---
     triggerSpkExportFromHeader() {
+        if (!this.selectedBoqProject) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
         const prj = this.getProjectByCode(this.selectedBoqProject);
         const subIds = prj?.subcontIds || [];
         if (subIds.length === 0) {
@@ -160,6 +165,10 @@ window.ACM_ModulesProject = {
 
     // --- ACTIONS: BERITA ACARA REKON SUBCONT PREVIEW & PDF EXPORT ---
     openRekonPdfPreviewModal() {
+        if (!this.selectedRekonProject) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
         const prj = this.getProjectByCode(this.selectedRekonProject);
         if (!prj) return;
         const subIds = prj.subcontIds || [];
@@ -994,7 +1003,6 @@ window.ACM_ModulesProject = {
             if (!Array.isArray(this.masterProject)) this.masterProject = [];
             this.masterProject.unshift(payload);
             this.selectedBoqProject = kode;
-            if (!this.selectedRekonProject) this.selectedRekonProject = kode;
 
             const subNames = payload.subcontIds.map(id => this.getSubcontName(id)).join(', ') || 'Belum ditentukan';
             const notif = {
@@ -1084,36 +1092,104 @@ window.ACM_ModulesProject = {
         this.activeModal = '';
     },
 
+    // --- MULTI-ITEM SEARCHABLE: TAMBAH ITEM BOQ KLIEN DARI MASTER KHS ---
     openAddBoqFromKhsModal() {
+        if (!this.selectedBoqProject) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
         this.modalTitle = 'Tambah Item BoQ Klien dari Master KHS';
-        this.formBoqKhs = { khsItemId: '', volAwal: 0 };
+        this.formBoqKhs = { searchQuery: '', dropdownOpen: false, items: [] };
         this.activeModal = 'boq-khs';
+        this.$nextTick(() => {
+            if (window.lucide) lucide.createIcons();
+        });
+    },
+
+    getFilteredKhsItemsForBoqModal() {
+        const list = this.getAvailableKhsItemsForBoqProject() || [];
+        const q = (this.formBoqKhs?.searchQuery || '').trim().toLowerCase();
+        if (!q) return list;
+        return list.filter(k => {
+            const verName = (this.getKhsVersionNameById(k.khsVersionId) || '').toLowerCase();
+            return (k.designator || '').toLowerCase().includes(q)
+                || (k.namaPekerjaan || '').toLowerCase().includes(q)
+                || (k.satuan || '').toLowerCase().includes(q)
+                || verName.includes(q);
+        });
+    },
+
+    isKhsItemSelectedInBoqModal(khsId) {
+        return Array.isArray(this.formBoqKhs?.items) && this.formBoqKhs.items.some(it => it.khsItemId === khsId);
+    },
+
+    toggleKhsItemInBoqModal(khs) {
+        if (!khs) return;
+        if (!Array.isArray(this.formBoqKhs.items)) this.formBoqKhs.items = [];
+        const idx = this.formBoqKhs.items.findIndex(it => it.khsItemId === khs.id);
+        if (idx !== -1) {
+            this.formBoqKhs.items.splice(idx, 1);
+        } else {
+            this.formBoqKhs.items.push({
+                khsItemId: khs.id,
+                designator: khs.designator,
+                namaPekerjaan: khs.namaPekerjaan,
+                satuan: khs.satuan || 'Unit',
+                isClientMaterial: Boolean(khs.isClientMaterial),
+                hargaMaterial: khs.isClientMaterial ? 0 : (Number(khs.hargaMaterial) || 0),
+                hargaJasa: Number(khs.hargaJasa) || 0,
+                volAwal: ''
+            });
+        }
+        this.$nextTick(() => {
+            if (window.lucide) lucide.createIcons();
+        });
+    },
+
+    removeKhsItemFromBoqModal(khsId) {
+        if (!Array.isArray(this.formBoqKhs?.items)) return;
+        this.formBoqKhs.items = this.formBoqKhs.items.filter(it => it.khsItemId !== khsId);
     },
 
     async saveBoqFromKhs() {
-        const khs = (this.khsItems || []).find(x => x.id === this.formBoqKhs.khsItemId);
-        if (!khs) return;
-        const vol = Number(this.formBoqKhs.volAwal) || 0;
-        const newLine = {
-            id: 'BOQ-' + Date.now(),
+        if (!this.selectedBoqProject) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
+        const items = Array.isArray(this.formBoqKhs?.items) ? this.formBoqKhs.items : [];
+        if (items.length === 0) {
+            this.showToast('Pilih minimal 1 item KHS terlebih dahulu.');
+            return;
+        }
+        for (const it of items) {
+            if ((Number(it.volAwal) || 0) <= 0) {
+                this.showToast('Volume untuk designator "' + it.designator + '" harus lebih besar dari 0.');
+                return;
+            }
+        }
+
+        const baseTs = Date.now();
+        const newLines = items.map((it, idx) => ({
+            id: 'BOQ-' + baseTs + '-' + idx,
             kodeProject: this.selectedBoqProject,
-            designator: khs.designator,
-            namaPekerjaan: khs.namaPekerjaan,
-            satuan: khs.satuan,
-            isClientMaterial: khs.isClientMaterial,
-            hargaMaterial: khs.isClientMaterial ? 0 : khs.hargaMaterial,
-            hargaJasa: khs.hargaJasa,
-            volAwal: vol,
+            designator: it.designator,
+            namaPekerjaan: it.namaPekerjaan,
+            satuan: it.satuan,
+            isClientMaterial: it.isClientMaterial,
+            hargaMaterial: it.isClientMaterial ? 0 : it.hargaMaterial,
+            hargaJasa: it.hargaJasa,
+            volAwal: Number(it.volAwal) || 0,
             volAkhir: 0
-        };
+        }));
+
         try {
             if (supabaseClient) {
-                await this.upsertRows('project_boq_lines', [this.mapProjectBoqToDb(newLine)], 'id');
+                await this.upsertRows('project_boq_lines', newLines.map(this.mapProjectBoqToDb), 'id');
             }
             if (!Array.isArray(this.projectBoqLines)) this.projectBoqLines = [];
-            this.projectBoqLines.push(newLine);
+            this.projectBoqLines.push(...newLines);
             this.activeModal = '';
-            this.showToast('Item BoQ Klien ditambahkan & tersimpan.');
+            this.showToast(newLines.length + ' Item BoQ Klien ditambahkan & tersimpan.');
         } catch (err) {
             this.showToast('Gagal simpan BoQ Klien: ' + (err.message || err));
         }
@@ -1175,31 +1251,104 @@ window.ACM_ModulesProject = {
         }
     },
 
+    // --- MULTI-ITEM SEARCHABLE: ALOKASI ITEM & VOLUME SPK KE SUBCONT ---
     openAddSubcontBoqModal() {
+        if (!this.selectedBoqProject) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
         const prj = this.getProjectByCode(this.selectedBoqProject);
         const defaultSub = (prj && prj.subcontIds && prj.subcontIds.length) ? prj.subcontIds[0] : '';
         this.modalTitle = 'Alokasi Item & Volume SPK ke Subcont';
-        this.formSubcontBoq = { subcontId: defaultSub, boqLineId: '', volAwal: 0, hargaSubcont: 0 };
+        this.formSubcontBoq = {
+            subcontId: defaultSub,
+            searchQuery: '',
+            dropdownOpen: false,
+            items: []
+        };
         this.activeModal = 'boq-subcont';
+        this.$nextTick(() => {
+            if (window.lucide) lucide.createIcons();
+        });
     },
 
-    onSelectBoqLineForSubcont() {
-        const line = (this.projectBoqLines || []).find(x => x.id === this.formSubcontBoq.boqLineId);
+    getFilteredBoqLinesForSubcontModal() {
+        const list = this.getProjectBoqLines(this.selectedBoqProject) || [];
+        const q = (this.formSubcontBoq?.searchQuery || '').trim().toLowerCase();
+        if (!q) return list;
+        return list.filter(line =>
+            (line.designator || '').toLowerCase().includes(q)
+            || (line.namaPekerjaan || '').toLowerCase().includes(q)
+            || (line.satuan || '').toLowerCase().includes(q)
+        );
+    },
+
+    isBoqLineSelectedInSubcontModal(boqLineId) {
+        return Array.isArray(this.formSubcontBoq?.items) && this.formSubcontBoq.items.some(it => it.boqLineId === boqLineId);
+    },
+
+    getSubcontRateForDesignator(subcontId, designator, fallbackHargaJasa = 0) {
+        const rate = (this.subcontRates || []).find(r => r.subcontId === subcontId && r.designator === designator);
+        return rate ? (Number(rate.hargaSubcont) || 0) : Math.round((Number(fallbackHargaJasa) || 0) * 0.5);
+    },
+
+    onSubcontChangedInBoqModal() {
+        if (!Array.isArray(this.formSubcontBoq?.items)) return;
+        const subId = this.formSubcontBoq.subcontId;
+        this.formSubcontBoq.items.forEach(it => {
+            it.hargaSubcont = this.getSubcontRateForDesignator(subId, it.designator, it.hargaJasa);
+        });
+    },
+
+    toggleBoqLineInSubcontModal(line) {
         if (!line) return;
-        const sisa = Math.max(0, line.volAwal - this.getAllocatedSubcontVolumeForDesignator(this.selectedBoqProject, line.designator));
-        this.formSubcontBoq.volAwal = sisa;
-        const rate = (this.subcontRates || []).find(r => r.subcontId === this.formSubcontBoq.subcontId && r.designator === line.designator);
-        this.formSubcontBoq.hargaSubcont = rate ? rate.hargaSubcont : Math.round(line.hargaJasa * 0.5);
+        if (!Array.isArray(this.formSubcontBoq.items)) this.formSubcontBoq.items = [];
+        const idx = this.formSubcontBoq.items.findIndex(it => it.boqLineId === line.id);
+        if (idx !== -1) {
+            this.formSubcontBoq.items.splice(idx, 1);
+        } else {
+            const sisa = Math.max(0, (Number(line.volAwal) || 0) - this.getAllocatedSubcontVolumeForDesignator(this.selectedBoqProject, line.designator));
+            const hargaSub = this.getSubcontRateForDesignator(this.formSubcontBoq.subcontId, line.designator, line.hargaJasa);
+            this.formSubcontBoq.items.push({
+                boqLineId: line.id,
+                designator: line.designator,
+                namaPekerjaan: line.namaPekerjaan,
+                satuan: line.satuan || 'Unit',
+                hargaJasa: Number(line.hargaJasa) || 0,
+                sisaVol: sisa,
+                volAwal: sisa,
+                hargaSubcont: hargaSub
+            });
+        }
+        this.$nextTick(() => {
+            if (window.lucide) lucide.createIcons();
+        });
+    },
+
+    removeBoqLineFromSubcontModal(boqLineId) {
+        if (!Array.isArray(this.formSubcontBoq?.items)) return;
+        this.formSubcontBoq.items = this.formSubcontBoq.items.filter(it => it.boqLineId !== boqLineId);
     },
 
     async saveSubcontBoqAllocation() {
-        const line = (this.projectBoqLines || []).find(x => x.id === this.formSubcontBoq.boqLineId);
-        if (!line || !this.formSubcontBoq.subcontId) return;
-
-        const vol = Number(this.formSubcontBoq.volAwal) || 0;
-        if (vol <= 0) {
-            this.showToast('Volume alokasi subcont harus lebih besar dari 0.');
+        if (!this.selectedBoqProject) {
+            this.showToast('Pilih Project terlebih dahulu.');
             return;
+        }
+        if (!this.formSubcontBoq.subcontId) {
+            this.showToast('Pilih Tim Subcont Pelaksana terlebih dahulu.');
+            return;
+        }
+        const items = Array.isArray(this.formSubcontBoq?.items) ? this.formSubcontBoq.items : [];
+        if (items.length === 0) {
+            this.showToast('Pilih minimal 1 item BoQ untuk dialokasikan ke Subcont.');
+            return;
+        }
+        for (const it of items) {
+            if ((Number(it.volAwal) || 0) <= 0) {
+                this.showToast('Volume alokasi untuk designator "' + it.designator + '" harus lebih besar dari 0.');
+                return;
+            }
         }
 
         const prj = this.getProjectByCode(this.selectedBoqProject);
@@ -1212,27 +1361,28 @@ window.ACM_ModulesProject = {
             }
         }
 
-        const newSboq = {
-            id: 'SBOQ-' + Date.now(),
+        const baseTs = Date.now();
+        const newSboqs = items.map((it, idx) => ({
+            id: 'SBOQ-' + baseTs + '-' + idx,
             kodeProject: this.selectedBoqProject,
             subcontId: this.formSubcontBoq.subcontId,
-            designator: line.designator,
-            namaPekerjaan: line.namaPekerjaan,
-            satuan: line.satuan || 'Unit',
-            hargaSubcont: Number(this.formSubcontBoq.hargaSubcont) || 0,
-            volAwal: vol,
+            designator: it.designator,
+            namaPekerjaan: it.namaPekerjaan,
+            satuan: it.satuan || 'Unit',
+            hargaSubcont: Number(it.hargaSubcont) || 0,
+            volAwal: Number(it.volAwal) || 0,
             volAkhir: 0
-        };
+        }));
 
         try {
             if (supabaseClient) {
                 if (subAdded && prj) await this.updateProjectDirect(prj);
-                await this.upsertRows('subcont_boq_lines', [this.mapSubcontBoqToDb(newSboq)], 'id');
+                await this.upsertRows('subcont_boq_lines', newSboqs.map(this.mapSubcontBoqToDb), 'id');
             }
             if (!Array.isArray(this.subcontBoqLines)) this.subcontBoqLines = [];
-            this.subcontBoqLines.push(newSboq);
+            this.subcontBoqLines.push(...newSboqs);
             this.activeModal = '';
-            this.showToast('Item pekerjaan berhasil dialokasikan & tersimpan ke Supabase.');
+            this.showToast(newSboqs.length + ' item pekerjaan berhasil dialokasikan & tersimpan ke Supabase.');
         } catch (err) {
             this.showToast('Gagal simpan alokasi subcont: ' + (err.message || err));
         }
@@ -1361,6 +1511,10 @@ window.ACM_ModulesProject = {
     },
 
     openRekonAdjustModal() {
+        if (!this.selectedRekonProject) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
         const prj = this.getProjectByCode(this.selectedRekonProject);
         const defaultSub = this.selectedRekonSubcont !== 'ALL'
             ? this.selectedRekonSubcont
@@ -1449,6 +1603,10 @@ window.ACM_ModulesProject = {
     },
 
     openRekonMaterialModal() {
+        if (!this.selectedRekonProject) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
         const prj = this.getProjectByCode(this.selectedRekonProject);
         const defaultSub = this.selectedRekonSubcont !== 'ALL'
             ? this.selectedRekonSubcont
@@ -1507,6 +1665,10 @@ window.ACM_ModulesProject = {
     },
 
     openSubcontInvoiceModalForRekon() {
+        if (!this.selectedRekonProject) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
         const prj = this.getProjectByCode(this.selectedRekonProject);
         const subId = this.selectedRekonSubcont !== 'ALL'
             ? this.selectedRekonSubcont
