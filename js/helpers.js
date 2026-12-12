@@ -229,7 +229,7 @@ window.ACM_Helpers = {
         return this.subcontRates.filter(r => r.subcontId === this.selectedSubcontId);
     },
 
-    // --- PERHITUNGAN BOQ KLIEN VS MULTI-SUBCONT ---
+    // --- PERHITUNGAN BOQ KLIEN VS MULTI-SUBCONT & INTERNAL ---
     getProjectBoqLines(kodeProject) {
         if (!kodeProject) return [];
         return this.projectBoqLines.filter(l => l.kodeProject === kodeProject);
@@ -279,6 +279,20 @@ window.ACM_Helpers = {
         return this.subcontBoqLines
             .filter(s => s.kodeProject === kodeProject && s.designator === designator)
             .reduce((sum, s) => sum + (Number(s.volAwal) || 0), 0);
+    },
+
+    getInternalBoqTarget(kodeProject, boqLine) {
+        if (!boqLine) return 0;
+        const allocatedSub = this.getAllocatedSubcontVolumeForDesignator(kodeProject, boqLine.designator);
+        return Math.max(0, (Number(boqLine.volAwal) || 0) - allocatedSub);
+    },
+
+    getInternalBoqRealisasi(kodeProject, boqLine) {
+        if (!boqLine) return 0;
+        const subRealisasi = (this.subcontBoqLines || [])
+            .filter(s => s.kodeProject === kodeProject && s.designator === boqLine.designator)
+            .reduce((sum, s) => sum + (Number(s.volAkhir) || 0), 0);
+        return Math.max(0, (Number(boqLine.volAkhir) || 0) - subRealisasi);
     },
 
     getProjectPhysicalProgress(kodeProject) {
