@@ -296,7 +296,8 @@ window.ACM_AuthSync = {
         const keys = [
             'clients', 'khsVersions', 'khsItems', 'subconts', 'subcontRates',
             'masterProject', 'projectBoqLines', 'subcontBoqLines', 'adendumLogs',
-            'rekonMaterials', 'waspangLogs', 'masterBarang', 'notifications',
+            'rekonMaterials', 'waspangLogs', 'masterBarang', 'warehouseTransactions',
+            'spkDocuments', 'baRekonDocuments', 'notifications',
             'subcontInvoices', 'clientInvoices', 'projectDocStatus'
         ];
         keys.forEach((k) => {
@@ -320,6 +321,9 @@ window.ACM_AuthSync = {
             rekonMaterials: this.rekonMaterials,
             waspangLogs: this.waspangLogs,
             masterBarang: this.masterBarang,
+            warehouseTransactions: this.warehouseTransactions,
+            spkDocuments: this.spkDocuments,
+            baRekonDocuments: this.baRekonDocuments,
             notifications: this.notifications,
             subcontInvoices: this.subcontInvoices,
             clientInvoices: this.clientInvoices,
@@ -373,6 +377,9 @@ window.ACM_AuthSync = {
                 'adendum_logs',
                 'waspang_logs',
                 'master_barang',
+                'warehouse_transactions',
+                'spk_documents',
+                'ba_rekon_documents',
                 'rekon_materials',
                 'subcont_invoices',
                 'client_invoices',
@@ -454,6 +461,14 @@ window.ACM_AuthSync = {
         await this.pullFromSupabase(true);
     },
 
+    copySupabaseSetupSql() {
+        const el = document.getElementById('supaSetupSqlPre');
+        if (!el) return;
+        navigator.clipboard.writeText(el.textContent || '')
+            .then(() => this.showToast('Skrip SQL berhasil disalin ke clipboard!'))
+            .catch(() => this.showToast('Silakan blok & salin manual skrip SQL di kotak.'));
+    },
+
     async onProjectInlineClientChange(prj, newClientId) {
         if (!this.canPerm('project_list', 'U')) {
             this.showToast('Akses ditolak: Role Anda hanya memiliki izin baca (Read-Only).');
@@ -503,6 +518,9 @@ window.ACM_AuthSync = {
             'Supervisor': 'SPV',
             'Waspang': 'SPV',
             'Site Manager': 'SM',
+            'Warehouse': 'WH',
+            'Logistik': 'WH',
+            'Gudang': 'WH',
             'Mitra': 'MITRA'
         };
         return map[r] || '';
@@ -511,23 +529,30 @@ window.ACM_AuthSync = {
     getRbacMatrix() {
         return {
             admin_config:         { SUPER_ADMIN: 'CRUD' },
-            dashboard:            { SUPER_ADMIN: 'R', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', MITRA: 'R' },
+            dashboard:            { SUPER_ADMIN: 'R', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R', MITRA: 'R' },
             khs:                  { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R' },
-            project_list:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R' },
+            project_list:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R' },
             project_create:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU' },
-            project_export:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R' },
+            project_export:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R' },
             project_import:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU' },
             project_finance:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', SM: 'R' },
-            subcont_data:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R' },
-            subcont_boq_spk:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SM: 'R' },
+            subcont_data:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R' },
+            subcont_boq_spk:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SM: 'CRU' },
+            spk_create:           { SUPER_ADMIN: 'CRUD', PM: 'CRU', SM: 'CRU' },
+            spk_approve:          { SUPER_ADMIN: 'CRUD', BOD: 'CRU', PM: 'CRU' },
             subcont_inv_input:    { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', ACC: 'CRU', SM: 'CRU' },
-            ba_rekon:             { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', SM: 'CRU' },
+            ba_rekon:             { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', SM: 'CRU', WH: 'R' },
+            ba_rekon_create:      { SUPER_ADMIN: 'CRUD', PM: 'CRU', SM: 'CRU', SPV: 'CRU', WH: 'CRU' },
+            ba_rekon_approve_l1:  { SUPER_ADMIN: 'CRUD', BOD: 'CRU', PM: 'CRU' },
+            ba_rekon_approve_l2:  { SUPER_ADMIN: 'CRUD', BOD: 'CRU', ACC: 'CRU' },
             pekerjaan_tk:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', SM: 'CRU' },
-            rekon_material:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', SM: 'CRU' },
+            rekon_material:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', SM: 'CRU', WH: 'CRU' },
             sisa_tagihan_subcont: { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SM: 'CRU' },
             waspang_update:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', SPV: 'CRUD', SM: 'CRUD', MITRA: 'CR' },
             accounting_main:      { SUPER_ADMIN: 'CRUD', BOD: 'R', ACC: 'CRUD' },
-            doc_control:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', DC: 'CRUD' }
+            doc_control:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', DC: 'CRUD' },
+            warehouse_master:     { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CR', SM: 'CRU', WH: 'CRUD' },
+            warehouse_mutasi:     { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CRU', SM: 'CRU', WH: 'CRUD' }
         };
     },
 
@@ -553,7 +578,9 @@ window.ACM_AuthSync = {
             'acc-client-inv': 'accounting_main',
             'acc-subcont-pay': 'accounting_main',
             'acc-rekap-bulanan': 'accounting_main',
-            'doccontrol': 'doc_control'
+            'doccontrol': 'doc_control',
+            'wh-master': 'warehouse_master',
+            'wh-mutasi': 'warehouse_mutasi'
         };
         const req = tabPermMap[tab];
         if (!req) return false;
@@ -573,6 +600,7 @@ window.ACM_AuthSync = {
         if (mod === 'waspang') return this.canPerm('waspang_update', 'R');
         if (mod === 'accounting') return this.canPerm('accounting_main', 'R');
         if (mod === 'doccontrol') return this.canPerm('doc_control', 'R');
+        if (mod === 'warehouse') return ['warehouse_master', 'warehouse_mutasi'].some(k => this.canPerm(k, 'R'));
         if (mod === 'admin') return this.canPerm('admin_config', 'R');
         return false;
     },
@@ -583,6 +611,7 @@ window.ACM_AuthSync = {
         else if (roleKey === 'ACC') this.currentTab = 'acc-notif';
         else if (roleKey === 'SPV' || roleKey === 'MITRA') this.currentTab = 'waspang-daily';
         else if (roleKey === 'DC') this.currentTab = 'doccontrol';
+        else if (roleKey === 'WH') this.currentTab = 'wh-master';
         else this.currentTab = 'dashboard';
     },
 
@@ -599,6 +628,26 @@ window.ACM_AuthSync = {
         this.$nextTick(() => {
             if (window.lucide) lucide.createIcons();
         });
+    },
+
+    openNotificationAction(n) {
+        if (!n) return;
+        n.isRead = true;
+        if (supabaseClient && n.id) {
+            this.upsertRows('notifications', [this.mapNotificationToDb(n)], 'id').catch(() => {});
+        }
+        const t = n.type || '';
+        if (t === 'NEW_PROJECT' || t === 'CLIENT_PAID') {
+            this.switchTab(this.canAccessTab('acc-client-inv') ? 'acc-client-inv' : 'prj-list');
+        } else if (t.startsWith('SPK_')) {
+            this.switchTab(this.canAccessTab('prj-boq') ? 'prj-boq' : 'dashboard');
+        } else if (t.startsWith('BAREKON_')) {
+            this.switchTab(this.canAccessTab('prj-rekon') ? 'prj-rekon' : 'dashboard');
+        } else if (t.startsWith('WH_')) {
+            this.switchTab(this.canAccessTab('wh-mutasi') ? 'wh-mutasi' : 'dashboard');
+        } else {
+            this.switchTab(this.canAccessTab('acc-subcont-pay') ? 'acc-subcont-pay' : 'prj-subcont-inv');
+        }
     },
 
     toggleSubcontMenu() {
@@ -631,7 +680,9 @@ window.ACM_AuthSync = {
             'acc-client-inv': 'Accounting • Input Invoice Klien & Rekap Cash Bank',
             'acc-subcont-pay': 'Accounting • Pembayaran Tagihan Subcont',
             'acc-rekap-bulanan': 'Accounting • Rekap Bulanan & Cash Flow',
-            'doccontrol': 'Document Control • Update Status Dokumen Project'
+            'doccontrol': 'Document Control • Update Status Dokumen Project',
+            'wh-master': 'Warehouse • Master Barang & Stok Gudang',
+            'wh-mutasi': 'Warehouse • Mutasi Gudang & BAST Material Subcont'
         };
         return map[this.currentTab] || 'ACM-ERP';
     }
