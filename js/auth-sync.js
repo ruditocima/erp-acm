@@ -630,23 +630,128 @@ window.ACM_AuthSync = {
         });
     },
 
-    openNotificationAction(n) {
+    // ==================== NOTIFIKASI KHUSUS ROLE & BACA PER USER ====================
+    getNotificationTargetRoles(n) {
+        if (Array.isArray(n?.targetRoles) && n.targetRoles.length > 0) {
+            return n.targetRoles;
+        }
+        const t = n?.type || '';
+        const detail = (n?.detail || '').toLowerCase();
+        if (t === 'NEW_PROJECT') return ['ACC', 'BOD', 'DC', 'WH', 'SUPER_ADMIN'];
+        if (t === 'SUBCONT_INV') return ['ACC', 'BOD', 'SUPER_ADMIN'];
+        if (t === 'SUBCONT_PAID') return ['PM', 'SM', 'BOD', 'SUPER_ADMIN'];
+        if (t === 'CLIENT_PAID') return ['PM', 'BOD', 'DC', 'SUPER_ADMIN'];
+        if (t === 'SPK_SUBMITTED') {
+            if (detail.includes('(project manager)') || detail.includes('(project)')) {
+                return ['BOD', 'SUPER_ADMIN'];
+            }
+            return ['PM', 'BOD', 'SUPER_ADMIN'];
+        }
+        if (t === 'SPK_APPROVED') return ['SM', 'PM', 'WH', 'SUPER_ADMIN'];
+        if (t === 'SPK_REJECTED') return ['SM', 'PM', 'SUPER_ADMIN'];
+        if (t === 'BAREKON_SUBMITTED') {
+            if (detail.includes('pending l2')) return ['ACC', 'BOD', 'SUPER_ADMIN'];
+            return ['PM', 'BOD', 'SUPER_ADMIN'];
+        }
+        if (t === 'BAREKON_L1_APPROVED') return ['ACC', 'BOD', 'SUPER_ADMIN'];
+        if (t === 'BAREKON_APPROVED') return ['PM', 'SM', 'SPV', 'WH', 'DC', 'SUPER_ADMIN'];
+        if (t === 'BAREKON_REJECTED') return ['SPV', 'SM', 'PM', 'WH', 'SUPER_ADMIN'];
+        return ['SUPER_ADMIN', 'BOD', 'ACC'];
+    },
+
+    isNotificationReadByMe(n) {
+        if (!n) return true;
+        const myId = this.currentUserId || this.userEmail || this.currentRole || 'ANON';
+        if (Array.isArray(n.readBy) && n.readBy.length > 0) {
+            return n.readBy.includes(myId);
+        }
+        return Boolean(n.isRead);
+    },
+
+    getMyNotifications(includeAllForAdmin = false) {
+        const list = Array.isArray(this.notifications) ? this.notifications : [];
+        const roleKey = this.getNormalizedRoleKey();
+        if (!roleKey) return [];
+        if (includeAllForAdmin && (roleKey === 'SUPER_ADMIN' || roleKey === 'BOD')) {
+            return list;
+        }
+        return list.filter(n => {
+            const targets = this.getNotificationTargetRoles(n);
+            if (!targets.includes(roleKey)) return false;
+            if (roleKey !== 'SUPER_ADMIN' && n.createdById && this.currentUserId && n.createdById === this.currentUserId) {
+                return false;
+            }
+            return true;
+        });
+    },
+
+    markNotificationReadByMe(n) {
         if (!n) return;
-        n.isRead = true;
+        const myId = this.currentUserId || this.userEmail || this.currentRole || 'ANON';
+        if (!Array.isArray(n.readBy)) n.readBy = [];
+        if (!n.readBy.includes(myId)) {
+            n.readBy.push(myId);
+        }
+        if (this._notifSupportsReadBy === false) {
+            n.isRead = true;
+        }
         if (supabaseClient && n.id) {
             this.upsertRows('notifications', [this.mapNotificationToDb(n)], 'id').catch(() => {});
         }
+    },
+
+    openNotifCenter() {
+        if (this.canAccessTab('acc-notif')) {
+            this.switchTab('acc-notif');
+            return;
+        }
+        this.modalTitle = 'Kotak Masuk Notifikasi • Role: ' + (this.currentRole || '-');
+        this.activeModal = 'notif-inbox';
+        this.$nextTick(() => {
+            if (window.lucide) lucide.createIcons();
+        });
+    },
+
+    openNotificationAction(n) {
+        if (!n) return;
+        this.markNotificationReadByMe(n);
+        if (this.activeModal === 'notif-inbox') {
+            this.activeModal = '';
+        }
+
         const t = n.type || '';
-        if (t === 'NEW_PROJECT' || t === 'CLIENT_PAID') {
-            this.switchTab(this.canAccessTab('acc-client-inv') ? 'acc-client-inv' : 'prj-list');
+        if (t === 'NEW_PROJECT') {
+            if (this.canAccessTab('acc-client-inv')) this.switchTab('acc-client-inv');
+            else if (this.canAccessTab('doccontrol')) this.switchTab('doccontrol');
+            else if (this.canAccessTab('wh-master')) this.switchTab('wh-master');
+            else if (this.canAccessTab('prj-list')) this.switchTab('prj-list');
+            else this.switchTab('dashboard');
+        } else if (t === 'CLIENT_PAID') {
+            if (this.canAccessTab('acc-client-inv')) this.switchTab('acc-client-inv');
+            else if (this.canAccessTab('prj-keuangan')) this.switchTab('prj-keuangan');
+            else if (this.canAccessTab('doccontrol')) this.switchTab('doccontrol');
+            else this.switchTab('dashboard');
+        } else if (t === 'SUBCONT_INV') {
+            if (this.canAccessTab('acc-subcont-pay')) this.switchTab('acc-subcont-pay');
+            else if (this.canAccessTab('prj-subcont-inv')) this.switchTab('prj-subcont-inv');
+            else this.switchTab('dashboard');
+        } else if (t === 'SUBCONT_PAID') {
+            if (this.canAccessTab('prj-subcont-inv')) this.switchTab('prj-subcont-inv');
+            else if (this.canAccessTab('acc-subcont-pay')) this.switchTab('acc-subcont-pay');
+            else this.switchTab('dashboard');
         } else if (t.startsWith('SPK_')) {
-            this.switchTab(this.canAccessTab('prj-boq') ? 'prj-boq' : 'dashboard');
+            if (this.canAccessTab('prj-boq')) this.switchTab('prj-boq');
+            else if (this.canAccessTab('wh-mutasi')) this.switchTab('wh-mutasi');
+            else this.switchTab('dashboard');
         } else if (t.startsWith('BAREKON_')) {
-            this.switchTab(this.canAccessTab('prj-rekon') ? 'prj-rekon' : 'dashboard');
+            if (this.canAccessTab('prj-rekon')) this.switchTab('prj-rekon');
+            else if (this.canAccessTab('doccontrol')) this.switchTab('doccontrol');
+            else this.switchTab('dashboard');
         } else if (t.startsWith('WH_')) {
-            this.switchTab(this.canAccessTab('wh-mutasi') ? 'wh-mutasi' : 'dashboard');
+            if (this.canAccessTab('wh-mutasi')) this.switchTab('wh-mutasi');
+            else this.switchTab('dashboard');
         } else {
-            this.switchTab(this.canAccessTab('acc-subcont-pay') ? 'acc-subcont-pay' : 'prj-subcont-inv');
+            this.switchTab('dashboard');
         }
     },
 
