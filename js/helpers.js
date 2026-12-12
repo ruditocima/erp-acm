@@ -42,6 +42,7 @@ window.ACM_Helpers = {
     },
 
     getProjectByCode(kodeProject) {
+        if (!kodeProject) return undefined;
         return this.masterProject.find(p => p.kodeProject === kodeProject);
     },
 
@@ -66,38 +67,71 @@ window.ACM_Helpers = {
         return p ? (p.kodeProject + ' - ' + p.projectName) : kodeProject;
     },
 
-    // --- HELPER LIST PROJECT & SPK PER SUBCONT ---
+    // --- HELPER LIST PROJECT & SPK PER SUBCONT (SINGLE-PASS CEPAT) ---
     getSubcontAllocatedProjects(subcontId) {
         const sid = subcontId || this.selectedSubcontId;
         if (!sid || !Array.isArray(this.masterProject)) return [];
 
-        const boqProjectCodes = new Set(
-            (this.subcontBoqLines || [])
-                .filter(s => s.subcontId === sid)
-                .map(s => s.kodeProject)
-        );
+        const spkByProject = new Map();
+        (this.subcontBoqLines || []).forEach(s => {
+            if (s.subcontId !== sid) return;
+            let arr = spkByProject.get(s.kodeProject);
+            if (!arr) {
+                arr = [];
+                spkByProject.set(s.kodeProject, arr);
+            }
+            arr.push(s);
+        });
 
-        return this.masterProject
-            .filter(p => (Array.isArray(p.subcontIds) && p.subcontIds.includes(sid)) || boqProjectCodes.has(p.kodeProject))
-            .map(p => {
-                const spkLines = this.getSubcontBoqLines(p.kodeProject, sid);
-                const nilaiSpkAwal = this.getSubcontProjectBoqTotal(p.kodeProject, sid, 'awal');
-                const nilaiSpkAkhir = this.getSubcontProjectBoqTotal(p.kodeProject, sid, 'akhir');
-                const progressFisik = this.getSubcontPhysicalProgress(p.kodeProject, sid);
-                const invList = (this.subcontInvoices || []).filter(i => i.kodeProject === p.kodeProject && i.subcontId === sid);
-                const totalPaid = invList.filter(i => i.status === 'Paid').reduce((s, i) => s + (Number(i.nominal) || 0), 0);
-                const totalPending = invList.filter(i => i.status !== 'Paid').reduce((s, i) => s + (Number(i.nominal) || 0), 0);
-                return {
-                    project: p,
-                    spkLines,
-                    itemCount: spkLines.length,
-                    nilaiSpkAwal,
-                    nilaiSpkAkhir,
-                    progressFisik,
-                    totalPaid,
-                    totalPending
-                };
+        const invByProject = new Map();
+        (this.subcontInvoices || []).forEach(inv => {
+            if (inv.subcontId !== sid) return;
+            let stat = invByProject.get(inv.kodeProject);
+            if (!stat) {
+                stat = { paid: 0, pending: 0 };
+                invByProject.set(inv.kodeProject, stat);
+            }
+            const nom = Number(inv.nominal) || 0;
+            if (inv.status === 'Paid') stat.paid += nom;
+            else stat.pending += nom;
+        });
+
+        const result = [];
+        for (const p of this.masterProject) {
+            const hasSub = (Array.isArray(p.subcontIds) && p.subcontIds.includes(sid)) || spkByProject.has(p.kodeProject);
+            if (!hasSub) continue;
+
+            const spkLines = spkByProject.get(p.kodeProject) || [];
+            let nilaiSpkAwal = 0;
+            let nilaiSpkAkhir = 0;
+            let volAwalSum = 0;
+            let volAkhirSum = 0;
+
+            for (const s of spkLines) {
+                const va = Number(s.volAwal) || 0;
+                const vk = Number(s.volAkhir) || 0;
+                const hs = Number(s.hargaSubcont) || 0;
+                nilaiSpkAwal += va * hs;
+                nilaiSpkAkhir += vk * hs;
+                volAwalSum += va;
+                volAkhirSum += vk;
+            }
+
+            const progressFisik = volAwalSum === 0 ? 0 : Math.min(100, Math.round((volAkhirSum / volAwalSum) * 100));
+            const invStat = invByProject.get(p.kodeProject) || { paid: 0, pending: 0 };
+
+            result.push({
+                project: p,
+                spkLines,
+                itemCount: spkLines.length,
+                nilaiSpkAwal,
+                nilaiSpkAkhir,
+                progressFisik,
+                totalPaid: invStat.paid,
+                totalPending: invStat.pending
             });
+        }
+        return result;
     },
 
     // --- HELPER FILTER KEUANGAN, DOC CONTROL & WASPANG ---
@@ -183,7 +217,7 @@ window.ACM_Helpers = {
 
     getAvailableKhsItemsForBoqProject() {
         const prj = this.getProjectByCode(this.selectedBoqProject);
-        if (!prj) return this.khsItems;
+        if (!prj || !prj.clientId) return this.khsItems;
         return this.khsItems.filter(k => {
             if (k.clientId !== prj.clientId) return false;
             if (prj.khsVersionId && k.khsVersionId) return k.khsVersionId === prj.khsVersionId;
@@ -197,6 +231,7 @@ window.ACM_Helpers = {
 
     // --- PERHITUNGAN BOQ KLIEN VS MULTI-SUBCONT ---
     getProjectBoqLines(kodeProject) {
+        if (!kodeProject) return [];
         return this.projectBoqLines.filter(l => l.kodeProject === kodeProject);
     },
 
@@ -212,10 +247,12 @@ window.ACM_Helpers = {
     },
 
     getSubcontBoqLines(kodeProject, subcontId) {
+        if (!kodeProject) return [];
         return this.subcontBoqLines.filter(s => s.kodeProject === kodeProject && (!subcontId || s.subcontId === subcontId));
     },
 
     getFilteredSubcontBoqLines() {
+        if (!this.selectedBoqProject) return [];
         const all = this.subcontBoqLines.filter(s => s.kodeProject === this.selectedBoqProject);
         if (this.selectedBoqSubcontFilter === 'ALL') return all;
         return all.filter(s => s.subcontId === this.selectedBoqSubcontFilter);
@@ -229,6 +266,7 @@ window.ACM_Helpers = {
     },
 
     getAllSubcontsProjectBoqTotal(kodeProject, mode) {
+        if (!kodeProject) return 0;
         return this.subcontBoqLines
             .filter(s => s.kodeProject === kodeProject)
             .reduce((sum, s) => {
@@ -350,7 +388,11 @@ window.ACM_Helpers = {
     },
 
     totalProjectContractValue() {
-        return this.masterProject.reduce((s, p) => s + this.getProjectBoqTotal(p.kodeProject, 'awal'), 0);
+        const validCodes = new Set((this.masterProject || []).map(p => p.kodeProject));
+        return (this.projectBoqLines || []).reduce((s, l) => {
+            if (!validCodes.has(l.kodeProject)) return s;
+            return s + this.calcBoqLineClientTotal(l, 'awal');
+        }, 0);
     },
 
     totalClientCashIn() {
@@ -370,6 +412,7 @@ window.ACM_Helpers = {
     },
 
     getProjectAdendumLogs(kodeProject) {
+        if (!kodeProject) return [];
         return this.adendumLogs.filter(l => l.kodeProject === kodeProject);
     }
 };
