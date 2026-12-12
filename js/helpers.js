@@ -422,6 +422,9 @@ window.ACM_Helpers = {
     },
 
     unreadNotificationsCount() {
+        if (typeof this.getMyNotifications === 'function' && typeof this.isNotificationReadByMe === 'function') {
+            return this.getMyNotifications(false).filter(n => !this.isNotificationReadByMe(n)).length;
+        }
         return this.notifications.filter(n => !n.isRead).length;
     },
 
