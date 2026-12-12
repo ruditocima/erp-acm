@@ -15,6 +15,8 @@ window.ACM_State = {
     isSavingSpk: false,
     isSavingBaRekon: false,
     missingExtensionTables: [],
+    _notifSupportsReadBy: true,
+    notifShowAllAdmin: false,
     lastSupabaseSync: '',
     supabaseRealtimeChannel: null,
     supabasePushTimer: null,
