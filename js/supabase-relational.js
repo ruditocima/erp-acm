@@ -610,10 +610,20 @@ window.ACM_RelationalSync = {
             nominal: Number(n.nominal) || 0,
             detail: n.detail || '',
             timestamp: n.timestamp || '',
-            is_read: Boolean(n.isRead)
+            is_read: Boolean(n.isRead),
+            target_roles: Array.isArray(n.targetRoles) ? n.targetRoles : [],
+            created_by_id: n.createdById || '',
+            read_by: Array.isArray(n.readBy) ? n.readBy : []
         };
     },
     mapNotificationFromDb(r) {
+        const parseArr = (v) => {
+            if (Array.isArray(v)) return v;
+            if (typeof v === 'string' && v.trim()) {
+                try { const p = JSON.parse(v); return Array.isArray(p) ? p : []; } catch { return []; }
+            }
+            return [];
+        };
         return {
             id: r.id,
             type: r.type || 'INFO',
@@ -621,7 +631,10 @@ window.ACM_RelationalSync = {
             nominal: Number(r.nominal) || 0,
             detail: r.detail || '',
             timestamp: r.timestamp || '',
-            isRead: Boolean(r.is_read)
+            isRead: Boolean(r.is_read),
+            targetRoles: parseArr(r.target_roles),
+            createdById: r.created_by_id || '',
+            readBy: parseArr(r.read_by)
         };
     },
 
@@ -631,7 +644,23 @@ window.ACM_RelationalSync = {
             .from(table)
             .upsert(rows, { onConflict: conflictCol })
             .select();
-        if (error) throw new Error(`[${table}] ${error.message}`);
+        if (error) {
+            const msg = String(error.message || '');
+            if (table === 'notifications' && (msg.includes('target_roles') || msg.includes('read_by') || msg.includes('created_by_id') || msg.includes('schema cache'))) {
+                this._notifSupportsReadBy = false;
+                const legacyRows = rows.map(r => {
+                    const { target_roles, created_by_id, read_by, ...rest } = r;
+                    return rest;
+                });
+                const retry = await supabaseClient
+                    .from(table)
+                    .upsert(legacyRows, { onConflict: conflictCol })
+                    .select();
+                if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
+                return retry.data || [];
+            }
+            throw new Error(`[${table}] ${error.message}`);
+        }
         return data || [];
     },
 
@@ -769,7 +798,12 @@ window.ACM_RelationalSync = {
                 if (resMap.rekon_materials) this.rekonMaterials = resMap.rekon_materials.map(this.mapRekonMaterialFromDb);
                 if (resMap.subcont_invoices) this.subcontInvoices = resMap.subcont_invoices.map(this.mapSubcontInvFromDb);
                 if (resMap.client_invoices) this.clientInvoices = resMap.client_invoices.map(this.mapClientInvFromDb);
-                if (resMap.notifications) this.notifications = resMap.notifications.map(this.mapNotificationFromDb);
+                if (resMap.notifications) {
+                    if (resMap.notifications.length > 0) {
+                        this._notifSupportsReadBy = Object.prototype.hasOwnProperty.call(resMap.notifications[0], 'read_by');
+                    }
+                    this.notifications = resMap.notifications.map(this.mapNotificationFromDb);
+                }
 
                 if (!hasAnyData && failedTables.length === 0 && this.isLoggedIn) {
                     const snap = this.buildStateSnapshot();
