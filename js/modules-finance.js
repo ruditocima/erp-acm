@@ -584,6 +584,10 @@ window.ACM_ModulesFinance = {
     },
 
     exportBoqCSV() {
+        if (!this.selectedBoqProject) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
         const headers = ['Tipe BoQ', 'Kode Project', 'Subcont', 'Designator', 'Nama Pekerjaan', 'Satuan', 'Vol Awal', 'Vol Akhir', 'Harga Satuan Material', 'Harga Satuan Jasa/Subcont', 'Total Nilai Awal'];
         const clientRows = this.getProjectBoqLines(this.selectedBoqProject).map(l => [
             'BoQ Klien',
@@ -615,6 +619,10 @@ window.ACM_ModulesFinance = {
     },
 
     exportRekonSubcontCSV() {
+        if (!this.selectedRekonProject) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
         const summary = this.getRekonSummary();
         const headers = ['Kategori', 'Kode Project', 'Subcont', 'Kode / Designator', 'Uraian', 'Satuan', 'Vol Awal / Ambil', 'Vol Tambah / Terpasang', 'Vol Kurang / Return', 'Vol Rekon / Selisih', 'Harga Satuan', 'Total Nilai (Rp)'];
         const jasaRows = this.getRekonJasaRows().map(r => [
