@@ -2267,13 +2267,14 @@
                         </div>
                     </template>
 
-                    <!-- ==================== MENU WASPANG: INPUT VOLUME HARIAN PER SUBCONT ==================== -->
+                    <!-- ==================== MENU WASPANG: INPUT VOLUME HARIAN (INTERNAL & SUBCONT) ==================== -->
                     <template x-if="currentTab === 'waspang-daily'">
                         <div class="space-y-5">
                             <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-5">
                                 <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                                     <div>
-                                        <h3 class="text-sm font-bold text-white">Update Waspang</h3>
+                                        <h3 class="text-sm font-bold text-white">Update Waspang (Pekerjaan Subcont &amp; Internal)</h3>
+                                        <p class="text-[11px] text-slate-400 mt-0.5">Pilih <strong class="text-cyan-300">Tim Internal ACM</strong> untuk pekerjaan non-subcont, atau pilih <strong class="text-amber-300">Tim Subcont</strong> sesuai SPK.</p>
                                     </div>
                                 </div>
                                 
@@ -2328,28 +2329,32 @@
                                             </div>
                                         </div>
                                         <div>
-                                            <label class="block text-[10px] text-amber-400 uppercase mb-1">2. Pilih Tim Subcont</label>
-                                            <select x-model="waspangForm.subcontId" @change="waspangForm.subcontBoqLineId = ''" required :disabled="!waspangForm.kodeProject" class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-3 py-2 text-xs text-amber-300 font-semibold disabled:opacity-40">
-                                                <option value="">-- Pilih Subcont --</option>
+                                            <label class="block text-[10px] text-amber-400 uppercase mb-1">2. Pelaksana (Internal / Subcont)</label>
+                                            <select x-model="waspangForm.subcontId" @change="waspangForm.subcontBoqLineId = ''" required :disabled="!waspangForm.kodeProject"
+                                                    class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-40"
+                                                    :class="waspangForm.subcontId === 'INTERNAL' ? 'text-cyan-300 border-cyan-500/40' : 'text-amber-300'">
+                                                <option value="">-- Pilih Pelaksana --</option>
+                                                <option value="INTERNAL" x-show="waspangForm.kodeProject">Tim Internal ACM (Non-Subcont)</option>
                                                 <template x-for="sid in (getProjectByCode(waspangForm.kodeProject)?.subcontIds || [])" :key="sid">
                                                     <option :value="sid" x-text="getSubcontName(sid)"></option>
                                                 </template>
                                             </select>
                                         </div>
                                         <div>
-                                            <label class="block text-[10px] text-slate-400 uppercase mb-1">3. Item Pekerjaan Subcont</label>
+                                            <label class="block text-[10px] text-slate-400 uppercase mb-1">3. Item Pekerjaan</label>
                                             <select x-model="waspangForm.subcontBoqLineId" required :disabled="!waspangForm.subcontId" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white disabled:opacity-40">
                                                 <option value="">-- Pilih Item Kerja --</option>
-                                                <template x-for="sline in getSubcontBoqLines(waspangForm.kodeProject, waspangForm.subcontId)" :key="sline.id">
-                                                    <option :value="sline.id" x-text="sline.designator + ' - ' + sline.namaPekerjaan + ' (Realisasi: ' + sline.volAkhir + ' / Target: ' + sline.volAwal + ')'"></option>
+                                                <template x-for="item in getWaspangSelectableItems()" :key="'wsp-it-' + item.id">
+                                                    <option :value="item.id" x-text="item.label"></option>
                                                 </template>
                                             </select>
                                         </div>
                                         <div>
                                             <label class="block text-[10px] text-slate-400 uppercase mb-1">4. Volume Harian</label>
                                             <input type="number" step="any" min="0.01" x-model="waspangForm.volume" required placeholder="Contoh: 250" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
-                                            <template x-if="getSelectedWaspangBoqLine()">
-                                                <span class="block text-[10px] text-cyan-400 font-mono mt-1" x-text="'Sisa Target Subcont: ' + Math.max(0, (Number(getSelectedWaspangBoqLine().volAwal) - Number(getSelectedWaspangBoqLine().volAkhir))) + ' ' + (getSelectedWaspangBoqLine().satuan || '')"></span>
+                                            <template x-if="getWaspangRemainingInfo()">
+                                                <span class="block text-[10px] text-cyan-400 font-mono mt-1"
+                                                      x-text="getWaspangRemainingInfo().label + ': ' + getWaspangRemainingInfo().sisa + ' ' + getWaspangRemainingInfo().satuan"></span>
                                             </template>
                                         </div>
                                     </div>
@@ -2378,10 +2383,10 @@
                                         <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase bg-slate-900/70">
                                             <th class="p-3">Tanggal</th>
                                             <th class="p-3">Project</th>
-                                            <th class="p-3">Subcont Pelaksana</th>
+                                            <th class="p-3">Pelaksana (Internal / Subcont)</th>
                                             <th class="p-3">Designator & Pekerjaan</th>
                                             <th class="p-3 text-right">Volume Harian</th>
-                                            <th class="p-3 text-center">Progress Subcont</th>
+                                            <th class="p-3 text-center">Progress Fisik</th>
                                             <th class="p-3 text-center">Bukti Foto</th>
                                             <th class="p-3">Input Oleh</th>
                                         </tr>
@@ -2391,10 +2396,13 @@
                                             <tr class="hover:bg-slate-800/30">
                                                 <td class="p-3 text-slate-300" x-text="log.tanggal"></td>
                                                 <td class="p-3 font-semibold text-white" x-text="log.projectName"></td>
-                                                <td class="p-3 font-semibold text-amber-300" x-text="log.subcontName || '-'"></td>
+                                                <td class="p-3">
+                                                    <span x-show="!log.subcontId" class="px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 text-[10px] font-semibold" x-text="log.subcontName || 'Tim Internal ACM'"></span>
+                                                    <span x-show="log.subcontId" class="font-semibold text-amber-300" x-text="log.subcontName || '-'"></span>
+                                                </td>
                                                 <td class="p-3 text-cyan-400" x-text="log.designator + ' - ' + log.namaPekerjaan"></td>
                                                 <td class="p-3 text-right font-mono font-bold text-amber-400" x-text="'+' + log.volume"></td>
-                                                <td class="p-3 text-center font-bold text-emerald-400" x-text="(log.subcontId ? getSubcontPhysicalProgress(log.kodeProject, log.subcontId) : getProjectPhysicalProgress(log.kodeProject)) + '%'"></td>
+                                                <td class="p-3 text-center font-bold text-emerald-400" x-text="log.subcontId ? (getSubcontPhysicalProgress(log.kodeProject, log.subcontId) + '% (Subcont)') : (getProjectPhysicalProgress(log.kodeProject) + '% (Project)')"></td>
                                                 <td class="p-3 text-center">
                                                     <template x-if="log.attachmentUrl">
                                                         <button type="button" @click="openAttachmentPreview('Foto Lapangan Waspang • ' + log.designator, log.attachmentUrl, log.attachmentName)" class="px-2.5 py-1 rounded bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[10px] font-semibold inline-flex items-center gap-1">
@@ -4569,13 +4577,13 @@ alter publication supabase_realtime add table public.erp_state_snapshots;</pre>
 
 
 <!-- ==================== MODULAR ALPINE.JS STATE & INTEGRATED LOGIC ==================== -->
-<script src="js/config.js?v=4.7"></script>
-<script src="js/state.js?v=4.7"></script>
-<script src="js/auth-sync.js?v=4.7"></script>
-<script src="js/helpers.js?v=4.7"></script>
-<script src="js/modules-project.js?v=4.7"></script>
-<script src="js/modules-finance.js?v=4.7"></script>
-<script src="js/supabase-relational.js?v=4.7"></script>
-<script src="js/app.js?v=4.7"></script>
+<script src="js/config.js?v=4.8"></script>
+<script src="js/state.js?v=4.8"></script>
+<script src="js/auth-sync.js?v=4.8"></script>
+<script src="js/helpers.js?v=4.8"></script>
+<script src="js/modules-project.js?v=4.8"></script>
+<script src="js/modules-finance.js?v=4.8"></script>
+<script src="js/supabase-relational.js?v=4."></script>
+<script src="js/app.js?v=4.8"></script>
 </body>
 </html>
