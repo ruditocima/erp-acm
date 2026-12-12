@@ -454,7 +454,7 @@ window.ACM_ModulesProject = {
                 }
             });
             if (supabaseClient) {
-                const updatedClientInvs = (this.clientInvoices || []).filter(i => i.noPO === newPO).map(this.mapClientInvToDb);
+                const updatedClientInvs = (this.clientInvoices || []).filter(i => i.noPO === newPO).map(i => this.mapClientInvToDb(i));
                 if (updatedClientInvs.length) await this.upsertRows('client_invoices', updatedClientInvs, 'id');
             }
         }
@@ -719,7 +719,7 @@ window.ACM_ModulesProject = {
 
         try {
             if (supabaseClient) {
-                await this.upsertRows('khs_versions', nextVersions.map(this.mapKhsVersionToDb), 'id');
+                await this.upsertRows('khs_versions', nextVersions.map(v => this.mapKhsVersionToDb(v)), 'id');
             }
             this.khsVersions = nextVersions;
             this.selectedKhsClient = newVer.clientId;
@@ -1098,6 +1098,8 @@ window.ACM_ModulesProject = {
             this.showToast('Pilih Project terlebih dahulu.');
             return;
         }
+        this.boqFormError = '';
+        this.isSavingBoq = false;
         this.modalTitle = 'Tambah Item BoQ Klien dari Master KHS';
         this.formBoqKhs = { searchQuery: '', dropdownOpen: false, items: [] };
         this.activeModal = 'boq-khs';
@@ -1125,6 +1127,7 @@ window.ACM_ModulesProject = {
 
     toggleKhsItemInBoqModal(khs) {
         if (!khs) return;
+        this.boqFormError = '';
         if (!Array.isArray(this.formBoqKhs.items)) this.formBoqKhs.items = [];
         const idx = this.formBoqKhs.items.findIndex(it => it.khsItemId === khs.id);
         if (idx !== -1) {
@@ -1152,46 +1155,89 @@ window.ACM_ModulesProject = {
     },
 
     async saveBoqFromKhs() {
+        if (this.isSavingBoq) return;
+        this.boqFormError = '';
+
         if (!this.selectedBoqProject) {
-            this.showToast('Pilih Project terlebih dahulu.');
+            this.boqFormError = 'Pilih Project terlebih dahulu.';
+            this.showToast(this.boqFormError);
             return;
         }
         const items = Array.isArray(this.formBoqKhs?.items) ? this.formBoqKhs.items : [];
         if (items.length === 0) {
-            this.showToast('Pilih minimal 1 item KHS terlebih dahulu.');
+            this.boqFormError = 'Pilih minimal 1 designator dari daftar KHS terlebih dahulu.';
+            this.showToast(this.boqFormError);
             return;
         }
         for (const it of items) {
-            if ((Number(it.volAwal) || 0) <= 0) {
-                this.showToast('Volume untuk designator "' + it.designator + '" harus lebih besar dari 0.');
+            const v = Number(String(it.volAwal ?? '').replace(',', '.'));
+            if (!Number.isFinite(v) || v <= 0) {
+                this.boqFormError = 'Volume Awal untuk designator "' + it.designator + '" wajib diisi lebih besar dari 0.';
+                this.showToast(this.boqFormError);
                 return;
             }
         }
 
+        if (!supabaseClient && this.supaConfigForm?.url && this.supaConfigForm?.anonKey) {
+            supabaseClient = createSupabaseInstance(this.supaConfigForm.url, this.supaConfigForm.anonKey);
+        }
+
         const baseTs = Date.now();
-        const newLines = items.map((it, idx) => ({
+        let newLines = items.map((it, idx) => ({
             id: 'BOQ-' + baseTs + '-' + idx,
             kodeProject: this.selectedBoqProject,
             designator: it.designator,
             namaPekerjaan: it.namaPekerjaan,
-            satuan: it.satuan,
-            isClientMaterial: it.isClientMaterial,
-            hargaMaterial: it.isClientMaterial ? 0 : it.hargaMaterial,
-            hargaJasa: it.hargaJasa,
-            volAwal: Number(it.volAwal) || 0,
+            satuan: it.satuan || 'Unit',
+            isClientMaterial: Boolean(it.isClientMaterial),
+            hargaMaterial: it.isClientMaterial ? 0 : (Number(it.hargaMaterial) || 0),
+            hargaJasa: Number(it.hargaJasa) || 0,
+            volAwal: Number(String(it.volAwal ?? '').replace(',', '.')) || 0,
             volAkhir: 0
         }));
 
+        this.isSavingBoq = true;
+        this.isLocalPushing = true;
+        this.isSyncingSupabase = true;
+
         try {
             if (supabaseClient) {
-                await this.upsertRows('project_boq_lines', newLines.map(this.mapProjectBoqToDb), 'id');
+                let dbRows = newLines.map(row => this.mapProjectBoqToDb(row));
+                let saved;
+                try {
+                    saved = await this.upsertRows('project_boq_lines', dbRows, 'id');
+                } catch (firstErr) {
+                    const errMsg = String(firstErr?.message || firstErr || '').toLowerCase();
+                    if (errMsg.includes('uuid') || errMsg.includes('22p02')) {
+                        newLines = newLines.map(row => ({ ...row, id: this.generateUuidFallback() }));
+                        dbRows = newLines.map(row => this.mapProjectBoqToDb(row));
+                        saved = await this.upsertRows('project_boq_lines', dbRows, 'id');
+                    } else {
+                        throw firstErr;
+                    }
+                }
+                if (Array.isArray(saved) && saved.length > 0) {
+                    newLines = saved.map(r => this.mapProjectBoqFromDb(r));
+                }
+                this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
             }
+
             if (!Array.isArray(this.projectBoqLines)) this.projectBoqLines = [];
             this.projectBoqLines.push(...newLines);
+            this.boqFormError = '';
             this.activeModal = '';
-            this.showToast(newLines.length + ' Item BoQ Klien ditambahkan & tersimpan.');
+            this.showToast(newLines.length + ' Item BoQ Klien berhasil ditambahkan & tersimpan ke Supabase!');
+            this.$nextTick(() => {
+                if (window.lucide) lucide.createIcons();
+            });
         } catch (err) {
-            this.showToast('Gagal simpan BoQ Klien: ' + (err.message || err));
+            console.error('saveBoqFromKhs Supabase error:', err);
+            this.boqFormError = 'Gagal simpan ke Supabase: ' + (err.message || err);
+            this.showToast(this.boqFormError);
+        } finally {
+            this.isSavingBoq = false;
+            this.isSyncingSupabase = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     },
 
@@ -1239,6 +1285,7 @@ window.ACM_ModulesProject = {
 
         try {
             if (supabaseClient) {
+                this.isLocalPushing = true;
                 await this.upsertRows('project_boq_lines', [this.mapProjectBoqToDb(line)], 'id');
                 await this.upsertRows('adendum_logs', [this.mapAdendumToDb(newLog)], 'id');
             }
@@ -1248,6 +1295,8 @@ window.ACM_ModulesProject = {
             this.showToast('Revisi / Adendum BoQ tersimpan ke Supabase.');
         } catch (err) {
             this.showToast('Gagal simpan Adendum: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     },
 
@@ -1257,6 +1306,8 @@ window.ACM_ModulesProject = {
             this.showToast('Pilih Project terlebih dahulu.');
             return;
         }
+        this.boqFormError = '';
+        this.isSavingBoq = false;
         const prj = this.getProjectByCode(this.selectedBoqProject);
         const defaultSub = (prj && prj.subcontIds && prj.subcontIds.length) ? prj.subcontIds[0] : '';
         this.modalTitle = 'Alokasi Item & Volume SPK ke Subcont';
@@ -1302,6 +1353,7 @@ window.ACM_ModulesProject = {
 
     toggleBoqLineInSubcontModal(line) {
         if (!line) return;
+        this.boqFormError = '';
         if (!Array.isArray(this.formSubcontBoq.items)) this.formSubcontBoq.items = [];
         const idx = this.formSubcontBoq.items.findIndex(it => it.boqLineId === line.id);
         if (idx !== -1) {
@@ -1331,24 +1383,36 @@ window.ACM_ModulesProject = {
     },
 
     async saveSubcontBoqAllocation() {
+        if (this.isSavingBoq) return;
+        this.boqFormError = '';
+
         if (!this.selectedBoqProject) {
-            this.showToast('Pilih Project terlebih dahulu.');
+            this.boqFormError = 'Pilih Project terlebih dahulu.';
+            this.showToast(this.boqFormError);
             return;
         }
         if (!this.formSubcontBoq.subcontId) {
-            this.showToast('Pilih Tim Subcont Pelaksana terlebih dahulu.');
+            this.boqFormError = 'Pilih Tim Subcont Pelaksana terlebih dahulu.';
+            this.showToast(this.boqFormError);
             return;
         }
         const items = Array.isArray(this.formSubcontBoq?.items) ? this.formSubcontBoq.items : [];
         if (items.length === 0) {
-            this.showToast('Pilih minimal 1 item BoQ untuk dialokasikan ke Subcont.');
+            this.boqFormError = 'Pilih minimal 1 item BoQ untuk dialokasikan ke Subcont.';
+            this.showToast(this.boqFormError);
             return;
         }
         for (const it of items) {
-            if ((Number(it.volAwal) || 0) <= 0) {
-                this.showToast('Volume alokasi untuk designator "' + it.designator + '" harus lebih besar dari 0.');
+            const v = Number(String(it.volAwal ?? '').replace(',', '.'));
+            if (!Number.isFinite(v) || v <= 0) {
+                this.boqFormError = 'Volume alokasi untuk designator "' + it.designator + '" harus lebih besar dari 0.';
+                this.showToast(this.boqFormError);
                 return;
             }
+        }
+
+        if (!supabaseClient && this.supaConfigForm?.url && this.supaConfigForm?.anonKey) {
+            supabaseClient = createSupabaseInstance(this.supaConfigForm.url, this.supaConfigForm.anonKey);
         }
 
         const prj = this.getProjectByCode(this.selectedBoqProject);
@@ -1362,7 +1426,7 @@ window.ACM_ModulesProject = {
         }
 
         const baseTs = Date.now();
-        const newSboqs = items.map((it, idx) => ({
+        let newSboqs = items.map((it, idx) => ({
             id: 'SBOQ-' + baseTs + '-' + idx,
             kodeProject: this.selectedBoqProject,
             subcontId: this.formSubcontBoq.subcontId,
@@ -1370,33 +1434,68 @@ window.ACM_ModulesProject = {
             namaPekerjaan: it.namaPekerjaan,
             satuan: it.satuan || 'Unit',
             hargaSubcont: Number(it.hargaSubcont) || 0,
-            volAwal: Number(it.volAwal) || 0,
+            volAwal: Number(String(it.volAwal ?? '').replace(',', '.')) || 0,
             volAkhir: 0
         }));
+
+        this.isSavingBoq = true;
+        this.isLocalPushing = true;
+        this.isSyncingSupabase = true;
 
         try {
             if (supabaseClient) {
                 if (subAdded && prj) await this.updateProjectDirect(prj);
-                await this.upsertRows('subcont_boq_lines', newSboqs.map(this.mapSubcontBoqToDb), 'id');
+                let dbRows = newSboqs.map(row => this.mapSubcontBoqToDb(row));
+                let saved;
+                try {
+                    saved = await this.upsertRows('subcont_boq_lines', dbRows, 'id');
+                } catch (firstErr) {
+                    const errMsg = String(firstErr?.message || firstErr || '').toLowerCase();
+                    if (errMsg.includes('uuid') || errMsg.includes('22p02')) {
+                        newSboqs = newSboqs.map(row => ({ ...row, id: this.generateUuidFallback() }));
+                        dbRows = newSboqs.map(row => this.mapSubcontBoqToDb(row));
+                        saved = await this.upsertRows('subcont_boq_lines', dbRows, 'id');
+                    } else {
+                        throw firstErr;
+                    }
+                }
+                if (Array.isArray(saved) && saved.length > 0) {
+                    newSboqs = saved.map(r => this.mapSubcontBoqFromDb(r));
+                }
+                this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
             }
+
             if (!Array.isArray(this.subcontBoqLines)) this.subcontBoqLines = [];
             this.subcontBoqLines.push(...newSboqs);
+            this.boqFormError = '';
             this.activeModal = '';
-            this.showToast(newSboqs.length + ' item pekerjaan berhasil dialokasikan & tersimpan ke Supabase.');
+            this.showToast(newSboqs.length + ' item pekerjaan berhasil dialokasikan & tersimpan ke Supabase!');
+            this.$nextTick(() => {
+                if (window.lucide) lucide.createIcons();
+            });
         } catch (err) {
-            this.showToast('Gagal simpan alokasi subcont: ' + (err.message || err));
+            console.error('saveSubcontBoqAllocation error:', err);
+            this.boqFormError = 'Gagal simpan alokasi subcont: ' + (err.message || err);
+            this.showToast(this.boqFormError);
+        } finally {
+            this.isSavingBoq = false;
+            this.isSyncingSupabase = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     },
 
     async removeSubcontBoqLine(id) {
         try {
             if (supabaseClient) {
+                this.isLocalPushing = true;
                 await this.deleteRowDirect('subcont_boq_lines', 'id', id);
             }
             this.subcontBoqLines = (this.subcontBoqLines || []).filter(x => x.id !== id);
             this.showToast('Alokasi item subcont dihapus.');
         } catch (err) {
             this.showToast('Gagal hapus item subcont: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     },
 
@@ -1571,6 +1670,7 @@ window.ACM_ModulesProject = {
                 if (mainBoq) mainBoq.volAkhir = totalSubVol;
 
                 if (supabaseClient) {
+                    this.isLocalPushing = true;
                     await this.upsertRows('subcont_boq_lines', [this.mapSubcontBoqToDb(line)], 'id');
                     if (mainBoq) await this.upsertRows('project_boq_lines', [this.mapProjectBoqToDb(mainBoq)], 'id');
                 }
@@ -1590,6 +1690,7 @@ window.ACM_ModulesProject = {
                     isExtraWork: true
                 };
                 if (supabaseClient) {
+                    this.isLocalPushing = true;
                     await this.upsertRows('subcont_boq_lines', [this.mapSubcontBoqToDb(newExtra)], 'id');
                 }
                 if (!Array.isArray(this.subcontBoqLines)) this.subcontBoqLines = [];
@@ -1599,6 +1700,8 @@ window.ACM_ModulesProject = {
             this.activeModal = '';
         } catch (err) {
             this.showToast('Gagal simpan rekon jasa: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     },
 
@@ -1641,6 +1744,7 @@ window.ACM_ModulesProject = {
         };
         try {
             if (supabaseClient) {
+                this.isLocalPushing = true;
                 await this.upsertRows('rekon_materials', [this.mapRekonMaterialToDb(newMat)], 'id');
             }
             if (!Array.isArray(this.rekonMaterials)) this.rekonMaterials = [];
@@ -1649,18 +1753,23 @@ window.ACM_ModulesProject = {
             this.showToast('Data rekonsiliasi material tersimpan ke Supabase.');
         } catch (err) {
             this.showToast('Gagal simpan rekon material: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     },
 
     async removeRekonMaterial(id) {
         try {
             if (supabaseClient) {
+                this.isLocalPushing = true;
                 await this.deleteRowDirect('rekon_materials', 'id', id);
             }
             this.rekonMaterials = (this.rekonMaterials || []).filter(m => m.id !== id);
             this.showToast('Baris rekon material dihapus.');
         } catch (err) {
             this.showToast('Gagal hapus rekon material: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     },
 
@@ -1687,7 +1796,7 @@ window.ACM_ModulesProject = {
         this.activeModal = 'subcont-inv';
     },
 
-    // --- FILTER & SORTING MASTER PROJECT (NAMA PROJECT + BULAN & TAHUN MASA) ---
+    // --- FILTER, SORTING & PAGINATION RINGAN MASTER PROJECT ---
     getMasterProjectYears() {
         const years = new Set();
         (this.masterProject || []).forEach(p => {
@@ -1704,6 +1813,7 @@ window.ACM_ModulesProject = {
         this.masterProjectFilterMonth = 'ALL';
         this.masterProjectFilterYear = 'ALL';
         this.masterProjectSortMasa = 'NONE';
+        this.masterProjectDisplayLimit = 30;
     },
 
     getFilteredMasterProjects() {
@@ -1717,7 +1827,9 @@ window.ACM_ModulesProject = {
             if (!prj) return false;
 
             if (queryName) {
-                const nameMatch = (prj.projectName || '').toLowerCase().includes(queryName);
+                const nameMatch = (prj.projectName || '').toLowerCase().includes(queryName)
+                    || (prj.kodeProject || '').toLowerCase().includes(queryName)
+                    || (prj.noPO || '').toLowerCase().includes(queryName);
                 if (!nameMatch) return false;
             }
 
@@ -1754,5 +1866,24 @@ window.ACM_ModulesProject = {
         }
 
         return filtered;
+    },
+
+    getVisibleMasterProjects() {
+        const all = this.getFilteredMasterProjects();
+        return all.slice(0, this.masterProjectDisplayLimit || 30);
+    },
+
+    loadMoreMasterProjects() {
+        this.masterProjectDisplayLimit = (this.masterProjectDisplayLimit || 30) + 30;
+        this.$nextTick(() => {
+            if (window.lucide) lucide.createIcons();
+        });
+    },
+
+    showAllMasterProjects() {
+        this.masterProjectDisplayLimit = this.getFilteredMasterProjects().length || 9999;
+        this.$nextTick(() => {
+            if (window.lucide) lucide.createIcons();
+        });
     }
 };
