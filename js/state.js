@@ -49,11 +49,15 @@ window.ACM_State = {
     khsItems: [],
     subconts: [],
     selectedSubcontId: '',
+    subcontSubTab: 'rates', // 'rates' | 'projects'
+    expandedSubcontSpkProject: '',
     subcontRates: [],
     lastCsvImport: '',
 
     // --- 2. DATA PROJECT & MULTI-SUBCONT BOQ ---
     masterProject: [],
+    selectedFinanceProject: 'ALL',
+    selectedDocProject: 'ALL',
     masterProjectSearchName: '',
     masterProjectFilterMonth: 'ALL',
     masterProjectFilterYear: 'ALL',
