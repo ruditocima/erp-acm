@@ -14,6 +14,7 @@ function acmErpApp() {
         window.ACM_AuthSync || {},
         window.ACM_Helpers || {},
         window.ACM_ModulesProject || {},
-        window.ACM_ModulesFinance || {}
+        window.ACM_ModulesFinance || {},
+        window.ACM_ModulesWarehouse || {}
     );
 }
