@@ -1,8 +1,64 @@
 window.ACM_ModulesFinance = {
-    // --- ACTIONS: WASPANG HARIAN PER SUBCONT ---
+    // --- ACTIONS: WASPANG HARIAN (INTERNAL & SUBCONT) ---
     getSelectedWaspangBoqLine() {
         if (!this.waspangForm.subcontBoqLineId) return null;
         return this.subcontBoqLines.find(x => x.id === this.waspangForm.subcontBoqLineId) || null;
+    },
+
+    getWaspangSelectableItems() {
+        const kodeProject = this.waspangForm?.kodeProject;
+        const pelaksana = this.waspangForm?.subcontId;
+        if (!kodeProject || !pelaksana) return [];
+        if (pelaksana === 'INTERNAL') {
+            return this.getProjectBoqLines(kodeProject).map(line => {
+                const targetInternal = this.getInternalBoqTarget(kodeProject, line);
+                const realisasiInternal = this.getInternalBoqRealisasi(kodeProject, line);
+                return {
+                    id: line.id,
+                    designator: line.designator,
+                    namaPekerjaan: line.namaPekerjaan,
+                    satuan: line.satuan || '',
+                    volTarget: targetInternal,
+                    volRealisasi: realisasiInternal,
+                    label: line.designator + ' - ' + line.namaPekerjaan + ' (Internal: ' + realisasiInternal + ' / Target: ' + targetInternal + ')'
+                };
+            });
+        }
+        return this.getSubcontBoqLines(kodeProject, pelaksana).map(sline => ({
+            id: sline.id,
+            designator: sline.designator,
+            namaPekerjaan: sline.namaPekerjaan,
+            satuan: sline.satuan || '',
+            volTarget: Number(sline.volAwal) || 0,
+            volRealisasi: Number(sline.volAkhir) || 0,
+            label: sline.designator + ' - ' + sline.namaPekerjaan + ' (Realisasi: ' + sline.volAkhir + ' / Target: ' + sline.volAwal + ')'
+        }));
+    },
+
+    getWaspangRemainingInfo() {
+        if (!this.waspangForm?.kodeProject || !this.waspangForm?.subcontId || !this.waspangForm?.subcontBoqLineId) {
+            return null;
+        }
+        if (this.waspangForm.subcontId === 'INTERNAL') {
+            const line = (this.projectBoqLines || []).find(
+                b => b.id === this.waspangForm.subcontBoqLineId && b.kodeProject === this.waspangForm.kodeProject
+            );
+            if (!line) return null;
+            const target = this.getInternalBoqTarget(this.waspangForm.kodeProject, line);
+            const realisasi = this.getInternalBoqRealisasi(this.waspangForm.kodeProject, line);
+            return {
+                label: 'Sisa Target Internal',
+                sisa: Math.max(0, target - realisasi),
+                satuan: line.satuan || ''
+            };
+        }
+        const sline = this.getSelectedWaspangBoqLine();
+        if (!sline) return null;
+        return {
+            label: 'Sisa Target Subcont',
+            sisa: Math.max(0, (Number(sline.volAwal) || 0) - (Number(sline.volAkhir) || 0)),
+            satuan: sline.satuan || ''
+        };
     },
 
     async submitWaspangDaily() {
@@ -10,35 +66,111 @@ window.ACM_ModulesFinance = {
             this.showToast('Pilih Project terlebih dahulu.');
             return;
         }
-        const sline = this.getSelectedWaspangBoqLine();
         const prj = this.getProjectByCode(this.waspangForm.kodeProject);
-        if (!sline || !prj) {
-            this.showToast('Pilih Tim Subcont dan Item Pekerjaan terlebih dahulu.');
+        if (!prj || !this.waspangForm.subcontId || !this.waspangForm.subcontBoqLineId) {
+            this.showToast('Pilih Pelaksana (Internal / Subcont) dan Item Pekerjaan terlebih dahulu.');
             return;
         }
 
-        const addVol = Number(this.waspangForm.volume) || 0;
-        const maxRemaining = Math.max(0, (Number(sline.volAwal) || 0) - (Number(sline.volAkhir) || 0));
-
+        const addVol = Number(String(this.waspangForm.volume ?? '').replace(',', '.')) || 0;
         if (addVol <= 0) {
             this.showToast('Volume harian harus lebih besar dari 0.');
             return;
         }
+
+        const isInternal = this.waspangForm.subcontId === 'INTERNAL';
+
+        // --- MODE 1: PEKERJAAN INTERNAL (NON-SUBCONT) ---
+        if (isInternal) {
+            const mainBoq = (this.projectBoqLines || []).find(
+                b => b.id === this.waspangForm.subcontBoqLineId && b.kodeProject === this.waspangForm.kodeProject
+            );
+            if (!mainBoq) {
+                this.showToast('Item BoQ Project tidak ditemukan.');
+                return;
+            }
+
+            const targetInternal = this.getInternalBoqTarget(this.waspangForm.kodeProject, mainBoq);
+            const realisasiInternal = this.getInternalBoqRealisasi(this.waspangForm.kodeProject, mainBoq);
+            const maxRemaining = Math.max(0, targetInternal - realisasiInternal);
+
+            if (addVol > maxRemaining) {
+                this.showToast(
+                    maxRemaining <= 0
+                        ? 'Sisa target internal untuk item ini sudah 0 (terpenuhi atau sudah dialokasikan ke SPK Subcont).'
+                        : 'Validasi Ditolak: Volume (' + addVol + ') melebihi sisa target internal (' + maxRemaining + ').'
+                );
+                return;
+            }
+
+            const prevMainVol = Number(mainBoq.volAkhir) || 0;
+            mainBoq.volAkhir = prevMainVol + addVol;
+
+            const newLog = {
+                id: 'WSP-' + Date.now(),
+                tanggal: this.waspangForm.tanggal,
+                kodeProject: this.waspangForm.kodeProject,
+                projectName: prj.projectName,
+                subcontId: '',
+                subcontName: 'Tim Internal ACM',
+                designator: mainBoq.designator,
+                namaPekerjaan: mainBoq.namaPekerjaan,
+                volume: addVol,
+                waspangName: this.currentUser + ' (Waspang)',
+                attachmentUrl: this.waspangForm.attachmentUrl || '',
+                attachmentName: this.waspangForm.attachmentName || ''
+            };
+
+            try {
+                if (supabaseClient) {
+                    this.isLocalPushing = true;
+                    await this.upsertRows('project_boq_lines', [this.mapProjectBoqToDb(mainBoq)], 'id');
+                    await this.upsertRows('waspang_logs', [this.mapWaspangToDb(newLog)], 'id');
+                }
+                this.waspangLogs.unshift(newLog);
+                this.waspangForm.volume = '';
+                this.waspangForm.attachmentUrl = '';
+                this.waspangForm.attachmentName = '';
+                this.showToast('Progress Waspang untuk Tim Internal ACM tersimpan (+' + addVol + ')!');
+                this.$nextTick(() => {
+                    if (window.lucide) lucide.createIcons();
+                });
+            } catch (err) {
+                mainBoq.volAkhir = prevMainVol;
+                this.showToast('Gagal simpan Waspang ke Supabase: ' + (err.message || err));
+            } finally {
+                setTimeout(() => { this.isLocalPushing = false; }, 1000);
+            }
+            return;
+        }
+
+        // --- MODE 2: PEKERJAAN SUBCONT ---
+        const sline = this.getSelectedWaspangBoqLine();
+        if (!sline) {
+            this.showToast('Item pekerjaan subcont tidak ditemukan.');
+            return;
+        }
+
+        const maxRemaining = Math.max(0, (Number(sline.volAwal) || 0) - (Number(sline.volAkhir) || 0));
         if (addVol > maxRemaining) {
             this.showToast('Validasi Ditolak: Volume (' + addVol + ') melebihi sisa target SPK subcont (' + maxRemaining + ').');
             return;
         }
 
         const prevSlineVol = Number(sline.volAkhir) || 0;
-        sline.volAkhir = prevSlineVol + addVol;
-
         const mainBoq = this.projectBoqLines.find(b => b.kodeProject === this.waspangForm.kodeProject && b.designator === sline.designator);
         const prevMainVol = mainBoq ? (Number(mainBoq.volAkhir) || 0) : 0;
+
+        const prevTotalSubVol = (this.subcontBoqLines || [])
+            .filter(s => s.kodeProject === this.waspangForm.kodeProject && s.designator === sline.designator)
+            .reduce((sum, s) => sum + (Number(s.volAkhir) || 0), 0);
+        const existingInternalVol = mainBoq ? Math.max(0, prevMainVol - prevTotalSubVol) : 0;
+
+        sline.volAkhir = prevSlineVol + addVol;
+
         if (mainBoq) {
-            const totalSubVol = this.subcontBoqLines
-                .filter(s => s.kodeProject === this.waspangForm.kodeProject && s.designator === sline.designator)
-                .reduce((sum, s) => sum + (Number(s.volAkhir) || 0), 0);
-            mainBoq.volAkhir = totalSubVol;
+            const newTotalSubVol = prevTotalSubVol + addVol;
+            mainBoq.volAkhir = newTotalSubVol + existingInternalVol;
         }
 
         const subId = this.waspangForm.subcontId || sline.subcontId;
@@ -60,6 +192,7 @@ window.ACM_ModulesFinance = {
 
         try {
             if (supabaseClient) {
+                this.isLocalPushing = true;
                 await this.upsertRows('subcont_boq_lines', [this.mapSubcontBoqToDb(sline)], 'id');
                 if (mainBoq) await this.upsertRows('project_boq_lines', [this.mapProjectBoqToDb(mainBoq)], 'id');
                 await this.upsertRows('waspang_logs', [this.mapWaspangToDb(newLog)], 'id');
@@ -76,6 +209,8 @@ window.ACM_ModulesFinance = {
             sline.volAkhir = prevSlineVol;
             if (mainBoq) mainBoq.volAkhir = prevMainVol;
             this.showToast('Gagal simpan Waspang ke Supabase: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     },
 
@@ -496,7 +631,7 @@ window.ACM_ModulesFinance = {
         this.notifications.forEach(n => n.isRead = true);
         try {
             if (supabaseClient && this.notifications.length) {
-                await this.upsertRows('notifications', this.notifications.map(this.mapNotificationToDb), 'id');
+                await this.upsertRows('notifications', this.notifications.map(n => this.mapNotificationToDb(n)), 'id');
             }
             this.showToast('Semua notifikasi ditandai sudah dibaca.');
         } catch (err) {
