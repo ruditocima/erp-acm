@@ -8,6 +8,8 @@ window.ACM_State = {
     isLocalPushing: false,
     isSavingProject: false,
     projectFormError: '',
+    isSavingBoq: false,
+    boqFormError: '',
     lastSupabaseSync: '',
     supabaseRealtimeChannel: null,
     supabasePushTimer: null,
@@ -56,6 +58,7 @@ window.ACM_State = {
 
     // --- 2. DATA PROJECT & MULTI-SUBCONT BOQ ---
     masterProject: [],
+    masterProjectDisplayLimit: 30,
     selectedFinanceProject: '',
     selectedDocProject: '',
     masterProjectSearchName: '',
