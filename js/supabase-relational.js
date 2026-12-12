@@ -582,14 +582,25 @@ window.ACM_RelationalSync = {
                 if (this.subconts.length && (!this.selectedSubcontId || !this.subconts.some(s => s.id === this.selectedSubcontId))) {
                     this.selectedSubcontId = this.subconts[0].id;
                 }
-                if (this.masterProject.length && (!this.selectedBoqProject || !this.masterProject.some(p => p.kodeProject === this.selectedBoqProject))) {
-                    this.selectedBoqProject = this.masterProject[0].kodeProject;
+
+                // Pertahankan default 'Pilih Project...' (''), hanya reset jika project terpilih sebelumnya sudah dihapus
+                if (this.selectedBoqProject && !this.masterProject.some(p => p.kodeProject === this.selectedBoqProject)) {
+                    this.selectedBoqProject = '';
                 }
-                if (this.masterProject.length && (!this.selectedRekonProject || !this.masterProject.some(p => p.kodeProject === this.selectedRekonProject))) {
-                    this.selectedRekonProject = this.masterProject[0].kodeProject;
+                if (this.selectedRekonProject && !this.masterProject.some(p => p.kodeProject === this.selectedRekonProject)) {
+                    this.selectedRekonProject = '';
                 }
-                if (this.masterProject.length && !this.waspangForm.kodeProject) {
-                    this.waspangForm.kodeProject = this.masterProject[0].kodeProject;
+                if (this.selectedFinanceProject && this.selectedFinanceProject !== 'ALL' && !this.masterProject.some(p => p.kodeProject === this.selectedFinanceProject)) {
+                    this.selectedFinanceProject = '';
+                }
+                if (this.selectedDocProject && this.selectedDocProject !== 'ALL' && !this.masterProject.some(p => p.kodeProject === this.selectedDocProject)) {
+                    this.selectedDocProject = '';
+                }
+                if (this.subcontInvProjectFilter && this.subcontInvProjectFilter !== 'ALL' && !this.masterProject.some(p => p.kodeProject === this.subcontInvProjectFilter)) {
+                    this.subcontInvProjectFilter = '';
+                }
+                if (this.waspangForm?.kodeProject && !this.masterProject.some(p => p.kodeProject === this.waspangForm.kodeProject)) {
+                    this.waspangForm.kodeProject = '';
                 }
 
                 const criticalErrors = failedTables.filter(f => ['master_projects', 'subconts'].includes(f.table));
