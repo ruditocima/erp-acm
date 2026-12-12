@@ -56,8 +56,8 @@ window.ACM_State = {
 
     // --- 2. DATA PROJECT & MULTI-SUBCONT BOQ ---
     masterProject: [],
-    selectedFinanceProject: 'ALL',
-    selectedDocProject: 'ALL',
+    selectedFinanceProject: '',
+    selectedDocProject: '',
     masterProjectSearchName: '',
     masterProjectFilterMonth: 'ALL',
     masterProjectFilterYear: 'ALL',
@@ -96,7 +96,7 @@ window.ACM_State = {
     docStatusOptions: ['IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING', 'UPLOAD', 'RFSC', 'RECON ACM-YOFC', 'VERIF PUSAT', 'PAC | BAST I', 'FAC | BAST FINAL', 'CLOSED DC'],
     projectDocStatus: [],
 
-    subcontInvProjectFilter: 'ALL',
+    subcontInvProjectFilter: '',
     subcontInvStatusFilter: 'ALL',
     selectedProjectPayModal: { kodeProject: '', projectName: '', noPO: '', subcontIds: [] },
     selectedProjectPaySubcontFilter: 'ALL',
@@ -113,9 +113,9 @@ window.ACM_State = {
     formProject: { masa: '', kodeProject: '', noPO: '', clientId: '', khsVersionId: '', region: '', projectName: '', subcontIds: [] },
     formEditProject: { id: '', oldKodeProject: '', oldNoPO: '', masa: '', kodeProject: '', noPO: '', region: '', projectName: '' },
     manageSubcontProject: { kodeProject: '', projectName: '', subcontIds: [] },
-    formBoqKhs: { khsItemId: '', volAwal: 0 },
+    formBoqKhs: { searchQuery: '', dropdownOpen: false, items: [] },
     formAdendum: { id: '', designator: '', namaPekerjaan: '', isClientMaterial: false, volAwal: 0, hargaMaterial: 0, hargaJasa: 0, alasan: '' },
-    formSubcontBoq: { subcontId: '', boqLineId: '', volAwal: 0, hargaSubcont: 0 },
+    formSubcontBoq: { subcontId: '', searchQuery: '', dropdownOpen: false, items: [] },
     formSubcontInv: { kodeProject: '', subcontId: '', noInvoice: '', termin: '', nominal: 0, attachmentUrl: '', attachmentName: '' },
     formClientInv: { area: '', noPO: '', lokasiPekerjaan: '', termInv: '', noInvoice: '', tglInvoice: '', noFakturPajak: '', nilaiDpp: 0, statusPembayaran: 'OUTSTANDING', tglCb: '' },
     previewAttachment: { url: '', name: '' }
