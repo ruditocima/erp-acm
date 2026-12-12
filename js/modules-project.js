@@ -413,6 +413,7 @@ window.ACM_ModulesProject = {
             this.modalTitle = 'Surat Perintah Kerja (SPK) Subcont • ' + doc.noSpk;
 
             if (targetStatus === 'Pending Approval') {
+                const isPmCreator = (doc.createdByRole === 'Project Manager' || doc.createdByRole === 'Project' || this.getNormalizedRoleKey() === 'PM');
                 const notif = {
                     id: 'NTF-' + Date.now(),
                     type: 'SPK_SUBMITTED',
@@ -420,7 +421,10 @@ window.ACM_ModulesProject = {
                     nominal: doc.totalNilai,
                     detail: 'Project: ' + doc.kodeProject + ' • Diajukan oleh: ' + doc.createdBy + ' (' + doc.createdByRole + ') • Menunggu: ' + this.getSpkApproverLabel(doc),
                     timestamp: nowStr,
-                    isRead: false
+                    isRead: false,
+                    targetRoles: isPmCreator ? ['BOD', 'SUPER_ADMIN'] : ['PM', 'BOD', 'SUPER_ADMIN'],
+                    createdById: this.currentUserId || '',
+                    readBy: []
                 };
                 if (supabaseClient) {
                     this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
@@ -480,7 +484,10 @@ window.ACM_ModulesProject = {
                 nominal: updated.totalNilai,
                 detail: 'Project: ' + updated.kodeProject + ' • Disetujui oleh: ' + updated.approvedBy + ' (' + updated.approvedByRole + ')',
                 timestamp: nowStr,
-                isRead: false
+                isRead: false,
+                targetRoles: ['SM', 'PM', 'WH', 'SUPER_ADMIN'],
+                createdById: this.currentUserId || '',
+                readBy: []
             };
             if (supabaseClient) {
                 this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
@@ -536,7 +543,10 @@ window.ACM_ModulesProject = {
                     nominal: updated.totalNilai,
                     detail: 'Alasan: ' + reason + ' • Oleh: ' + updated.rejectedBy,
                     timestamp: nowStr,
-                    isRead: false
+                    isRead: false,
+                    targetRoles: ['SM', 'PM', 'SUPER_ADMIN'],
+                    createdById: this.currentUserId || '',
+                    readBy: []
                 };
                 if (supabaseClient) this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
                 this.notifications.unshift(notif);
@@ -573,7 +583,10 @@ window.ACM_ModulesProject = {
                     nominal: updated.summary?.sisaTagihanSubcont || 0,
                     detail: 'Alasan: ' + reason + ' • Oleh: ' + updated.rejectedBy,
                     timestamp: nowStr,
-                    isRead: false
+                    isRead: false,
+                    targetRoles: ['SPV', 'SM', 'PM', 'WH', 'SUPER_ADMIN'],
+                    createdById: this.currentUserId || '',
+                    readBy: []
                 };
                 if (supabaseClient) this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
                 this.notifications.unshift(notif);
@@ -858,7 +871,7 @@ window.ACM_ModulesProject = {
 
         if (targetMode === 'Submit') {
             if (roleKey === 'PM') {
-                // Jika PM yang membuat & mengajukan langsung, Tahap 1 teknis terverifikasi oleh PM -> lanjut ke Tahap 2 (Accounting / BOD)
+                // Jika PM membuat & mengajukan langsung, Tahap 1 teknis terverifikasi oleh PM -> lanjut ke Tahap 2 (Accounting / BOD)
                 nextStatus = 'Pending L2 (ACC/BOD)';
                 approvedL1By = this.currentUser || 'Project Manager';
                 approvedL1Id = this.currentUserId || '';
@@ -983,7 +996,10 @@ window.ACM_ModulesProject = {
                     nominal: doc.summary?.sisaTagihanSubcont || 0,
                     detail: 'Project: ' + doc.kodeProject + ' • Subcont: ' + doc.subcontName + ' • Tahap: ' + doc.status,
                     timestamp: nowStr,
-                    isRead: false
+                    isRead: false,
+                    targetRoles: doc.status === 'Pending L2 (ACC/BOD)' ? ['ACC', 'BOD', 'SUPER_ADMIN'] : ['PM', 'BOD', 'SUPER_ADMIN'],
+                    createdById: this.currentUserId || '',
+                    readBy: []
                 };
                 if (supabaseClient) this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
                 this.notifications.unshift(notif);
@@ -1037,7 +1053,10 @@ window.ACM_ModulesProject = {
                 nominal: updated.summary?.sisaTagihanSubcont || 0,
                 detail: 'Project: ' + updated.kodeProject + ' • L1: ' + updated.approvedL1By,
                 timestamp: nowStr,
-                isRead: false
+                isRead: false,
+                targetRoles: ['ACC', 'BOD', 'SUPER_ADMIN'],
+                createdById: this.currentUserId || '',
+                readBy: []
             };
             if (supabaseClient) this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
             this.notifications.unshift(notif);
@@ -1084,7 +1103,10 @@ window.ACM_ModulesProject = {
                 nominal: updated.summary?.sisaTagihanSubcont || 0,
                 detail: 'Project: ' + updated.kodeProject + ' • Final Approval: ' + updated.approvedL2By + ' (' + updated.approvedL2Role + ')',
                 timestamp: nowStr,
-                isRead: false
+                isRead: false,
+                targetRoles: ['PM', 'SM', 'SPV', 'WH', 'DC', 'SUPER_ADMIN'],
+                createdById: this.currentUserId || '',
+                readBy: []
             };
             if (supabaseClient) this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
             this.notifications.unshift(notif);
@@ -1895,7 +1917,10 @@ window.ACM_ModulesProject = {
                 nominal: 0,
                 detail: 'Kode: ' + kode + ' • PO: ' + (payload.noPO || '-') + ' • Tim Subcont: ' + subNames,
                 timestamp: new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
-                isRead: false
+                isRead: false,
+                targetRoles: ['ACC', 'BOD', 'DC', 'WH', 'SUPER_ADMIN'],
+                createdById: this.currentUserId || '',
+                readBy: []
             };
 
             let notifSaved = true;
@@ -1932,7 +1957,7 @@ window.ACM_ModulesProject = {
             this.activeModal = '';
 
             if (notifSaved) {
-                this.showToast('Project "' + kode + '" & notifikasi ke Accounting tersimpan di Supabase!');
+                this.showToast('Project "' + kode + '" & notifikasi ke divisi terkait tersimpan di Supabase!');
             } else {
                 console.warn('Notif Supabase warning:', notifErrorMsg);
                 this.showToast('Project "' + kode + '" tersimpan di Supabase, namun notifikasi gagal masuk ke tabel notifications: ' + notifErrorMsg);
