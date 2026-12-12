@@ -10,6 +10,11 @@ window.ACM_State = {
     projectFormError: '',
     isSavingBoq: false,
     boqFormError: '',
+    isSavingWarehouse: false,
+    warehouseFormError: '',
+    isSavingSpk: false,
+    isSavingBaRekon: false,
+    missingExtensionTables: [],
     lastSupabaseSync: '',
     supabaseRealtimeChannel: null,
     supabasePushTimer: null,
@@ -56,7 +61,7 @@ window.ACM_State = {
     subcontRates: [],
     lastCsvImport: '',
 
-    // --- 2. DATA PROJECT & MULTI-SUBCONT BOQ ---
+    // --- 2. DATA PROJECT, SPK, BA REKON & MULTI-SUBCONT BOQ ---
     masterProject: [],
     masterProjectDisplayLimit: 30,
     selectedFinanceProject: '',
@@ -71,28 +76,50 @@ window.ACM_State = {
     projectBoqLines: [],
     subcontBoqLines: [],
     adendumLogs: [],
+    spkDocuments: [],
+    baRekonDocuments: [],
+    rejectDocBox: { show: false, type: '', reason: '' },
 
     spkDraft: {
-        kodeProject: '', projectName: '', noPO: '', region: '', subcontId: '', subcontName: '', subcontArea: '',
-        noSpk: '', tanggal: new Date().toISOString().split('T')[0], durasiKerja: '30 Hari Kalender', items: [], totalNilai: 0
+        id: '', kodeProject: '', projectName: '', noPO: '', region: '', subcontId: '', subcontName: '', subcontArea: '',
+        noSpk: '', seqPeriod: '', seqNumber: 1, tanggal: new Date().toISOString().split('T')[0], durasiKerja: '30 Hari Kalender',
+        items: [], totalNilai: 0, status: 'NEW', isForcedNew: false,
+        createdBy: '', createdById: '', createdByRole: '', createdAt: '',
+        approvedBy: '', approvedById: '', approvedByRole: '', approvedAt: '',
+        rejectedBy: '', rejectedReason: '', notes: ''
     },
 
     rekonPdfDraft: {
-        kodeProject: '', projectName: '', noPO: '', region: '', subcontId: '', subcontName: '', subcontArea: '',
-        noBaRekon: '', noSpk: '', tanggal: new Date().toISOString().split('T')[0], waspangName: '',
+        id: '', spkId: '', noSpk: '', kodeProject: '', projectName: '', noPO: '', region: '', subcontId: '', subcontName: '', subcontArea: '',
+        noBaRekon: '', seqPeriod: '', seqNumber: 1, tanggal: new Date().toISOString().split('T')[0], waspangName: '',
         jasaRows: [], materialRows: [],
-        summary: { nilaiKontrakAwal: 0, nilaiTambah: 0, nilaiKurang: 0, nilaiTambahKurang: 0, totalJasaRekon: 0, potonganMaterial: 0, totalSudahDitagih: 0, sisaTagihanSubcont: 0 }
+        summary: { nilaiKontrakAwal: 0, nilaiTambah: 0, nilaiKurang: 0, nilaiTambahKurang: 0, totalJasaRekon: 0, potonganMaterial: 0, totalSudahDitagih: 0, sisaTagihanSubcont: 0 },
+        status: 'NEW', isForcedNew: false,
+        createdBy: '', createdById: '', createdByRole: '', createdAt: '',
+        approvedL1By: '', approvedL1Id: '', approvedL1Role: '', approvedL1At: '',
+        approvedL2By: '', approvedL2Id: '', approvedL2Role: '', approvedL2At: '',
+        rejectedBy: '', rejectedReason: ''
     },
 
     selectedRekonProject: '',
     selectedRekonSubcont: 'ALL',
     rekonMaterials: [],
+    rekonMatWarehouseRef: { qtyAmbil: 0, qtyReturn: 0, sisaLapangan: 0, hasData: false },
     formRekonAdjust: { subcontId: '', mode: 'existing', subcontBoqLineId: '', designator: '', namaPekerjaan: '', satuan: 'Meter', volAwalRef: 0, volRekonBaru: 0, hargaSubcont: 0 },
     formRekonMat: { subcontId: '', kodeBarang: '', qtyAmbil: 0, qtyTerpasang: 0, qtyReturn: 0, hargaSatuan: 0, keterangan: '' },
 
+    // --- 3. DATA WAREHOUSE / LOGISTIK ---
+    masterBarang: [],
+    warehouseTransactions: [],
+    warehouseSearch: '',
+    warehouseCategoryFilter: 'ALL',
+    warehouseMutProjectFilter: 'ALL',
+    warehouseMutTypeFilter: 'ALL',
+    formBarang: { isEdit: false, kodeBarang: '', kategori: 'Kabel FO', jenis: 'Material ACM', namaBarang: '', isClientSupplied: false, sat: 'Meter', stokAwal: 0 },
+    formWarehouseTx: { tanggal: new Date().toISOString().split('T')[0], jenisTx: 'MASUK', kodeBarang: '', qty: '', kodeProject: '', subcontId: '', noDokumen: '', keterangan: '' },
+
     waspangForm: { tanggal: new Date().toISOString().split('T')[0], kodeProject: '', subcontId: '', subcontBoqLineId: '', volume: '', attachmentUrl: '', attachmentName: '' },
     waspangLogs: [],
-    masterBarang: [],
     notifications: [],
     subcontInvoices: [],
 
