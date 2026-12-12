@@ -59,8 +59,9 @@ window.ACM_Helpers = {
         });
     },
 
-    getProjectSelectLabel(kodeProject, fallbackText = '-- Pilih Project --') {
-        if (!kodeProject || kodeProject === 'ALL') return fallbackText;
+    getProjectSelectLabel(kodeProject, fallbackText = 'Pilih Project...') {
+        if (!kodeProject) return fallbackText;
+        if (kodeProject === 'ALL') return 'Semua Project';
         const p = this.getProjectByCode(kodeProject);
         return p ? (p.kodeProject + ' - ' + p.projectName) : kodeProject;
     },
@@ -99,17 +100,24 @@ window.ACM_Helpers = {
             });
     },
 
-    // --- HELPER FILTER KEUANGAN PROJECT & DOC CONTROL ---
+    // --- HELPER FILTER KEUANGAN, DOC CONTROL & WASPANG ---
     getFilteredFinanceProjects() {
         const list = Array.isArray(this.masterProject) ? this.masterProject : [];
-        if (!this.selectedFinanceProject || this.selectedFinanceProject === 'ALL') return list;
+        if (!this.selectedFinanceProject) return [];
+        if (this.selectedFinanceProject === 'ALL') return list;
         return list.filter(p => p.kodeProject === this.selectedFinanceProject);
     },
 
     getFilteredDocProjects() {
         const list = Array.isArray(this.masterProject) ? this.masterProject : [];
-        if (!this.selectedDocProject || this.selectedDocProject === 'ALL') return list;
+        if (!this.selectedDocProject) return [];
+        if (this.selectedDocProject === 'ALL') return list;
         return list.filter(p => p.kodeProject === this.selectedDocProject);
+    },
+
+    getFilteredWaspangLogs() {
+        if (!this.waspangForm || !this.waspangForm.kodeProject) return [];
+        return (this.waspangLogs || []).filter(l => l.kodeProject === this.waspangForm.kodeProject);
     },
 
     // --- HELPER MULTI-VERSI KHS ---
