@@ -6,9 +6,16 @@ window.ACM_ModulesFinance = {
     },
 
     async submitWaspangDaily() {
+        if (!this.waspangForm.kodeProject) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
         const sline = this.getSelectedWaspangBoqLine();
         const prj = this.getProjectByCode(this.waspangForm.kodeProject);
-        if (!sline || !prj) return;
+        if (!sline || !prj) {
+            this.showToast('Pilih Tim Subcont dan Item Pekerjaan terlebih dahulu.');
+            return;
+        }
 
         const addVol = Number(this.waspangForm.volume) || 0;
         const maxRemaining = Math.max(0, (Number(sline.volAwal) || 0) - (Number(sline.volAkhir) || 0));
@@ -81,6 +88,10 @@ window.ACM_ModulesFinance = {
 
     async saveSubcontInvoice() {
         const prj = this.getProjectByCode(this.formSubcontInv.kodeProject);
+        if (!this.formSubcontInv.kodeProject || !prj) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
         const subName = this.getSubcontName(this.formSubcontInv.subcontId);
         const newInv = {
             id: 'SINV-' + Date.now(),
