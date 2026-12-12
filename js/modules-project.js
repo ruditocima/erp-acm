@@ -10,6 +10,13 @@ window.ACM_ModulesProject = {
         });
     },
 
+    toggleSubcontSpkExpand(kodeProject) {
+        this.expandedSubcontSpkProject = (this.expandedSubcontSpkProject === kodeProject) ? '' : kodeProject;
+        this.$nextTick(() => {
+            if (window.lucide) lucide.createIcons();
+        });
+    },
+
     // --- MODAL & FILTER RINCIAN PEMBAYARAN SUBCONT UNTUK DIVISI PROJECT ---
     openProjectSubcontPaymentsModal(prj) {
         this.selectedProjectPayModal = prj;
@@ -422,6 +429,10 @@ window.ACM_ModulesProject = {
 
             if (this.selectedBoqProject === oldCode) this.selectedBoqProject = newCode;
             if (this.selectedRekonProject === oldCode) this.selectedRekonProject = newCode;
+            if (this.selectedFinanceProject === oldCode) this.selectedFinanceProject = newCode;
+            if (this.selectedDocProject === oldCode) this.selectedDocProject = newCode;
+            if (this.subcontInvProjectFilter === oldCode) this.subcontInvProjectFilter = newCode;
+            if (this.expandedSubcontSpkProject === oldCode) this.expandedSubcontSpkProject = newCode;
             if (this.waspangForm && this.waspangForm.kodeProject === oldCode) this.waspangForm.kodeProject = newCode;
         }
 
