@@ -251,7 +251,10 @@ window.ACM_ModulesFinance = {
             nominal: Number(this.formSubcontInv.nominal) || 0,
             detail: this.formSubcontInv.noInvoice + ' • ' + this.formSubcontInv.termin,
             timestamp: 'Baru saja',
-            isRead: false
+            isRead: false,
+            targetRoles: ['ACC', 'BOD', 'SUPER_ADMIN'],
+            createdById: this.currentUserId || '',
+            readBy: []
         };
 
         try {
@@ -325,7 +328,10 @@ window.ACM_ModulesFinance = {
                 nominal: Number(inv.nominal) || 0,
                 detail: inv.noKwitansi + ' • ' + inv.noInvoice + ' • ' + inv.termin + ' • Cair Tgl: ' + inv.tanggalBayar,
                 timestamp: 'Baru saja',
-                isRead: false
+                isRead: false,
+                targetRoles: ['PM', 'SM', 'BOD', 'SUPER_ADMIN'],
+                createdById: this.currentUserId || '',
+                readBy: []
             };
             this.notifications.unshift(notif);
         }
@@ -613,7 +619,10 @@ window.ACM_ModulesFinance = {
             nominal: Number(inv.nettTerima) || 0,
             detail: inv.lokasiPekerjaan + ' • ' + inv.termInv + ' • Tgl CB: ' + inv.tglCb,
             timestamp: 'Baru saja',
-            isRead: false
+            isRead: false,
+            targetRoles: ['PM', 'BOD', 'DC', 'SUPER_ADMIN'],
+            createdById: this.currentUserId || '',
+            readBy: []
         };
         try {
             if (supabaseClient) {
@@ -628,12 +637,18 @@ window.ACM_ModulesFinance = {
     },
 
     async markAllNotificationsRead() {
-        this.notifications.forEach(n => n.isRead = true);
+        const myId = this.currentUserId || this.userEmail || this.currentRole || 'ANON';
+        const myList = typeof this.getMyNotifications === 'function' ? this.getMyNotifications(false) : this.notifications;
+        myList.forEach(n => {
+            if (!Array.isArray(n.readBy)) n.readBy = [];
+            if (!n.readBy.includes(myId)) n.readBy.push(myId);
+            if (this._notifSupportsReadBy === false) n.isRead = true;
+        });
         try {
-            if (supabaseClient && this.notifications.length) {
-                await this.upsertRows('notifications', this.notifications.map(n => this.mapNotificationToDb(n)), 'id');
+            if (supabaseClient && myList.length) {
+                await this.upsertRows('notifications', myList.map(n => this.mapNotificationToDb(n)), 'id');
             }
-            this.showToast('Semua notifikasi ditandai sudah dibaca.');
+            this.showToast('Semua notifikasi Anda ditandai sudah dibaca.');
         } catch (err) {
             this.showToast('Gagal update notifikasi: ' + (err.message || err));
         }
