@@ -2811,11 +2811,55 @@
 
                             <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 grid grid-cols-1 sm:grid-cols-2 gap-3">
                                 <div>
-                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Filter Project</label>
-                                    <select x-model="warehouseMutProjectFilter" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-cyan-200 font-semibold">
-                                        <option value="ALL">Semua Project / Gudang Umum</option>
-                                        <template x-for="p in masterProject" :key="'wh-flt-p-' + p.kodeProject"><option :value="p.kodeProject" x-text="p.kodeProject + ' - ' + p.projectName"></option></template>
-                                    </select>
+                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Filter Project (Ketik untuk Cari)</label>
+                                    <div class="flex items-center gap-1.5">
+                                        <div class="relative flex-1 min-w-0" x-data="{ open: false, q: '' }" @click.outside="open = false">
+                                            <button type="button"
+                                                    @click="open = !open; if (open) { $nextTick(() => $refs.searchInput.focus()); }"
+                                                    class="w-full flex items-center justify-between gap-2 bg-slate-950 border border-slate-700 hover:border-cyan-500/50 rounded-lg px-3 py-2 text-xs text-left transition text-cyan-200 font-semibold">
+                                                <span class="truncate" x-text="warehouseMutProjectFilter === 'ALL' ? 'Semua Project / Gudang Umum' : getProjectSelectLabel(warehouseMutProjectFilter, 'Semua Project / Gudang Umum')"></span>
+                                                <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform" :class="open ? 'rotate-180 text-cyan-400' : ''"></i>
+                                            </button>
+                                            <div x-show="open" x-transition.opacity.duration.100ms
+                                                 class="absolute left-0 right-0 mt-1.5 z-40 bg-[#0c1222] border border-slate-700 rounded-xl shadow-2xl overflow-hidden min-w-[270px]">
+                                                <div class="p-2 border-b border-slate-800 bg-slate-900/80">
+                                                    <div class="relative">
+                                                        <input type="text" x-ref="searchInput" x-model="q"
+                                                               @keydown.escape.stop="open = false"
+                                                               @keydown.enter.prevent="const res = filterProjectsByQuery(q); if (res.length) { warehouseMutProjectFilter = res[0].kodeProject; open = false; q = ''; }"
+                                                               placeholder="Ketik kode, nama project, PO, atau area..."
+                                                               class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-lg pl-2.5 pr-7 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none">
+                                                        <button type="button" x-show="q" @click="q = ''; $refs.searchInput.focus()" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-[11px] font-bold">✕</button>
+                                                    </div>
+                                                </div>
+                                                <div class="max-h-60 overflow-y-auto divide-y divide-slate-800/40">
+                                                    <button type="button" x-show="!q.trim()"
+                                                            @click="warehouseMutProjectFilter = 'ALL'; open = false; q = ''"
+                                                            class="w-full text-left px-3 py-2 text-xs hover:bg-cyan-500/15 transition font-semibold"
+                                                            :class="warehouseMutProjectFilter === 'ALL' ? 'bg-cyan-500/10 text-cyan-300' : 'text-slate-300'">
+                                                        Semua Project / Gudang Umum
+                                                    </button>
+                                                    <template x-for="p in filterProjectsByQuery(q)" :key="'wh-flt-psel-' + p.kodeProject">
+                                                        <button type="button"
+                                                                @click="warehouseMutProjectFilter = p.kodeProject; open = false; q = ''"
+                                                                class="w-full text-left px-3 py-2 text-xs hover:bg-cyan-500/15 transition flex flex-col gap-0.5"
+                                                                :class="warehouseMutProjectFilter === p.kodeProject ? 'bg-cyan-500/10 text-cyan-300 font-semibold' : 'text-slate-200'">
+                                                            <div class="flex items-center justify-between gap-2">
+                                                                <span class="font-mono font-bold text-cyan-400 text-[11px]" x-text="p.kodeProject"></span>
+                                                                <span class="text-[10px] text-slate-400 font-mono" x-text="p.region || '-'"></span>
+                                                            </div>
+                                                            <span class="truncate text-[11px]" x-text="p.projectName"></span>
+                                                        </button>
+                                                    </template>
+                                                    <div x-show="filterProjectsByQuery(q).length === 0" class="px-3 py-4 text-center text-[11px] text-slate-500">Project tidak ditemukan.</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <button type="button" x-show="warehouseMutProjectFilter !== 'ALL'" @click="warehouseMutProjectFilter = 'ALL'"
+                                                class="bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs px-2.5 py-2 rounded-lg border border-slate-700 shrink-0">
+                                            Reset
+                                        </button>
+                                    </div>
                                 </div>
                                 <div>
                                     <label class="block text-[10px] text-slate-400 uppercase mb-1">Filter Jenis Mutasi</label>
@@ -3010,47 +3054,125 @@
                             <div>
                                 <label class="block text-[10px] text-slate-400 uppercase mb-1">Jenis Transaksi Gudang</label>
                                 <select x-model="formWarehouseTx.jenisTx" @change="onWarehouseTxTypeChange()" required class="w-full bg-slate-950 border border-purple-500/40 rounded-lg px-3 py-2 text-xs text-purple-200 font-semibold">
-                                    <option value="MASUK">Barang Masuk (Inbound)</option><option value="KELUAR_SUBCONT">BAST Keluar ke Subcont</option><option value="RETURN_SUBCONT">Return dari Subcont</option><option value="STOK_AWAL">Stok Awal Gudang</option><option value="PENYESUAIAN_KURANG">Penyesuaian (-)</option>
+                                    <option value="MASUK">Barang Masuk (Inbound)</option>
+                                    <option value="KELUAR_SUBCONT">BAST Keluar ke Subcont</option>
+                                    <option value="RETURN_SUBCONT">Return dari Subcont</option>
+                                    <option value="STOK_AWAL">Stok Awal Gudang</option>
+                                    <option value="PENYESUAIAN_KURANG">Penyesuaian (-)</option>
                                 </select>
                             </div>
-                            <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Tanggal</label><input type="date" x-model="formWarehouseTx.tanggal" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"></div>
-                        </div>
-                        <div class="grid grid-cols-2 gap-3">
-                            <div><label class="block text-[10px] text-slate-400 uppercase mb-1">No. Dokumen / BAST</label><input type="text" x-model="formWarehouseTx.noDokumen" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-cyan-300 font-mono"></div>
                             <div>
-                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Pilih Material</label>
-                                <select x-model="formWarehouseTx.kodeBarang" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
-                                    <option value="">-- Pilih Barang --</option>
-                                    <template x-for="b in masterBarang" :key="'whtx-b-' + b.kodeBarang"><option :value="b.kodeBarang" x-text="b.kodeBarang + ' - ' + b.namaBarang + ' (Stok: ' + getBarangStockStats(b.kodeBarang).stokTersedia + ' ' + b.sat + ')'"></option></template>
-                                </select>
+                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Tanggal</label>
+                                <input type="date" x-model="formWarehouseTx.tanggal" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
                             </div>
                         </div>
-                        <div x-show="formWarehouseTx.kodeBarang" class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-between text-[11px]">
-                            <span class="text-slate-400">Stok Gudang Tersedia:</span>
-                            <strong class="font-mono" :class="getBarangStockStats(formWarehouseTx.kodeBarang).stokTersedia > 0 ? 'text-emerald-400' : 'text-rose-400'" x-text="getBarangStockStats(formWarehouseTx.kodeBarang).stokTersedia.toLocaleString('id-ID') + ' ' + (masterBarang.find(x => x.kodeBarang === formWarehouseTx.kodeBarang)?.sat || '')"></strong>
-                        </div>
+
+                        <!-- Searchable Project Tujuan & Tim Subcont (untuk BAST Keluar & Return Subcont) -->
                         <div x-show="formWarehouseTx.jenisTx === 'KELUAR_SUBCONT' || formWarehouseTx.jenisTx === 'RETURN_SUBCONT'" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-[10px] text-cyan-400 font-bold uppercase mb-1">Project Tujuan</label>
-                                <select x-model="formWarehouseTx.kodeProject" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
-                                    <option value="">-- Pilih Project --</option>
-                                    <template x-for="p in masterProject" :key="'whtx-p-' + p.kodeProject"><option :value="p.kodeProject" x-text="p.kodeProject + ' - ' + p.projectName"></option></template>
-                                </select>
+                                <label class="block text-[10px] text-cyan-400 font-bold uppercase mb-1"
+                                       x-text="formWarehouseTx.jenisTx === 'RETURN_SUBCONT' ? 'Project Tujuan / Asal Return (Ketik)' : 'Project Tujuan (Ketik untuk Cari)'"></label>
+                                <div class="relative w-full" x-data="{ open: false, q: '' }" @click.outside="open = false">
+                                    <button type="button"
+                                            @click="open = !open; if (open) { $nextTick(() => $refs.searchInput.focus()); }"
+                                            class="w-full flex items-center justify-between gap-2 bg-slate-950 border border-slate-800 hover:border-cyan-500/50 rounded-lg px-3 py-2 text-xs text-left transition">
+                                        <span class="truncate"
+                                              :class="formWarehouseTx.kodeProject ? 'text-white font-semibold' : 'text-slate-400'"
+                                              x-text="getProjectSelectLabel(formWarehouseTx.kodeProject, '-- Ketik / Pilih Project --')"></span>
+                                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform" :class="open ? 'rotate-180 text-cyan-400' : ''"></i>
+                                    </button>
+                                    <div x-show="open" x-transition.opacity.duration.100ms
+                                         class="absolute left-0 right-0 mt-1.5 z-[60] bg-[#0c1222] border border-slate-700 rounded-xl shadow-2xl overflow-hidden min-w-[270px]">
+                                        <div class="p-2 border-b border-slate-800 bg-slate-900/80">
+                                            <div class="relative">
+                                                <input type="text" x-ref="searchInput" x-model="q"
+                                                       @keydown.escape.stop="open = false"
+                                                       @keydown.enter.prevent="const res = filterProjectsByQuery(q); if (res.length) { selectProjectForWarehouseTx(res[0].kodeProject); open = false; q = ''; }"
+                                                       placeholder="Ketik kode, nama project, PO, atau area..."
+                                                       class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-lg pl-2.5 pr-7 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none">
+                                                <button type="button" x-show="q" @click="q = ''; $refs.searchInput.focus()" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-[11px] font-bold">✕</button>
+                                            </div>
+                                        </div>
+                                        <div class="max-h-52 overflow-y-auto divide-y divide-slate-800/40">
+                                            <button type="button" x-show="!q.trim() && formWarehouseTx.kodeProject"
+                                                    @click="selectProjectForWarehouseTx(''); open = false; q = ''"
+                                                    class="w-full text-left px-3 py-2 text-xs text-slate-400 hover:bg-slate-800/50 transition">
+                                                -- Kosongkan Pilihan Project --
+                                            </button>
+                                            <template x-for="p in filterProjectsByQuery(q)" :key="'whtx-psel-' + p.kodeProject">
+                                                <button type="button"
+                                                        @click="selectProjectForWarehouseTx(p.kodeProject); open = false; q = ''"
+                                                        class="w-full text-left px-3 py-2 text-xs hover:bg-cyan-500/15 transition flex flex-col gap-0.5"
+                                                        :class="formWarehouseTx.kodeProject === p.kodeProject ? 'bg-cyan-500/10 text-cyan-300 font-semibold' : 'text-slate-200'">
+                                                    <div class="flex items-center justify-between gap-2">
+                                                        <span class="font-mono font-bold text-cyan-400 text-[11px]" x-text="p.kodeProject"></span>
+                                                        <span class="text-[10px] text-slate-400 font-mono" x-text="p.region || '-'"></span>
+                                                    </div>
+                                                    <span class="truncate text-[11px]" x-text="p.projectName"></span>
+                                                </button>
+                                            </template>
+                                            <div x-show="filterProjectsByQuery(q).length === 0" class="px-3 py-4 text-center text-[11px] text-slate-500">Project tidak ditemukan.</div>
+                                        </div>
+                                    </div>
+                                </div>
                             </div>
                             <div>
                                 <label class="block text-[10px] text-amber-400 font-bold uppercase mb-1">Tim Subcont</label>
                                 <select x-model="formWarehouseTx.subcontId" class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-3 py-2 text-xs text-amber-300 font-semibold">
                                     <option value="">-- Pilih Subcont --</option>
-                                    <template x-for="s in getSelectableSubcontsForWarehouseTx()" :key="'whtx-s-' + s.id"><option :value="s.id" x-text="s.name + ' (' + s.area + ')'"></option></template>
+                                    <template x-for="s in getSelectableSubcontsForWarehouseTx()" :key="'whtx-s-' + s.id">
+                                        <option :value="s.id" x-text="s.name + ' (' + s.area + ')'"></option>
+                                    </template>
                                 </select>
                             </div>
                         </div>
+
                         <div class="grid grid-cols-2 gap-3">
-                            <div><label class="block text-[10px] text-emerald-400 font-bold uppercase mb-1">Jumlah (Qty)</label><input type="number" step="any" min="0.01" x-model="formWarehouseTx.qty" required placeholder="Contoh: 500" class="w-full bg-slate-950 border border-emerald-500/30 rounded-lg px-3 py-2 text-xs text-white font-mono font-bold"></div>
-                            <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Keterangan / Ref. Surat Jalan</label><input type="text" x-model="formWarehouseTx.keterangan" placeholder="Contoh: DO Klien / BAST Tim 1" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"></div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 uppercase mb-1">No. Dokumen / BAST</label>
+                                <input type="text" x-model="formWarehouseTx.noDokumen" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-cyan-300 font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Pilih Material</label>
+                                <select x-model="formWarehouseTx.kodeBarang" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                                    <option value="">-- Pilih Barang --</option>
+                                    <template x-for="b in masterBarang" :key="'whtx-b-' + b.kodeBarang">
+                                        <option :value="b.kodeBarang" x-text="b.kodeBarang + ' - ' + b.namaBarang + ' (Stok: ' + getBarangStockStats(b.kodeBarang).stokTersedia + ' ' + b.sat + ')'"></option>
+                                    </template>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div x-show="formWarehouseTx.kodeBarang" class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-1 text-[11px]">
+                            <div class="flex items-center justify-between">
+                                <span class="text-slate-400">Stok Gudang Tersedia:</span>
+                                <strong class="font-mono" :class="getBarangStockStats(formWarehouseTx.kodeBarang).stokTersedia > 0 ? 'text-emerald-400' : 'text-rose-400'"
+                                        x-text="getBarangStockStats(formWarehouseTx.kodeBarang).stokTersedia.toLocaleString('id-ID') + ' ' + (masterBarang.find(x => x.kodeBarang === formWarehouseTx.kodeBarang)?.sat || '')"></strong>
+                            </div>
+                            <div x-show="formWarehouseTx.jenisTx === 'RETURN_SUBCONT' && formWarehouseTx.kodeProject && formWarehouseTx.subcontId" class="flex items-center justify-between pt-1 border-t border-slate-800/80 text-[10px]">
+                                <span class="text-cyan-300">Sisa Material di Subcont (Project Ini):</span>
+                                <span class="font-mono text-amber-300 font-semibold"
+                                      x-text="'Ambil: ' + getWarehouseSubcontMaterialStats(formWarehouseTx.kodeProject, formWarehouseTx.subcontId, formWarehouseTx.kodeBarang).qtyAmbil + ' • Sisa: ' + getWarehouseSubcontMaterialStats(formWarehouseTx.kodeProject, formWarehouseTx.subcontId, formWarehouseTx.kodeBarang).sisaLapangan"></span>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[10px] text-emerald-400 font-bold uppercase mb-1">Jumlah (Qty)</label>
+                                <input type="number" step="any" min="0.01" x-model="formWarehouseTx.qty" required placeholder="Contoh: 500" class="w-full bg-slate-950 border border-emerald-500/30 rounded-lg px-3 py-2 text-xs text-white font-mono font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Keterangan / Ref. Surat Jalan</label>
+                                <input type="text" x-model="formWarehouseTx.keterangan" placeholder="Contoh: DO Klien / BAST Tim 1" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                            </div>
                         </div>
                         <p x-show="warehouseFormError" class="text-[11px] text-rose-300 bg-rose-500/15 border border-rose-500/40 rounded-lg px-3 py-2" x-text="warehouseFormError"></p>
-                        <div class="flex justify-end gap-2 pt-2"><button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button><button type="submit" :disabled="isSavingWarehouse" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-semibold rounded-lg text-xs"><span x-text="isSavingWarehouse ? 'Menyimpan...' : 'Simpan Mutasi Gudang'"></span></button></div>
+                        <div class="flex justify-end gap-2 pt-2">
+                            <button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button>
+                            <button type="submit" :disabled="isSavingWarehouse" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white font-semibold rounded-lg text-xs">
+                                <span x-text="isSavingWarehouse ? 'Menyimpan...' : 'Simpan Mutasi Gudang'"></span>
+                            </button>
+                        </div>
                     </form>
                 </template>
 
