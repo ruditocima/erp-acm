@@ -45,6 +45,73 @@ window.ACM_Helpers = {
         return this.masterProject.find(p => p.kodeProject === kodeProject);
     },
 
+    // --- HELPER SEARCHABLE DROPDOWN PROJECT ---
+    filterProjectsByQuery(query) {
+        const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+        const q = (query || '').trim().toLowerCase();
+        if (!q) return list;
+        return list.filter(p => {
+            if (!p) return false;
+            return (p.kodeProject || '').toLowerCase().includes(q)
+                || (p.projectName || '').toLowerCase().includes(q)
+                || (p.noPO || '').toLowerCase().includes(q)
+                || (p.region || '').toLowerCase().includes(q);
+        });
+    },
+
+    getProjectSelectLabel(kodeProject, fallbackText = '-- Pilih Project --') {
+        if (!kodeProject || kodeProject === 'ALL') return fallbackText;
+        const p = this.getProjectByCode(kodeProject);
+        return p ? (p.kodeProject + ' - ' + p.projectName) : kodeProject;
+    },
+
+    // --- HELPER LIST PROJECT & SPK PER SUBCONT ---
+    getSubcontAllocatedProjects(subcontId) {
+        const sid = subcontId || this.selectedSubcontId;
+        if (!sid || !Array.isArray(this.masterProject)) return [];
+
+        const boqProjectCodes = new Set(
+            (this.subcontBoqLines || [])
+                .filter(s => s.subcontId === sid)
+                .map(s => s.kodeProject)
+        );
+
+        return this.masterProject
+            .filter(p => (Array.isArray(p.subcontIds) && p.subcontIds.includes(sid)) || boqProjectCodes.has(p.kodeProject))
+            .map(p => {
+                const spkLines = this.getSubcontBoqLines(p.kodeProject, sid);
+                const nilaiSpkAwal = this.getSubcontProjectBoqTotal(p.kodeProject, sid, 'awal');
+                const nilaiSpkAkhir = this.getSubcontProjectBoqTotal(p.kodeProject, sid, 'akhir');
+                const progressFisik = this.getSubcontPhysicalProgress(p.kodeProject, sid);
+                const invList = (this.subcontInvoices || []).filter(i => i.kodeProject === p.kodeProject && i.subcontId === sid);
+                const totalPaid = invList.filter(i => i.status === 'Paid').reduce((s, i) => s + (Number(i.nominal) || 0), 0);
+                const totalPending = invList.filter(i => i.status !== 'Paid').reduce((s, i) => s + (Number(i.nominal) || 0), 0);
+                return {
+                    project: p,
+                    spkLines,
+                    itemCount: spkLines.length,
+                    nilaiSpkAwal,
+                    nilaiSpkAkhir,
+                    progressFisik,
+                    totalPaid,
+                    totalPending
+                };
+            });
+    },
+
+    // --- HELPER FILTER KEUANGAN PROJECT & DOC CONTROL ---
+    getFilteredFinanceProjects() {
+        const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+        if (!this.selectedFinanceProject || this.selectedFinanceProject === 'ALL') return list;
+        return list.filter(p => p.kodeProject === this.selectedFinanceProject);
+    },
+
+    getFilteredDocProjects() {
+        const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+        if (!this.selectedDocProject || this.selectedDocProject === 'ALL') return list;
+        return list.filter(p => p.kodeProject === this.selectedDocProject);
+    },
+
     // --- HELPER MULTI-VERSI KHS ---
     getFilteredKhsVersions() {
         return this.khsVersions.filter(v => v.clientId === this.selectedKhsClient);
@@ -252,7 +319,7 @@ window.ACM_Helpers = {
             'LENGKAP (Siap Dibayar)': 0,
             'TERKIRIM KE KLIEN': 0
         };
-        this.masterProject.forEach(p => {
+        this.getFilteredDocProjects().forEach(p => {
             const st = this.getProjectStatusDoc(p.kodeProject);
             if (['IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING', 'UPLOAD', 'RFSC'].includes(st)) {
                 stats['ONGOING'] += 1;
