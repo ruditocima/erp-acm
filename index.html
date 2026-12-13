@@ -2226,3 +2226,531 @@
                         <div class="flex justify-end gap-2 pt-3"><button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button><button type="submit" :disabled="isSubmitting" class="px-4 py-2 bg-cyan-600 disabled:opacity-50 text-white font-semibold rounded-lg text-xs">Simpan Tim Subcont</button></div>
                     </form>
                 </template>
+                <!-- Modal: Set Harga Satuan Subcont (Ketik Cari & Multi-Item) -->
+                <template x-if="activeModal === 'subcont-rate'">
+                    <form novalidate @submit.prevent="saveSubcontRate()" class="space-y-4">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-[10px] text-cyan-400 font-bold uppercase">1. Ketik &amp; Pilih Item KHS Referensi (Bisa Pilih Lebih dari 1)</label>
+                                <span class="text-[10px] text-amber-300 font-mono" x-text="(formSubcontRate.items || []).length + ' Item dipilih'"></span>
+                            </div>
+                            <div class="relative w-full" @click.outside="formSubcontRate.dropdownOpen = false">
+                                <div class="relative flex items-center">
+                                    <input type="text"
+                                           x-model="formSubcontRate.searchQuery"
+                                           @focus="formSubcontRate.dropdownOpen = true"
+                                           @input="formSubcontRate.dropdownOpen = true"
+                                           @keydown.enter.prevent="const res = getFilteredKhsItemsForSubcontRateModal(); if (res.length) { toggleKhsItemInSubcontRateModal(res[0]); }"
+                                           @keydown.escape.stop="formSubcontRate.dropdownOpen = false"
+                                           placeholder="Ketik designator, nama pekerjaan, klien, atau versi KHS..."
+                                           class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-lg pl-3 pr-28 py-2 text-xs text-white placeholder-slate-500 focus:outline-none">
+                                    <button type="button" x-show="formSubcontRate.searchQuery" @click="formSubcontRate.searchQuery = ''" class="absolute right-20 text-slate-400 hover:text-white text-[11px] font-bold px-1">✕</button>
+                                    <button type="button" @click="formSubcontRate.dropdownOpen = !formSubcontRate.dropdownOpen" class="absolute right-1.5 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-cyan-300 font-semibold">
+                                        <span x-text="formSubcontRate.dropdownOpen ? 'Tutup' : 'Daftar KHS'"></span>
+                                    </button>
+                                </div>
+                                <div x-show="formSubcontRate.dropdownOpen" x-transition.opacity.duration.100ms class="absolute left-0 right-0 mt-1.5 z-[60] bg-[#0c1222] border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
+                                    <div class="px-3 py-1.5 bg-slate-900/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
+                                        <span>Klik baris atau tekan Enter untuk memilih</span>
+                                        <div class="flex items-center gap-3">
+                                            <button type="button" @click="selectAllFilteredKhsForSubcontRate()" class="text-amber-300 hover:text-amber-200 font-semibold">+ Pilih Semua Hasil</button>
+                                            <button type="button" @click="formSubcontRate.dropdownOpen = false" class="text-cyan-400 hover:text-cyan-300 font-semibold">Selesai Pilih ✓</button>
+                                        </div>
+                                    </div>
+                                    <div class="max-h-56 overflow-y-auto divide-y divide-slate-800/50">
+                                        <template x-for="k in getFilteredKhsItemsForSubcontRateModal()" :key="'msr-khs-' + k.id">
+                                            <button type="button" @click="toggleKhsItemInSubcontRateModal(k)"
+                                                    class="w-full text-left px-3 py-2 text-xs hover:bg-cyan-500/10 transition flex items-start gap-2.5"
+                                                    :class="isKhsItemSelectedInSubcontRateModal(k.id) ? 'bg-cyan-500/15' : ''">
+                                                <span class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 text-[10px] font-bold"
+                                                      :class="isKhsItemSelectedInSubcontRateModal(k.id) ? 'bg-cyan-600 border-cyan-500 text-white' : 'border-slate-600 bg-slate-950 text-transparent'">✓</span>
+                                                <div class="flex-1 min-w-0">
+                                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                                            <span class="font-mono font-bold text-cyan-400 text-[11px]" x-text="k.designator"></span>
+                                                            <span class="px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[9px] font-mono" x-text="getKhsVersionNameById(k.khsVersionId)"></span>
+                                                            <span class="text-[9px] text-indigo-300" x-text="getClientName(k.clientId)"></span>
+                                                        </div>
+                                                        <span class="text-[10px] text-slate-400 font-mono" x-text="'Jasa Klien: ' + formatRupiah(k.hargaJasa) + ' / ' + k.satuan"></span>
+                                                    </div>
+                                                    <div class="text-[11px] text-slate-200 truncate mt-0.5" x-text="k.namaPekerjaan"></div>
+                                                </div>
+                                            </button>
+                                        </template>
+                                        <div x-show="getFilteredKhsItemsForSubcontRateModal().length === 0" class="px-3 py-4 text-center text-[11px] text-slate-500">Item KHS tidak ditemukan.</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="block text-[10px] text-slate-400 uppercase">2. Daftar Item Terpilih &amp; Input Harga Satuan Subcont (Rp)</label>
+                                <button type="button" x-show="(formSubcontRate.items || []).length > 0" @click="formSubcontRate.items = []" class="text-[10px] text-rose-400 hover:text-rose-300 underline">Kosongkan Pilihan</button>
+                            </div>
+                            <div class="max-h-60 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/70">
+                                <table class="w-full text-left border-collapse">
+                                    <thead class="sticky top-0 bg-slate-900 z-10">
+                                        <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase">
+                                            <th class="p-2.5">Designator &amp; Uraian</th>
+                                            <th class="p-2.5 text-right">Jasa Klien</th>
+                                            <th class="p-2.5 w-44">Harga Subcont (Rp)</th>
+                                            <th class="p-2.5 text-center w-12">Hapus</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-800/60 text-xs">
+                                        <template x-for="it in (formSubcontRate.items || [])" :key="'sel-sr-' + it.khsItemId">
+                                            <tr>
+                                                <td class="p-2.5">
+                                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                                        <span class="font-mono font-bold text-indigo-300 text-[11px]" x-text="it.designator"></span>
+                                                        <span x-show="it.existingId" class="px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[9px] font-semibold">Update Rate</span>
+                                                    </div>
+                                                    <div class="text-[11px] text-slate-200" x-text="it.namaPekerjaan"></div>
+                                                </td>
+                                                <td class="p-2.5 text-right font-mono text-[11px] text-slate-300" x-text="formatRupiah(it.hargaJasa) + ' / ' + it.satuan"></td>
+                                                <td class="p-2.5">
+                                                    <input type="number" step="any" min="0" x-model="it.hargaSubcont" placeholder="Contoh: 2500"
+                                                           class="w-full bg-slate-900 border border-amber-500/40 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono font-bold focus:outline-none focus:border-amber-400">
+                                                </td>
+                                                <td class="p-2.5 text-center">
+                                                    <button type="button" @click="removeKhsItemFromSubcontRateModal(it.khsItemId)" class="text-slate-500 hover:text-rose-400 p-1">✕</button>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                        <tr x-show="!formSubcontRate.items || formSubcontRate.items.length === 0">
+                                            <td colspan="4" class="p-5 text-center text-slate-500 text-xs">Belum ada item KHS referensi yang dipilih. Ketik di kotak pencarian di atas untuk memilih item.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <p x-show="subcontRateFormError" class="text-[11px] text-rose-300 bg-rose-500/15 border border-rose-500/40 rounded-lg px-3 py-2" x-text="subcontRateFormError"></p>
+                        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                            <button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button>
+                            <button type="button" @click.prevent="saveSubcontRate()"
+                                    :disabled="isSubmitting || !formSubcontRate.items || formSubcontRate.items.length === 0"
+                                    class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white font-semibold rounded-lg text-xs">
+                                <span x-text="isSubmitting ? 'Menyimpan ke Supabase...' : ('Simpan Rate Subcont (' + (formSubcontRate.items?.length || 0) + ' Item)')"></span>
+                            </button>
+                        </div>
+                    </form>
+                </template>
+
+                <!-- Modal: Input Project Baru -->
+                <template x-if="activeModal === 'project'">
+                    <form @submit.prevent="saveNewProject()" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-3"><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Masa (Tanggal Kalender)</label><input type="date" x-model="formProject.masa" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono"></div><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Kode Project</label><input type="text" x-model="formProject.kodeProject" required placeholder="PRJ-PLB-09" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono"></div></div>
+                        <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Nomor PO Klien</label><input type="text" x-model="formProject.noPO" required placeholder="PO-2026-0881" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono"></div>
+                        <div class="grid grid-cols-2 gap-3"><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Klien</label><select x-model="formProject.clientId" @change="onFormProjectClientChange()" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"><template x-for="c in clients" :key="c.id"><option :value="c.id" x-text="c.name"></option></template></select></div><div><label class="block text-[10px] text-amber-400 font-bold uppercase mb-1">Versi KHS Acuan Project</label><select x-model="formProject.khsVersionId" class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-3 py-2 text-xs text-amber-300 font-semibold"><template x-for="v in getFormProjectKhsVersions()" :key="'fp-khs-' + v.id"><option :value="v.id" :selected="v.id === formProject.khsVersionId" x-text="v.versionName"></option></template></select></div></div>
+                        <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Area / Region</label><input type="text" x-model="formProject.region" :readonly="getUserAllowedRegions().length === 1" required placeholder="SUMBAR / Palembang / Medan" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white read-only:opacity-70"></div>
+                        <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Nama Project / Lokasi Pekerjaan</label><input type="text" x-model="formProject.projectName" required placeholder="DIST - PEKANDANGAN" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"></div>
+                        <div><label class="block text-[10px] text-amber-400 font-bold uppercase mb-1">Pilih Tim Subcont Pelaksana (Bisa Lebih dari 1 Tim)</label><div class="grid grid-cols-1 gap-1.5 bg-slate-950 border border-slate-800 rounded-lg p-2.5 max-h-32 overflow-y-auto"><template x-for="s in subconts" :key="s.id"><label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer hover:text-amber-300"><input type="checkbox" :value="s.id" x-model="formProject.subcontIds" class="rounded bg-slate-900 border-slate-700 text-amber-500"><span x-text="s.name + ' (' + s.area + ')'"></span></label></template></div></div>
+                        <p x-show="projectFormError" class="text-[11px] text-rose-300 bg-rose-500/15 border border-rose-500/40 rounded-lg px-3 py-2" x-text="projectFormError"></p>
+                        <div class="flex justify-end gap-2 pt-3"><button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button><button type="button" @click.prevent="saveNewProject()" :disabled="isSavingProject" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white font-semibold rounded-lg text-xs"><span x-text="isSavingProject ? 'Menyimpan ke Supabase...' : 'Simpan &amp; Kirim Notif ke Divisi Terkait'"></span></button></div>
+                    </form>
+                </template>
+
+                <!-- Modal: Kelola Subcont Project -->
+                <template x-if="activeModal === 'manage-prj-subconts'">
+                    <form @submit.prevent="saveManageProjectSubconts()" class="space-y-3">
+                        <p class="text-xs text-slate-300">Centang tim subcont yang ditugaskan mengerjakan project <strong class="text-cyan-400" x-text="manageSubcontProject.projectName"></strong>:</p>
+                        <div class="space-y-2 bg-slate-950 border border-slate-800 rounded-lg p-3 max-h-56 overflow-y-auto"><template x-for="s in subconts" :key="s.id"><label class="flex items-center justify-between p-2 rounded-lg hover:bg-slate-900 cursor-pointer"><span class="flex items-center gap-2.5 text-xs text-white"><input type="checkbox" :value="s.id" x-model="manageSubcontProject.subcontIds" class="rounded bg-slate-900 border-slate-700 text-amber-500"><span x-text="s.name"></span></span><span class="text-[10px] text-slate-400" x-text="s.area"></span></label></template></div>
+                        <div class="flex justify-end gap-2 pt-3"><button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button><button type="submit" class="px-4 py-2 bg-cyan-600 text-white font-semibold rounded-lg text-xs">Update Tim Subcont Project</button></div>
+                    </form>
+                </template>
+
+                <!-- Modal: Tambah Item BoQ Klien -->
+                <template x-if="activeModal === 'boq-khs'">
+                    <form novalidate @submit.prevent="saveBoqFromKhs()" class="space-y-4">
+                        <div>
+                            <div class="flex items-center justify-between mb-1"><label class="block text-[10px] text-cyan-400 font-bold uppercase">1. Cari &amp; Pilih Item KHS Klien</label><span class="text-[10px] text-amber-300 font-mono" x-text="(formBoqKhs.items || []).length + ' Designator dipilih'"></span></div>
+                            <div class="relative w-full" @click.outside="formBoqKhs.dropdownOpen = false">
+                                <div class="relative flex items-center"><input type="text" x-model="formBoqKhs.searchQuery" @focus="formBoqKhs.dropdownOpen = true" @input="formBoqKhs.dropdownOpen = true" @keydown.enter.prevent @keydown.escape.stop="formBoqKhs.dropdownOpen = false" placeholder="Ketik designator atau nama pekerjaan KHS..." class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-lg pl-3 pr-28 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"><button type="button" x-show="formBoqKhs.searchQuery" @click="formBoqKhs.searchQuery = ''" class="absolute right-20 text-slate-400 hover:text-white text-[11px] font-bold px-1">✕</button><button type="button" @click="formBoqKhs.dropdownOpen = !formBoqKhs.dropdownOpen" class="absolute right-1.5 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-cyan-300 font-semibold"><span x-text="formBoqKhs.dropdownOpen ? 'Tutup' : 'Daftar KHS'"></span></button></div>
+                                <div x-show="formBoqKhs.dropdownOpen" x-transition.opacity.duration.100ms class="absolute left-0 right-0 mt-1.5 z-[60] bg-[#0c1222] border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
+                                    <div class="px-3 py-1.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between text-[10px] text-slate-400"><span>Klik baris untuk mencentang</span><button type="button" @click="formBoqKhs.dropdownOpen = false" class="text-cyan-400 hover:text-cyan-300 font-semibold">Selesai Pilih ✓</button></div>
+                                    <div class="max-h-56 overflow-y-auto divide-y divide-slate-800/50">
+                                        <template x-for="k in getFilteredKhsItemsForBoqModal()" :key="'mboq-khs-' + k.id"><button type="button" @click="toggleKhsItemInBoqModal(k)" class="w-full text-left px-3 py-2 text-xs hover:bg-cyan-500/10 transition flex items-start gap-2.5" :class="isKhsItemSelectedInBoqModal(k.id) ? 'bg-cyan-500/15' : ''"><span class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 text-[10px] font-bold" :class="isKhsItemSelectedInBoqModal(k.id) ? 'bg-cyan-600 border-cyan-500 text-white' : 'border-slate-600 bg-slate-950 text-transparent'">✓</span><div class="flex-1 min-w-0"><div class="flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-1.5"><span class="font-mono font-bold text-cyan-400 text-[11px]" x-text="k.designator"></span><span class="px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[9px] font-mono" x-text="getKhsVersionNameById(k.khsVersionId)"></span><span x-show="k.isClientMaterial" class="px-1.5 py-0.2 rounded bg-slate-800 text-amber-300 text-[9px]">Mat Klien Rp 0</span></div><span class="text-[10px] text-slate-400 font-mono" x-text="k.satuan + ' • ' + formatRupiah((k.isClientMaterial ? 0 : k.hargaMaterial) + k.hargaJasa)"></span></div><div class="text-[11px] text-slate-200 truncate mt-0.5" x-text="k.namaPekerjaan"></div></div></button></template>
+                                        <div x-show="getFilteredKhsItemsForBoqModal().length === 0" class="px-3 py-4 text-center text-[11px] text-slate-500">Item KHS tidak ditemukan.</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-400 uppercase mb-1.5">2. Daftar Item BoQ Terpilih &amp; Volume Kontrak Awal</label>
+                            <div class="max-h-60 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/70">
+                                <table class="w-full text-left border-collapse">
+                                    <thead class="sticky top-0 bg-slate-900 z-10"><tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase"><th class="p-2.5">Designator &amp; Uraian</th><th class="p-2.5 text-right">Harga Satuan</th><th class="p-2.5 w-36">Vol Awal</th><th class="p-2.5 text-center w-12">Hapus</th></tr></thead>
+                                    <tbody class="divide-y divide-slate-800/60 text-xs">
+                                        <template x-for="it in (formBoqKhs.items || [])" :key="'sel-boqkhs-' + it.khsItemId"><tr><td class="p-2.5"><div class="font-mono font-bold text-cyan-400 text-[11px]" x-text="it.designator"></div><div class="text-[11px] text-slate-200" x-text="it.namaPekerjaan"></div></td><td class="p-2.5 text-right font-mono text-[11px] text-slate-300" x-text="formatRupiah((it.isClientMaterial ? 0 : it.hargaMaterial) + it.hargaJasa) + ' / ' + it.satuan"></td><td class="p-2.5"><input type="number" step="any" min="0.01" x-model="it.volAwal" placeholder="0" class="w-full bg-slate-900 border border-cyan-500/40 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono font-bold focus:outline-none focus:border-cyan-400"></td><td class="p-2.5 text-center"><button type="button" @click="removeKhsItemFromBoqModal(it.khsItemId)" class="text-slate-500 hover:text-rose-400 p-1">✕</button></td></tr></template>
+                                        <tr x-show="!formBoqKhs.items || formBoqKhs.items.length === 0"><td colspan="4" class="p-5 text-center text-slate-500 text-xs">Belum ada designator yang dipilih.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <p x-show="boqFormError" class="text-[11px] text-rose-300 bg-rose-500/15 border border-rose-500/40 rounded-lg px-3 py-2" x-text="boqFormError"></p>
+                        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800"><button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button><button type="button" @click.prevent="saveBoqFromKhs()" :disabled="isSavingBoq || !formBoqKhs.items || formBoqKhs.items.length === 0" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white font-semibold rounded-lg text-xs"><span x-text="isSavingBoq ? 'Menyimpan ke Supabase...' : ('Tambahkan ke BoQ Klien (' + (formBoqKhs.items?.length || 0) + ' Item)')"></span></button></div>
+                    </form>
+                </template>
+
+                <!-- Modal: Revisi / Adendum BoQ -->
+                <template x-if="activeModal === 'boq-adendum'">
+                    <form @submit.prevent="saveBoqAdendum()" class="space-y-3">
+                        <div class="p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-[11px] text-amber-200">Perubahan Volume atau Harga Satuan akan otomatis dicatat dalam <strong>Log Riwayat Adendum</strong>.</div>
+                        <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Designator &amp; Item Pekerjaan</label><input type="text" :value="formAdendum.designator + ' - ' + formAdendum.namaPekerjaan" readonly class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-300 font-mono"></div>
+                        <div class="grid grid-cols-3 gap-2.5"><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Vol Kontrak Awal</label><input type="number" step="any" min="0" x-model.number="formAdendum.volAwal" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono"></div><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Harga Mat (Rp)</label><input type="number" step="any" min="0" x-model.number="formAdendum.hargaMaterial" :disabled="formAdendum.isClientMaterial" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono disabled:opacity-40"></div><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Harga Jasa (Rp)</label><input type="number" step="any" min="0" x-model.number="formAdendum.hargaJasa" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono"></div></div>
+                        <div><label class="block text-[10px] text-amber-400 font-bold uppercase mb-1">Alasan Revisi / Nomor Berita Acara Adendum</label><input type="text" x-model="formAdendum.alasan" required placeholder="Contoh: BA Adendum 01" class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-3 py-2 text-xs text-white"></div>
+                        <div class="flex justify-end gap-2 pt-3"><button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button><button type="submit" :disabled="isSubmitting" class="px-4 py-2 bg-amber-600 disabled:opacity-50 text-white font-semibold rounded-lg text-xs">Simpan Revisi &amp; Catat Log</button></div>
+                    </form>
+                </template>
+
+                <!-- Modal: Alokasi Item, Titik/Segmen & Volume SPK ke Subcont -->
+                <template x-if="activeModal === 'boq-subcont'">
+                    <form novalidate @submit.prevent="saveSubcontBoqAllocation()" class="space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[10px] text-amber-400 font-bold uppercase mb-1">1. Pilih Tim Subcont Pelaksana</label>
+                                <select x-model="formSubcontBoq.subcontId" @change="onSubcontChangedInBoqModal()" class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-3 py-2 text-xs text-amber-300 font-semibold"><option value="">-- Pilih Tim Subcont --</option><template x-for="sid in (getProjectByCode(selectedBoqProject)?.subcontIds || [])" :key="sid"><option :value="sid" x-text="getSubcontName(sid)"></option></template></select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-cyan-400 font-bold uppercase mb-1">2. Titik / Segmen / Paket (misal: FDT01, FDT02)</label>
+                                <input type="text" list="boqSubcontSegmentsList" x-model="formSubcontBoq.segmen" placeholder="Contoh: FDT01 (kosongkan jika umum)" class="w-full bg-slate-950 border border-cyan-500/30 rounded-lg px-3 py-2 text-xs text-cyan-200 font-mono uppercase focus:outline-none focus:border-cyan-400">
+                                <datalist id="boqSubcontSegmentsList"><template x-for="seg in getProjectSegments(selectedBoqProject)" :key="'dl-bsub-' + seg"><option :value="seg"></option></template></datalist>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex items-center justify-between mb-1"><label class="block text-[10px] text-slate-400 uppercase">3. Cari &amp; Pilih Item dari BoQ Klien Project Ini</label><span class="text-[10px] text-amber-300 font-mono" x-text="(formSubcontBoq.items || []).length + ' Designator dipilih'"></span></div>
+                            <div class="relative w-full" @click.outside="formSubcontBoq.dropdownOpen = false">
+                                <div class="relative flex items-center"><input type="text" x-model="formSubcontBoq.searchQuery" @focus="formSubcontBoq.dropdownOpen = true" @input="formSubcontBoq.dropdownOpen = true" @keydown.enter.prevent @keydown.escape.stop="formSubcontBoq.dropdownOpen = false" placeholder="Ketik designator atau nama pekerjaan BoQ..." class="w-full bg-slate-950 border border-slate-700 focus:border-amber-500 rounded-lg pl-3 pr-28 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"><button type="button" x-show="formSubcontBoq.searchQuery" @click="formSubcontBoq.searchQuery = ''" class="absolute right-20 text-slate-400 hover:text-white text-[11px] font-bold px-1">✕</button><button type="button" @click="formSubcontBoq.dropdownOpen = !formSubcontBoq.dropdownOpen" class="absolute right-1.5 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-amber-300 font-semibold"><span x-text="formSubcontBoq.dropdownOpen ? 'Tutup' : 'Daftar BoQ'"></span></button></div>
+                                <div x-show="formSubcontBoq.dropdownOpen" x-transition.opacity.duration.100ms class="absolute left-0 right-0 mt-1.5 z-[60] bg-[#0c1222] border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
+                                    <div class="px-3 py-1.5 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between text-[10px] text-slate-400"><span>Klik baris untuk mencentang</span><button type="button" @click="formSubcontBoq.dropdownOpen = false" class="text-amber-400 hover:text-amber-300 font-semibold">Selesai Pilih ✓</button></div>
+                                    <div class="max-h-56 overflow-y-auto divide-y divide-slate-800/50">
+                                        <template x-for="line in getFilteredBoqLinesForSubcontModal()" :key="'msub-boq-' + line.id"><button type="button" @click="toggleBoqLineInSubcontModal(line)" class="w-full text-left px-3 py-2 text-xs hover:bg-amber-500/10 transition flex items-start gap-2.5" :class="isBoqLineSelectedInSubcontModal(line.id) ? 'bg-amber-500/15' : ''"><span class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 text-[10px] font-bold" :class="isBoqLineSelectedInSubcontModal(line.id) ? 'bg-amber-600 border-amber-500 text-white' : 'border-slate-600 bg-slate-950 text-transparent'">✓</span><div class="flex-1 min-w-0"><div class="flex flex-wrap items-center justify-between gap-2"><span class="font-mono font-bold text-cyan-400 text-[11px]" x-text="line.designator"></span><span class="text-[10px] font-mono" :class="Math.max(0, line.volAwal - getAllocatedSubcontVolumeForDesignator(selectedBoqProject, line.designator)) > 0 ? 'text-emerald-400' : 'text-amber-400'" x-text="'Sisa Belum Dialokasi: ' + Math.max(0, line.volAwal - getAllocatedSubcontVolumeForDesignator(selectedBoqProject, line.designator)) + ' ' + (line.satuan || '')"></span></div><div class="text-[11px] text-slate-200 truncate mt-0.5" x-text="line.namaPekerjaan"></div></div></button></template>
+                                        <div x-show="getFilteredBoqLinesForSubcontModal().length === 0" class="px-3 py-4 text-center text-[11px] text-slate-500">Item BoQ Klien tidak ditemukan pada project ini.</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-slate-400 uppercase mb-1.5">4. Rincian Volume Target &amp; Harga Satuan Subcont</label>
+                            <div class="max-h-60 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/70">
+                                <table class="w-full text-left border-collapse">
+                                    <thead class="sticky top-0 bg-slate-900 z-10"><tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase"><th class="p-2.5">Designator &amp; Pekerjaan</th><th class="p-2.5 w-32">Vol Target</th><th class="p-2.5 w-36">Harga Subcont (Rp)</th><th class="p-2.5 text-right">Subtotal</th><th class="p-2.5 text-center w-10">Hapus</th></tr></thead>
+                                    <tbody class="divide-y divide-slate-800/60 text-xs">
+                                        <template x-for="it in (formSubcontBoq.items || [])" :key="'sel-subboq-' + it.boqLineId"><tr><td class="p-2.5"><div class="font-mono font-bold text-indigo-300 text-[11px]" x-text="it.designator"></div><div class="text-[11px] text-slate-200" x-text="it.namaPekerjaan"></div><div class="text-[9px] text-slate-400 font-mono" x-text="'Sisa BoQ: ' + it.sisaVol + ' ' + it.satuan"></div></td><td class="p-2.5"><input type="number" step="any" min="0.01" x-model="it.volAwal" class="w-full bg-slate-900 border border-slate-700 focus:border-amber-500 rounded-lg px-2 py-1.5 text-xs text-white font-mono"></td><td class="p-2.5"><input type="number" step="any" min="0" x-model="it.hargaSubcont" class="w-full bg-slate-900 border border-slate-700 focus:border-amber-500 rounded-lg px-2 py-1.5 text-xs text-amber-300 font-mono font-bold"></td><td class="p-2.5 text-right font-mono font-bold text-amber-400 text-[11px]" x-text="formatRupiah((Number(it.volAwal)||0) * (Number(it.hargaSubcont)||0))"></td><td class="p-2.5 text-center"><button type="button" @click="removeBoqLineFromSubcontModal(it.boqLineId)" class="text-slate-500 hover:text-rose-400 p-1">✕</button></td></tr></template>
+                                        <tr x-show="!formSubcontBoq.items || formSubcontBoq.items.length === 0"><td colspan="5" class="p-5 text-center text-slate-500 text-xs">Belum ada item BoQ yang dipilih.</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                        <p x-show="boqFormError" class="text-[11px] text-rose-300 bg-rose-500/15 border border-rose-500/40 rounded-lg px-3 py-2" x-text="boqFormError"></p>
+                        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800"><button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button><button type="button" @click.prevent="saveSubcontBoqAllocation()" :disabled="isSavingBoq || !formSubcontBoq.items || formSubcontBoq.items.length === 0" class="px-4 py-2 bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-semibold rounded-lg text-xs"><span x-text="isSavingBoq ? 'Menyimpan ke Supabase...' : ('Simpan SPK Subcont (' + (formSubcontBoq.items?.length || 0) + ' Item)')"></span></button></div>
+                    </form>
+                </template>
+
+                <!-- Modal: Input Tagihan Invoice Subcont -->
+                <template x-if="activeModal === 'subcont-inv'">
+                    <form @submit.prevent="saveSubcontInvoice()" class="space-y-3">
+                        <div>
+                            <label class="block text-[10px] text-slate-400 uppercase mb-1">1. Pilih Project</label>
+                            <div class="relative w-full" x-data="{ open: false, q: '' }" @click.outside="open = false">
+                                <button type="button" @click="open = !open; if (open) { $nextTick(() => $refs.searchInput.focus()); }" class="w-full flex items-center justify-between gap-2 bg-slate-950 border border-slate-800 hover:border-cyan-500/50 rounded-lg px-3 py-2 text-xs text-left transition">
+                                    <span class="truncate" :class="formSubcontInv.kodeProject ? 'text-white font-semibold' : 'text-slate-400'" x-text="getProjectSelectLabel(formSubcontInv.kodeProject, 'Pilih Project...')"></span>
+                                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 shrink-0 transition-transform" :class="open ? 'rotate-180 text-cyan-400' : ''"></i>
+                                </button>
+                                <div x-show="open" x-transition.opacity.duration.100ms class="absolute left-0 right-0 mt-1.5 z-50 bg-[#0c1222] border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
+                                    <div class="p-2 border-b border-slate-800 bg-slate-900/80">
+                                        <div class="relative">
+                                            <input type="text" x-ref="searchInput" x-model="q" @keydown.escape.stop="open = false" @keydown.enter.prevent="const res = filterProjectsByQuery(q); if (res.length) { onSubcontInvProjectChange(res[0].kodeProject); open = false; q = ''; }" placeholder="Ketik kode, nama project, PO, atau area..." class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-lg pl-2.5 pr-7 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none">
+                                            <button type="button" x-show="q" @click="q = ''; $refs.searchInput.focus()" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-[11px] font-bold">✕</button>
+                                        </div>
+                                    </div>
+                                    <div class="max-h-52 overflow-y-auto divide-y divide-slate-800/40">
+                                        <template x-for="p in filterProjectsByQuery(q)" :key="'m-sinv-psel-' + p.kodeProject">
+                                            <button type="button" @click="onSubcontInvProjectChange(p.kodeProject); open = false; q = ''" class="w-full text-left px-3 py-2 text-xs hover:bg-cyan-500/15 transition flex flex-col gap-0.5" :class="formSubcontInv.kodeProject === p.kodeProject ? 'bg-cyan-500/10 text-cyan-300 font-semibold' : 'text-slate-200'">
+                                                <div class="flex items-center justify-between gap-2">
+                                                    <span class="font-mono font-bold text-cyan-400 text-[11px]" x-text="p.kodeProject"></span>
+                                                    <span class="text-[10px] text-slate-400 font-mono" x-text="p.region || '-'"></span>
+                                                </div>
+                                                <span class="truncate text-[11px]" x-text="p.projectName"></span>
+                                            </button>
+                                        </template>
+                                        <div x-show="filterProjectsByQuery(q).length === 0" class="px-3 py-4 text-center text-[11px] text-slate-500">Project tidak ditemukan.</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] text-amber-400 uppercase mb-1">2. Pilih Subcont Penagih</label>
+                            <select x-model="formSubcontInv.subcontId" @change="onSubcontInvSubcontChange()" required :disabled="!formSubcontInv.kodeProject" class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-3 py-2 text-xs text-amber-300 font-semibold disabled:opacity-40">
+                                <option value="">-- Pilih Tim Subcont --</option>
+                                <template x-for="sid in getSelectableSubcontsForInv(formSubcontInv.kodeProject)" :key="sid">
+                                    <option :value="sid" x-text="getSubcontName(sid)"></option>
+                                </template>
+                            </select>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <div class="flex items-center justify-between mb-1">
+                                    <label class="block text-[10px] text-cyan-400 font-bold uppercase">3. Pilih SPK</label>
+                                    <span x-show="formSubcontInv.spkId" class="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-mono text-[9px] font-bold" x-text="'Progress: ' + formSubcontInv.spkProgress + '%'"></span>
+                                </div>
+                                <select x-model="formSubcontInv.spkId" @change="onSubcontInvSpkChange()" required :disabled="!formSubcontInv.kodeProject || !formSubcontInv.subcontId" class="w-full bg-slate-950 border border-cyan-500/30 rounded-lg px-3 py-2 text-xs text-cyan-300 font-mono font-semibold disabled:opacity-40">
+                                    <option value="">-- Pilih No SPK --</option>
+                                    <template x-for="spk in getSelectableSpksForInv(formSubcontInv.kodeProject, formSubcontInv.subcontId)" :key="'sinv-spk-' + spk.id">
+                                        <option :value="spk.id" :selected="spk.id === formSubcontInv.spkId" x-text="spk.noSpk + ' (Progress: ' + getSpkPhysicalProgress(spk) + '%)'"></option>
+                                    </template>
+                                </select>
+                                <p x-show="formSubcontInv.kodeProject && formSubcontInv.subcontId && getSelectableSpksForInv(formSubcontInv.kodeProject, formSubcontInv.subcontId).length === 0" class="text-[10px] text-rose-400 mt-1">
+                                    Belum ada SPK untuk subcont &amp; project ini.
+                                </p>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-emerald-400 font-bold uppercase mb-1">Nilai SPK</label>
+                                <input type="text" :value="formSubcontInv.spkId ? formatRupiah(formSubcontInv.nilaiSpk) : 'Rp 0'" readonly class="w-full bg-slate-900 border border-emerald-500/30 rounded-lg px-3 py-2 text-xs text-emerald-400 font-mono font-bold">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[10px] text-slate-400 uppercase mb-1">No Invoice Subcont (Otomatis)</label>
+                                <input type="text" x-model="formSubcontInv.noInvoice" readonly required placeholder="INV-[No SPK]-1" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-cyan-300 font-mono font-bold">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Termin / Progress</label>
+                                <input type="text" x-model="formSubcontInv.termin" required placeholder="Termin 1 (50%)" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] text-slate-400 uppercase mb-1">Nominal Tagihan Subcont (Rp)</label>
+                            <input type="number" x-model.number="formSubcontInv.nominal" required placeholder="15000000" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-amber-400 font-mono font-bold">
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-800">
+                            <div>
+                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Unggah Scan BAP / Kwitansi</label>
+                                <input type="file" accept="image/*,.pdf" @change="handleFileUpload($event, 'subcont-inv')" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-slate-300 file:mr-2 file:py-0.5 file:px-2 file:rounded file:border-0 file:text-[10px] file:bg-cyan-600/20 file:text-cyan-300">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Atau Link Dokumen BAP (URL)</label>
+                                <input type="url" x-model="formSubcontInv.attachmentUrl" placeholder="https://drive.google.com/..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-200">
+                            </div>
+                        </div>
+
+                        <div class="flex justify-end gap-2 pt-3">
+                            <button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button>
+                            <button type="submit" :disabled="isSubmitting || !formSubcontInv.spkId" class="px-4 py-2 bg-cyan-600 disabled:opacity-50 text-white font-semibold rounded-lg text-xs">
+                                <span x-text="isSubmitting ? 'Mengajukan...' : 'Ajukan ke Accounting'"></span>
+                            </button>
+                        </div>
+                    </form>
+                </template>
+
+                <!-- Modal: Input Invoice Klien -->
+                <template x-if="activeModal === 'client-inv'">
+                    <form @submit.prevent="saveClientInvoice()" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-3"><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Area</label><select x-model="formClientInv.area" @change="onClientInvAreaChange()" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"><option value="">-- Pilih Area --</option><template x-for="reg in getUniqueProjectRegions()" :key="'cinv-reg-' + reg"><option :value="reg" x-text="reg"></option></template></select></div><div><label class="block text-[10px] text-slate-400 uppercase mb-1">No PO (Otomatis)</label><input type="text" x-model="formClientInv.noPO" readonly required placeholder="Otomatis dari Lokasi Pekerjaan" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-cyan-400 font-mono"></div></div>
+                        <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Lokasi Pekerjaan</label><select x-model="formClientInv.lokasiPekerjaan" @change="onClientInvLokasiChange()" required :disabled="!formClientInv.area" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white disabled:opacity-50"><option value="">-- Pilih Lokasi Pekerjaan --</option><template x-for="prj in getProjectsByRegion(formClientInv.area)" :key="'cinv-prj-' + prj.kodeProject"><option :value="prj.projectName" x-text="prj.projectName"></option></template></select></div>
+                        <div class="grid grid-cols-3 gap-2"><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Term Inv</label><select x-model="formClientInv.termInv" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"><option value="Term I (40%)">Term I (40%)</option><option value="Term II (30%)">Term II (30%)</option><option value="Term III (25%)">Term III (25%)</option><option value="Term IV (5%)">Term IV (5%)</option><option value="Term I (80%)">Term I (80%)</option><option value="Term II (20%)">Term II (20%)</option><option value="Term (100%)">Term (100%)</option></select></div><div><label class="block text-[10px] text-slate-400 uppercase mb-1">No Invoice</label><input type="text" x-model="formClientInv.noInvoice" placeholder="INV/ACM/099" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono"></div><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Tgl Invoice</label><input type="date" x-model="formClientInv.tglInvoice" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"></div></div>
+                        <div class="grid grid-cols-2 gap-3"><div><label class="block text-[10px] text-slate-400 uppercase mb-1">No Faktur Pajak <span x-show="(Number(formClientInv.nilaiDpp) || 0) < 0" class="text-amber-400 normal-case font-normal">(Opsional jika DPP minus)</span></label><input type="text" x-model="formClientInv.noFakturPajak" :required="(Number(formClientInv.nilaiDpp) || 0) >= 0 && formClientInv.statusPembayaran !== 'BELUM DITAGIHKAN'" placeholder="010.008-26.00000123" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono"></div><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Nilai DPP (Rp)</label><input type="number" step="any" x-model.number="formClientInv.nilaiDpp" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono font-bold" :class="(Number(formClientInv.nilaiDpp) || 0) < 0 ? 'text-rose-400' : 'text-emerald-400'"></div></div>
+                        <div class="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono"><div><span class="block text-[9px] text-slate-400">PPh 1.75% (Auto)</span><span class="text-rose-400" x-text="formatRupiah(calcClientInvoiceTaxes(formClientInv.nilaiDpp).pph175)"></span></div><div><span class="block text-[9px] text-slate-400">PPN 11% (Auto)</span><span class="text-cyan-400" x-text="formatRupiah(calcClientInvoiceTaxes(formClientInv.nilaiDpp).ppn11)"></span></div><div><span class="block text-[9px] text-slate-400">Nett Cash &amp; Bank</span><span class="text-emerald-400 font-bold" x-text="formatRupiah(calcClientInvoiceTaxes(formClientInv.nilaiDpp).nettTerima)"></span></div></div>
+                        <div class="grid grid-cols-2 gap-3"><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Status Pembayaran</label><select x-model="formClientInv.statusPembayaran" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"><option value="OUTSTANDING">OUTSTANDING (Sudah Terbit Inv)</option><option value="LUNAS">LUNAS (Sudah Masuk Cash &amp; Bank)</option><option value="BELUM DITAGIHKAN">BELUM DITAGIHKAN</option></select></div><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Tanggal CB (Jika Lunas)</label><input type="date" x-model="formClientInv.tglCb" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"></div></div>
+                        <div class="flex justify-end gap-2 pt-3"><button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button><button type="submit" :disabled="isSubmitting" class="px-4 py-2 bg-emerald-600 disabled:opacity-50 text-white font-semibold rounded-lg text-xs"><span x-text="isSubmitting ? 'Menyimpan...' : 'Simpan Rekap Invoice Klien'"></span></button></div>
+                    </form>
+                </template>
+
+                <!-- Modal: Konfigurasi Supabase -->
+                <template x-if="activeModal === 'supabase-config'">
+                    <div class="space-y-4">
+                        <div class="p-3 rounded-xl border text-xs flex items-center justify-between" :class="supabaseReady ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-amber-500/10 border-amber-500/30 text-amber-200'">
+                            <div class="flex items-center gap-2"><i :data-lucide="supabaseReady ? 'check-circle-2' : 'database'" class="w-4 h-4 shrink-0"></i><div><div class="font-bold" x-text="supabaseReady ? 'Status: Terhubung ke Supabase Cloud' : 'Status: Mode Lokal (Belum Terhubung ke Supabase)'"></div><div class="text-[10px] opacity-80" x-text="supabaseReady ? ('Sinkronisasi terakhir: ' + (lastSupabaseSync || 'Aktif')) : 'Masukkan Project URL &amp; Anon Key Supabase di bawah ini.'"></div></div></div>
+                            <button type="button" x-show="supabaseReady && canPerm('admin_config', 'R')" @click="manualSyncSupabase()" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-semibold">Sync Sekarang</button>
+                        </div>
+                        <form @submit.prevent="saveSupabaseConfig()" class="space-y-3">
+                            <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Supabase Project URL</label><input type="url" x-model="supaConfigForm.url" required placeholder="https://xxxxxxxxxxxx.supabase.co" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-cyan-300 font-mono"></div>
+                            <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Supabase Anon / Publishable Key</label><input type="text" x-model="supaConfigForm.anonKey" required placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 font-mono"></div>
+                            <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Workspace ID (Grup Sinkronisasi Antar Divisi)</label><input type="text" x-model="supaConfigForm.workspaceId" required placeholder="ACM-YOFC-MAIN" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-amber-300 font-mono font-bold"></div>
+                            <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
+                                <div class="flex items-center justify-between"><span class="text-[10px] font-bold text-slate-300 uppercase">SQL Migrasi V5.2 (Segmen/FDT, Keterangan &amp; Jabatan)</span><button type="button" @click="copySupabaseSetupSql()" class="text-[10px] text-cyan-400 hover:text-cyan-300 font-semibold underline">Salin Ringkas SQL</button></div>
+                                <pre id="supaSetupSqlPre" class="text-[10px] text-slate-400 font-mono overflow-x-auto max-h-32 leading-relaxed">alter table public.master_projects add column if not exists segments jsonb not null default '[]'::jsonb;
+alter table public.subcont_boq_lines add column if not exists segmen text not null default '';
+alter table public.spk_documents add column if not exists segmen text not null default '', add column if not exists created_by_jabatan text default '', add column if not exists approved_by_jabatan text default '';
+alter table public.ba_rekon_documents add column if not exists segmen text not null default '', add column if not exists created_by_jabatan text default '', add column if not exists approved_l1_jabatan text default '', add column if not exists approved_l2_jabatan text default '';
+alter table public.waspang_logs add column if not exists segmen text not null default '', add column if not exists keterangan text not null default '';
+alter table public.rekon_materials add column if not exists segmen text not null default '';
+alter table public.subcont_invoices add column if not exists segmen text not null default '';
+alter table public.warehouse_transactions add column if not exists segmen text not null default '';</pre>
+                            </div>
+                            <div class="flex flex-wrap items-center justify-between gap-2 pt-2"><button type="button" x-show="supabaseReady" @click="disconnectSupabase()" class="px-3 py-2 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded-lg text-xs">Putuskan Cloud</button><div class="flex items-center gap-2 ml-auto"><button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Tutup</button><button type="submit" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-lg text-xs">Simpan &amp; Hubungkan Supabase</button></div></div>
+                        </form>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </template>
+
+    <!-- ==================== MODAL KONFIRMASI HAPUS (GLOBAL) ==================== -->
+    <template x-if="confirmDialog.show">
+        <div class="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/85 backdrop-blur-sm px-4 print:hidden">
+            <div class="w-full max-w-sm bg-[#0c1222] border border-rose-500/40 rounded-2xl p-5 shadow-2xl space-y-4">
+                <div class="flex items-start gap-3"><div class="p-2 rounded-lg bg-rose-500/15 text-rose-400 shrink-0"><i data-lucide="alert-triangle" class="w-5 h-5"></i></div><div><h4 class="text-sm font-bold text-white" x-text="confirmDialog.title"></h4><p class="text-xs text-slate-300 mt-1 leading-relaxed" x-text="confirmDialog.message"></p></div></div>
+                <div class="flex justify-end gap-2 pt-2 border-t border-slate-800"><button type="button" @click="closeConfirmModal()" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium">Batal</button><button type="button" @click="executeConfirmAction()" class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold" x-text="confirmDialog.confirmLabel"></button></div>
+            </div>
+        </div>
+    </template>
+
+    <!-- ==================== 3. PRINTABLE SPK SUBCONT ==================== -->
+    <template x-if="printMode === 'spk'">
+        <div id="printable-spk" class="hidden text-black bg-white">
+            <div x-show="spkDraft.status !== 'Approved'" style="border: 1.5px solid #b45309; background: #fef3c7; color: #78350f; text-align: center; padding: 4px; font-weight: 800; font-size: 10px; margin-bottom: 8px;">DOKUMEN DRAFT / BELUM APPROVED RESMI (<span x-text="spkDraft.status"></span>)</div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom: 2px solid #000; padding-bottom: 10px; margin-bottom: 14px;">
+                <div><h1 style="font-size: 16px; font-weight: 800; margin: 0;">PT ACERO CETHA METALINDO</h1><p style="font-size: 10px; color: #334155; margin: 2px 0;">Telecommunication Infrastructure, FTTH Rollout &amp; Engineering Services</p><p style="font-size: 9px; color: #64748b; margin: 0;">Divisi Operasional &amp; Project Management • Sumatera Region</p></div>
+                <div style="text-align:right;"><div style="border: 2px solid #000; padding: 4px 10px; font-weight: 800; font-size: 11px;">SURAT PERINTAH KERJA (SPK)</div><div style="font-family: monospace; font-size: 10px; font-weight: 700; margin-top: 4px;" x-text="'No: ' + spkDraft.noSpk"></div></div>
+            </div>
+            <table style="width:100%; border-collapse: collapse; margin-bottom: 12px; font-size: 10px; background: #f8fafc;">
+                <tr>
+                    <td style="border:1px solid #94a3b8; padding: 6px; width:50%; vertical-align: top;">
+                        <div style="font-weight:700; text-decoration:underline; margin-bottom:4px;">I. REFERENSI PROJECT</div>
+                        <div>Kode Project: <strong x-text="spkDraft.kodeProject"></strong></div>
+                        <div>Nama Project: <strong x-text="spkDraft.projectName"></strong></div>
+                        <div x-show="spkDraft.segmen">Titik / Segmen: <strong style="font-family:monospace;" x-text="spkDraft.segmen"></strong></div>
+                        <div>No. PO Klien: <span x-text="spkDraft.noPO || '-'"></span></div>
+                        <div>Area / Region: <span x-text="spkDraft.region"></span></div>
+                    </td>
+                    <td style="border:1px solid #94a3b8; padding: 6px; width:50%; vertical-align: top;">
+                        <div style="font-weight:700; text-decoration:underline; margin-bottom:4px;">II. PELAKSANA (SUBCONT)</div>
+                        <div>Nama Subcont: <strong x-text="spkDraft.subcontName"></strong></div>
+                        <div>Area Kerja: <span x-text="spkDraft.subcontArea"></span></div>
+                        <div>Tanggal SPK: <span x-text="spkDraft.tanggal"></span></div>
+                        <div>Jangka Waktu: <span x-text="spkDraft.durasiKerja"></span></div>
+                    </td>
+                </tr>
+            </table>
+            <table style="width:100%; border-collapse: collapse; margin-bottom: 10px; font-size: 10px;">
+                <thead><tr style="background:#e2e8f0;"><th style="border:1px solid #000; padding:5px; text-align:center; width:28px;">No</th><th style="border:1px solid #000; padding:5px; text-align:left;">Designator</th><th style="border:1px solid #000; padding:5px; text-align:left;">Uraian Pekerjaan</th><th style="border:1px solid #000; padding:5px; text-align:center;">Satuan</th><th style="border:1px solid #000; padding:5px; text-align:right;">Vol Target</th><th style="border:1px solid #000; padding:5px; text-align:right;">Harga Satuan</th><th style="border:1px solid #000; padding:5px; text-align:right;">Jumlah Harga</th></tr></thead>
+                <tbody><template x-for="(item, idx) in spkDraft.items" :key="'prt-spk-' + item.id"><tr><td style="border:1px solid #000; padding:5px; text-align:center;" x-text="idx + 1"></td><td style="border:1px solid #000; padding:5px; font-family:monospace; font-weight:600;" x-text="item.designator"></td><td style="border:1px solid #000; padding:5px;" x-text="item.namaPekerjaan"></td><td style="border:1px solid #000; padding:5px; text-align:center;" x-text="item.satuan"></td><td style="border:1px solid #000; padding:5px; text-align:right; font-family:monospace;" x-text="Number(item.volAwal).toLocaleString('id-ID')"></td><td style="border:1px solid #000; padding:5px; text-align:right; font-family:monospace;" x-text="formatRupiah(item.hargaSubcont)"></td><td style="border:1px solid #000; padding:5px; text-align:right; font-family:monospace; font-weight:600;" x-text="formatRupiah(item.volAwal * item.hargaSubcont)"></td></tr></template></tbody>
+                <tfoot><tr style="background:#f1f5f9; font-weight:700;"><td colspan="6" style="border:1px solid #000; padding:6px; text-align:right;">TOTAL NILAI SPK (EXCL. PPN)</td><td style="border:1px solid #000; padding:6px; text-align:right; font-family:monospace;" x-text="formatRupiah(spkDraft.totalNilai)"></td></tr></tfoot>
+            </table>
+            <div style="border:1px solid #64748b; background:#f8fafc; padding:6px 8px; font-size:10px; margin-bottom: 12px;"><strong>Terbilang:</strong> <em style="text-transform: capitalize;" x-text="terbilangRupiah(spkDraft.totalNilai)"></em></div>
+            <table style="width:100%; border-collapse: collapse; text-align:center; font-size:10px;">
+                <tr>
+                    <td style="width:33.3%;"><div>Dibuat Oleh,</div><div style="font-weight:700;">Creator / Operasional</div><div style="height:48px; display:flex; align-items:center; justify-content:center;"><span x-show="spkDraft.createdBy" style="border:1px solid #475569; padding:2px 6px; font-size:8px;">SUBMITTED</span></div><div style="font-weight:700; text-decoration:underline;" x-text="spkDraft.createdBy || currentUser || 'Project'"></div><div style="font-size:8.5px; color:#475569;" x-text="spkDraft.createdByJabatan || (!spkDraft.createdBy ? userJabatan : '') || spkDraft.createdByRole || currentRole || 'Site Manager / PM'"></div></td>
+                    <td style="width:33.3%;"><div>Disetujui Oleh (Pihak Pertama),</div><div style="font-weight:700;">PT ACERO CETHA METALINDO</div><div style="height:48px; display:flex; align-items:center; justify-content:center;"><span x-show="spkDraft.status === 'Approved'" style="border:1.5px solid #047857; color:#047857; padding:2px 8px; font-size:8.5px; font-weight:800;">APPROVED</span></div><div style="font-weight:700; text-decoration:underline;" x-text="spkDraft.approvedBy || '( Menunggu Approval )'"></div><div style="font-size:8.5px; color:#475569;" x-text="(spkDraft.approvedByJabatan || spkDraft.approvedByRole) ? ((spkDraft.approvedByJabatan || spkDraft.approvedByRole) + ' • ' + spkDraft.approvedAt) : getSpkApproverLabel(spkDraft)"></div></td>
+                    <td style="width:33.3%;"><div>Pihak Kedua (Menyetujui),</div><div style="font-weight:700; text-transform:uppercase;" x-text="spkDraft.subcontName"></div><div style="height:48px;"></div><div style="font-weight:700; text-decoration:underline;">( .................................... )</div><div style="font-size:8.5px; color:#475569;">Direktur / Koordinator Lapangan</div></td>
+                </tr>
+            </table>
+        </div>
+    </template>
+
+    <!-- ==================== 4. PRINTABLE BA REKON ==================== -->
+    <template x-if="printMode === 'rekon'">
+        <div id="printable-rekon" class="hidden text-black bg-white">
+            <div x-show="rekonPdfDraft.status !== 'Approved'" style="border: 1.5px solid #b45309; background: #fef3c7; color: #78350f; text-align: center; padding: 4px; font-weight: 800; font-size: 9.5px; margin-bottom: 8px;">DOKUMEN DRAFT / PROSES APPROVAL (<span x-text="rekonPdfDraft.status"></span>)</div>
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom: 2px solid #000; padding-bottom: 8px; margin-bottom: 12px;">
+                <div><h1 style="font-size: 15px; font-weight: 800; margin: 0;">PT ACERO CETHA METALINDO</h1><p style="font-size: 9.5px; color: #334155; margin: 2px 0;">Telecommunication Infrastructure, FTTH Rollout &amp; Engineering Services</p></div>
+                <div style="text-align:right;"><div style="border: 2px solid #000; padding: 4px 10px; font-weight: 800; font-size: 10.5px;">BERITA ACARA REKONSILIASI</div><div style="font-family: monospace; font-size: 9.5px; font-weight: 700; margin-top: 4px;" x-text="'No: ' + rekonPdfDraft.noBaRekon"></div></div>
+            </div>
+            <table style="width:100%; border-collapse: collapse; margin-bottom: 10px; font-size: 9.5px; background: #f8fafc;">
+                <tr>
+                    <td style="border:1px solid #94a3b8; padding: 6px; width:50%; vertical-align: top;">
+                        <div>Kode Project: <strong x-text="rekonPdfDraft.kodeProject"></strong></div>
+                        <div>Nama Project: <strong x-text="rekonPdfDraft.projectName"></strong></div>
+                        <div x-show="rekonPdfDraft.segmen">Titik / Segmen: <strong style="font-family:monospace;" x-text="rekonPdfDraft.segmen"></strong></div>
+                        <div>No. PO Klien: <span x-text="rekonPdfDraft.noPO || '-'"></span></div>
+                        <div>Area / Region: <span x-text="rekonPdfDraft.region"></span></div>
+                    </td>
+                    <td style="border:1px solid #94a3b8; padding: 6px; width:50%; vertical-align: top;">
+                        <div>Nama Subcont: <strong x-text="rekonPdfDraft.subcontName"></strong></div>
+                        <div>Area Kerja: <span x-text="rekonPdfDraft.subcontArea"></span></div>
+                        <div>Tanggal Rekon: <span x-text="rekonPdfDraft.tanggal"></span></div>
+                        <div>No. SPK: <strong x-text="rekonPdfDraft.noSpk || '-'"></strong></div>
+                    </td>
+                </tr>
+            </table>
+            <div style="font-weight: 700; font-size: 9.5px; margin-bottom: 3px;">A. REKAPITULASI OPNAME JASA &amp; PEKERJAAN TAMBAH / KURANG</div>
+            <table style="width:100%; border-collapse: collapse; margin-bottom: 10px; font-size: 9px;">
+                <thead><tr style="background:#e2e8f0;"><th style="border:1px solid #000; padding:4px; text-align:center; width:24px;">No</th><th style="border:1px solid #000; padding:4px; text-align:left;">Designator &amp; Uraian</th><th style="border:1px solid #000; padding:4px; text-align:center;">Sat</th><th style="border:1px solid #000; padding:4px; text-align:right;">Vol SPK</th><th style="border:1px solid #000; padding:4px; text-align:right;">(+)</th><th style="border:1px solid #000; padding:4px; text-align:right;">(-)</th><th style="border:1px solid #000; padding:4px; text-align:right;">Vol Rekon</th><th style="border:1px solid #000; padding:4px; text-align:right;">Harga Satuan</th><th style="border:1px solid #000; padding:4px; text-align:right;">Nilai Hasil Rekon</th></tr></thead>
+                <tbody><template x-for="(row, idx) in rekonPdfDraft.jasaRows" :key="'prt-rk-j-' + row.id"><tr><td style="border:1px solid #000; padding:4px; text-align:center;" x-text="idx + 1"></td><td style="border:1px solid #000; padding:4px;"><strong x-text="row.designator"></strong> - <span x-text="row.namaPekerjaan"></span></td><td style="border:1px solid #000; padding:4px; text-align:center;" x-text="row.satuan"></td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace;" x-text="row.volAwal.toLocaleString('id-ID')"></td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace;" x-text="row.volTambah > 0 ? '+' + row.volTambah.toLocaleString('id-ID') : '0'"></td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace;" x-text="row.volKurang > 0 ? '-' + row.volKurang.toLocaleString('id-ID') : '0'"></td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace; font-weight:700;" x-text="row.volRekon.toLocaleString('id-ID')"></td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace;" x-text="formatRupiah(row.hargaSubcont)"></td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace; font-weight:600;" x-text="formatRupiah(row.nilaiRekon)"></td></tr></template></tbody>
+                <tfoot><tr style="background:#f1f5f9; font-weight:700;"><td colspan="8" style="border:1px solid #000; padding:4px; text-align:right;">SUBTOTAL NILAI JASA HASIL REKON</td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace;" x-text="formatRupiah(rekonPdfDraft.summary.totalJasaRekon)"></td></tr></tfoot>
+            </table>
+            <div style="font-weight: 700; font-size: 9.5px; margin-bottom: 3px;">B. REKONSILIASI PEMAKAIAN MATERIAL &amp; POTONGAN SELISIH</div>
+            <table style="width:100%; border-collapse: collapse; margin-bottom: 10px; font-size: 9px;">
+                <thead><tr style="background:#e2e8f0;"><th style="border:1px solid #000; padding:4px; text-align:center; width:24px;">No</th><th style="border:1px solid #000; padding:4px; text-align:left;">Kode &amp; Nama Material</th><th style="border:1px solid #000; padding:4px; text-align:center;">Sat</th><th style="border:1px solid #000; padding:4px; text-align:right;">Ambil</th><th style="border:1px solid #000; padding:4px; text-align:right;">Pasang</th><th style="border:1px solid #000; padding:4px; text-align:right;">Return</th><th style="border:1px solid #000; padding:4px; text-align:right;">Selisih (-)</th><th style="border:1px solid #000; padding:4px; text-align:right;">Potongan</th></tr></thead>
+                <tbody><template x-for="(m, idx) in rekonPdfDraft.materialRows" :key="'prt-rk-m-' + m.id"><tr><td style="border:1px solid #000; padding:4px; text-align:center;" x-text="idx + 1"></td><td style="border:1px solid #000; padding:4px;"><strong x-text="m.kodeBarang"></strong> - <span x-text="m.namaBarang"></span></td><td style="border:1px solid #000; padding:4px; text-align:center;" x-text="m.satuan"></td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace;" x-text="Number(m.qtyAmbil).toLocaleString('id-ID')"></td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace;" x-text="Number(m.qtyTerpasang).toLocaleString('id-ID')"></td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace;" x-text="Number(m.qtyReturn).toLocaleString('id-ID')"></td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace; font-weight:700;" x-text="calcMaterialSelisih(m).toLocaleString('id-ID')"></td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace; font-weight:600;" x-text="formatRupiah(calcMaterialPotongan(m))"></td></tr></template><tr x-show="rekonPdfDraft.materialRows.length === 0"><td colspan="8" style="border:1px solid #000; padding:5px; text-align:center;">Nihil / Tidak ada selisih pemotongan material.</td></tr></tbody>
+                <tfoot><tr style="background:#f1f5f9; font-weight:700;"><td colspan="7" style="border:1px solid #000; padding:4px; text-align:right;">SUBTOTAL POTONGAN SELISIH MATERIAL</td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace;" x-text="'-' + formatRupiah(rekonPdfDraft.summary.potonganMaterial)"></td></tr></tfoot>
+            </table>
+            <div style="font-weight: 700; font-size: 9.5px; margin-bottom: 3px;">C. RINGKASAN NILAI AKHIR &amp; SISA HAK TAGIHAN SUBCONT</div>
+            <table style="width:100%; border-collapse: collapse; margin-bottom: 8px; font-size: 9.5px;">
+                <tbody>
+                    <tr><td style="border:1px solid #000; padding:4px;">1. Nilai Kontrak SPK Awal</td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace; width:150px;" x-text="formatRupiah(rekonPdfDraft.summary.nilaiKontrakAwal)"></td></tr>
+                    <tr><td style="border:1px solid #000; padding:4px;">2. Nett Pekerjaan Tambah / Kurang</td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace;" x-text="(rekonPdfDraft.summary.nilaiTambahKurang >= 0 ? '+' : '') + formatRupiah(rekonPdfDraft.summary.nilaiTambahKurang)"></td></tr>
+                    <tr style="background:#f8fafc; font-weight:700;"><td style="border:1px solid #000; padding:4px;">3. Total Nilai Jasa Hasil Rekon</td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace;" x-text="formatRupiah(rekonPdfDraft.summary.totalJasaRekon)"></td></tr>
+                    <tr><td style="border:1px solid #000; padding:4px;">4. Dikurangi: Potongan Selisih Material Gudang</td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace;" x-text="'-' + formatRupiah(rekonPdfDraft.summary.potonganMaterial)"></td></tr>
+                    <tr><td style="border:1px solid #000; padding:4px;">5. Dikurangi: Invoice / Termin Subcont Sudah Diajukan/Dibayar</td><td style="border:1px solid #000; padding:4px; text-align:right; font-family:monospace;" x-text="'-' + formatRupiah(rekonPdfDraft.summary.totalSudahDitagih)"></td></tr>
+                    <tr style="background:#e2e8f0; font-weight:800; font-size:10px;"><td style="border:1px solid #000; padding:5px;">6. SISA HAK TAGIHAN BERSIH SUBCONT</td><td style="border:1px solid #000; padding:5px; text-align:right; font-family:monospace;" x-text="formatRupiah(rekonPdfDraft.summary.sisaTagihanSubcont)"></td></tr>
+                </tbody>
+            </table>
+            <div style="border:1px solid #64748b; background:#f8fafc; padding:5px 8px; font-size:9.5px; margin-bottom: 12px;"><strong>Terbilang Sisa Tagihan:</strong> <em style="text-transform: capitalize;" x-text="terbilangRupiah(rekonPdfDraft.summary.sisaTagihanSubcont)"></em></div>
+            <table style="width:100%; border-collapse: collapse; text-align:center; font-size:9px;">
+                <tr>
+                    <td style="width:25%;"><div>Opname / Pembuat,</div><div style="font-weight:700;">Waspang / Logistik</div><div style="height:44px; display:flex; align-items:center; justify-content:center;"><span x-show="rekonPdfDraft.createdBy" style="border:1px solid #475569; padding:1px 5px; font-size:7.5px;">SUBMITTED</span></div><div style="font-weight:700; text-decoration:underline;" x-text="rekonPdfDraft.createdBy || rekonPdfDraft.waspangName || '( ............ )'"></div><div style="font-size:8px; color:#475569;" x-text="rekonPdfDraft.createdByJabatan || (!rekonPdfDraft.createdBy ? userJabatan : '') || rekonPdfDraft.createdByRole || 'Waspang / SM'"></div></td>
+                    <td style="width:25%;"><div>Approval Tahap 1,</div><div style="font-weight:700;">Project Manager</div><div style="height:44px; display:flex; align-items:center; justify-content:center;"><span x-show="rekonPdfDraft.approvedL1By" style="border:1px solid #4338ca; color:#4338ca; padding:1px 5px; font-size:7.5px; font-weight:700;">VERIFIED L1</span></div><div style="font-weight:700; text-decoration:underline;" x-text="rekonPdfDraft.approvedL1By || '( Menunggu PM )'"></div><div style="font-size:8px; color:#475569;" x-text="rekonPdfDraft.approvedL1By ? ((rekonPdfDraft.approvedL1Jabatan || rekonPdfDraft.approvedL1Role || 'Project Manager') + ' • ' + (rekonPdfDraft.approvedL1At || '')) : 'Project Manager'"></div></td>
+                    <td style="width:25%;"><div>Approval Final,</div><div style="font-weight:700;">Accounting / BOD</div><div style="height:44px; display:flex; align-items:center; justify-content:center;"><span x-show="rekonPdfDraft.status === 'Approved'" style="border:1.5px solid #047857; color:#047857; padding:1px 6px; font-size:7.5px; font-weight:800;">APPROVED FINAL</span></div><div style="font-weight:700; text-decoration:underline;" x-text="rekonPdfDraft.approvedL2By || '( Menunggu Final )'"></div><div style="font-size:8px; color:#475569;" x-text="(rekonPdfDraft.approvedL2Jabatan || rekonPdfDraft.approvedL2Role) ? ((rekonPdfDraft.approvedL2Jabatan || rekonPdfDraft.approvedL2Role) + ' • ' + rekonPdfDraft.approvedL2At) : 'Accounting / BOD'"></div></td>
+                    <td style="width:25%;"><div>Pihak Kedua,</div><div style="font-weight:700; text-transform:uppercase;" x-text="rekonPdfDraft.subcontName"></div><div style="height:44px;"></div><div style="font-weight:700; text-decoration:underline;">( .................. )</div><div style="font-size:8px; color:#475569;">Koordinator Subcont</div></td>
+                </tr>
+            </table>
+        </div>
+    </template>
+
+    <!-- ==================== 5. PRINTABLE KWITANSI ==================== -->
+    <template x-if="printMode === 'kwitansi'">
+        <div id="printable-kwitansi" class="hidden text-black bg-white">
+            <div style="border: 2px solid #0f172a; padding: 16px; border-radius: 6px;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; border-bottom: 2px solid #0f172a; padding-bottom: 10px; margin-bottom: 14px;">
+                    <div><h1 style="font-size: 16px; font-weight: 800; margin: 0;">PT ACERO CETHA METALINDO</h1><p style="font-size: 9.5px; color: #334155; margin: 2px 0;">Telecommunication Infrastructure, FTTH Rollout &amp; Engineering Services</p></div>
+                    <div style="text-align:right;"><div style="border: 2px solid #047857; color: #047857; padding: 4px 12px; font-weight: 800; font-size: 12px;">KWITANSI PEMBAYARAN • LUNAS</div><div style="font-family: monospace; font-size: 10px; font-weight: 700; margin-top: 4px;" x-text="'No: ' + (kwitansiPrintData.noKwitansi || '-')"></div></div>
+                </div>
+                <table style="width:100%; border-collapse: collapse; font-size: 10.5px; margin-bottom: 12px;">
+                    <tr><td style="padding: 5px 4px; width: 170px; color: #475569;">Sudah Dibayarkan Kepada</td><td style="padding: 5px 4px; font-weight: 700;">: <span x-text="kwitansiPrintData.subcontName"></span></td></tr>
+                    <tr><td style="padding: 5px 4px; color: #475569;">Uang Sejumlah (Terbilang)</td><td style="padding: 5px 4px; background: #f1f5f9; border: 1px solid #cbd5e1; font-style: italic; font-weight: 600; text-transform: capitalize;">: <span x-text="terbilangRupiah(kwitansiPrintData.nominal)"></span></td></tr>
+                    <tr><td style="padding: 5px 4px; color: #475569;">Untuk Pembayaran</td><td style="padding: 5px 4px;">: <strong x-text="kwitansiPrintData.termin"></strong> — Project <strong x-text="kwitansiPrintData.kodeProject + (kwitansiPrintData.segmen ? ' [' + kwitansiPrintData.segmen + ']' : '')"></strong> (<span x-text="kwitansiPrintData.projectName"></span>)</td></tr>
+                    <tr><td style="padding: 5px 4px; color: #475569;">Referensi Invoice / Tagihan</td><td style="padding: 5px 4px; font-family: monospace;">: <span x-text="kwitansiPrintData.noInvoice"></span> (Diajukan: <span x-text="kwitansiPrintData.tanggal"></span>)</td></tr>
+                    <tr><td style="padding: 5px 4px; color: #475569;">Tanggal Pencairan / Lunas</td><td style="padding: 5px 4px; font-family: monospace; font-weight: 700;">: <span x-text="kwitansiPrintData.tanggalBayar"></span></td></tr>
+                    <tr><td style="padding: 5px 4px; color: #475569;">Referensi Transfer</td><td style="padding: 5px 4px;">: <span x-text="kwitansiPrintData.catatanBayar || 'Transfer Bank Lunas'"></span></td></tr>
+                </table>
+                <div style="display:flex; justify-content:space-between; align-items:center; border-top: 1px solid #cbd5e1; padding-top: 12px; margin-top: 10px;">
+                    <div style="border: 2px solid #0f172a; background: #f8fafc; padding: 8px 14px;"><div style="font-size: 9px; color: #475569; text-transform: uppercase;">Jumlah Pembayaran Bersih</div><div style="font-size: 15px; font-weight: 800; font-family: monospace; color: #047857;" x-text="formatRupiah(kwitansiPrintData.nominal)"></div></div>
+                    <div style="text-align:center; font-size: 10px;"><div x-text="'Sumatera, ' + (kwitansiPrintData.tanggalBayar || '')"></div><div style="font-weight: 700; margin-top: 2px;">PT ACERO CETHA METALINDO</div><div style="height: 44px; display:flex; align-items:center; justify-content:center;"><span style="border: 1.5px solid #047857; color: #047857; padding: 2px 8px; font-size: 9px; font-weight: 800;">VERIFIED &amp; PAID</span></div><div style="font-weight: 700; text-decoration: underline;" x-text="kwitansiPrintData.paidBy || 'Finance &amp; Accounting'"></div><div style="font-size: 9px; color: #475569;">Divisi Finance &amp; Accounting</div></div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <!-- TOAST NOTIFICATION -->
+    <div x-show="toast.show" x-transition class="fixed bottom-5 right-5 z-[80] bg-slate-900 border border-cyan-500/40 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-xs print:hidden" x-cloak>
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-cyan-400"></i>
+        <span x-text="toast.message"></span>
+    </div>
+
+<!-- ==================== MODULAR ALPINE.JS STATE & INTEGRATED LOGIC V5.2 ==================== -->
+<script src="js/config.js?v=5.2"></script>
+<script src="js/state.js?v=5.2"></script>
+<script src="js/helpers.js?v=5.2"></script>
+<script src="js/rbac-notif.js?v=5.2"></script>
+<script src="js/auth.js?v=5.2"></script>
+<script src="js/supabase-mappers.js?v=5.2"></script>
+<script src="js/supabase-sync.js?v=5.2"></script>
+<script src="js/modules-project-master.js?v=5.2"></script>
+<script src="js/modules-project-boq.js?v=5.2"></script>
+<script src="js/modules-rekon.js?v=5.2"></script>
+<script src="js/modules-documents.js?v=5.2"></script>
+<script src="js/modules-finance.js?v=5.2"></script>
+<script src="js/modules-warehouse.js?v=5.2"></script>
+<script src="js/export-pdf.js?v=5.2"></script>
+<script src="js/app.js?v=5.2"></script>
+</body>
+</html>
