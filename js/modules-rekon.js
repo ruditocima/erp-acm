@@ -380,17 +380,28 @@ window.ACM_ModulesRekon = {
             : ((prj && prj.subcontIds && prj.subcontIds.length) ? prj.subcontIds[0] : '');
         const seg = (this.selectedRekonSegmen && this.selectedRekonSegmen !== 'ALL') ? this.selectedRekonSegmen : '';
         const sisa = Math.max(0, this.getRekonSummary().sisaTagihanSubcont);
+
+        const spks = typeof this.getSelectableSpksForInv === 'function'
+            ? this.getSelectableSpksForInv(this.selectedRekonProject, subId)
+            : [];
+        const matchedSpk = spks.find(d => (d.segmen || '').trim() === seg) || spks[0] || null;
+
         this.modalTitle = 'Ajukan Sisa Tagihan Hasil Rekon ke Accounting';
         this.formSubcontInv = {
             kodeProject: this.selectedRekonProject,
             subcontId: subId,
-            segmen: seg,
-            noInvoice: 'INV-REKON-' + ((this.subcontInvoices?.length || 0) + 1).toString().padStart(3, '0') + (seg ? '-' + seg : ''),
+            spkId: matchedSpk ? matchedSpk.id : '',
+            noSpk: matchedSpk ? matchedSpk.noSpk : '',
+            nilaiSpk: matchedSpk ? this.getSpkTotalNilai(matchedSpk) : 0,
+            spkProgress: matchedSpk ? this.getSpkPhysicalProgress(matchedSpk) : 0,
+            segmen: matchedSpk ? (matchedSpk.segmen || '').trim().toUpperCase() : seg,
+            noInvoice: matchedSpk ? this.generateSubcontInvoiceNumber(this.selectedRekonProject, subId, matchedSpk.noSpk) : '',
             termin: 'Pelunasan Hasil Rekon Akhir (100%)' + (seg ? ' • ' + seg : ''),
             nominal: sisa,
             attachmentUrl: '',
             attachmentName: ''
         };
         this.activeModal = 'subcont-inv';
+        this.scheduleIconRefresh();
     }
 };
