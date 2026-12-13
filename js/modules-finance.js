@@ -56,7 +56,7 @@ window.ACM_ModulesFinance = {
         return url.startsWith('data:image/') || /\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i.test(url) || url.includes('placehold.co');
     },
 
-    // --- ACTIONS: WASPANG HARIAN (INTERNAL & SUBCONT) ---
+    // --- ACTIONS: WASPANG HARIAN (INTERNAL, SUBCONT & SEGMEN/FDT) ---
     getSelectedWaspangBoqLine() {
         if (!this.waspangForm.subcontBoqLineId) return null;
         return (this.subcontBoqLines || []).find(x => x.id === this.waspangForm.subcontBoqLineId) || null;
@@ -75,21 +75,26 @@ window.ACM_ModulesFinance = {
                     designator: line.designator,
                     namaPekerjaan: line.namaPekerjaan,
                     satuan: line.satuan || '',
+                    segmen: '',
                     volTarget: targetInternal,
                     volRealisasi: realisasiInternal,
                     label: line.designator + ' - ' + line.namaPekerjaan + ' (Internal: ' + realisasiInternal + ' / Target: ' + targetInternal + ')'
                 };
             });
         }
-        return this.getSubcontBoqLines(kodeProject, pelaksana).map(sline => ({
-            id: sline.id,
-            designator: sline.designator,
-            namaPekerjaan: sline.namaPekerjaan,
-            satuan: sline.satuan || '',
-            volTarget: Number(sline.volAwal) || 0,
-            volRealisasi: Number(sline.volAkhir) || 0,
-            label: sline.designator + ' - ' + sline.namaPekerjaan + ' (Realisasi: ' + sline.volAkhir + ' / Target: ' + sline.volAwal + ')'
-        }));
+        return this.getSubcontBoqLines(kodeProject, pelaksana).map(sline => {
+            const segTag = (sline.segmen || '').trim() ? ('[' + sline.segmen.trim() + '] ') : '';
+            return {
+                id: sline.id,
+                designator: sline.designator,
+                namaPekerjaan: sline.namaPekerjaan,
+                satuan: sline.satuan || '',
+                segmen: sline.segmen || '',
+                volTarget: Number(sline.volAwal) || 0,
+                volRealisasi: Number(sline.volAkhir) || 0,
+                label: segTag + sline.designator + ' - ' + sline.namaPekerjaan + ' (Realisasi: ' + sline.volAkhir + ' / Target: ' + sline.volAwal + ')'
+            };
+        });
     },
 
     getWaspangRemainingInfo() {
@@ -111,8 +116,9 @@ window.ACM_ModulesFinance = {
         }
         const sline = this.getSelectedWaspangBoqLine();
         if (!sline) return null;
+        const segTxt = (sline.segmen || '').trim() ? (' (' + sline.segmen.trim() + ')') : '';
         return {
-            label: 'Sisa Target Subcont',
+            label: 'Sisa Target Subcont' + segTxt,
             sisa: Math.max(0, (Number(sline.volAwal) || 0) - (Number(sline.volAkhir) || 0)),
             satuan: sline.satuan || ''
         };
@@ -172,6 +178,7 @@ window.ACM_ModulesFinance = {
                     projectName: prj.projectName,
                     subcontId: '',
                     subcontName: 'Tim Internal ACM',
+                    segmen: (this.waspangForm.segmen || '').trim().toUpperCase(),
                     designator: mainBoq.designator,
                     namaPekerjaan: mainBoq.namaPekerjaan,
                     volume: addVol,
@@ -229,6 +236,7 @@ window.ACM_ModulesFinance = {
 
             const subId = this.waspangForm.subcontId || sline.subcontId;
             const subName = this.getSubcontName(subId);
+            const logSegmen = (sline.segmen || this.waspangForm.segmen || '').trim().toUpperCase();
             const newLog = {
                 id: 'WSP-' + Date.now(),
                 tanggal: this.waspangForm.tanggal,
@@ -236,6 +244,7 @@ window.ACM_ModulesFinance = {
                 projectName: prj.projectName,
                 subcontId: subId,
                 subcontName: subName,
+                segmen: logSegmen,
                 designator: sline.designator,
                 namaPekerjaan: sline.namaPekerjaan,
                 volume: addVol,
@@ -263,7 +272,7 @@ window.ACM_ModulesFinance = {
             this.waspangForm.volume = '';
             this.waspangForm.attachmentUrl = '';
             this.waspangForm.attachmentName = '';
-            this.showToast('Progress Waspang untuk ' + subName + ' tersimpan (+' + addVol + ')!');
+            this.showToast('Progress Waspang untuk ' + subName + (logSegmen ? ' (' + logSegmen + ')' : '') + ' tersimpan (+' + addVol + ')!');
             this.scheduleIconRefresh();
         } catch (err) {
             this.showToast('Gagal simpan Waspang ke Supabase: ' + (err.message || err));
@@ -276,7 +285,7 @@ window.ACM_ModulesFinance = {
     // --- TAGIHAN SUBCONT & VERIFIKASI ACCOUNTING ---
     openSubcontInvoiceModal() {
         this.modalTitle = 'Input Tagihan / Invoice Subcont ke Accounting';
-        this.formSubcontInv = { kodeProject: '', subcontId: '', noInvoice: '', termin: '', nominal: 0, attachmentUrl: '', attachmentName: '' };
+        this.formSubcontInv = { kodeProject: '', subcontId: '', segmen: '', noInvoice: '', termin: '', nominal: 0, attachmentUrl: '', attachmentName: '' };
         this.activeModal = 'subcont-inv';
     },
 
@@ -288,6 +297,7 @@ window.ACM_ModulesFinance = {
             return;
         }
         const subName = this.getSubcontName(this.formSubcontInv.subcontId);
+        const cleanSegmen = (this.formSubcontInv.segmen || '').trim().toUpperCase();
         const newInv = {
             id: 'SINV-' + Date.now(),
             noInvoice: (this.formSubcontInv.noInvoice || '').trim(),
@@ -296,6 +306,7 @@ window.ACM_ModulesFinance = {
             projectName: prj.projectName || this.formSubcontInv.kodeProject,
             subcontId: this.formSubcontInv.subcontId,
             subcontName: subName,
+            segmen: cleanSegmen,
             termin: (this.formSubcontInv.termin || '').trim(),
             nominal: Number(this.formSubcontInv.nominal) || 0,
             status: 'Pending',
@@ -309,7 +320,7 @@ window.ACM_ModulesFinance = {
         const notif = {
             id: 'NTF-' + Date.now(),
             type: 'SUBCONT_INV',
-            title: 'Tagihan Baru dari ' + subName + ' (' + this.formSubcontInv.kodeProject + ')',
+            title: 'Tagihan Baru dari ' + subName + ' (' + this.formSubcontInv.kodeProject + (cleanSegmen ? ' • ' + cleanSegmen : '') + ')',
             nominal: newInv.nominal,
             detail: newInv.noInvoice + ' • ' + newInv.termin,
             timestamp: new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
@@ -397,7 +408,7 @@ window.ACM_ModulesFinance = {
             notif = {
                 id: 'NTF-' + Date.now(),
                 type: 'SUBCONT_PAID',
-                title: 'Pencairan Subcont Lunas & Kwitansi PDF Terbit: ' + inv.subcontName + ' (' + inv.kodeProject + ')',
+                title: 'Pencairan Subcont Lunas & Kwitansi PDF Terbit: ' + inv.subcontName + ' (' + inv.kodeProject + (inv.segmen ? ' • ' + inv.segmen : '') + ')',
                 nominal: Number(inv.nominal) || 0,
                 detail: inv.noKwitansi + ' • ' + inv.noInvoice + ' • ' + inv.termin + ' • Cair Tgl: ' + inv.tanggalBayar,
                 timestamp: new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),

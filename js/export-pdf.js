@@ -99,7 +99,8 @@ window.ACM_ExportPdf = {
             doc.text(terbilangLines, valX + 2, y);
             y += boxH + 2.5;
 
-            drawRow('Untuk Pembayaran', (inv.termin || '-') + ' — Project ' + (inv.kodeProject || '-') + ' (' + (inv.projectName || '-') + ')', false);
+            const segTxt = (inv.segmen || '').trim() ? (' [' + inv.segmen.trim() + ']') : '';
+            drawRow('Untuk Pembayaran', (inv.termin || '-') + ' — Project ' + (inv.kodeProject || '-') + segTxt + ' (' + (inv.projectName || '-') + ')', false);
             drawRow('Ref. Invoice Subcont', (inv.noInvoice || '-') + '  |  Tgl Pengajuan: ' + (inv.tanggal || '-'), false);
             drawRow('Tanggal Pencairan / Lunas', inv.tanggalBayar || '-', true);
             drawRow('Referensi Transfer / Catatan', inv.catatanBayar || 'Transfer Bank Lunas', false);
@@ -202,7 +203,7 @@ window.ACM_ExportPdf = {
     },
 
     exportProjectsCSV() {
-        const headers = ['Masa', 'Kode Project', 'No PO Klien', 'Klien', 'Region', 'Nama Project', 'Tim Subcont', 'BoQ Klien Awal', 'BoQ Klien Akhir', 'Total BoQ Subcont Awal', 'Progress Fisik (%)', 'Cair Klien', 'Bayar Subcont Cair'];
+        const headers = ['Masa', 'Kode Project', 'No PO Klien', 'Klien', 'Region', 'Nama Project', 'Tim Subcont', 'Titik / Segmen', 'BoQ Klien Awal', 'BoQ Klien Akhir', 'Total BoQ Subcont Awal', 'Progress Fisik (%)', 'Cair Klien', 'Bayar Subcont Cair'];
         const rows = (this.masterProject || []).map(p => [
             p.masa || '-',
             p.kodeProject,
@@ -211,6 +212,7 @@ window.ACM_ExportPdf = {
             p.region,
             p.projectName,
             (p.subcontIds || []).map(id => this.getSubcontName(id)).join(' | '),
+            this.getProjectSegments(p.kodeProject).join(' | ') || '-',
             this.getProjectBoqTotal(p.kodeProject, 'awal'),
             this.getProjectBoqTotal(p.kodeProject, 'akhir'),
             this.getAllSubcontsProjectBoqTotal(p.kodeProject, 'awal'),
@@ -224,13 +226,14 @@ window.ACM_ExportPdf = {
     exportProjectSubcontPaymentsCSV() {
         const kodeProject = this.selectedProjectPayModal.kodeProject;
         const invs = this.getProjectPayModalInvoices();
-        const headers = ['Kode Project', 'Nama Project', 'No Invoice Subcont', 'Tanggal Pengajuan', 'Tim Subcont', 'Termin / Progress', 'Nominal Pembayaran (Rp)', 'Tanggal Dicairkan Accounting', 'Status Pencairan', 'Catatan Transfer'];
+        const headers = ['Kode Project', 'Nama Project', 'No Invoice Subcont', 'Tanggal Pengajuan', 'Tim Subcont', 'Titik / Segmen', 'Termin / Progress', 'Nominal Pembayaran (Rp)', 'Tanggal Dicairkan Accounting', 'Status Pencairan', 'Catatan Transfer'];
         const rows = invs.map(i => [
             i.kodeProject,
             i.projectName,
             i.noInvoice,
             i.tanggal,
             i.subcontName,
+            i.segmen || '-',
             i.termin,
             i.nominal,
             i.status === 'Paid' ? (i.tanggalBayar || '-') : 'Belum Cair',
@@ -242,13 +245,14 @@ window.ACM_ExportPdf = {
 
     exportSubcontInvoicesCSV() {
         const invs = this.getFilteredSubcontInvoicesList();
-        const headers = ['No Invoice Subcont', 'Tanggal Pengajuan', 'Kode Project', 'Nama Project', 'Nama Tim Subcont', 'Termin / Progress', 'Nominal (Rp)', 'Tanggal Dicairkan Accounting', 'Status Pencairan'];
+        const headers = ['No Invoice Subcont', 'Tanggal Pengajuan', 'Kode Project', 'Nama Project', 'Nama Tim Subcont', 'Titik / Segmen', 'Termin / Progress', 'Nominal (Rp)', 'Tanggal Dicairkan Accounting', 'Status Pencairan'];
         const rows = invs.map(i => [
             i.noInvoice,
             i.tanggal,
             i.kodeProject,
             i.projectName,
             i.subcontName,
+            i.segmen || '-',
             i.termin,
             i.nominal,
             i.status === 'Paid' ? (i.tanggalBayar || '-') : 'Belum Cair',
@@ -262,11 +266,12 @@ window.ACM_ExportPdf = {
             this.showToast('Pilih Project terlebih dahulu.');
             return;
         }
-        const headers = ['Tipe BoQ', 'Kode Project', 'Subcont', 'Designator', 'Nama Pekerjaan', 'Satuan', 'Vol Awal', 'Vol Akhir', 'Harga Satuan Material', 'Harga Satuan Jasa/Subcont', 'Total Nilai Awal'];
+        const headers = ['Tipe BoQ', 'Kode Project', 'Subcont', 'Titik / Segmen', 'Designator', 'Nama Pekerjaan', 'Satuan', 'Vol Awal', 'Vol Akhir', 'Harga Satuan Material', 'Harga Satuan Jasa/Subcont', 'Total Nilai Awal'];
         const clientRows = this.getProjectBoqLines(this.selectedBoqProject).map(l => [
             'BoQ Klien',
             l.kodeProject,
             'Klien Utama',
+            '-',
             l.designator,
             l.namaPekerjaan,
             l.satuan || '',
@@ -280,6 +285,7 @@ window.ACM_ExportPdf = {
             'SPK Subcont',
             s.kodeProject,
             this.getSubcontName(s.subcontId),
+            s.segmen || '-',
             s.designator,
             s.namaPekerjaan,
             s.satuan || '',
@@ -298,11 +304,12 @@ window.ACM_ExportPdf = {
             return;
         }
         const summary = this.getRekonSummary();
-        const headers = ['Kategori', 'Kode Project', 'Subcont', 'Kode / Designator', 'Uraian', 'Satuan', 'Vol Awal / Ambil', 'Vol Tambah / Terpasang', 'Vol Kurang / Return', 'Vol Rekon / Selisih', 'Harga Satuan', 'Total Nilai (Rp)'];
+        const headers = ['Kategori', 'Kode Project', 'Subcont', 'Titik / Segmen', 'Kode / Designator', 'Uraian', 'Satuan', 'Vol Awal / Ambil', 'Vol Tambah / Terpasang', 'Vol Kurang / Return', 'Vol Rekon / Selisih', 'Harga Satuan', 'Total Nilai (Rp)'];
         const jasaRows = this.getRekonJasaRows().map(r => [
             'Rekon Jasa',
             r.kodeProject,
             this.getSubcontName(r.subcontId),
+            r.segmen || '-',
             r.designator,
             r.namaPekerjaan,
             r.satuan,
@@ -317,6 +324,7 @@ window.ACM_ExportPdf = {
             'Potongan Material',
             m.kodeProject,
             this.getSubcontName(m.subcontId),
+            m.segmen || '-',
             m.kodeBarang,
             m.namaBarang,
             m.satuan,
@@ -328,11 +336,11 @@ window.ACM_ExportPdf = {
             -this.calcMaterialPotongan(m)
         ]);
         const summaryRows = [
-            ['RINGKASAN', this.selectedRekonProject, this.selectedRekonSubcont === 'ALL' ? 'Semua Subcont' : this.getSubcontName(this.selectedRekonSubcont), '-', 'Total Hak Jasa Hasil Rekon', '-', '-', '-', '-', '-', '-', summary.totalJasaRekon],
-            ['RINGKASAN', this.selectedRekonProject, '-', '-', 'Potongan Selisih Material', '-', '-', '-', '-', '-', '-', -summary.potonganMaterial],
-            ['RINGKASAN', this.selectedRekonProject, '-', '-', 'Sudah Dicairkan Accounting (Paid)', '-', '-', '-', '-', '-', '-', -summary.totalSudahDicairkan],
-            ['RINGKASAN', this.selectedRekonProject, '-', '-', 'Tagihan Masih Proses (Pending)', '-', '-', '-', '-', '-', '-', -summary.totalMasihProses],
-            ['RINGKASAN', this.selectedRekonProject, '-', '-', 'TOTAL SISA HAK TAGIHAN SUBCONT', '-', '-', '-', '-', '-', '-', summary.sisaTagihanSubcont]
+            ['RINGKASAN', this.selectedRekonProject, this.selectedRekonSubcont === 'ALL' ? 'Semua Subcont' : this.getSubcontName(this.selectedRekonSubcont), this.selectedRekonSegmen === 'ALL' ? 'Semua Segmen' : this.selectedRekonSegmen, '-', 'Total Hak Jasa Hasil Rekon', '-', '-', '-', '-', '-', '-', summary.totalJasaRekon],
+            ['RINGKASAN', this.selectedRekonProject, '-', '-', '-', 'Potongan Selisih Material', '-', '-', '-', '-', '-', '-', -summary.potonganMaterial],
+            ['RINGKASAN', this.selectedRekonProject, '-', '-', '-', 'Sudah Dicairkan Accounting (Paid)', '-', '-', '-', '-', '-', '-', -summary.totalSudahDicairkan],
+            ['RINGKASAN', this.selectedRekonProject, '-', '-', '-', 'Tagihan Masih Proses (Pending)', '-', '-', '-', '-', '-', '-', -summary.totalMasihProses],
+            ['RINGKASAN', this.selectedRekonProject, '-', '-', '-', 'TOTAL SISA HAK TAGIHAN SUBCONT', '-', '-', '-', '-', '-', '-', summary.sisaTagihanSubcont]
         ];
         this.downloadCSV('Hasil_Rekon_Subcont_' + this.selectedRekonProject + '_' + new Date().toISOString().split('T')[0] + '.csv', headers, [...jasaRows, ...matRows, ...summaryRows]);
     },

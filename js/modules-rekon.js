@@ -2,11 +2,13 @@ window.ACM_ModulesRekon = {
     openProjectRekonTab(kodeProject) {
         this.selectedRekonProject = kodeProject;
         this.selectedRekonSubcont = 'ALL';
+        this.selectedRekonSegmen = 'ALL';
         this.switchTab('prj-rekon');
     },
 
     onRekonProjectChange() {
         this.selectedRekonSubcont = 'ALL';
+        this.selectedRekonSegmen = 'ALL';
     },
 
     getRekonJasaRows() {
@@ -14,6 +16,7 @@ window.ACM_ModulesRekon = {
             .filter(s => {
                 if (s.kodeProject !== this.selectedRekonProject) return false;
                 if (this.selectedRekonSubcont !== 'ALL' && s.subcontId !== this.selectedRekonSubcont) return false;
+                if (this.selectedRekonSegmen && this.selectedRekonSegmen !== 'ALL' && (s.segmen || '').trim() !== this.selectedRekonSegmen) return false;
                 return true;
             })
             .map(s => {
@@ -43,6 +46,7 @@ window.ACM_ModulesRekon = {
         return (this.rekonMaterials || []).filter(m => {
             if (m.kodeProject !== this.selectedRekonProject) return false;
             if (this.selectedRekonSubcont !== 'ALL' && m.subcontId !== this.selectedRekonSubcont) return false;
+            if (this.selectedRekonSegmen && this.selectedRekonSegmen !== 'ALL' && (m.segmen || '').trim() !== this.selectedRekonSegmen) return false;
             return true;
         });
     },
@@ -62,6 +66,7 @@ window.ACM_ModulesRekon = {
         return (this.subcontInvoices || []).filter(inv => {
             if (inv.kodeProject !== this.selectedRekonProject) return false;
             if (this.selectedRekonSubcont !== 'ALL' && inv.subcontId !== this.selectedRekonSubcont) return false;
+            if (this.selectedRekonSegmen && this.selectedRekonSegmen !== 'ALL' && (inv.segmen || '').trim() !== this.selectedRekonSegmen) return false;
             return true;
         });
     },
@@ -135,9 +140,13 @@ window.ACM_ModulesRekon = {
         const defaultSub = this.selectedRekonSubcont !== 'ALL'
             ? this.selectedRekonSubcont
             : ((prj && prj.subcontIds && prj.subcontIds.length) ? prj.subcontIds[0] : '');
+        const defaultSegmen = (this.selectedRekonSegmen && this.selectedRekonSegmen !== 'ALL')
+            ? this.selectedRekonSegmen
+            : '';
         this.modalTitle = 'Input Hasil Rekon Jasa & Pekerjaan Tambah / Kurang';
         this.formRekonAdjust = {
             subcontId: defaultSub,
+            segmen: defaultSegmen,
             mode: 'existing',
             subcontBoqLineId: '',
             designator: '',
@@ -151,9 +160,10 @@ window.ACM_ModulesRekon = {
     },
 
     openQuickEditRekonVol(row) {
-        this.modalTitle = 'Update Volume Hasil Rekon • ' + row.designator;
+        this.modalTitle = 'Update Volume Hasil Rekon • ' + row.designator + (row.segmen ? ' [' + row.segmen + ']' : '');
         this.formRekonAdjust = {
             subcontId: row.subcontId,
+            segmen: row.segmen || '',
             mode: 'existing',
             subcontBoqLineId: row.id,
             designator: row.designator,
@@ -169,6 +179,7 @@ window.ACM_ModulesRekon = {
     onSelectExistingLineForRekon() {
         const line = (this.subcontBoqLines || []).find(x => x.id === this.formRekonAdjust.subcontBoqLineId);
         if (!line) return;
+        this.formRekonAdjust.segmen = line.segmen || '';
         this.formRekonAdjust.volAwalRef = Number(line.volAwal) || 0;
         this.formRekonAdjust.volRekonBaru = Number(line.volAkhir) || 0;
     },
@@ -211,10 +222,22 @@ window.ACM_ModulesRekon = {
                 this.showToast('Volume hasil rekon item ' + line.designator + ' tersimpan.');
             } else {
                 if (!this.formRekonAdjust.subcontId) return;
+                const cleanSegmen = (this.formRekonAdjust.segmen || '').trim().toUpperCase();
+                const prj = this.getProjectByCode(this.selectedRekonProject);
+                let segAdded = false;
+                if (prj && cleanSegmen) {
+                    if (!Array.isArray(prj.segments)) prj.segments = [];
+                    if (!prj.segments.includes(cleanSegmen)) {
+                        prj.segments.push(cleanSegmen);
+                        segAdded = true;
+                    }
+                }
+
                 const newExtra = {
                     id: 'SBOQ-' + Date.now(),
                     kodeProject: this.selectedRekonProject,
                     subcontId: this.formRekonAdjust.subcontId,
+                    segmen: cleanSegmen,
                     designator: (this.formRekonAdjust.designator || '').trim(),
                     namaPekerjaan: (this.formRekonAdjust.namaPekerjaan || '').trim(),
                     satuan: (this.formRekonAdjust.satuan || 'Meter').trim(),
@@ -225,6 +248,7 @@ window.ACM_ModulesRekon = {
                 };
                 if (supabaseClient) {
                     this.isLocalPushing = true;
+                    if (segAdded && prj) await this.updateProjectDirect(prj);
                     await this.upsertRows('subcont_boq_lines', [this.mapSubcontBoqToDb(newExtra)], 'id');
                 }
                 if (!Array.isArray(this.subcontBoqLines)) this.subcontBoqLines = [];
@@ -249,9 +273,13 @@ window.ACM_ModulesRekon = {
         const defaultSub = this.selectedRekonSubcont !== 'ALL'
             ? this.selectedRekonSubcont
             : ((prj && prj.subcontIds && prj.subcontIds.length) ? prj.subcontIds[0] : '');
+        const defaultSegmen = (this.selectedRekonSegmen && this.selectedRekonSegmen !== 'ALL')
+            ? this.selectedRekonSegmen
+            : '';
         this.modalTitle = 'Input Rekonsiliasi Material & Pemotongan Selisih';
         this.formRekonMat = {
             subcontId: defaultSub,
+            segmen: defaultSegmen,
             kodeBarang: this.masterBarang?.[0]?.kodeBarang || '',
             qtyAmbil: 0,
             qtyTerpasang: 0,
@@ -298,6 +326,7 @@ window.ACM_ModulesRekon = {
             id: 'RMAT-' + Date.now(),
             kodeProject: this.selectedRekonProject,
             subcontId: this.formRekonMat.subcontId,
+            segmen: (this.formRekonMat.segmen || '').trim().toUpperCase(),
             kodeBarang: this.formRekonMat.kodeBarang,
             namaBarang: brg ? brg.namaBarang : this.formRekonMat.kodeBarang,
             satuan: brg ? brg.sat : 'Unit',
@@ -349,13 +378,15 @@ window.ACM_ModulesRekon = {
         const subId = this.selectedRekonSubcont !== 'ALL'
             ? this.selectedRekonSubcont
             : ((prj && prj.subcontIds && prj.subcontIds.length) ? prj.subcontIds[0] : '');
+        const seg = (this.selectedRekonSegmen && this.selectedRekonSegmen !== 'ALL') ? this.selectedRekonSegmen : '';
         const sisa = Math.max(0, this.getRekonSummary().sisaTagihanSubcont);
         this.modalTitle = 'Ajukan Sisa Tagihan Hasil Rekon ke Accounting';
         this.formSubcontInv = {
             kodeProject: this.selectedRekonProject,
             subcontId: subId,
-            noInvoice: 'INV-REKON-' + ((this.subcontInvoices?.length || 0) + 1).toString().padStart(3, '0'),
-            termin: 'Pelunasan Hasil Rekon Akhir (100%)',
+            segmen: seg,
+            noInvoice: 'INV-REKON-' + ((this.subcontInvoices?.length || 0) + 1).toString().padStart(3, '0') + (seg ? '-' + seg : ''),
+            termin: 'Pelunasan Hasil Rekon Akhir (100%)' + (seg ? ' • ' + seg : ''),
             nominal: sisa,
             attachmentUrl: '',
             attachmentName: ''

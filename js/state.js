@@ -88,6 +88,7 @@ window.ACM_State = {
     masterProjectSortMasa: 'NONE',
     selectedBoqProject: '',
     selectedBoqSubcontFilter: 'ALL',
+    selectedBoqSegmenFilter: 'ALL',
     boqMode: 'awal',
     showBoqBagianA: false,
     showBoqBagianB: false,
@@ -99,7 +100,7 @@ window.ACM_State = {
     rejectDocBox: { show: false, type: '', reason: '' },
 
     spkDraft: {
-        id: '', kodeProject: '', projectName: '', noPO: '', region: '', subcontId: '', subcontName: '', subcontArea: '',
+        id: '', kodeProject: '', projectName: '', noPO: '', region: '', subcontId: '', subcontName: '', subcontArea: '', segmen: '',
         noSpk: '', seqPeriod: '', seqNumber: 1, tanggal: new Date().toISOString().split('T')[0], durasiKerja: '30 Hari Kalender',
         items: [], totalNilai: 0, status: 'NEW', isForcedNew: false,
         createdBy: '', createdById: '', createdByRole: '', createdAt: '',
@@ -108,7 +109,7 @@ window.ACM_State = {
     },
 
     rekonPdfDraft: {
-        id: '', spkId: '', noSpk: '', kodeProject: '', projectName: '', noPO: '', region: '', subcontId: '', subcontName: '', subcontArea: '',
+        id: '', spkId: '', noSpk: '', kodeProject: '', projectName: '', noPO: '', region: '', subcontId: '', subcontName: '', subcontArea: '', segmen: '',
         noBaRekon: '', seqPeriod: '', seqNumber: 1, tanggal: new Date().toISOString().split('T')[0], waspangName: '',
         jasaRows: [], materialRows: [],
         summary: { nilaiKontrakAwal: 0, nilaiTambah: 0, nilaiKurang: 0, nilaiTambahKurang: 0, totalJasaRekon: 0, potonganMaterial: 0, totalSudahDitagih: 0, sisaTagihanSubcont: 0 },
@@ -121,10 +122,11 @@ window.ACM_State = {
 
     selectedRekonProject: '',
     selectedRekonSubcont: 'ALL',
+    selectedRekonSegmen: 'ALL',
     rekonMaterials: [],
     rekonMatWarehouseRef: { qtyAmbil: 0, qtyReturn: 0, sisaLapangan: 0, hasData: false },
-    formRekonAdjust: { subcontId: '', mode: 'existing', subcontBoqLineId: '', designator: '', namaPekerjaan: '', satuan: 'Meter', volAwalRef: 0, volRekonBaru: 0, hargaSubcont: 0 },
-    formRekonMat: { subcontId: '', kodeBarang: '', qtyAmbil: 0, qtyTerpasang: 0, qtyReturn: 0, hargaSatuan: 0, keterangan: '' },
+    formRekonAdjust: { subcontId: '', segmen: '', mode: 'existing', subcontBoqLineId: '', designator: '', namaPekerjaan: '', satuan: 'Meter', volAwalRef: 0, volRekonBaru: 0, hargaSubcont: 0 },
+    formRekonMat: { subcontId: '', segmen: '', kodeBarang: '', qtyAmbil: 0, qtyTerpasang: 0, qtyReturn: 0, hargaSatuan: 0, keterangan: '' },
 
     // --- 3. DATA WAREHOUSE / LOGISTIK ---
     masterBarang: [],
@@ -134,9 +136,9 @@ window.ACM_State = {
     warehouseMutProjectFilter: 'ALL',
     warehouseMutTypeFilter: 'ALL',
     formBarang: { isEdit: false, kodeBarang: '', kategori: 'Kabel FO', jenis: 'Material ACM', namaBarang: '', isClientSupplied: false, sat: 'Meter', stokAwal: 0 },
-    formWarehouseTx: { tanggal: new Date().toISOString().split('T')[0], jenisTx: 'MASUK', kodeBarang: '', qty: '', kodeProject: '', subcontId: '', noDokumen: '', keterangan: '' },
+    formWarehouseTx: { tanggal: new Date().toISOString().split('T')[0], jenisTx: 'MASUK', kodeBarang: '', qty: '', kodeProject: '', subcontId: '', segmen: '', noDokumen: '', keterangan: '' },
 
-    waspangForm: { tanggal: new Date().toISOString().split('T')[0], kodeProject: '', subcontId: '', subcontBoqLineId: '', volume: '', attachmentUrl: '', attachmentName: '' },
+    waspangForm: { tanggal: new Date().toISOString().split('T')[0], kodeProject: '', subcontId: '', subcontBoqLineId: '', segmen: '', volume: '', attachmentUrl: '', attachmentName: '' },
     waspangLogs: [],
     notifications: [],
     subcontInvoices: [],
@@ -160,13 +162,13 @@ window.ACM_State = {
     formKhs: { khsVersionId: '', designator: '', namaPekerjaan: '', satuan: 'Meter', isClientMaterial: false, hargaMaterial: 0, hargaJasa: 0 },
     formSubcont: { name: '', area: '' },
     formSubcontRate: { searchQuery: '', dropdownOpen: false, items: [] },
-    formProject: { masa: '', kodeProject: '', noPO: '', clientId: '', khsVersionId: '', region: '', projectName: '', subcontIds: [] },
+    formProject: { masa: '', kodeProject: '', noPO: '', clientId: '', khsVersionId: '', region: '', projectName: '', subcontIds: [], segments: [] },
     formEditProject: { id: '', oldKodeProject: '', oldNoPO: '', masa: '', kodeProject: '', noPO: '', region: '', projectName: '' },
     manageSubcontProject: { kodeProject: '', projectName: '', subcontIds: [] },
     formBoqKhs: { searchQuery: '', dropdownOpen: false, items: [] },
     formAdendum: { id: '', designator: '', namaPekerjaan: '', isClientMaterial: false, volAwal: 0, hargaMaterial: 0, hargaJasa: 0, alasan: '' },
-    formSubcontBoq: { subcontId: '', searchQuery: '', dropdownOpen: false, items: [] },
-    formSubcontInv: { kodeProject: '', subcontId: '', noInvoice: '', termin: '', nominal: 0, attachmentUrl: '', attachmentName: '' },
+    formSubcontBoq: { subcontId: '', segmen: '', searchQuery: '', dropdownOpen: false, items: [] },
+    formSubcontInv: { kodeProject: '', subcontId: '', segmen: '', noInvoice: '', termin: '', nominal: 0, attachmentUrl: '', attachmentName: '' },
     formClientInv: { area: '', noPO: '', lokasiPekerjaan: '', termInv: '', noInvoice: '', tglInvoice: '', noFakturPajak: '', nilaiDpp: 0, statusPembayaran: 'OUTSTANDING', tglCb: '' },
     previewAttachment: { url: '', name: '' }
 };

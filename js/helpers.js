@@ -367,11 +367,12 @@ window.ACM_Helpers = {
             || (inv.kodeProject || '').toLowerCase().includes(q)
             || (inv.projectName || '').toLowerCase().includes(q)
             || (inv.subcontName || '').toLowerCase().includes(q)
+            || (inv.segmen || '').toLowerCase().includes(q)
             || (inv.status || '').toLowerCase().includes(q)
         );
     },
 
-    // --- PERHITUNGAN BOQ KLIEN VS MULTI-SUBCONT & INTERNAL ---
+    // --- PERHITUNGAN BOQ KLIEN VS MULTI-SUBCONT, SEGMEN & INTERNAL ---
     getProjectBoqLines(kodeProject) {
         if (!kodeProject) return [];
         return (this.projectBoqLines || []).filter(l => l.kodeProject === kodeProject);
@@ -388,20 +389,85 @@ window.ACM_Helpers = {
         return this.getProjectBoqLines(kodeProject).reduce((sum, l) => sum + this.calcBoqLineClientTotal(l, mode), 0);
     },
 
-    getSubcontBoqLines(kodeProject, subcontId) {
+    getSubcontBoqLines(kodeProject, subcontId, segmen = null) {
         if (!kodeProject) return [];
-        return (this.subcontBoqLines || []).filter(s => s.kodeProject === kodeProject && (!subcontId || s.subcontId === subcontId));
+        return (this.subcontBoqLines || []).filter(s => {
+            if (s.kodeProject !== kodeProject) return false;
+            if (subcontId && s.subcontId !== subcontId) return false;
+            if (segmen !== null && segmen !== 'ALL' && (s.segmen || '').trim() !== String(segmen).trim()) return false;
+            return true;
+        });
+    },
+
+    getProjectSegments(kodeProject) {
+        if (!kodeProject) return [];
+        const prj = this.getProjectByCode(kodeProject);
+        const segSet = new Set(Array.isArray(prj?.segments) ? prj.segments.map(x => String(x || '').trim()).filter(Boolean) : []);
+        (this.subcontBoqLines || []).forEach(s => {
+            if (s.kodeProject === kodeProject && (s.segmen || '').trim()) {
+                segSet.add(s.segmen.trim());
+            }
+        });
+        (this.spkDocuments || []).forEach(d => {
+            if (d.kodeProject === kodeProject && (d.segmen || '').trim()) {
+                segSet.add(d.segmen.trim());
+            }
+        });
+        (this.baRekonDocuments || []).forEach(d => {
+            if (d.kodeProject === kodeProject && (d.segmen || '').trim()) {
+                segSet.add(d.segmen.trim());
+            }
+        });
+        return Array.from(segSet).sort();
+    },
+
+    getProjectSpkGroups(kodeProject) {
+        const prj = this.getProjectByCode(kodeProject);
+        if (!prj) return [];
+        const groups = [];
+        const seen = new Set();
+
+        (this.subcontBoqLines || []).forEach(s => {
+            if (s.kodeProject !== kodeProject || !s.subcontId) return;
+            const seg = (s.segmen || '').trim();
+            const key = s.subcontId + '::' + seg;
+            if (!seen.has(key)) {
+                seen.add(key);
+                groups.push({ key, subcontId: s.subcontId, segmen: seg });
+            }
+        });
+
+        (this.spkDocuments || []).forEach(d => {
+            if (d.kodeProject !== kodeProject || !d.subcontId) return;
+            const seg = (d.segmen || '').trim();
+            const key = d.subcontId + '::' + seg;
+            if (!seen.has(key)) {
+                seen.add(key);
+                groups.push({ key, subcontId: d.subcontId, segmen: seg });
+            }
+        });
+
+        (prj.subcontIds || []).forEach(sid => {
+            if (!groups.some(g => g.subcontId === sid)) {
+                groups.push({ key: sid + '::', subcontId: sid, segmen: '' });
+            }
+        });
+
+        return groups;
     },
 
     getFilteredSubcontBoqLines() {
         if (!this.selectedBoqProject) return [];
-        const all = (this.subcontBoqLines || []).filter(s => s.kodeProject === this.selectedBoqProject);
-        if (this.selectedBoqSubcontFilter === 'ALL') return all;
-        return all.filter(s => s.subcontId === this.selectedBoqSubcontFilter);
+        return (this.subcontBoqLines || []).filter(s => {
+            if (s.kodeProject !== this.selectedBoqProject) return false;
+            if (this.selectedBoqSubcontFilter !== 'ALL' && s.subcontId !== this.selectedBoqSubcontFilter) return false;
+            if (this.selectedBoqSegmenFilter && this.selectedBoqSegmenFilter !== 'ALL' && (s.segmen || '').trim() !== this.selectedBoqSegmenFilter) return false;
+            return true;
+        });
     },
 
-    getSubcontProjectBoqTotal(kodeProject, subcontId, mode) {
-        return this.getSubcontBoqLines(kodeProject, subcontId).reduce((sum, s) => {
+    getSubcontProjectBoqTotal(kodeProject, subcontId, mode, segmen = null) {
+        return this.getSubcontBoqLines(kodeProject, subcontId, segmen).reduce((sum, s) => {
             const vol = mode === 'awal' ? (Number(s.volAwal) || 0) : (Number(s.volAkhir) || 0);
             return sum + (vol * (Number(s.hargaSubcont) || 0));
         }, 0);
@@ -446,8 +512,8 @@ window.ACM_Helpers = {
         return Math.min(100, Math.round((totalAkhir / totalAwal) * 100));
     },
 
-    getSubcontPhysicalProgress(kodeProject, subcontId) {
-        const lines = this.getSubcontBoqLines(kodeProject, subcontId);
+    getSubcontPhysicalProgress(kodeProject, subcontId, segmen = null) {
+        const lines = this.getSubcontBoqLines(kodeProject, subcontId, segmen);
         if (!lines.length) return 0;
         const totalAwal = lines.reduce((s, l) => s + (Number(l.volAwal) || 0), 0);
         const totalAkhir = lines.reduce((s, l) => s + (Number(l.volAkhir) || 0), 0);

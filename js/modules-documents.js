@@ -16,12 +16,22 @@ window.ACM_ModulesDocuments = {
         return 'bg-slate-800 text-slate-300 border border-slate-700';
     },
 
-    // --- SPK SUBCONT ---
-    getActiveSpkForProjectSubcont(kodeProject, subcontId) {
+    // --- SPK SUBCONT (TERPISAH PER KODE PROJECT + SUBCONT + SEGMEN/FDT) ---
+    getActiveSpkForProjectSubcont(kodeProject, subcontId, segmen = '') {
         if (!kodeProject || !subcontId || !Array.isArray(this.spkDocuments)) return null;
-        const matches = this.spkDocuments.filter(d => d.kodeProject === kodeProject && d.subcontId === subcontId && d.status !== 'Rejected');
+        const targetSeg = (segmen || '').trim();
+        const matches = this.spkDocuments.filter(d =>
+            d.kodeProject === kodeProject &&
+            d.subcontId === subcontId &&
+            (d.segmen || '').trim() === targetSeg &&
+            d.status !== 'Rejected'
+        );
         if (matches.length > 0) return matches[0];
-        const anyMatches = this.spkDocuments.filter(d => d.kodeProject === kodeProject && d.subcontId === subcontId);
+        const anyMatches = this.spkDocuments.filter(d =>
+            d.kodeProject === kodeProject &&
+            d.subcontId === subcontId &&
+            (d.segmen || '').trim() === targetSeg
+        );
         return anyMatches[0] || null;
     },
 
@@ -30,7 +40,7 @@ window.ACM_ModulesDocuments = {
         return this.spkDocuments.filter(d => d.kodeProject === kodeProject);
     },
 
-    generateNextSpkNumber(subcontId, dateStr = '', existingList = null) {
+    generateNextSpkNumber(subcontId, dateStr = '', existingList = null, segmen = '') {
         const docs = Array.isArray(existingList) ? existingList : (this.spkDocuments || []);
         const dStr = (dateStr || new Date().toISOString().split('T')[0]).replace(/-/g, '');
         const yymm = dStr.length >= 6 ? dStr.slice(2, 6) : String(new Date().getFullYear()).slice(-2) + String(new Date().getMonth() + 1).padStart(2, '0');
@@ -53,11 +63,14 @@ window.ACM_ModulesDocuments = {
             }
         });
 
+        const cleanSeg = (segmen || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+        const segSuffix = cleanSeg ? ('-' + cleanSeg) : '';
+
         let seqNumber = maxSeq + 1;
-        let noSpk = `SPK${yymm}${String(seqNumber).padStart(3, '0')}-${subcontId}`;
+        let noSpk = `SPK${yymm}${String(seqNumber).padStart(3, '0')}-${subcontId}${segSuffix}`;
         while (usedNumbers.has(noSpk.toUpperCase())) {
             seqNumber += 1;
-            noSpk = `SPK${yymm}${String(seqNumber).padStart(3, '0')}-${subcontId}`;
+            noSpk = `SPK${yymm}${String(seqNumber).padStart(3, '0')}-${subcontId}${segSuffix}`;
         }
 
         return { seqPeriod: yymm, seqNumber, noSpk };
@@ -65,7 +78,7 @@ window.ACM_ModulesDocuments = {
 
     regenerateSpkAutoNumber() {
         if (!this.spkDraft || !['NEW', 'Draft', 'Rejected'].includes(this.spkDraft.status)) return;
-        const gen = this.generateNextSpkNumber(this.spkDraft.subcontId, this.spkDraft.tanggal);
+        const gen = this.generateNextSpkNumber(this.spkDraft.subcontId, this.spkDraft.tanggal, null, this.spkDraft.segmen || '');
         this.spkDraft.seqPeriod = gen.seqPeriod;
         this.spkDraft.seqNumber = gen.seqNumber;
         this.spkDraft.noSpk = gen.noSpk;
@@ -105,27 +118,42 @@ window.ACM_ModulesDocuments = {
             this.showToast('Pilih Project terlebih dahulu.');
             return;
         }
+        const groups = this.getProjectSpkGroups(this.selectedBoqProject);
         const prj = this.getProjectByCode(this.selectedBoqProject);
         const subIds = prj?.subcontIds || [];
-        if (subIds.length === 0) {
+        if (groups.length === 0 && subIds.length === 0) {
             this.showToast('Project ini belum memiliki Tim Subcont.');
             return;
         }
-        const targetSubId = (this.selectedBoqSubcontFilter !== 'ALL' && subIds.includes(this.selectedBoqSubcontFilter))
-            ? this.selectedBoqSubcontFilter
-            : subIds[0];
-        this.openSpkPreviewModal(this.selectedBoqProject, targetSubId);
+
+        const selSub = this.selectedBoqSubcontFilter !== 'ALL' ? this.selectedBoqSubcontFilter : '';
+        const selSeg = this.selectedBoqSegmenFilter !== 'ALL' ? this.selectedBoqSegmenFilter : '';
+
+        let matched = null;
+        if (selSub && selSeg) {
+            matched = groups.find(g => g.subcontId === selSub && g.segmen === selSeg);
+        } else if (selSub) {
+            matched = groups.find(g => g.subcontId === selSub);
+        } else if (selSeg) {
+            matched = groups.find(g => g.segmen === selSeg);
+        }
+        if (!matched) matched = groups[0];
+
+        const targetSubId = matched ? matched.subcontId : subIds[0];
+        const targetSegmen = matched ? matched.segmen : selSeg;
+        this.openSpkPreviewModal(this.selectedBoqProject, targetSubId, false, targetSegmen);
     },
 
-    openSpkPreviewModal(kodeProject, subcontId, forceNew = false) {
+    openSpkPreviewModal(kodeProject, subcontId, forceNew = false, segmen = '') {
         const prj = this.getProjectByCode(kodeProject);
         if (!prj) return;
+        const cleanSegmen = (segmen || '').trim();
         const sub = (this.subconts || []).find(s => s.id === subcontId);
-        const liveItems = this.getSubcontBoqLines(kodeProject, subcontId) || [];
+        const liveItems = this.getSubcontBoqLines(kodeProject, subcontId, cleanSegmen) || [];
         const liveTotal = liveItems.reduce((s, it) => s + ((Number(it.volAwal) || 0) * (Number(it.hargaSubcont) || 0)), 0);
 
         this.rejectDocBox = { show: false, type: '', reason: '' };
-        const existing = !forceNew ? this.getActiveSpkForProjectSubcont(kodeProject, subcontId) : null;
+        const existing = !forceNew ? this.getActiveSpkForProjectSubcont(kodeProject, subcontId, cleanSegmen) : null;
 
         if (existing) {
             const useLive = existing.status === 'Draft' || existing.status === 'Rejected';
@@ -143,6 +171,7 @@ window.ACM_ModulesDocuments = {
                 subcontId,
                 subcontName: sub ? sub.name : (existing.subcontName || subcontId),
                 subcontArea: sub ? sub.area : (existing.subcontArea || prj.region),
+                segmen: cleanSegmen,
                 items,
                 totalNilai,
                 isForcedNew: false,
@@ -150,7 +179,7 @@ window.ACM_ModulesDocuments = {
             };
         } else {
             const today = new Date().toISOString().split('T')[0];
-            const gen = this.generateNextSpkNumber(subcontId, today);
+            const gen = this.generateNextSpkNumber(subcontId, today, null, cleanSegmen);
             this.spkDraft = {
                 id: '',
                 kodeProject: prj.kodeProject,
@@ -160,6 +189,7 @@ window.ACM_ModulesDocuments = {
                 subcontId,
                 subcontName: sub ? sub.name : subcontId,
                 subcontArea: sub ? sub.area : prj.region,
+                segmen: cleanSegmen,
                 noSpk: gen.noSpk,
                 seqPeriod: gen.seqPeriod,
                 seqNumber: gen.seqNumber,
@@ -184,19 +214,19 @@ window.ACM_ModulesDocuments = {
             };
         }
 
-        this.modalTitle = 'Surat Perintah Kerja (SPK) Subcont • ' + this.spkDraft.noSpk;
+        this.modalTitle = 'Surat Perintah Kerja (SPK) Subcont • ' + this.spkDraft.noSpk + (cleanSegmen ? ' [' + cleanSegmen + ']' : '');
         this.activeModal = 'spk-preview';
         this.scheduleIconRefresh();
     },
 
     refreshSpkDraftData() {
         if (!this.spkDraft) return;
-        this.openSpkPreviewModal(this.spkDraft.kodeProject, this.spkDraft.subcontId, false);
+        this.openSpkPreviewModal(this.spkDraft.kodeProject, this.spkDraft.subcontId, false, this.spkDraft.segmen || '');
     },
 
     createNewSpkRevision() {
         if (!this.spkDraft) return;
-        this.openSpkPreviewModal(this.spkDraft.kodeProject, this.spkDraft.subcontId, true);
+        this.openSpkPreviewModal(this.spkDraft.kodeProject, this.spkDraft.subcontId, true, this.spkDraft.segmen || '');
         this.showToast('Draft SPK Baru / Adendum disiapkan dengan nomor urut baru.');
     },
 
@@ -206,12 +236,13 @@ window.ACM_ModulesDocuments = {
         if (!d || !d.kodeProject || !d.subcontId) return;
 
         const cleanNoSpk = (d.noSpk || '').trim();
+        const cleanSegmen = (d.segmen || '').trim();
         if (!cleanNoSpk) {
             this.showToast('Nomor SPK tidak boleh kosong.');
             return;
         }
         if (!Array.isArray(d.items) || d.items.length === 0) {
-            this.showToast('Belum ada item BoQ untuk subcont ini.');
+            this.showToast('Belum ada item BoQ untuk subcont' + (cleanSegmen ? ' (' + cleanSegmen + ')' : '') + ' ini.');
             return;
         }
 
@@ -237,6 +268,7 @@ window.ACM_ModulesDocuments = {
             subcontId: d.subcontId,
             subcontName: d.subcontName,
             subcontArea: d.subcontArea || '',
+            segmen: cleanSegmen,
             tanggal: d.tanggal || new Date().toISOString().split('T')[0],
             durasiKerja: d.durasiKerja || '30 Hari Kalender',
             items: JSON.parse(JSON.stringify(d.items)),
@@ -262,7 +294,7 @@ window.ACM_ModulesDocuments = {
 
                 const { data: freshRows, error: freshErr } = await supabaseClient
                     .from('spk_documents')
-                    .select('id, no_spk, seq_period, seq_number, kode_project, subcont_id, status');
+                    .select('id, no_spk, seq_period, seq_number, kode_project, subcont_id, segmen, status');
 
                 if (freshErr) {
                     throw new Error('Tabel spk_documents belum siap di Supabase: ' + freshErr.message);
@@ -273,7 +305,7 @@ window.ACM_ModulesDocuments = {
                     if (isCustomNo) {
                         throw new Error('Nomor SPK "' + doc.noSpk + '" sudah terdaftar di Supabase! Gunakan nomor lain atau klik Auto.');
                     } else {
-                        const gen = this.generateNextSpkNumber(doc.subcontId, doc.tanggal, freshRows);
+                        const gen = this.generateNextSpkNumber(doc.subcontId, doc.tanggal, freshRows, doc.segmen);
                         doc.seqPeriod = gen.seqPeriod;
                         doc.seqNumber = gen.seqNumber;
                         doc.noSpk = gen.noSpk;
@@ -300,7 +332,7 @@ window.ACM_ModulesDocuments = {
                         const { data: latestDocs } = await supabaseClient
                             .from('spk_documents')
                             .select('id, no_spk, seq_period, seq_number');
-                        const gen = this.generateNextSpkNumber(doc.subcontId, doc.tanggal, latestDocs || []);
+                        const gen = this.generateNextSpkNumber(doc.subcontId, doc.tanggal, latestDocs || [], doc.segmen);
                         doc.seqPeriod = gen.seqPeriod;
                         doc.seqNumber = gen.seqNumber;
                         doc.noSpk = gen.noSpk;
@@ -323,16 +355,16 @@ window.ACM_ModulesDocuments = {
             else this.spkDocuments.unshift(doc);
 
             this.spkDraft = { ...doc, _autoNoSpk: doc.noSpk, isForcedNew: false };
-            this.modalTitle = 'Surat Perintah Kerja (SPK) Subcont • ' + doc.noSpk;
+            this.modalTitle = 'Surat Perintah Kerja (SPK) Subcont • ' + doc.noSpk + (doc.segmen ? ' [' + doc.segmen + ']' : '');
 
             if (targetStatus === 'Pending Approval') {
                 const isPmCreator = (doc.createdByRole === 'Project Manager' || doc.createdByRole === 'Project' || this.getNormalizedRoleKey() === 'PM');
                 const notif = {
                     id: 'NTF-' + Date.now(),
                     type: 'SPK_SUBMITTED',
-                    title: 'Pengajuan Approval SPK: ' + doc.noSpk + ' (' + doc.subcontName + ')',
+                    title: 'Pengajuan Approval SPK: ' + doc.noSpk + ' (' + doc.subcontName + (doc.segmen ? ' • ' + doc.segmen : '') + ')',
                     nominal: doc.totalNilai,
-                    detail: 'Project: ' + doc.kodeProject + ' • Diajukan oleh: ' + doc.createdBy + ' (' + doc.createdByRole + ') • Menunggu: ' + this.getSpkApproverLabel(doc),
+                    detail: 'Project: ' + doc.kodeProject + (doc.segmen ? ' [' + doc.segmen + ']' : '') + ' • Diajukan oleh: ' + doc.createdBy + ' (' + doc.createdByRole + ') • Menunggu: ' + this.getSpkApproverLabel(doc),
                     timestamp: nowStr,
                     isRead: false,
                     targetRoles: isPmCreator ? ['BOD', 'SUPER_ADMIN'] : ['PM', 'BOD', 'SUPER_ADMIN'],
@@ -393,7 +425,7 @@ window.ACM_ModulesDocuments = {
                 type: 'SPK_APPROVED',
                 title: 'SPK Disetujui (Approved): ' + updated.noSpk,
                 nominal: updated.totalNilai,
-                detail: 'Project: ' + updated.kodeProject + ' • Disetujui oleh: ' + updated.approvedBy + ' (' + updated.approvedByRole + ')',
+                detail: 'Project: ' + updated.kodeProject + (updated.segmen ? ' [' + updated.segmen + ']' : '') + ' • Disetujui oleh: ' + updated.approvedBy + ' (' + updated.approvedByRole + ')',
                 timestamp: nowStr,
                 isRead: false,
                 targetRoles: ['SM', 'PM', 'WH', 'SUPER_ADMIN'],
@@ -527,12 +559,22 @@ window.ACM_ModulesDocuments = {
         });
     },
 
-    // --- BA REKON SUBCONT ---
-    getActiveBaRekonForProjectSubcont(kodeProject, subcontId) {
+    // --- BA REKON SUBCONT (TERPISAH PER KODE PROJECT + SUBCONT + SEGMEN/FDT) ---
+    getActiveBaRekonForProjectSubcont(kodeProject, subcontId, segmen = '') {
         if (!kodeProject || !subcontId || !Array.isArray(this.baRekonDocuments)) return null;
-        const matches = this.baRekonDocuments.filter(d => d.kodeProject === kodeProject && d.subcontId === subcontId && d.status !== 'Rejected');
+        const targetSeg = (segmen || '').trim();
+        const matches = this.baRekonDocuments.filter(d =>
+            d.kodeProject === kodeProject &&
+            d.subcontId === subcontId &&
+            (d.segmen || '').trim() === targetSeg &&
+            d.status !== 'Rejected'
+        );
         if (matches.length > 0) return matches[0];
-        const anyMatches = this.baRekonDocuments.filter(d => d.kodeProject === kodeProject && d.subcontId === subcontId);
+        const anyMatches = this.baRekonDocuments.filter(d =>
+            d.kodeProject === kodeProject &&
+            d.subcontId === subcontId &&
+            (d.segmen || '').trim() === targetSeg
+        );
         return anyMatches[0] || null;
     },
 
@@ -541,7 +583,7 @@ window.ACM_ModulesDocuments = {
         return this.baRekonDocuments.filter(d => d.kodeProject === kodeProject);
     },
 
-    generateNextBaRekonNumber(subcontId, matchedSpkNo = '', dateStr = '', existingList = null) {
+    generateNextBaRekonNumber(subcontId, matchedSpkNo = '', dateStr = '', existingList = null, segmen = '') {
         const docs = Array.isArray(existingList) ? existingList : (this.baRekonDocuments || []);
         const dStr = (dateStr || new Date().toISOString().split('T')[0]).replace(/-/g, '');
         const yymm = dStr.length >= 6 ? dStr.slice(2, 6) : String(new Date().getFullYear()).slice(-2) + String(new Date().getMonth() + 1).padStart(2, '0');
@@ -564,11 +606,14 @@ window.ACM_ModulesDocuments = {
             }
         });
 
+        const cleanSeg = (segmen || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '');
+        const segSuffix = cleanSeg ? ('-' + cleanSeg) : '';
+
         let seqNumber = maxSeq + 1;
-        let noBaRekon = matchedSpkNo ? ('REKON-' + matchedSpkNo) : `REKON-${yymm}${String(seqNumber).padStart(3, '0')}-${subcontId}`;
+        let noBaRekon = matchedSpkNo ? ('REKON-' + matchedSpkNo) : `REKON-${yymm}${String(seqNumber).padStart(3, '0')}-${subcontId}${segSuffix}`;
 
         while (usedNumbers.has(noBaRekon.toUpperCase())) {
-            noBaRekon = `REKON-${yymm}${String(seqNumber).padStart(3, '0')}-${subcontId}`;
+            noBaRekon = `REKON-${yymm}${String(seqNumber).padStart(3, '0')}-${subcontId}${segSuffix}`;
             if (usedNumbers.has(noBaRekon.toUpperCase())) {
                 seqNumber += 1;
             }
@@ -579,11 +624,14 @@ window.ACM_ModulesDocuments = {
 
     regenerateBaRekonAutoNumber() {
         if (!this.rekonPdfDraft || !['NEW', 'Draft', 'Rejected'].includes(this.rekonPdfDraft.status)) return;
-        const activeSpk = this.getActiveSpkForProjectSubcont(this.rekonPdfDraft.kodeProject, this.rekonPdfDraft.subcontId);
+        const seg = this.rekonPdfDraft.segmen || '';
+        const activeSpk = this.getActiveSpkForProjectSubcont(this.rekonPdfDraft.kodeProject, this.rekonPdfDraft.subcontId, seg);
         const gen = this.generateNextBaRekonNumber(
             this.rekonPdfDraft.subcontId,
             activeSpk ? activeSpk.noSpk : '',
-            this.rekonPdfDraft.tanggal
+            this.rekonPdfDraft.tanggal,
+            null,
+            seg
         );
         this.rekonPdfDraft.seqPeriod = gen.seqPeriod;
         this.rekonPdfDraft.seqNumber = gen.seqNumber;
@@ -630,41 +678,57 @@ window.ACM_ModulesDocuments = {
         const prj = this.getProjectByCode(this.selectedRekonProject);
         if (!prj) return;
         const subIds = prj.subcontIds || [];
-        if (subIds.length === 0) {
+        const groups = this.getProjectSpkGroups(this.selectedRekonProject);
+        if (groups.length === 0 && subIds.length === 0) {
             this.showToast('Project ini belum memiliki Tim Subcont untuk direkon.');
             return;
         }
-        const targetSubId = (this.selectedRekonSubcont !== 'ALL' && subIds.includes(this.selectedRekonSubcont))
-            ? this.selectedRekonSubcont
-            : subIds[0];
+
+        const selSub = this.selectedRekonSubcont !== 'ALL' ? this.selectedRekonSubcont : '';
+        const selSeg = this.selectedRekonSegmen !== 'ALL' ? this.selectedRekonSegmen : '';
+
+        let matched = null;
+        if (selSub && selSeg) {
+            matched = groups.find(g => g.subcontId === selSub && g.segmen === selSeg);
+        } else if (selSub) {
+            matched = groups.find(g => g.subcontId === selSub);
+        } else if (selSeg) {
+            matched = groups.find(g => g.segmen === selSeg);
+        }
+        if (!matched) matched = groups[0];
+
+        const targetSubId = matched ? matched.subcontId : subIds[0];
+        const targetSegmen = selSeg || (matched ? matched.segmen : '');
+
         this.rejectDocBox = { show: false, type: '', reason: '' };
-        this.buildRekonPdfDraft(this.selectedRekonProject, targetSubId, forceNew);
-        this.modalTitle = 'Berita Acara Rekonsiliasi (BA Rekon) • ' + this.rekonPdfDraft.noBaRekon;
+        this.buildRekonPdfDraft(this.selectedRekonProject, targetSubId, forceNew, targetSegmen);
+        this.modalTitle = 'Berita Acara Rekonsiliasi (BA Rekon) • ' + this.rekonPdfDraft.noBaRekon + (targetSegmen ? ' [' + targetSegmen + ']' : '');
         this.activeModal = 'rekon-preview';
         this.scheduleIconRefresh();
     },
 
     refreshRekonPdfDraft() {
         if (!this.rekonPdfDraft) return;
-        this.buildRekonPdfDraft(this.rekonPdfDraft.kodeProject, this.rekonPdfDraft.subcontId, false);
-        this.modalTitle = 'Berita Acara Rekonsiliasi (BA Rekon) • ' + this.rekonPdfDraft.noBaRekon;
+        this.buildRekonPdfDraft(this.rekonPdfDraft.kodeProject, this.rekonPdfDraft.subcontId, false, this.rekonPdfDraft.segmen || '');
+        this.modalTitle = 'Berita Acara Rekonsiliasi (BA Rekon) • ' + this.rekonPdfDraft.noBaRekon + (this.rekonPdfDraft.segmen ? ' [' + this.rekonPdfDraft.segmen + ']' : '');
     },
 
     createNewBaRekonRevision() {
         if (!this.rekonPdfDraft) return;
-        this.buildRekonPdfDraft(this.rekonPdfDraft.kodeProject, this.rekonPdfDraft.subcontId, true);
-        this.modalTitle = 'Berita Acara Rekonsiliasi (BA Rekon) • ' + this.rekonPdfDraft.noBaRekon;
+        this.buildRekonPdfDraft(this.rekonPdfDraft.kodeProject, this.rekonPdfDraft.subcontId, true, this.rekonPdfDraft.segmen || '');
+        this.modalTitle = 'Berita Acara Rekonsiliasi (BA Rekon) • ' + this.rekonPdfDraft.noBaRekon + (this.rekonPdfDraft.segmen ? ' [' + this.rekonPdfDraft.segmen + ']' : '');
         this.showToast('Draft BA Rekon baru disiapkan dengan nomor unik.');
     },
 
-    buildRekonPdfDraft(kodeProject, subcontId, forceNew = false) {
+    buildRekonPdfDraft(kodeProject, subcontId, forceNew = false, segmen = '') {
         const prj = this.getProjectByCode(kodeProject);
         if (!prj) return;
+        const cleanSegmen = (segmen || '').trim();
         const sub = (this.subconts || []).find(s => s.id === subcontId);
         const today = new Date().toISOString().split('T')[0];
 
         const liveJasaRows = (this.subcontBoqLines || [])
-            .filter(s => s.kodeProject === kodeProject && s.subcontId === subcontId)
+            .filter(s => s.kodeProject === kodeProject && s.subcontId === subcontId && (cleanSegmen === '' ? (s.segmen || '').trim() === '' : (s.segmen || '').trim() === cleanSegmen))
             .map(s => {
                 const volAwal = Number(s.volAwal) || 0;
                 const volRekon = Number(s.volAkhir) || 0;
@@ -676,8 +740,16 @@ window.ACM_ModulesDocuments = {
                 return { ...s, volAwal, volRekon, volTambah, volKurang, hargaSubcont, nilaiAwal, nilaiRekon, nilaiSelisih: nilaiRekon - nilaiAwal };
             });
 
-        const liveMaterialRows = (this.rekonMaterials || []).filter(m => m.kodeProject === kodeProject && m.subcontId === subcontId);
-        const invRows = (this.subcontInvoices || []).filter(i => i.kodeProject === kodeProject && i.subcontId === subcontId);
+        const liveMaterialRows = (this.rekonMaterials || []).filter(m =>
+            m.kodeProject === kodeProject &&
+            m.subcontId === subcontId &&
+            (cleanSegmen === '' || (m.segmen || '').trim() === cleanSegmen || !(m.segmen || '').trim())
+        );
+        const invRows = (this.subcontInvoices || []).filter(i =>
+            i.kodeProject === kodeProject &&
+            i.subcontId === subcontId &&
+            (cleanSegmen === '' || (i.segmen || '').trim() === cleanSegmen || !(i.segmen || '').trim())
+        );
 
         const nilaiKontrakAwal = liveJasaRows.reduce((s, r) => s + r.nilaiAwal, 0);
         const nilaiTambah = liveJasaRows.reduce((s, r) => s + (r.volTambah * r.hargaSubcont), 0);
@@ -688,8 +760,8 @@ window.ACM_ModulesDocuments = {
         const sisaTagihanSubcont = totalJasaRekon - potonganMaterial - totalSudahDitagih;
         const liveSummary = { nilaiKontrakAwal, nilaiTambah, nilaiKurang, nilaiTambahKurang: nilaiTambah - nilaiKurang, totalJasaRekon, potonganMaterial, totalSudahDitagih, sisaTagihanSubcont };
 
-        const existing = !forceNew ? this.getActiveBaRekonForProjectSubcont(kodeProject, subcontId) : null;
-        const activeSpk = this.getActiveSpkForProjectSubcont(kodeProject, subcontId);
+        const existing = !forceNew ? this.getActiveBaRekonForProjectSubcont(kodeProject, subcontId, cleanSegmen) : null;
+        const activeSpk = this.getActiveSpkForProjectSubcont(kodeProject, subcontId, cleanSegmen);
 
         if (existing) {
             const useLive = existing.status === 'Draft' || existing.status === 'Rejected';
@@ -702,6 +774,7 @@ window.ACM_ModulesDocuments = {
                 subcontId,
                 subcontName: sub ? sub.name : (existing.subcontName || subcontId),
                 subcontArea: sub ? sub.area : (existing.subcontArea || prj.region),
+                segmen: cleanSegmen,
                 jasaRows: useLive ? liveJasaRows : (existing.jasaRows?.length ? existing.jasaRows : liveJasaRows),
                 materialRows: useLive ? liveMaterialRows : (existing.materialRows || liveMaterialRows),
                 summary: useLive ? liveSummary : (existing.summary && Object.keys(existing.summary).length ? existing.summary : liveSummary),
@@ -710,7 +783,7 @@ window.ACM_ModulesDocuments = {
             };
         } else {
             const matchedSpkNo = activeSpk ? activeSpk.noSpk : '';
-            const gen = this.generateNextBaRekonNumber(subcontId, matchedSpkNo, today);
+            const gen = this.generateNextBaRekonNumber(subcontId, matchedSpkNo, today, null, cleanSegmen);
 
             this.rekonPdfDraft = {
                 id: '',
@@ -723,6 +796,7 @@ window.ACM_ModulesDocuments = {
                 subcontId,
                 subcontName: sub ? sub.name : subcontId,
                 subcontArea: sub ? sub.area : prj.region,
+                segmen: cleanSegmen,
                 noBaRekon: gen.noBaRekon,
                 seqPeriod: gen.seqPeriod,
                 seqNumber: gen.seqNumber,
@@ -758,6 +832,7 @@ window.ACM_ModulesDocuments = {
         if (!d || !d.kodeProject || !d.subcontId) return;
 
         const cleanNo = (d.noBaRekon || '').trim();
+        const cleanSegmen = (d.segmen || '').trim();
         if (!cleanNo) {
             this.showToast('Nomor BA Rekon tidak boleh kosong.');
             return;
@@ -805,6 +880,7 @@ window.ACM_ModulesDocuments = {
             subcontId: d.subcontId,
             subcontName: d.subcontName,
             subcontArea: d.subcontArea || '',
+            segmen: cleanSegmen,
             tanggal: d.tanggal || new Date().toISOString().split('T')[0],
             waspangName: d.waspangName || '',
             jasaRows: JSON.parse(JSON.stringify(d.jasaRows || [])),
@@ -834,7 +910,7 @@ window.ACM_ModulesDocuments = {
 
                 const { data: freshRows, error: freshErr } = await supabaseClient
                     .from('ba_rekon_documents')
-                    .select('id, no_ba_rekon, seq_period, seq_number, kode_project, subcont_id, status');
+                    .select('id, no_ba_rekon, seq_period, seq_number, kode_project, subcont_id, segmen, status');
 
                 if (freshErr) {
                     throw new Error('Tabel ba_rekon_documents belum siap di Supabase: ' + freshErr.message);
@@ -845,7 +921,7 @@ window.ACM_ModulesDocuments = {
                     if (isCustomNo) {
                         throw new Error('Nomor BA Rekon "' + doc.noBaRekon + '" sudah terdaftar di Supabase!');
                     } else {
-                        const gen = this.generateNextBaRekonNumber(doc.subcontId, '', doc.tanggal, freshRows);
+                        const gen = this.generateNextBaRekonNumber(doc.subcontId, '', doc.tanggal, freshRows, doc.segmen);
                         doc.seqPeriod = gen.seqPeriod;
                         doc.seqNumber = gen.seqNumber;
                         doc.noBaRekon = gen.noBaRekon;
@@ -872,7 +948,7 @@ window.ACM_ModulesDocuments = {
                         const { data: latestDocs } = await supabaseClient
                             .from('ba_rekon_documents')
                             .select('id, no_ba_rekon, seq_period, seq_number');
-                        const gen = this.generateNextBaRekonNumber(doc.subcontId, '', doc.tanggal, latestDocs || []);
+                        const gen = this.generateNextBaRekonNumber(doc.subcontId, '', doc.tanggal, latestDocs || [], doc.segmen);
                         doc.seqPeriod = gen.seqPeriod;
                         doc.seqNumber = gen.seqNumber;
                         doc.noBaRekon = gen.noBaRekon;
@@ -895,7 +971,7 @@ window.ACM_ModulesDocuments = {
             else this.baRekonDocuments.unshift(doc);
 
             this.rekonPdfDraft = { ...doc, _autoNoBaRekon: doc.noBaRekon, isForcedNew: false };
-            this.modalTitle = 'Berita Acara Rekonsiliasi (BA Rekon) • ' + doc.noBaRekon;
+            this.modalTitle = 'Berita Acara Rekonsiliasi (BA Rekon) • ' + doc.noBaRekon + (doc.segmen ? ' [' + doc.segmen + ']' : '');
 
             if (targetMode === 'Submit') {
                 const notif = {
@@ -903,7 +979,7 @@ window.ACM_ModulesDocuments = {
                     type: 'BAREKON_SUBMITTED',
                     title: 'Pengajuan Approval BA Rekon: ' + doc.noBaRekon,
                     nominal: doc.summary?.sisaTagihanSubcont || 0,
-                    detail: 'Project: ' + doc.kodeProject + ' • Subcont: ' + doc.subcontName + ' • Tahap: ' + doc.status,
+                    detail: 'Project: ' + doc.kodeProject + (doc.segmen ? ' [' + doc.segmen + ']' : '') + ' • Subcont: ' + doc.subcontName + ' • Tahap: ' + doc.status,
                     timestamp: nowStr,
                     isRead: false,
                     targetRoles: doc.status === 'Pending L2 (ACC/BOD)' ? ['ACC', 'BOD', 'SUPER_ADMIN'] : ['PM', 'BOD', 'SUPER_ADMIN'],
@@ -958,7 +1034,7 @@ window.ACM_ModulesDocuments = {
                 type: 'BAREKON_L1_APPROVED',
                 title: 'BA Rekon Lulus Verifikasi PM (Menunggu Accounting/BOD): ' + updated.noBaRekon,
                 nominal: updated.summary?.sisaTagihanSubcont || 0,
-                detail: 'Project: ' + updated.kodeProject + ' • L1: ' + updated.approvedL1By,
+                detail: 'Project: ' + updated.kodeProject + (updated.segmen ? ' [' + updated.segmen + ']' : '') + ' • L1: ' + updated.approvedL1By,
                 timestamp: nowStr,
                 isRead: false,
                 targetRoles: ['ACC', 'BOD', 'SUPER_ADMIN'],
@@ -1008,7 +1084,7 @@ window.ACM_ModulesDocuments = {
                 type: 'BAREKON_APPROVED',
                 title: 'BA Rekon APPROVED FINAL: ' + updated.noBaRekon,
                 nominal: updated.summary?.sisaTagihanSubcont || 0,
-                detail: 'Project: ' + updated.kodeProject + ' • Final Approval: ' + updated.approvedL2By + ' (' + updated.approvedL2Role + ')',
+                detail: 'Project: ' + updated.kodeProject + (updated.segmen ? ' [' + updated.segmen + ']' : '') + ' • Final Approval: ' + updated.approvedL2By + ' (' + updated.approvedL2Role + ')',
                 timestamp: nowStr,
                 isRead: false,
                 targetRoles: ['PM', 'SM', 'SPV', 'WH', 'DC', 'SUPER_ADMIN'],
@@ -1056,12 +1132,14 @@ window.ACM_ModulesDocuments = {
             if (this.canAccessTab('prj-boq')) {
                 this.selectedBoqProject = doc.kodeProject;
                 this.selectedBoqSubcontFilter = doc.subcontId;
+                this.selectedBoqSegmenFilter = doc.segmen || 'ALL';
                 this.switchTab('prj-boq');
             }
-            this.openSpkPreviewModal(doc.kodeProject, doc.subcontId);
+            this.openSpkPreviewModal(doc.kodeProject, doc.subcontId, false, doc.segmen || '');
         } else {
             this.selectedRekonProject = doc.kodeProject;
             this.selectedRekonSubcont = doc.subcontId;
+            this.selectedRekonSegmen = doc.segmen || 'ALL';
             if (this.canAccessTab('prj-rekon')) {
                 this.switchTab('prj-rekon');
             }

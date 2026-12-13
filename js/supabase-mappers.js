@@ -89,23 +89,25 @@ window.ACM_SupabaseMappers = {
             khs_version_id: p.khsVersionId || null,
             region: p.region || null,
             project_name: p.projectName,
-            subcont_ids: Array.isArray(p.subcontIds) ? p.subcontIds : []
+            subcont_ids: Array.isArray(p.subcontIds) ? p.subcontIds : [],
+            segments: Array.isArray(p.segments) ? p.segments : []
         };
         if (includeId && p.id) row.id = p.id;
         return row;
     },
     mapProjectFromDb(r) {
-        let parsedSubcontIds = [];
-        if (Array.isArray(r.subcont_ids)) {
-            parsedSubcontIds = r.subcont_ids;
-        } else if (typeof r.subcont_ids === 'string' && r.subcont_ids.trim()) {
-            try {
-                const tmp = JSON.parse(r.subcont_ids);
-                if (Array.isArray(tmp)) parsedSubcontIds = tmp;
-            } catch {
-                parsedSubcontIds = r.subcont_ids.split(',').map(x => x.trim()).filter(Boolean);
+        const parseArr = (val) => {
+            if (Array.isArray(val)) return val;
+            if (typeof val === 'string' && val.trim()) {
+                try {
+                    const tmp = JSON.parse(val);
+                    if (Array.isArray(tmp)) return tmp;
+                } catch {
+                    return val.split(',').map(x => x.trim()).filter(Boolean);
+                }
             }
-        }
+            return [];
+        };
         const rawMasa = r.masa ? String(r.masa).slice(0, 10) : '';
         return {
             id: r.id || '',
@@ -116,7 +118,8 @@ window.ACM_SupabaseMappers = {
             khsVersionId: r.khs_version_id || '',
             region: r.region || '',
             projectName: r.project_name || '',
-            subcontIds: parsedSubcontIds
+            subcontIds: parseArr(r.subcont_ids),
+            segments: parseArr(r.segments)
         };
     },
 
@@ -171,6 +174,7 @@ window.ACM_SupabaseMappers = {
             id: s.id,
             kode_project: s.kodeProject,
             subcont_id: s.subcontId,
+            segmen: (s.segmen || '').trim(),
             designator: s.designator,
             nama_pekerjaan: s.namaPekerjaan,
             satuan: s.satuan || '',
@@ -185,6 +189,7 @@ window.ACM_SupabaseMappers = {
             id: r.id,
             kodeProject: r.kode_project,
             subcontId: r.subcont_id,
+            segmen: (r.segmen || '').trim(),
             designator: r.designator,
             namaPekerjaan: r.nama_pekerjaan,
             satuan: r.satuan || '',
@@ -236,6 +241,7 @@ window.ACM_SupabaseMappers = {
             project_name: w.projectName || '',
             subcont_id: w.subcontId || null,
             subcont_name: w.subcontName || '',
+            segmen: (w.segmen || '').trim(),
             designator: w.designator || '',
             nama_pekerjaan: w.namaPekerjaan || '',
             volume: Number(w.volume) || 0,
@@ -252,6 +258,7 @@ window.ACM_SupabaseMappers = {
             projectName: r.project_name || '',
             subcontId: r.subcont_id || '',
             subcontName: r.subcont_name || '',
+            segmen: (r.segmen || '').trim(),
             designator: r.designator || '',
             namaPekerjaan: r.nama_pekerjaan || '',
             volume: Number(r.volume) || 0,
@@ -293,6 +300,7 @@ window.ACM_SupabaseMappers = {
             qty: Number(tx.qty) || 0,
             kode_project: tx.kodeProject || null,
             subcont_id: tx.subcontId || null,
+            segmen: (tx.segmen || '').trim(),
             no_dokumen: tx.noDokumen || '',
             keterangan: tx.keterangan || '',
             created_by: tx.createdBy || '',
@@ -310,6 +318,7 @@ window.ACM_SupabaseMappers = {
             qty: Number(r.qty) || 0,
             kodeProject: r.kode_project || '',
             subcontId: r.subcont_id || '',
+            segmen: (r.segmen || '').trim(),
             noDokumen: r.no_dokumen || '',
             keterangan: r.keterangan || '',
             createdBy: r.created_by || '',
@@ -330,6 +339,7 @@ window.ACM_SupabaseMappers = {
             subcont_id: doc.subcontId,
             subcont_name: doc.subcontName || '',
             subcont_area: doc.subcontArea || '',
+            segmen: (doc.segmen || '').trim(),
             tanggal: doc.tanggal || '',
             durasi_kerja: doc.durasiKerja || '',
             items_json: Array.isArray(doc.items) ? doc.items : [],
@@ -366,6 +376,7 @@ window.ACM_SupabaseMappers = {
             subcontId: r.subcont_id || '',
             subcontName: r.subcont_name || '',
             subcontArea: r.subcont_area || '',
+            segmen: (r.segmen || '').trim(),
             tanggal: r.tanggal || '',
             durasiKerja: r.durasi_kerja || '30 Hari Kalender',
             items,
@@ -400,6 +411,7 @@ window.ACM_SupabaseMappers = {
             subcont_id: doc.subcontId,
             subcont_name: doc.subcontName || '',
             subcont_area: doc.subcontArea || '',
+            segmen: (doc.segmen || '').trim(),
             tanggal: doc.tanggal || '',
             waspang_name: doc.waspangName || '',
             jasa_rows_json: Array.isArray(doc.jasaRows) ? doc.jasaRows : [],
@@ -449,6 +461,7 @@ window.ACM_SupabaseMappers = {
             subcontId: r.subcont_id || '',
             subcontName: r.subcont_name || '',
             subcontArea: r.subcont_area || '',
+            segmen: (r.segmen || '').trim(),
             tanggal: r.tanggal || '',
             waspangName: r.waspang_name || '',
             jasaRows: parseArr(r.jasa_rows_json),
@@ -477,6 +490,7 @@ window.ACM_SupabaseMappers = {
             id: m.id,
             kode_project: m.kodeProject,
             subcont_id: m.subcontId || null,
+            segmen: (m.segmen || '').trim(),
             kode_barang: m.kodeBarang || null,
             nama_barang: m.namaBarang || '',
             satuan: m.satuan || '',
@@ -492,6 +506,7 @@ window.ACM_SupabaseMappers = {
             id: r.id,
             kodeProject: r.kode_project,
             subcontId: r.subcont_id || '',
+            segmen: (r.segmen || '').trim(),
             kodeBarang: r.kode_barang || '',
             namaBarang: r.nama_barang || '',
             satuan: r.satuan || '',
@@ -512,6 +527,7 @@ window.ACM_SupabaseMappers = {
             project_name: inv.projectName || '',
             subcont_id: inv.subcontId || null,
             subcont_name: inv.subcontName || '',
+            segmen: (inv.segmen || '').trim(),
             termin: inv.termin || '',
             nominal: Number(inv.nominal) || 0,
             status: inv.status || 'Pending',
@@ -532,6 +548,7 @@ window.ACM_SupabaseMappers = {
             projectName: r.project_name || '',
             subcontId: r.subcont_id || '',
             subcontName: r.subcont_name || '',
+            segmen: (r.segmen || '').trim(),
             termin: r.termin || '',
             nominal: Number(r.nominal) || 0,
             status: r.status || 'Pending',
