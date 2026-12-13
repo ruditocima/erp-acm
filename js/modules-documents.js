@@ -1,4 +1,23 @@
 window.ACM_ModulesDocuments = {
+    getSpkDisplayDesignator(designator) {
+        const raw = (designator || '').trim();
+        if (!raw) return '';
+        const map = {
+            'PU-S7.2-5-I': 'PU-S7.2-5',
+            'PU-S7.3-I': 'PU-S7.3',
+            'PU-S7.4-I': 'PU-S7.4',
+            'PU-S9.4-I': 'PU-S9.4',
+            'ADSS-24D': 'ADSS-24',
+            'ADSS-36D': 'ADSS-36',
+            'ADSS-48D': 'ADSS-48',
+            'ADSS-72D': 'ADSS-72',
+            'ADSS-96D': 'ADSS-96',
+            'ADSS-144D': 'ADSS-144',
+            'ADSS-288D': 'ADSS-288'
+        };
+        return map[raw.toUpperCase()] || raw;
+    },
+
     getSpkStatusBadgeClass(status) {
         if (status === 'Approved') return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40';
         if (status === 'Pending Approval') return 'bg-amber-500/15 text-amber-300 border border-amber-500/40';
