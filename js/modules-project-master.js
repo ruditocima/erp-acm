@@ -180,7 +180,7 @@ window.ACM_ModulesProjectMaster = {
     // --- MASTER SUBCONT & MULTI-ITEM RATE CARD ---
     openSubcontModal() {
         this.modalTitle = 'Tambah Tim Subcont Baru';
-        this.formSubcont = { name: '', area: '' };
+        this.formSubcont = { name: '', area: this.isRegionRestricted() ? this.getDefaultUserRegion() : '' };
         this.activeModal = 'subcont';
     },
 
@@ -419,9 +419,10 @@ window.ACM_ModulesProjectMaster = {
             noPO: '',
             clientId: defClient,
             khsVersionId: defVers,
-            region: 'Palembang',
+            region: this.getDefaultUserRegion(),
             projectName: '',
-            subcontIds: []
+            subcontIds: [],
+            segments: []
         };
         this.activeModal = 'project';
         this.$nextTick(() => {
@@ -441,6 +442,11 @@ window.ACM_ModulesProjectMaster = {
 
         if (!kode || !noPO || !region || !projectName) {
             this.projectFormError = 'Kode Project, Nomor PO, Area/Region, dan Nama Project wajib diisi.';
+            this.showToast(this.projectFormError);
+            return;
+        }
+        if (this.isRegionRestricted() && !this.isRegionAllowed(region)) {
+            this.projectFormError = 'Area / Region harus sesuai wilayah akses Anda (' + this.getUserAllowedRegions().join(', ') + ').';
             this.showToast(this.projectFormError);
             return;
         }
@@ -466,7 +472,8 @@ window.ACM_ModulesProjectMaster = {
             noPO,
             region,
             projectName,
-            subcontIds: [...(this.formProject.subcontIds || [])]
+            subcontIds: [...(this.formProject.subcontIds || [])],
+            segments: [...(this.formProject.segments || [])]
         };
 
         this.isSavingProject = true;
@@ -503,6 +510,9 @@ window.ACM_ModulesProjectMaster = {
             }
 
             payload = this.mapProjectFromDb(data);
+            if (!this._allProjectMetaMap) this._allProjectMetaMap = {};
+            this._allProjectMetaMap[payload.kodeProject] = { region: payload.region || '', noPO: payload.noPO || '' };
+
             if (!Array.isArray(this.masterProject)) this.masterProject = [];
             this.masterProject.unshift(payload);
             this.selectedBoqProject = kode;
@@ -513,7 +523,7 @@ window.ACM_ModulesProjectMaster = {
                 type: 'NEW_PROJECT',
                 title: 'Project Baru Diinput: ' + payload.projectName,
                 nominal: 0,
-                detail: 'Kode: ' + kode + ' • PO: ' + (payload.noPO || '-') + ' • Tim Subcont: ' + subNames,
+                detail: 'Kode: ' + kode + ' • Area: ' + payload.region + ' • PO: ' + (payload.noPO || '-') + ' • Tim Subcont: ' + subNames,
                 timestamp: new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
                 isRead: false,
                 targetRoles: ['ACC', 'BOD', 'DC', 'WH', 'SUPER_ADMIN'],
@@ -694,6 +704,11 @@ window.ACM_ModulesProjectMaster = {
             this.showToast(this.projectFormError);
             return;
         }
+        if (this.isRegionRestricted() && !this.isRegionAllowed(newRegion)) {
+            this.projectFormError = 'Anda tidak dapat memindahkan project ke luar wilayah akses Anda (' + this.getUserAllowedRegions().join(', ') + ').';
+            this.showToast(this.projectFormError);
+            return;
+        }
 
         const prj = (this.masterProject || []).find(p => (prjId && p.id === prjId) || p.kodeProject === oldCode);
         if (!prj) {
@@ -784,6 +799,10 @@ window.ACM_ModulesProjectMaster = {
         prj.noPO = newPO;
         prj.region = newRegion;
         prj.projectName = newName;
+
+        if (!this._allProjectMetaMap) this._allProjectMetaMap = {};
+        if (newCode !== oldCode) delete this._allProjectMetaMap[oldCode];
+        this._allProjectMetaMap[newCode] = { region: newRegion, noPO: newPO };
 
         if (newCode !== oldCode) {
             (this.projectBoqLines || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
@@ -899,12 +918,22 @@ window.ACM_ModulesProjectMaster = {
             const defClient = this.clients?.[0]?.id || 'CLI-YOFC';
             const defVers = (this.khsVersions || []).find(v => v.clientId === defClient && v.isDefault)?.id || '';
             const importedRows = [];
+            let skippedOtherRegion = 0;
 
             for (let i = 1; i < lines.length; i++) {
                 const cols = parseCsvLine(lines[i]);
                 const kode = (cols[idxKode] || '').trim();
                 const nama = (cols[idxNama] || '').trim();
                 if (!kode || !nama) continue;
+
+                const rowRegion = idxRegion !== -1 && (cols[idxRegion] || '').trim()
+                    ? cols[idxRegion].trim()
+                    : this.getDefaultUserRegion();
+
+                if (this.isRegionRestricted() && !this.isRegionAllowed(rowRegion)) {
+                    skippedOtherRegion++;
+                    continue;
+                }
 
                 let clientId = defClient;
                 if (idxKlien !== -1 && cols[idxKlien]) {
@@ -920,14 +949,17 @@ window.ACM_ModulesProjectMaster = {
                     noPO: idxPO !== -1 ? (cols[idxPO] || '').replace(/^-$/, '') : '',
                     clientId,
                     khsVersionId: (this.khsVersions || []).find(v => v.clientId === clientId && v.isDefault)?.id || defVers,
-                    region: idxRegion !== -1 ? (cols[idxRegion] || 'Palembang') : 'Palembang',
+                    region: rowRegion,
                     projectName: nama,
-                    subcontIds: []
+                    subcontIds: [],
+                    segments: []
                 });
             }
 
             if (importedRows.length === 0) {
-                this.showToast('Tidak ada baris project valid ditemukan di CSV.');
+                this.showToast(skippedOtherRegion > 0
+                    ? ('Tidak ada project sesuai area Anda (' + this.userRegion() + '). ' + skippedOtherRegion + ' baris area lain dilewati.')
+                    : 'Tidak ada baris project valid ditemukan di CSV.');
                 event.target.value = '';
                 return;
             }
@@ -949,17 +981,27 @@ window.ACM_ModulesProjectMaster = {
             }
 
             if (!Array.isArray(this.masterProject)) this.masterProject = [];
+            if (!this._allProjectMetaMap) this._allProjectMetaMap = {};
             importedRows.forEach(imp => {
+                this._allProjectMetaMap[imp.kodeProject] = { region: imp.region || '', noPO: imp.noPO || '' };
                 const existing = this.masterProject.find(p => p.kodeProject === imp.kodeProject);
                 if (existing) {
-                    Object.assign(existing, { ...imp, id: imp.id || existing.id, subcontIds: existing.subcontIds?.length ? existing.subcontIds : imp.subcontIds });
+                    Object.assign(existing, {
+                        ...imp,
+                        id: imp.id || existing.id,
+                        subcontIds: existing.subcontIds?.length ? existing.subcontIds : imp.subcontIds,
+                        segments: existing.segments?.length ? existing.segments : imp.segments
+                    });
                 } else {
                     this.masterProject.unshift(imp);
                 }
             });
 
             this.lastCsvImport = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' (' + importedRows.length + ' project)';
-            this.showToast(importedRows.length + ' Project dari CSV berhasil diimport & disimpan ke Supabase!');
+            this.showToast(
+                importedRows.length + ' Project (' + this.userRegion() + ') berhasil diimport!'
+                + (skippedOtherRegion > 0 ? (' (' + skippedOtherRegion + ' baris area lain dilewati)') : '')
+            );
         } catch (err) {
             console.error('importProjectsFromCSV error:', err);
             this.showToast('Gagal import CSV: ' + (err.message || err));
@@ -998,6 +1040,7 @@ window.ACM_ModulesProjectMaster = {
 
         const filtered = list.filter(prj => {
             if (!prj) return false;
+            if (this.isRegionRestricted() && !this.isRegionAllowed(prj.region)) return false;
 
             if (queryName) {
                 const nameMatch = (prj.projectName || '').toLowerCase().includes(queryName)
