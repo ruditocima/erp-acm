@@ -1,4 +1,13 @@
 window.ACM_ModulesProjectBoq = {
+    toggleBoqSection(section) {
+        if (section === 'A') {
+            this.showBoqBagianA = !this.showBoqBagianA;
+        } else if (section === 'B') {
+            this.showBoqBagianB = !this.showBoqBagianB;
+        }
+        this.scheduleIconRefresh();
+    },
+
     // --- MODAL & FILTER RINCIAN PEMBAYARAN SUBCONT ---
     openProjectSubcontPaymentsModal(prj) {
         this.selectedProjectPayModal = prj;
@@ -190,6 +199,7 @@ window.ACM_ModulesProjectBoq = {
 
             if (!Array.isArray(this.projectBoqLines)) this.projectBoqLines = [];
             this.projectBoqLines.push(...newLines);
+            this.showBoqBagianA = true;
             this.boqFormError = '';
             this.activeModal = '';
             this.showToast(newLines.length + ' Item BoQ Klien berhasil ditambahkan & tersimpan ke Supabase!');
@@ -434,6 +444,7 @@ window.ACM_ModulesProjectBoq = {
 
             if (!Array.isArray(this.subcontBoqLines)) this.subcontBoqLines = [];
             this.subcontBoqLines.push(...newSboqs);
+            this.showBoqBagianB = true;
             this.boqFormError = '';
             this.activeModal = '';
             this.showToast(newSboqs.length + ' item pekerjaan berhasil dialokasikan & tersimpan ke Supabase!');
