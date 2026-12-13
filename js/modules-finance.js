@@ -283,10 +283,160 @@ window.ACM_ModulesFinance = {
     },
 
     // --- TAGIHAN SUBCONT & VERIFIKASI ACCOUNTING ---
+    getSelectableSubcontsForInv(kodeProject) {
+        if (!kodeProject) return [];
+        const prj = this.getProjectByCode(kodeProject);
+        const idSet = new Set(Array.isArray(prj?.subcontIds) ? prj.subcontIds : []);
+        (this.spkDocuments || []).forEach(d => {
+            if (d.kodeProject === kodeProject && d.subcontId && d.status !== 'Rejected') {
+                idSet.add(d.subcontId);
+            }
+        });
+        return Array.from(idSet);
+    },
+
+    getSelectableSpksForInv(kodeProject, subcontId) {
+        if (!kodeProject || !subcontId || !Array.isArray(this.spkDocuments)) return [];
+        return this.spkDocuments.filter(d =>
+            d.kodeProject === kodeProject &&
+            d.subcontId === subcontId &&
+            d.status !== 'Rejected'
+        );
+    },
+
+    getSpkTotalNilai(spk) {
+        if (!spk) return 0;
+        const stored = Number(spk.totalNilai);
+        if (stored > 0) return stored;
+        const items = Array.isArray(spk.items) ? spk.items : [];
+        return items.reduce((s, it) => s + ((Number(it.volAwal) || 0) * (Number(it.hargaSubcont) || 0)), 0);
+    },
+
+    getSpkPhysicalProgress(spk) {
+        if (!spk) return 0;
+        const seg = (spk.segmen || '').trim();
+        const liveLines = this.getSubcontBoqLines(spk.kodeProject, spk.subcontId, seg);
+        const spkItems = Array.isArray(spk.items) ? spk.items : [];
+        if (spkItems.length > 0) {
+            const liveById = new Map(liveLines.map(l => [l.id, l]));
+            const liveByDesig = new Map(liveLines.map(l => [l.designator, l]));
+            let totalAwal = 0;
+            let totalAkhir = 0;
+            for (const it of spkItems) {
+                const va = Number(it.volAwal) || 0;
+                const live = liveById.get(it.id) || liveByDesig.get(it.designator);
+                const vk = live ? (Number(live.volAkhir) || 0) : (Number(it.volAkhir) || 0);
+                totalAwal += va;
+                totalAkhir += vk;
+            }
+            if (totalAwal === 0) return 0;
+            return Math.min(100, Math.round((totalAkhir / totalAwal) * 100));
+        }
+        if (!liveLines.length) return 0;
+        const totalAwal = liveLines.reduce((s, l) => s + (Number(l.volAwal) || 0), 0);
+        const totalAkhir = liveLines.reduce((s, l) => s + (Number(l.volAkhir) || 0), 0);
+        if (totalAwal === 0) return 0;
+        return Math.min(100, Math.round((totalAkhir / totalAwal) * 100));
+    },
+
+    generateSubcontInvoiceNumber(kodeProject, subcontId, noSpk) {
+        const cleanSpk = (noSpk || '').trim();
+        if (!cleanSpk) return '';
+        const prefix = 'INV-' + cleanSpk + '-';
+        const prefixLower = prefix.toLowerCase();
+        let maxSeq = 0;
+
+        (this.subcontInvoices || []).forEach(inv => {
+            if (kodeProject && inv.kodeProject !== kodeProject) return;
+            if (subcontId && inv.subcontId !== subcontId) return;
+            const noInv = (inv.noInvoice || '').trim();
+            if (noInv.toLowerCase().startsWith(prefixLower)) {
+                const tail = noInv.slice(prefix.length);
+                const seq = parseInt(tail, 10);
+                if (!isNaN(seq) && seq > maxSeq) {
+                    maxSeq = seq;
+                } else if (isNaN(seq)) {
+                    maxSeq = Math.max(maxSeq, 1);
+                }
+            }
+        });
+
+        let nextSeq = maxSeq + 1;
+        let candidate = prefix + nextSeq;
+        const existingSet = new Set((this.subcontInvoices || []).map(i => (i.noInvoice || '').trim().toLowerCase()));
+        while (existingSet.has(candidate.toLowerCase())) {
+            nextSeq += 1;
+            candidate = prefix + nextSeq;
+        }
+        return candidate;
+    },
+
+    onSubcontInvProjectChange(kodeProject) {
+        this.formSubcontInv.kodeProject = kodeProject || '';
+        this.formSubcontInv.subcontId = '';
+        this.formSubcontInv.spkId = '';
+        this.formSubcontInv.noSpk = '';
+        this.formSubcontInv.nilaiSpk = 0;
+        this.formSubcontInv.spkProgress = 0;
+        this.formSubcontInv.segmen = '';
+        this.formSubcontInv.noInvoice = '';
+    },
+
+    onSubcontInvSubcontChange() {
+        const spks = this.getSelectableSpksForInv(this.formSubcontInv.kodeProject, this.formSubcontInv.subcontId);
+        if (spks.length === 1) {
+            this.formSubcontInv.spkId = spks[0].id;
+            this.onSubcontInvSpkChange();
+        } else {
+            this.formSubcontInv.spkId = '';
+            this.formSubcontInv.noSpk = '';
+            this.formSubcontInv.nilaiSpk = 0;
+            this.formSubcontInv.spkProgress = 0;
+            this.formSubcontInv.segmen = '';
+            this.formSubcontInv.noInvoice = '';
+        }
+    },
+
+    onSubcontInvSpkChange() {
+        const spks = this.getSelectableSpksForInv(this.formSubcontInv.kodeProject, this.formSubcontInv.subcontId);
+        const spk = spks.find(d => d.id === this.formSubcontInv.spkId) || null;
+        if (!spk) {
+            this.formSubcontInv.noSpk = '';
+            this.formSubcontInv.nilaiSpk = 0;
+            this.formSubcontInv.spkProgress = 0;
+            this.formSubcontInv.segmen = '';
+            this.formSubcontInv.noInvoice = '';
+            return;
+        }
+        this.formSubcontInv.noSpk = spk.noSpk || '';
+        this.formSubcontInv.nilaiSpk = this.getSpkTotalNilai(spk);
+        this.formSubcontInv.spkProgress = this.getSpkPhysicalProgress(spk);
+        this.formSubcontInv.segmen = (spk.segmen || '').trim().toUpperCase();
+        this.formSubcontInv.noInvoice = this.generateSubcontInvoiceNumber(
+            this.formSubcontInv.kodeProject,
+            this.formSubcontInv.subcontId,
+            spk.noSpk
+        );
+    },
+
     openSubcontInvoiceModal() {
         this.modalTitle = 'Input Tagihan / Invoice Subcont ke Accounting';
-        this.formSubcontInv = { kodeProject: '', subcontId: '', segmen: '', noInvoice: '', termin: '', nominal: 0, attachmentUrl: '', attachmentName: '' };
+        this.formSubcontInv = {
+            kodeProject: '',
+            subcontId: '',
+            spkId: '',
+            noSpk: '',
+            nilaiSpk: 0,
+            spkProgress: 0,
+            segmen: '',
+            noInvoice: '',
+            termin: '',
+            nominal: 0,
+            attachmentUrl: '',
+            attachmentName: ''
+        };
         this.activeModal = 'subcont-inv';
+        this.scheduleIconRefresh();
     },
 
     async saveSubcontInvoice() {
@@ -296,11 +446,28 @@ window.ACM_ModulesFinance = {
             this.showToast('Pilih Project terlebih dahulu.');
             return;
         }
+        if (!this.formSubcontInv.subcontId) {
+            this.showToast('Pilih Subcont Penagih terlebih dahulu.');
+            return;
+        }
+        const spks = this.getSelectableSpksForInv(this.formSubcontInv.kodeProject, this.formSubcontInv.subcontId);
+        const selectedSpk = spks.find(d => d.id === this.formSubcontInv.spkId) || null;
+        if (!selectedSpk) {
+            this.showToast('Pilih No SPK terlebih dahulu.');
+            return;
+        }
+
         const subName = this.getSubcontName(this.formSubcontInv.subcontId);
-        const cleanSegmen = (this.formSubcontInv.segmen || '').trim().toUpperCase();
+        const cleanSegmen = (selectedSpk.segmen || this.formSubcontInv.segmen || '').trim().toUpperCase();
+        const autoNoInvoice = this.generateSubcontInvoiceNumber(
+            this.formSubcontInv.kodeProject,
+            this.formSubcontInv.subcontId,
+            selectedSpk.noSpk
+        );
+
         const newInv = {
             id: 'SINV-' + Date.now(),
-            noInvoice: (this.formSubcontInv.noInvoice || '').trim(),
+            noInvoice: autoNoInvoice,
             tanggal: new Date().toISOString().split('T')[0],
             kodeProject: this.formSubcontInv.kodeProject,
             projectName: prj.projectName || this.formSubcontInv.kodeProject,
@@ -340,7 +507,7 @@ window.ACM_ModulesFinance = {
             this.subcontInvoices.unshift(newInv);
             this.notifications.unshift(notif);
             this.activeModal = '';
-            this.showToast('Tagihan Subcont diajukan & tersimpan di Supabase!');
+            this.showToast('Tagihan Subcont (' + newInv.noInvoice + ') diajukan & tersimpan di Supabase!');
             this.scheduleIconRefresh();
         } catch (err) {
             this.showToast('Gagal simpan tagihan subcont: ' + (err.message || err));
