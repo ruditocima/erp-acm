@@ -104,8 +104,8 @@ window.ACM_State = {
         id: '', kodeProject: '', projectName: '', noPO: '', region: '', subcontId: '', subcontName: '', subcontArea: '', segmen: '',
         noSpk: '', seqPeriod: '', seqNumber: 1, tanggal: new Date().toISOString().split('T')[0], durasiKerja: '30 Hari Kalender',
         items: [], totalNilai: 0, status: 'NEW', isForcedNew: false,
-        createdBy: '', createdById: '', createdByRole: '', createdAt: '',
-        approvedBy: '', approvedById: '', approvedByRole: '', approvedAt: '',
+        createdBy: '', createdById: '', createdByRole: '', createdByJabatan: '', createdAt: '',
+        approvedBy: '', approvedById: '', approvedByRole: '', approvedByJabatan: '', approvedAt: '',
         rejectedBy: '', rejectedReason: '', notes: ''
     },
 
@@ -115,9 +115,9 @@ window.ACM_State = {
         jasaRows: [], materialRows: [],
         summary: { nilaiKontrakAwal: 0, nilaiTambah: 0, nilaiKurang: 0, nilaiTambahKurang: 0, totalJasaRekon: 0, potonganMaterial: 0, totalSudahDitagih: 0, sisaTagihanSubcont: 0 },
         status: 'NEW', isForcedNew: false,
-        createdBy: '', createdById: '', createdByRole: '', createdAt: '',
-        approvedL1By: '', approvedL1Id: '', approvedL1Role: '', approvedL1At: '',
-        approvedL2By: '', approvedL2Id: '', approvedL2Role: '', approvedL2At: '',
+        createdBy: '', createdById: '', createdByRole: '', createdByJabatan: '', createdAt: '',
+        approvedL1By: '', approvedL1Id: '', approvedL1Role: '', approvedL1Jabatan: '', approvedL1At: '',
+        approvedL2By: '', approvedL2Id: '', approvedL2Role: '', approvedL2Jabatan: '', approvedL2At: '',
         rejectedBy: '', rejectedReason: ''
     },
 
