@@ -245,6 +245,7 @@ window.ACM_SupabaseMappers = {
             designator: w.designator || '',
             nama_pekerjaan: w.namaPekerjaan || '',
             volume: Number(w.volume) || 0,
+            keterangan: w.keterangan || '',
             waspang_name: w.waspangName || '',
             attachment_url: w.attachmentUrl || '',
             attachment_name: w.attachmentName || ''
@@ -262,6 +263,7 @@ window.ACM_SupabaseMappers = {
             designator: r.designator || '',
             namaPekerjaan: r.nama_pekerjaan || '',
             volume: Number(r.volume) || 0,
+            keterangan: r.keterangan || '',
             waspangName: r.waspang_name || '',
             attachmentUrl: r.attachment_url || '',
             attachmentName: r.attachment_name || ''
