@@ -177,7 +177,7 @@ window.ACM_ModulesProjectMaster = {
         }
     },
 
-    // --- MASTER SUBCONT & RATE ---
+    // --- MASTER SUBCONT & MULTI-ITEM RATE CARD ---
     openSubcontModal() {
         this.modalTitle = 'Tambah Tim Subcont Baru';
         this.formSubcont = { name: '', area: '' };
@@ -224,36 +224,138 @@ window.ACM_ModulesProjectMaster = {
     },
 
     openSubcontRateModal() {
+        if (!this.selectedSubcontId) {
+            this.showToast('Pilih atau tambah Tim Subcont terlebih dahulu.');
+            return;
+        }
+        this.subcontRateFormError = '';
         this.modalTitle = 'Set Harga Item Subcont (' + this.getSubcontName(this.selectedSubcontId) + ')';
-        this.formSubcontRate = { khsItemId: '', hargaSubcont: 0 };
+        this.formSubcontRate = { searchQuery: '', dropdownOpen: false, items: [] };
         this.activeModal = 'subcont-rate';
+        this.scheduleIconRefresh();
+    },
+
+    getFilteredKhsItemsForSubcontRateModal() {
+        const list = Array.isArray(this.khsItems) ? this.khsItems : [];
+        const q = (this.formSubcontRate?.searchQuery || '').trim().toLowerCase();
+        if (!q) return list;
+        return list.filter(k => {
+            const verName = (this.getKhsVersionNameById(k.khsVersionId) || '').toLowerCase();
+            const cliName = (this.getClientName(k.clientId) || '').toLowerCase();
+            return (k.designator || '').toLowerCase().includes(q)
+                || (k.namaPekerjaan || '').toLowerCase().includes(q)
+                || (k.satuan || '').toLowerCase().includes(q)
+                || verName.includes(q)
+                || cliName.includes(q);
+        });
+    },
+
+    isKhsItemSelectedInSubcontRateModal(khsId) {
+        return Array.isArray(this.formSubcontRate?.items) && this.formSubcontRate.items.some(it => it.khsItemId === khsId);
+    },
+
+    toggleKhsItemInSubcontRateModal(khs) {
+        if (!khs) return;
+        this.subcontRateFormError = '';
+        if (!Array.isArray(this.formSubcontRate.items)) this.formSubcontRate.items = [];
+        const idx = this.formSubcontRate.items.findIndex(it => it.khsItemId === khs.id);
+        if (idx !== -1) {
+            this.formSubcontRate.items.splice(idx, 1);
+        } else {
+            const existingRate = (this.subcontRates || []).find(
+                r => r.subcontId === this.selectedSubcontId && (r.khsItemId === khs.id || r.designator === khs.designator)
+            );
+            this.formSubcontRate.items.push({
+                existingId: existingRate ? existingRate.id : '',
+                khsItemId: khs.id,
+                khsVersionId: khs.khsVersionId || '',
+                designator: khs.designator,
+                namaPekerjaan: khs.namaPekerjaan,
+                satuan: khs.satuan || 'Unit',
+                hargaJasa: Number(khs.hargaJasa) || 0,
+                hargaSubcont: existingRate ? Number(existingRate.hargaSubcont) : ''
+            });
+        }
+        this.scheduleIconRefresh();
+    },
+
+    removeKhsItemFromSubcontRateModal(khsId) {
+        if (!Array.isArray(this.formSubcontRate?.items)) return;
+        this.formSubcontRate.items = this.formSubcontRate.items.filter(it => it.khsItemId !== khsId);
     },
 
     async saveSubcontRate() {
         if (this.isSubmitting) return;
-        const khs = (this.khsItems || []).find(x => x.id === this.formSubcontRate.khsItemId);
-        if (!khs) return;
-        const newRate = {
-            id: 'SR-' + Date.now(),
+        this.subcontRateFormError = '';
+
+        const items = Array.isArray(this.formSubcontRate?.items) ? this.formSubcontRate.items : [];
+        if (items.length === 0) {
+            this.subcontRateFormError = 'Pilih minimal 1 item KHS referensi terlebih dahulu.';
+            this.showToast(this.subcontRateFormError);
+            return;
+        }
+
+        for (const it of items) {
+            const raw = String(it.hargaSubcont ?? '').trim();
+            const val = Number(raw.replace(',', '.'));
+            if (raw === '' || !Number.isFinite(val) || val < 0) {
+                this.subcontRateFormError = 'Harga Satuan Subcont untuk "' + it.designator + '" wajib diisi (>= 0).';
+                this.showToast(this.subcontRateFormError);
+                return;
+            }
+        }
+
+        const baseTs = Date.now();
+        let ratesToSave = items.map((it, idx) => ({
+            id: it.existingId || ('SR-' + baseTs + '-' + idx),
             subcontId: this.selectedSubcontId,
-            khsItemId: khs.id,
-            designator: khs.designator,
-            namaPekerjaan: khs.namaPekerjaan,
-            satuan: khs.satuan,
-            hargaSubcont: Number(this.formSubcontRate.hargaSubcont) || 0
-        };
+            khsItemId: it.khsItemId,
+            designator: it.designator,
+            namaPekerjaan: it.namaPekerjaan,
+            satuan: it.satuan,
+            hargaSubcont: Number(String(it.hargaSubcont).replace(',', '.')) || 0
+        }));
+
         this.isSubmitting = true;
         try {
             if (supabaseClient) {
                 this.isLocalPushing = true;
-                await this.upsertRows('subcont_rates', [this.mapSubcontRateToDb(newRate)], 'id');
+                let dbRows = ratesToSave.map(r => this.mapSubcontRateToDb(r));
+                let saved;
+                try {
+                    saved = await this.upsertRows('subcont_rates', dbRows, 'id');
+                } catch (firstErr) {
+                    const errMsg = String(firstErr?.message || firstErr || '').toLowerCase();
+                    if (errMsg.includes('uuid') || errMsg.includes('22p02')) {
+                        ratesToSave = ratesToSave.map(row => ({
+                            ...row,
+                            id: row.id.startsWith('SR-') ? this.generateUuidFallback() : row.id
+                        }));
+                        dbRows = ratesToSave.map(r => this.mapSubcontRateToDb(r));
+                        saved = await this.upsertRows('subcont_rates', dbRows, 'id');
+                    } else {
+                        throw firstErr;
+                    }
+                }
+                if (Array.isArray(saved) && saved.length > 0) {
+                    ratesToSave = saved.map(r => this.mapSubcontRateFromDb(r));
+                }
             }
+
             if (!Array.isArray(this.subcontRates)) this.subcontRates = [];
-            this.subcontRates.push(newRate);
+            ratesToSave.forEach(rate => {
+                const idx = this.subcontRates.findIndex(r => r.id === rate.id);
+                if (idx !== -1) this.subcontRates[idx] = rate;
+                else this.subcontRates.push(rate);
+            });
+
+            this.subcontRateFormError = '';
             this.activeModal = '';
-            this.showToast('Harga satuan Subcont tersimpan ke Supabase.');
+            this.showToast(ratesToSave.length + ' Harga satuan Subcont tersimpan ke Supabase.');
+            this.scheduleIconRefresh();
         } catch (err) {
-            this.showToast('Gagal simpan rate Subcont: ' + (err.message || err));
+            this.subcontRateFormError = 'Gagal simpan rate Subcont: ' + (err.message || err);
+            this.showToast(this.subcontRateFormError);
         } finally {
             this.isSubmitting = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
@@ -603,7 +705,6 @@ window.ACM_ModulesProjectMaster = {
                 if (!res.data) throw new Error('Baris tidak terupdate di database. Periksa RLS policy.');
                 if (res.data.id) prj.id = res.data.id;
 
-                // Cascade rename kode_project ke seluruh tabel anak di Supabase
                 if (newCode !== oldCode) {
                     const childUpdates = [
                         { table: 'project_boq_lines', payload: { kode_project: newCode } },
