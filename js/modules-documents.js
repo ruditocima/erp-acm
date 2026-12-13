@@ -203,10 +203,12 @@ window.ACM_ModulesDocuments = {
                 createdBy: '',
                 createdById: '',
                 createdByRole: '',
+                createdByJabatan: '',
                 createdAt: '',
                 approvedBy: '',
                 approvedById: '',
                 approvedByRole: '',
+                approvedByJabatan: '',
                 approvedAt: '',
                 rejectedBy: '',
                 rejectedReason: '',
@@ -277,10 +279,12 @@ window.ACM_ModulesDocuments = {
             createdBy: d.createdBy || this.currentUser || 'Project User',
             createdById: d.createdById || this.currentUserId || '',
             createdByRole: d.createdByRole || this.currentRole || 'Project Manager',
+            createdByJabatan: d.createdByJabatan || this.userJabatan || d.createdByRole || this.currentRole || '',
             createdAt: d.createdAt || nowStr,
             approvedBy: '',
             approvedById: '',
             approvedByRole: '',
+            approvedByJabatan: '',
             approvedAt: '',
             rejectedBy: '',
             rejectedReason: '',
@@ -316,12 +320,23 @@ window.ACM_ModulesDocuments = {
                 let savedRow = null;
                 while (attempts < 5) {
                     attempts++;
-                    const dbRow = this.mapSpkDocToDb(doc);
-                    const { data, error } = await supabaseClient
+                    let dbRow = this.mapSpkDocToDb(doc);
+                    let { data, error } = await supabaseClient
                         .from('spk_documents')
                         .upsert(dbRow, { onConflict: 'id' })
                         .select()
                         .single();
+
+                    if (error && String(error.message || '').includes('_jabatan')) {
+                        const { created_by_jabatan, approved_by_jabatan, ...legacyRow } = dbRow;
+                        const retry = await supabaseClient
+                            .from('spk_documents')
+                            .upsert(legacyRow, { onConflict: 'id' })
+                            .select()
+                            .single();
+                        data = retry.data;
+                        error = retry.error;
+                    }
 
                     if (!error) {
                         savedRow = data;
@@ -345,7 +360,9 @@ window.ACM_ModulesDocuments = {
                 }
 
                 if (savedRow) {
-                    Object.assign(doc, this.mapSpkDocFromDb(savedRow));
+                    const mapped = this.mapSpkDocFromDb(savedRow);
+                    if (!mapped.createdByJabatan) mapped.createdByJabatan = doc.createdByJabatan;
+                    Object.assign(doc, mapped);
                 }
             }
 
@@ -359,12 +376,13 @@ window.ACM_ModulesDocuments = {
 
             if (targetStatus === 'Pending Approval') {
                 const isPmCreator = (doc.createdByRole === 'Project Manager' || doc.createdByRole === 'Project' || this.getNormalizedRoleKey() === 'PM');
+                const creatorLabel = doc.createdByJabatan || doc.createdByRole;
                 const notif = {
                     id: 'NTF-' + Date.now(),
                     type: 'SPK_SUBMITTED',
                     title: 'Pengajuan Approval SPK: ' + doc.noSpk + ' (' + doc.subcontName + (doc.segmen ? ' • ' + doc.segmen : '') + ')',
                     nominal: doc.totalNilai,
-                    detail: 'Project: ' + doc.kodeProject + (doc.segmen ? ' [' + doc.segmen + ']' : '') + ' • Diajukan oleh: ' + doc.createdBy + ' (' + doc.createdByRole + ') • Menunggu: ' + this.getSpkApproverLabel(doc),
+                    detail: 'Project: ' + doc.kodeProject + (doc.segmen ? ' [' + doc.segmen + ']' : '') + ' • Diajukan oleh: ' + doc.createdBy + ' (' + creatorLabel + ') • Menunggu: ' + this.getSpkApproverLabel(doc),
                     timestamp: nowStr,
                     isRead: false,
                     targetRoles: isPmCreator ? ['BOD', 'SUPER_ADMIN'] : ['PM', 'BOD', 'SUPER_ADMIN'],
@@ -399,12 +417,14 @@ window.ACM_ModulesDocuments = {
         }
 
         const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const approverJabatan = (this.userJabatan || '').trim() || this.currentRole || 'Approver';
         const updated = {
             ...d,
             status: 'Approved',
             approvedBy: this.currentUser || 'Approver',
             approvedById: this.currentUserId || '',
             approvedByRole: this.currentRole || 'Approver',
+            approvedByJabatan: approverJabatan,
             approvedAt: nowStr,
             rejectedBy: '',
             rejectedReason: ''
@@ -425,7 +445,7 @@ window.ACM_ModulesDocuments = {
                 type: 'SPK_APPROVED',
                 title: 'SPK Disetujui (Approved): ' + updated.noSpk,
                 nominal: updated.totalNilai,
-                detail: 'Project: ' + updated.kodeProject + (updated.segmen ? ' [' + updated.segmen + ']' : '') + ' • Disetujui oleh: ' + updated.approvedBy + ' (' + updated.approvedByRole + ')',
+                detail: 'Project: ' + updated.kodeProject + (updated.segmen ? ' [' + updated.segmen + ']' : '') + ' • Disetujui oleh: ' + updated.approvedBy + ' (' + approverJabatan + ')',
                 timestamp: nowStr,
                 isRead: false,
                 targetRoles: ['SM', 'PM', 'WH', 'SUPER_ADMIN'],
@@ -457,6 +477,7 @@ window.ACM_ModulesDocuments = {
             return;
         }
         const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const rejecterJabatan = (this.userJabatan || '').trim() || this.currentRole || '';
 
         if (this.rejectDocBox.type === 'SPK') {
             if (this.isSavingSpk) return;
@@ -464,7 +485,7 @@ window.ACM_ModulesDocuments = {
             const updated = {
                 ...d,
                 status: 'Rejected',
-                rejectedBy: (this.currentUser || 'Approver') + ' (' + (this.currentRole || '') + ')',
+                rejectedBy: (this.currentUser || 'Approver') + (rejecterJabatan ? ' (' + rejecterJabatan + ')' : ''),
                 rejectedReason: reason
             };
             this.isSavingSpk = true;
@@ -505,7 +526,7 @@ window.ACM_ModulesDocuments = {
             const updated = {
                 ...d,
                 status: 'Rejected',
-                rejectedBy: (this.currentUser || 'Approver') + ' (' + (this.currentRole || '') + ')',
+                rejectedBy: (this.currentUser || 'Approver') + (rejecterJabatan ? ' (' + rejecterJabatan + ')' : ''),
                 rejectedReason: reason
             };
             this.isSavingBaRekon = true;
@@ -811,14 +832,17 @@ window.ACM_ModulesDocuments = {
                 createdBy: '',
                 createdById: '',
                 createdByRole: '',
+                createdByJabatan: '',
                 createdAt: '',
                 approvedL1By: '',
                 approvedL1Id: '',
                 approvedL1Role: '',
+                approvedL1Jabatan: '',
                 approvedL1At: '',
                 approvedL2By: '',
                 approvedL2Id: '',
                 approvedL2Role: '',
+                approvedL2Jabatan: '',
                 approvedL2At: '',
                 rejectedBy: '',
                 rejectedReason: ''
@@ -847,11 +871,13 @@ window.ACM_ModulesDocuments = {
         const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
         const roleKey = this.getNormalizedRoleKey();
         const fallbackPeriod = String(new Date().getFullYear()).slice(-2) + String(new Date().getMonth() + 1).padStart(2, '0');
+        const currentJabatan = (this.userJabatan || '').trim() || this.currentRole || '';
 
         let nextStatus = 'Draft';
         let approvedL1By = '';
         let approvedL1Id = '';
         let approvedL1Role = '';
+        let approvedL1Jabatan = '';
         let approvedL1At = '';
 
         if (targetMode === 'Submit') {
@@ -860,6 +886,7 @@ window.ACM_ModulesDocuments = {
                 approvedL1By = this.currentUser || 'Project Manager';
                 approvedL1Id = this.currentUserId || '';
                 approvedL1Role = this.currentRole || 'Project Manager';
+                approvedL1Jabatan = currentJabatan || 'Project Manager';
                 approvedL1At = nowStr;
             } else {
                 nextStatus = 'Pending L1 (PM)';
@@ -890,14 +917,17 @@ window.ACM_ModulesDocuments = {
             createdBy: d.createdBy || this.currentUser || 'User',
             createdById: d.createdById || this.currentUserId || '',
             createdByRole: d.createdByRole || this.currentRole || '',
+            createdByJabatan: d.createdByJabatan || currentJabatan || d.createdByRole || '',
             createdAt: d.createdAt || nowStr,
             approvedL1By,
             approvedL1Id,
             approvedL1Role,
+            approvedL1Jabatan,
             approvedL1At,
             approvedL2By: '',
             approvedL2Id: '',
             approvedL2Role: '',
+            approvedL2Jabatan: '',
             approvedL2At: '',
             rejectedBy: '',
             rejectedReason: ''
@@ -933,11 +963,22 @@ window.ACM_ModulesDocuments = {
                 while (attempts < 5) {
                     attempts++;
                     const dbRow = this.mapBaRekonDocToDb(doc);
-                    const { data, error } = await supabaseClient
+                    let { data, error } = await supabaseClient
                         .from('ba_rekon_documents')
                         .upsert(dbRow, { onConflict: 'id' })
                         .select()
                         .single();
+
+                    if (error && String(error.message || '').includes('_jabatan')) {
+                        const { created_by_jabatan, approved_l1_jabatan, approved_l2_jabatan, ...legacyRow } = dbRow;
+                        const retry = await supabaseClient
+                            .from('ba_rekon_documents')
+                            .upsert(legacyRow, { onConflict: 'id' })
+                            .select()
+                            .single();
+                        data = retry.data;
+                        error = retry.error;
+                    }
 
                     if (!error) {
                         savedRow = data;
@@ -961,7 +1002,10 @@ window.ACM_ModulesDocuments = {
                 }
 
                 if (savedRow) {
-                    Object.assign(doc, this.mapBaRekonDocFromDb(savedRow));
+                    const mapped = this.mapBaRekonDocFromDb(savedRow);
+                    if (!mapped.createdByJabatan) mapped.createdByJabatan = doc.createdByJabatan;
+                    if (!mapped.approvedL1Jabatan) mapped.approvedL1Jabatan = doc.approvedL1Jabatan;
+                    Object.assign(doc, mapped);
                 }
             }
 
@@ -1010,12 +1054,14 @@ window.ACM_ModulesDocuments = {
             return;
         }
         const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const approverL1Jabatan = (this.userJabatan || '').trim() || this.currentRole || 'Project Manager';
         const updated = {
             ...d,
             status: 'Pending L2 (ACC/BOD)',
             approvedL1By: this.currentUser || 'PM',
             approvedL1Id: this.currentUserId || '',
             approvedL1Role: this.currentRole || 'Project Manager',
+            approvedL1Jabatan: approverL1Jabatan,
             approvedL1At: nowStr
         };
 
@@ -1034,7 +1080,7 @@ window.ACM_ModulesDocuments = {
                 type: 'BAREKON_L1_APPROVED',
                 title: 'BA Rekon Lulus Verifikasi PM (Menunggu Accounting/BOD): ' + updated.noBaRekon,
                 nominal: updated.summary?.sisaTagihanSubcont || 0,
-                detail: 'Project: ' + updated.kodeProject + (updated.segmen ? ' [' + updated.segmen + ']' : '') + ' • L1: ' + updated.approvedL1By,
+                detail: 'Project: ' + updated.kodeProject + (updated.segmen ? ' [' + updated.segmen + ']' : '') + ' • L1: ' + updated.approvedL1By + ' (' + approverL1Jabatan + ')',
                 timestamp: nowStr,
                 isRead: false,
                 targetRoles: ['ACC', 'BOD', 'SUPER_ADMIN'],
@@ -1060,12 +1106,14 @@ window.ACM_ModulesDocuments = {
             return;
         }
         const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const approverL2Jabatan = (this.userJabatan || '').trim() || this.currentRole || 'Accounting';
         const updated = {
             ...d,
             status: 'Approved',
             approvedL2By: this.currentUser || 'Accounting/BOD',
             approvedL2Id: this.currentUserId || '',
             approvedL2Role: this.currentRole || 'Accounting',
+            approvedL2Jabatan: approverL2Jabatan,
             approvedL2At: nowStr
         };
 
@@ -1084,7 +1132,7 @@ window.ACM_ModulesDocuments = {
                 type: 'BAREKON_APPROVED',
                 title: 'BA Rekon APPROVED FINAL: ' + updated.noBaRekon,
                 nominal: updated.summary?.sisaTagihanSubcont || 0,
-                detail: 'Project: ' + updated.kodeProject + (updated.segmen ? ' [' + updated.segmen + ']' : '') + ' • Final Approval: ' + updated.approvedL2By + ' (' + updated.approvedL2Role + ')',
+                detail: 'Project: ' + updated.kodeProject + (updated.segmen ? ' [' + updated.segmen + ']' : '') + ' • Final Approval: ' + updated.approvedL2By + ' (' + approverL2Jabatan + ')',
                 timestamp: nowStr,
                 isRead: false,
                 targetRoles: ['PM', 'SM', 'SPV', 'WH', 'DC', 'SUPER_ADMIN'],
