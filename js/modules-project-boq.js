@@ -478,12 +478,28 @@ window.ACM_ModulesProjectBoq = {
     },
 
     async removeSubcontBoqLine(id) {
+        const target = (this.subcontBoqLines || []).find(x => x.id === id);
         try {
             if (supabaseClient) {
                 this.isLocalPushing = true;
                 await this.deleteRowDirect('subcont_boq_lines', 'id', id);
             }
             this.subcontBoqLines = (this.subcontBoqLines || []).filter(x => x.id !== id);
+
+            // Bersihkan segmen dari master_projects.segments jika tidak lagi dipakai oleh item/SPK/BA Rekon
+            if (target && target.kodeProject && (target.segmen || '').trim()) {
+                const seg = target.segmen.trim();
+                const stillUsed = this.getProjectSegments(target.kodeProject).includes(seg);
+                const prj = this.getProjectByCode(target.kodeProject);
+                if (!stillUsed && prj && Array.isArray(prj.segments) && prj.segments.includes(seg)) {
+                    prj.segments = prj.segments.filter(s => s !== seg);
+                    await this.updateProjectDirect(prj).catch(() => {});
+                }
+                if (this.selectedBoqSegmenFilter === seg && !stillUsed) {
+                    this.selectedBoqSegmenFilter = 'ALL';
+                }
+            }
+
             this.showToast('Alokasi item subcont dihapus.');
         } catch (err) {
             this.showToast('Gagal hapus item subcont: ' + (err.message || err));
