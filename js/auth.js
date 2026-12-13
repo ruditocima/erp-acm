@@ -74,6 +74,27 @@ window.ACM_Auth = {
         this.userJabatan = '';
         this.userDivisi = '';
         this.userRegionName = 'Sumatera Integrated';
+        this._allProjectMetaMap = {};
+        this.masterProject = [];
+        this.projectBoqLines = [];
+        this.subcontBoqLines = [];
+        this.subconts = [];
+        this.subcontRates = [];
+        this.adendumLogs = [];
+        this.waspangLogs = [];
+        this.warehouseTransactions = [];
+        this.spkDocuments = [];
+        this.baRekonDocuments = [];
+        this.rekonMaterials = [];
+        this.subcontInvoices = [];
+        this.clientInvoices = [];
+        this.projectDocStatus = [];
+        this.notifications = [];
+        this.selectedBoqProject = '';
+        this.selectedRekonProject = '';
+        this.selectedFinanceProject = '';
+        this.selectedDocProject = '';
+        this.subcontInvProjectFilter = '';
     },
 
     async fetchUserProfileFromSupabase(authUser) {
@@ -127,13 +148,13 @@ window.ACM_Auth = {
             this.currentRole = matchedRole;
             this.userJabatan = profile?.jabatan || '';
             this.userDivisi = profile?.divisi || '';
-            this.userRegionName = profile?.region || 'Sumatera Integrated';
+            this.userRegionName = (profile?.region || authUser.user_metadata?.region || '').trim() || 'Sumatera Integrated';
             this.loginError = '';
 
             this.redirectDefaultTabByRole();
             this.isLoggedIn = true;
 
-            this.pullFromSupabase(false);
+            await this.pullFromSupabase(false);
             this.scheduleIconRefresh();
             return true;
         } catch (err) {
@@ -146,13 +167,11 @@ window.ACM_Auth = {
     async resolveEmailForLogin(rawIdentifier) {
         if (rawIdentifier.includes('@')) return rawIdentifier;
 
-        // 1. Coba RPC aman (jika sudah diinstall di Supabase)
         try {
             const { data: rpcEmail, error: rpcErr } = await supabaseClient.rpc('lookup_email_by_nama', { p_nama: rawIdentifier });
             if (!rpcErr && rpcEmail) return rpcEmail;
         } catch (_) {}
 
-        // 2. Fallback query jika RLS mengizinkan
         const { data: rows } = await supabaseClient
             .from('user_profiles')
             .select('email')
@@ -204,7 +223,7 @@ window.ACM_Auth = {
 
             this.subscribeSupabaseRealtime();
             this.loginForm.password = '';
-            this.showToast('Login berhasil • Role: ' + this.currentRole);
+            this.showToast('Login berhasil • Area: ' + this.userRegion() + ' • Role: ' + this.currentRole);
         } catch (err) {
             this.loginError = err.message || 'Gagal login ke sistem.';
             this.showToast(this.loginError);
