@@ -1,4 +1,5 @@
 window.ACM_ModulesFinance = {
+    // --- FILE ATTACHMENT & PREVIEW ---
     handleFileUpload(event, target) {
         const file = event.target?.files?.[0];
         if (!file) return;
@@ -55,7 +56,7 @@ window.ACM_ModulesFinance = {
         return url.startsWith('data:image/') || /\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i.test(url) || url.includes('placehold.co');
     },
 
-    // --- WASPANG HARIAN (INTERNAL & SUBCONT PER SEGMEN/FDT) ---
+    // --- ACTIONS: WASPANG HARIAN (INTERNAL & SUBCONT) ---
     getSelectedWaspangBoqLine() {
         if (!this.waspangForm.subcontBoqLineId) return null;
         return (this.subcontBoqLines || []).find(x => x.id === this.waspangForm.subcontBoqLineId) || null;
@@ -80,35 +81,38 @@ window.ACM_ModulesFinance = {
                 };
             });
         }
-        return this.getSubcontBoqLines(kodeProject, pelaksana).map(sline => {
-            const segPrefix = sline.segmenArea ? ('[' + sline.segmenArea + '] ') : '';
-            return {
-                id: sline.id,
-                designator: sline.designator,
-                namaPekerjaan: sline.namaPekerjaan,
-                satuan: sline.satuan || '',
-                volTarget: Number(sline.volAwal) || 0,
-                volRealisasi: Number(sline.volAkhir) || 0,
-                label: segPrefix + sline.designator + ' - ' + sline.namaPekerjaan + ' (Realisasi: ' + sline.volAkhir + ' / Target: ' + sline.volAwal + ')'
-            };
-        });
+        return this.getSubcontBoqLines(kodeProject, pelaksana).map(sline => ({
+            id: sline.id,
+            designator: sline.designator,
+            namaPekerjaan: sline.namaPekerjaan,
+            satuan: sline.satuan || '',
+            volTarget: Number(sline.volAwal) || 0,
+            volRealisasi: Number(sline.volAkhir) || 0,
+            label: sline.designator + ' - ' + sline.namaPekerjaan + ' (Realisasi: ' + sline.volAkhir + ' / Target: ' + sline.volAwal + ')'
+        }));
     },
 
     getWaspangRemainingInfo() {
-        if (!this.waspangForm?.kodeProject || !this.waspangForm?.subcontId || !this.waspangForm?.subcontBoqLineId) return null;
+        if (!this.waspangForm?.kodeProject || !this.waspangForm?.subcontId || !this.waspangForm?.subcontBoqLineId) {
+            return null;
+        }
         if (this.waspangForm.subcontId === 'INTERNAL') {
-            const line = (this.projectBoqLines || []).find(b => b.id === this.waspangForm.subcontBoqLineId && b.kodeProject === this.waspangForm.kodeProject);
+            const line = (this.projectBoqLines || []).find(
+                b => b.id === this.waspangForm.subcontBoqLineId && b.kodeProject === this.waspangForm.kodeProject
+            );
             if (!line) return null;
+            const target = this.getInternalBoqTarget(this.waspangForm.kodeProject, line);
+            const realisasi = this.getInternalBoqRealisasi(this.waspangForm.kodeProject, line);
             return {
                 label: 'Sisa Target Internal',
-                sisa: Math.max(0, this.getInternalBoqTarget(this.waspangForm.kodeProject, line) - this.getInternalBoqRealisasi(this.waspangForm.kodeProject, line)),
+                sisa: Math.max(0, target - realisasi),
                 satuan: line.satuan || ''
             };
         }
         const sline = this.getSelectedWaspangBoqLine();
         if (!sline) return null;
         return {
-            label: 'Sisa Target' + (sline.segmenArea ? ' (' + sline.segmenArea + ')' : ' Subcont'),
+            label: 'Sisa Target Subcont',
             sisa: Math.max(0, (Number(sline.volAwal) || 0) - (Number(sline.volAkhir) || 0)),
             satuan: sline.satuan || ''
         };
@@ -116,7 +120,10 @@ window.ACM_ModulesFinance = {
 
     async submitWaspangDaily() {
         if (this.isSubmitting) return;
-        if (!this.waspangForm.kodeProject) { this.showToast('Pilih Project terlebih dahulu.'); return; }
+        if (!this.waspangForm.kodeProject) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
         const prj = this.getProjectByCode(this.waspangForm.kodeProject);
         if (!prj || !this.waspangForm.subcontId || !this.waspangForm.subcontBoqLineId) {
             this.showToast('Pilih Pelaksana (Internal / Subcont) dan Item Pekerjaan terlebih dahulu.');
@@ -124,19 +131,34 @@ window.ACM_ModulesFinance = {
         }
 
         const addVol = Number(String(this.waspangForm.volume ?? '').replace(',', '.')) || 0;
-        if (addVol <= 0) { this.showToast('Volume harian harus lebih besar dari 0.'); return; }
+        if (addVol <= 0) {
+            this.showToast('Volume harian harus lebih besar dari 0.');
+            return;
+        }
 
         const isInternal = this.waspangForm.subcontId === 'INTERNAL';
         this.isSubmitting = true;
 
         try {
             if (isInternal) {
-                const mainBoq = (this.projectBoqLines || []).find(b => b.id === this.waspangForm.subcontBoqLineId && b.kodeProject === this.waspangForm.kodeProject);
-                if (!mainBoq) { this.showToast('Item BoQ Project tidak ditemukan.'); return; }
+                const mainBoq = (this.projectBoqLines || []).find(
+                    b => b.id === this.waspangForm.subcontBoqLineId && b.kodeProject === this.waspangForm.kodeProject
+                );
+                if (!mainBoq) {
+                    this.showToast('Item BoQ Project tidak ditemukan.');
+                    return;
+                }
 
-                const maxRemaining = Math.max(0, this.getInternalBoqTarget(this.waspangForm.kodeProject, mainBoq) - this.getInternalBoqRealisasi(this.waspangForm.kodeProject, mainBoq));
+                const targetInternal = this.getInternalBoqTarget(this.waspangForm.kodeProject, mainBoq);
+                const realisasiInternal = this.getInternalBoqRealisasi(this.waspangForm.kodeProject, mainBoq);
+                const maxRemaining = Math.max(0, targetInternal - realisasiInternal);
+
                 if (addVol > maxRemaining) {
-                    this.showToast(maxRemaining <= 0 ? 'Sisa target internal item ini sudah 0.' : 'Volume (' + addVol + ') melebihi sisa target internal (' + maxRemaining + ').');
+                    this.showToast(
+                        maxRemaining <= 0
+                            ? 'Sisa target internal untuk item ini sudah 0 (terpenuhi atau sudah dialokasikan ke SPK Subcont).'
+                            : 'Validasi Ditolak: Volume (' + addVol + ') melebihi sisa target internal (' + maxRemaining + ').'
+                    );
                     return;
                 }
 
@@ -150,7 +172,6 @@ window.ACM_ModulesFinance = {
                     projectName: prj.projectName,
                     subcontId: '',
                     subcontName: 'Tim Internal ACM',
-                    segmenArea: '',
                     designator: mainBoq.designator,
                     namaPekerjaan: mainBoq.namaPekerjaan,
                     volume: addVol,
@@ -179,12 +200,16 @@ window.ACM_ModulesFinance = {
                 return;
             }
 
+            // MODE SUBCONT
             const sline = this.getSelectedWaspangBoqLine();
-            if (!sline) { this.showToast('Item pekerjaan subcont tidak ditemukan.'); return; }
+            if (!sline) {
+                this.showToast('Item pekerjaan subcont tidak ditemukan.');
+                return;
+            }
 
             const maxRemaining = Math.max(0, (Number(sline.volAwal) || 0) - (Number(sline.volAkhir) || 0));
             if (addVol > maxRemaining) {
-                this.showToast('Validasi Ditolak: Volume (' + addVol + ') melebihi sisa target SPK (' + maxRemaining + ').');
+                this.showToast('Validasi Ditolak: Volume (' + addVol + ') melebihi sisa target SPK subcont (' + maxRemaining + ').');
                 return;
             }
 
@@ -198,7 +223,9 @@ window.ACM_ModulesFinance = {
             const existingInternalVol = mainBoq ? Math.max(0, prevMainVol - prevTotalSubVol) : 0;
 
             sline.volAkhir = prevSlineVol + addVol;
-            if (mainBoq) mainBoq.volAkhir = prevTotalSubVol + addVol + existingInternalVol;
+            if (mainBoq) {
+                mainBoq.volAkhir = prevTotalSubVol + addVol + existingInternalVol;
+            }
 
             const subId = this.waspangForm.subcontId || sline.subcontId;
             const subName = this.getSubcontName(subId);
@@ -209,7 +236,6 @@ window.ACM_ModulesFinance = {
                 projectName: prj.projectName,
                 subcontId: subId,
                 subcontName: subName,
-                segmenArea: (sline.segmenArea || '').trim(),
                 designator: sline.designator,
                 namaPekerjaan: sline.namaPekerjaan,
                 volume: addVol,
@@ -237,7 +263,7 @@ window.ACM_ModulesFinance = {
             this.waspangForm.volume = '';
             this.waspangForm.attachmentUrl = '';
             this.waspangForm.attachmentName = '';
-            this.showToast('Progress Waspang untuk ' + subName + (sline.segmenArea ? ' [' + sline.segmenArea + ']' : '') + ' tersimpan (+' + addVol + ')!');
+            this.showToast('Progress Waspang untuk ' + subName + ' tersimpan (+' + addVol + ')!');
             this.scheduleIconRefresh();
         } catch (err) {
             this.showToast('Gagal simpan Waspang ke Supabase: ' + (err.message || err));
@@ -257,7 +283,10 @@ window.ACM_ModulesFinance = {
     async saveSubcontInvoice() {
         if (this.isSubmitting) return;
         const prj = this.getProjectByCode(this.formSubcontInv.kodeProject);
-        if (!this.formSubcontInv.kodeProject || !prj) { this.showToast('Pilih Project terlebih dahulu.'); return; }
+        if (!this.formSubcontInv.kodeProject || !prj) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
         const subName = this.getSubcontName(this.formSubcontInv.subcontId);
         const newInv = {
             id: 'SINV-' + Date.now(),
@@ -337,7 +366,9 @@ window.ACM_ModulesFinance = {
             inv.noKwitansi = 'KWT/ACM/' + year + '/' + String(maxSeq + 1).padStart(3, '0');
         }
         if (!inv.paidBy) {
-            inv.paidBy = this.canPerm('accounting_main', 'U') ? (this.currentUser || 'Finance & Accounting') : 'Finance & Accounting';
+            inv.paidBy = this.canPerm('accounting_main', 'U')
+                ? (this.currentUser || 'Finance & Accounting')
+                : 'Finance & Accounting';
         }
     },
 
@@ -354,10 +385,12 @@ window.ACM_ModulesFinance = {
 
     async processSubcontInvoice(inv, newStatus, customPayDate, autoDownloadPdf = false) {
         if (this.isSubmitting) return;
-        const prevStatus = inv.status, prevTanggal = inv.tanggalBayar, prevKwitansi = inv.noKwitansi;
+        const prevStatus = inv.status;
+        const prevTanggal = inv.tanggalBayar;
+        const prevKwitansi = inv.noKwitansi;
+
         inv.status = newStatus;
         let notif = null;
-
         if (newStatus === 'Paid') {
             inv.tanggalBayar = customPayDate || inv.tanggalBayar || new Date().toISOString().split('T')[0];
             this.ensureKwitansiMetadata(inv);
@@ -383,12 +416,16 @@ window.ACM_ModulesFinance = {
                 if (notif) await this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
             }
             if (notif) this.notifications.unshift(notif);
-            if (newStatus === 'Paid' && autoDownloadPdf) this.downloadKwitansiPdf(inv, true, false);
+            if (newStatus === 'Paid' && autoDownloadPdf) {
+                this.downloadKwitansiPdf(inv, true, false);
+            }
             this.showToast(newStatus === 'Paid'
                 ? ('Tagihan ' + inv.noInvoice + ' LUNAS & tersimpan di Supabase!')
                 : ('Status tagihan ' + inv.noInvoice + ' diperbarui menjadi ' + newStatus));
         } catch (err) {
-            inv.status = prevStatus; inv.tanggalBayar = prevTanggal; inv.noKwitansi = prevKwitansi;
+            inv.status = prevStatus;
+            inv.tanggalBayar = prevTanggal;
+            inv.noKwitansi = prevKwitansi;
             this.showToast('Gagal update tagihan di Supabase: ' + (err.message || err));
         } finally {
             this.isSubmitting = false;
@@ -399,7 +436,10 @@ window.ACM_ModulesFinance = {
 
     // --- INVOICE KLIEN & REKAP CB ---
     getUniqueProjectRegions() {
-        return [...new Set((this.masterProject || []).map(p => (p.region || '').trim()).filter(Boolean))];
+        const regions = (this.masterProject || [])
+            .map(p => (p.region || '').trim())
+            .filter(Boolean);
+        return [...new Set(regions)];
     },
 
     getProjectsByRegion(area) {
@@ -409,23 +449,32 @@ window.ACM_ModulesFinance = {
 
     onClientInvAreaChange() {
         const projects = this.getProjectsByRegion(this.formClientInv.area);
-        this.formClientInv.lokasiPekerjaan = projects.length > 0 ? projects[0].projectName : '';
-        this.formClientInv.noPO = projects.length > 0 ? (projects[0].noPO || '') : '';
+        if (projects.length > 0) {
+            this.formClientInv.lokasiPekerjaan = projects[0].projectName;
+            this.formClientInv.noPO = projects[0].noPO || '';
+        } else {
+            this.formClientInv.lokasiPekerjaan = '';
+            this.formClientInv.noPO = '';
+        }
     },
 
     onClientInvLokasiChange() {
         const matched = (this.masterProject || []).find(
-            p => (p.region || '').trim() === (this.formClientInv.area || '').trim() && p.projectName === this.formClientInv.lokasiPekerjaan
+            p => (p.region || '').trim() === (this.formClientInv.area || '').trim() &&
+                 p.projectName === this.formClientInv.lokasiPekerjaan
         ) || (this.masterProject || []).find(p => p.projectName === this.formClientInv.lokasiPekerjaan);
         this.formClientInv.noPO = matched ? (matched.noPO || '') : '';
     },
 
     calcClientInvoiceTaxes(rawDpp) {
         const dpp = Number(rawDpp) || 0;
-        if (dpp < 0) return { pph175: 0, ppn11: 0, nettTerima: dpp };
+        if (dpp < 0) {
+            return { pph175: 0, ppn11: 0, nettTerima: dpp };
+        }
         const pph175 = Math.round(dpp * 0.0175);
         const ppn11 = Math.round(dpp * 0.11);
-        return { pph175, ppn11, nettTerima: dpp - pph175 + ppn11 };
+        const nettTerima = dpp - pph175 + ppn11;
+        return { pph175, ppn11, nettTerima };
     },
 
     calcNettClientInvoice(dpp) {
@@ -435,12 +484,15 @@ window.ACM_ModulesFinance = {
     openClientInvoiceModal() {
         this.modalTitle = 'Input Invoice Klien & Rekap Cash Bank';
         const regions = this.getUniqueProjectRegions();
-        const defaultArea = regions[0] || '';
+        const defaultArea = regions.length > 0 ? regions[0] : '';
         const areaProjects = this.getProjectsByRegion(defaultArea);
+        const defaultLokasi = areaProjects.length > 0 ? areaProjects[0].projectName : '';
+        const defaultNoPO = areaProjects.length > 0 ? (areaProjects[0].noPO || '') : '';
+
         this.formClientInv = {
             area: defaultArea,
-            noPO: areaProjects[0]?.noPO || '',
-            lokasiPekerjaan: areaProjects[0]?.projectName || '',
+            noPO: defaultNoPO,
+            lokasiPekerjaan: defaultLokasi,
             termInv: 'Term I (40%)',
             noInvoice: '',
             tglInvoice: new Date().toISOString().split('T')[0],
@@ -456,7 +508,14 @@ window.ACM_ModulesFinance = {
         if (this.isSubmitting) return;
         const dpp = Number(this.formClientInv.nilaiDpp) || 0;
         const { pph175, ppn11, nettTerima } = this.calcClientInvoiceTaxes(dpp);
-        const newInv = { id: 'CINV-' + Date.now(), ...this.formClientInv, nilaiDpp: dpp, pph175, ppn11, nettTerima };
+        const newInv = {
+            id: 'CINV-' + Date.now(),
+            ...this.formClientInv,
+            nilaiDpp: dpp,
+            pph175,
+            ppn11,
+            nettTerima
+        };
 
         this.isSubmitting = true;
         try {
@@ -477,7 +536,9 @@ window.ACM_ModulesFinance = {
 
     async markClientInvoicePaid(inv) {
         if (this.isSubmitting) return;
-        const prevStatus = inv.statusPembayaran, prevCb = inv.tglCb;
+        const prevStatus = inv.statusPembayaran;
+        const prevCb = inv.tglCb;
+
         inv.statusPembayaran = 'LUNAS';
         inv.tglCb = new Date().toISOString().split('T')[0];
         const notif = {
@@ -503,7 +564,8 @@ window.ACM_ModulesFinance = {
             this.notifications.unshift(notif);
             this.showToast('Invoice ' + (inv.noInvoice || inv.noPO) + ' ditandai LUNAS & tersimpan!');
         } catch (err) {
-            inv.statusPembayaran = prevStatus; inv.tglCb = prevCb;
+            inv.statusPembayaran = prevStatus;
+            inv.tglCb = prevCb;
             this.showToast('Gagal update invoice klien: ' + (err.message || err));
         } finally {
             this.isSubmitting = false;

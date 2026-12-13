@@ -2,13 +2,11 @@ window.ACM_ModulesRekon = {
     openProjectRekonTab(kodeProject) {
         this.selectedRekonProject = kodeProject;
         this.selectedRekonSubcont = 'ALL';
-        this.selectedRekonSegmen = 'ALL';
         this.switchTab('prj-rekon');
     },
 
     onRekonProjectChange() {
         this.selectedRekonSubcont = 'ALL';
-        this.selectedRekonSegmen = 'ALL';
     },
 
     getRekonJasaRows() {
@@ -16,11 +14,6 @@ window.ACM_ModulesRekon = {
             .filter(s => {
                 if (s.kodeProject !== this.selectedRekonProject) return false;
                 if (this.selectedRekonSubcont !== 'ALL' && s.subcontId !== this.selectedRekonSubcont) return false;
-                if (this.selectedRekonSegmen && this.selectedRekonSegmen !== 'ALL') {
-                    const seg = (s.segmenArea || '').trim();
-                    if (this.selectedRekonSegmen === '__EMPTY__') return seg === '';
-                    return seg === this.selectedRekonSegmen;
-                }
                 return true;
             })
             .map(s => {
@@ -31,6 +24,7 @@ window.ACM_ModulesRekon = {
                 const volKurang = volRekon < volAwal ? (volAwal - volRekon) : 0;
                 const nilaiAwal = volAwal * hargaSubcont;
                 const nilaiRekon = volRekon * hargaSubcont;
+                const nilaiSelisih = nilaiRekon - nilaiAwal;
                 return {
                     ...s,
                     volAwal,
@@ -40,7 +34,7 @@ window.ACM_ModulesRekon = {
                     hargaSubcont,
                     nilaiAwal,
                     nilaiRekon,
-                    nilaiSelisih: nilaiRekon - nilaiAwal
+                    nilaiSelisih
                 };
             });
     },
@@ -49,17 +43,15 @@ window.ACM_ModulesRekon = {
         return (this.rekonMaterials || []).filter(m => {
             if (m.kodeProject !== this.selectedRekonProject) return false;
             if (this.selectedRekonSubcont !== 'ALL' && m.subcontId !== this.selectedRekonSubcont) return false;
-            if (this.selectedRekonSegmen && this.selectedRekonSegmen !== 'ALL') {
-                const seg = (m.segmenArea || '').trim();
-                if (this.selectedRekonSegmen === '__EMPTY__') return seg === '';
-                return seg === this.selectedRekonSegmen;
-            }
             return true;
         });
     },
 
     calcMaterialSelisih(m) {
-        return Math.max(0, (Number(m.qtyAmbil) || 0) - ((Number(m.qtyTerpasang) || 0) + (Number(m.qtyReturn) || 0)));
+        const ambil = Number(m.qtyAmbil) || 0;
+        const terpasang = Number(m.qtyTerpasang) || 0;
+        const ret = Number(m.qtyReturn) || 0;
+        return Math.max(0, ambil - (terpasang + ret));
     },
 
     calcMaterialPotongan(m) {
@@ -79,8 +71,15 @@ window.ACM_ModulesRekon = {
         const mats = this.getFilteredRekonMaterials();
         const invs = this.getFilteredRekonInvoices();
 
-        let volAwalTotal = 0, volTambahTotal = 0, volKurangTotal = 0, volRekonTotal = 0, sisaVolumeTotal = 0;
-        let nilaiKontrakAwal = 0, nilaiTambah = 0, nilaiKurang = 0, totalJasaRekon = 0;
+        let volAwalTotal = 0;
+        let volTambahTotal = 0;
+        let volKurangTotal = 0;
+        let volRekonTotal = 0;
+        let sisaVolumeTotal = 0;
+        let nilaiKontrakAwal = 0;
+        let nilaiTambah = 0;
+        let nilaiKurang = 0;
+        let totalJasaRekon = 0;
 
         for (const r of rows) {
             volAwalTotal += r.volAwal;
@@ -97,7 +96,8 @@ window.ACM_ModulesRekon = {
         const nilaiTambahKurang = nilaiTambah - nilaiKurang;
         const potonganMaterial = mats.reduce((s, m) => s + this.calcMaterialPotongan(m), 0);
 
-        let totalSudahDicairkan = 0, totalMasihProses = 0;
+        let totalSudahDicairkan = 0;
+        let totalMasihProses = 0;
         for (const i of invs) {
             const nom = Number(i.nominal) || 0;
             if (i.status === 'Paid') totalSudahDicairkan += nom;
@@ -105,11 +105,24 @@ window.ACM_ModulesRekon = {
         }
 
         const totalSudahDitagih = totalSudahDicairkan + totalMasihProses;
+        const sisaTagihanSubcont = totalJasaRekon - potonganMaterial - totalSudahDitagih;
+
         return {
-            volAwalTotal, volTambahTotal, volKurangTotal, volRekonTotal, sisaVolumeTotal,
-            nilaiKontrakAwal, nilaiTambah, nilaiKurang, nilaiTambahKurang, totalJasaRekon,
-            potonganMaterial, totalSudahDicairkan, totalMasihProses, totalSudahDitagih,
-            sisaTagihanSubcont: totalJasaRekon - potonganMaterial - totalSudahDitagih
+            volAwalTotal,
+            volTambahTotal,
+            volKurangTotal,
+            volRekonTotal,
+            sisaVolumeTotal,
+            nilaiKontrakAwal,
+            nilaiTambah,
+            nilaiKurang,
+            nilaiTambahKurang,
+            totalJasaRekon,
+            potonganMaterial,
+            totalSudahDicairkan,
+            totalMasihProses,
+            totalSudahDitagih,
+            sisaTagihanSubcont
         };
     },
 
@@ -122,12 +135,9 @@ window.ACM_ModulesRekon = {
         const defaultSub = this.selectedRekonSubcont !== 'ALL'
             ? this.selectedRekonSubcont
             : ((prj && prj.subcontIds && prj.subcontIds.length) ? prj.subcontIds[0] : '');
-        const defaultSeg = (this.selectedRekonSegmen && !['ALL', '__EMPTY__'].includes(this.selectedRekonSegmen)) ? this.selectedRekonSegmen : '';
-
         this.modalTitle = 'Input Hasil Rekon Jasa & Pekerjaan Tambah / Kurang';
         this.formRekonAdjust = {
             subcontId: defaultSub,
-            segmenArea: defaultSeg,
             mode: 'existing',
             subcontBoqLineId: '',
             designator: '',
@@ -141,10 +151,9 @@ window.ACM_ModulesRekon = {
     },
 
     openQuickEditRekonVol(row) {
-        this.modalTitle = 'Update Volume Hasil Rekon • ' + row.designator + (row.segmenArea ? ' (' + row.segmenArea + ')' : '');
+        this.modalTitle = 'Update Volume Hasil Rekon • ' + row.designator;
         this.formRekonAdjust = {
             subcontId: row.subcontId,
-            segmenArea: row.segmenArea || '',
             mode: 'existing',
             subcontBoqLineId: row.id,
             designator: row.designator,
@@ -160,7 +169,6 @@ window.ACM_ModulesRekon = {
     onSelectExistingLineForRekon() {
         const line = (this.subcontBoqLines || []).find(x => x.id === this.formRekonAdjust.subcontBoqLineId);
         if (!line) return;
-        this.formRekonAdjust.segmenArea = line.segmenArea || '';
         this.formRekonAdjust.volAwalRef = Number(line.volAwal) || 0;
         this.formRekonAdjust.volRekonBaru = Number(line.volAkhir) || 0;
     },
@@ -207,7 +215,6 @@ window.ACM_ModulesRekon = {
                     id: 'SBOQ-' + Date.now(),
                     kodeProject: this.selectedRekonProject,
                     subcontId: this.formRekonAdjust.subcontId,
-                    segmenArea: (this.formRekonAdjust.segmenArea || '').trim(),
                     designator: (this.formRekonAdjust.designator || '').trim(),
                     namaPekerjaan: (this.formRekonAdjust.namaPekerjaan || '').trim(),
                     satuan: (this.formRekonAdjust.satuan || 'Meter').trim(),
@@ -242,12 +249,9 @@ window.ACM_ModulesRekon = {
         const defaultSub = this.selectedRekonSubcont !== 'ALL'
             ? this.selectedRekonSubcont
             : ((prj && prj.subcontIds && prj.subcontIds.length) ? prj.subcontIds[0] : '');
-        const defaultSeg = (this.selectedRekonSegmen && !['ALL', '__EMPTY__'].includes(this.selectedRekonSegmen)) ? this.selectedRekonSegmen : '';
-
         this.modalTitle = 'Input Rekonsiliasi Material & Pemotongan Selisih';
         this.formRekonMat = {
             subcontId: defaultSub,
-            segmenArea: defaultSeg,
             kodeBarang: this.masterBarang?.[0]?.kodeBarang || '',
             qtyAmbil: 0,
             qtyTerpasang: 0,
@@ -294,7 +298,6 @@ window.ACM_ModulesRekon = {
             id: 'RMAT-' + Date.now(),
             kodeProject: this.selectedRekonProject,
             subcontId: this.formRekonMat.subcontId,
-            segmenArea: (this.formRekonMat.segmenArea || '').trim(),
             kodeBarang: this.formRekonMat.kodeBarang,
             namaBarang: brg ? brg.namaBarang : this.formRekonMat.kodeBarang,
             satuan: brg ? brg.sat : 'Unit',
