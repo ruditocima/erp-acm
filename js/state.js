@@ -25,6 +25,7 @@ window.ACM_State = {
     supabasePushTimer: null,
     _realtimePullTimer: null,
     _dirtyTables: {},
+    _allProjectMetaMap: {},
     supaConfigForm: {
         url: typeof SUPABASE_URL !== 'undefined' && !SUPABASE_URL.includes('YOUR_PROJECT_ID') ? SUPABASE_URL : '',
         anonKey: typeof SUPABASE_ANON_KEY !== 'undefined' && SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY' ? SUPABASE_ANON_KEY : '',
