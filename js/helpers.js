@@ -399,22 +399,30 @@ window.ACM_Helpers = {
         });
     },
 
-    getProjectSegments(kodeProject) {
+    // Hanya memunculkan Titik/FDT yang benar-benar sudah memiliki alokasi item SPK / SPK / BA Rekon
+    getProjectSegments(kodeProject, subcontId = 'ALL') {
         if (!kodeProject) return [];
-        const prj = this.getProjectByCode(kodeProject);
-        const segSet = new Set(Array.isArray(prj?.segments) ? prj.segments.map(x => String(x || '').trim()).filter(Boolean) : []);
+        const segSet = new Set();
+        const filterSub = Boolean(subcontId && subcontId !== 'ALL');
+
         (this.subcontBoqLines || []).forEach(s => {
-            if (s.kodeProject === kodeProject && (s.segmen || '').trim()) {
+            if (s.kodeProject !== kodeProject) return;
+            if (filterSub && s.subcontId !== subcontId) return;
+            if ((s.segmen || '').trim()) {
                 segSet.add(s.segmen.trim());
             }
         });
         (this.spkDocuments || []).forEach(d => {
-            if (d.kodeProject === kodeProject && (d.segmen || '').trim()) {
+            if (d.kodeProject !== kodeProject) return;
+            if (filterSub && d.subcontId !== subcontId) return;
+            if ((d.segmen || '').trim()) {
                 segSet.add(d.segmen.trim());
             }
         });
         (this.baRekonDocuments || []).forEach(d => {
-            if (d.kodeProject === kodeProject && (d.segmen || '').trim()) {
+            if (d.kodeProject !== kodeProject) return;
+            if (filterSub && d.subcontId !== subcontId) return;
+            if ((d.segmen || '').trim()) {
                 segSet.add(d.segmen.trim());
             }
         });
