@@ -8,6 +8,217 @@ window.ACM_ModulesProjectBoq = {
         this.scheduleIconRefresh();
     },
 
+    // --- ATURAN AUTO-BUNDLE DESIGNATOR (BOQ KLIEN & ALOKASI SPK SUBCONT) ---
+    getBoqAutoBundleRules() {
+        return [
+            {
+                triggers: ['ADSS-24D', 'ADSS-36D', 'ADSS-48D'],
+                targets: ['ADSS-24-48-Acc'],
+                defaultSatuan: 'Meter'
+            },
+            {
+                triggers: ['ADSS-72D', 'ADSS-96D'],
+                targets: ['ADSS-72-96-Acc'],
+                defaultSatuan: 'Meter'
+            },
+            {
+                triggers: ['ADSS-144D'],
+                targets: ['ADSS-144-Acc'],
+                defaultSatuan: 'Meter'
+            },
+            {
+                triggers: ['ADSS-288D'],
+                targets: ['ADSS-288-Acc'],
+                defaultSatuan: 'Meter'
+            },
+            {
+                triggers: ['PU-S7.2-5-I', 'PU-S7.3-I', 'PU-S7.4-I', 'PU-S9.4-I'],
+                targets: ['Digger', 'Conc-Pole'],
+                defaultSatuan: 'Unit'
+            }
+        ];
+    },
+
+    findKhsItemForBoqBundle(targetDesignator, defaultSatuan = 'Unit') {
+        const targetUpper = String(targetDesignator || '').trim().toUpperCase();
+        const prj = this.getProjectByCode(this.selectedBoqProject);
+        const availableKhs = this.getAvailableKhsItemsForBoqProject() || [];
+        const allKhs = Array.isArray(this.khsItems) ? this.khsItems : [];
+
+        const matched = availableKhs.find(k => String(k.designator || '').trim().toUpperCase() === targetUpper)
+            || (prj?.clientId ? allKhs.find(k => k.clientId === prj.clientId && String(k.designator || '').trim().toUpperCase() === targetUpper) : null)
+            || allKhs.find(k => String(k.designator || '').trim().toUpperCase() === targetUpper);
+
+        if (matched) {
+            return {
+                khsItemId: matched.id,
+                designator: matched.designator,
+                namaPekerjaan: matched.namaPekerjaan,
+                satuan: matched.satuan || defaultSatuan,
+                isClientMaterial: Boolean(matched.isClientMaterial),
+                hargaMaterial: matched.isClientMaterial ? 0 : (Number(matched.hargaMaterial) || 0),
+                hargaJasa: Number(matched.hargaJasa) || 0
+            };
+        }
+
+        return {
+            khsItemId: 'AUTO-' + targetDesignator,
+            designator: targetDesignator,
+            namaPekerjaan: targetDesignator,
+            satuan: defaultSatuan,
+            isClientMaterial: false,
+            hargaMaterial: 0,
+            hargaJasa: 0
+        };
+    },
+
+    syncAutoBoqKhsBundles(changedItem = null, options = {}) {
+        const { autoAdd = false, autoRemove = false } = options;
+        if (!Array.isArray(this.formBoqKhs?.items)) return;
+
+        const norm = (d) => String(d || '').trim().toUpperCase();
+        const rules = this.getBoqAutoBundleRules();
+
+        if (changedItem && !autoAdd && !autoRemove) {
+            const changedDesig = norm(changedItem.designator);
+            const isTargetOnly = rules.some(r => r.targets.some(t => norm(t) === changedDesig))
+                && !rules.some(r => r.triggers.some(tr => norm(tr) === changedDesig));
+            if (isTargetOnly) return;
+        }
+
+        const missingNotices = [];
+
+        rules.forEach(rule => {
+            const triggerSet = new Set(rule.triggers.map(norm));
+            const matchingTriggers = this.formBoqKhs.items.filter(it => triggerSet.has(norm(it.designator)));
+
+            if (matchingTriggers.length > 0) {
+                const rawSum = matchingTriggers.reduce((sum, it) => {
+                    const v = Number(String(it.volAwal ?? '').replace(',', '.'));
+                    return sum + (Number.isFinite(v) && v > 0 ? v : 0);
+                }, 0);
+                const totalVol = Math.round(rawSum * 10000) / 10000;
+
+                rule.targets.forEach(targetDesig => {
+                    const targetUpper = norm(targetDesig);
+                    let targetItem = this.formBoqKhs.items.find(it => norm(it.designator) === targetUpper);
+
+                    if (!targetItem && autoAdd) {
+                        const khsMeta = this.findKhsItemForBoqBundle(targetDesig, rule.defaultSatuan);
+                        targetItem = {
+                            ...khsMeta,
+                            volAwal: totalVol > 0 ? totalVol : 0,
+                            isAutoBundled: true
+                        };
+                        this.formBoqKhs.items.push(targetItem);
+                        if (String(khsMeta.khsItemId).startsWith('AUTO-')) {
+                            missingNotices.push(khsMeta.designator);
+                        }
+                    } else if (targetItem) {
+                        targetItem.volAwal = totalVol > 0 ? totalVol : 0;
+                    }
+                });
+            } else if (autoRemove) {
+                const targetSet = new Set(rule.targets.map(norm));
+                this.formBoqKhs.items = this.formBoqKhs.items.filter(
+                    it => !(it.isAutoBundled && targetSet.has(norm(it.designator)))
+                );
+            }
+        });
+
+        if (missingNotices.length > 0) {
+            this.showToast('Info: ' + missingNotices.join(', ') + ' ditambahkan otomatis (belum ada di Master KHS, harga Rp 0).');
+        }
+    },
+
+    findBoqLineForSubcontBundle(targetDesignator, defaultSatuan = 'Unit') {
+        const targetUpper = String(targetDesignator || '').trim().toUpperCase();
+        const projectLines = this.getProjectBoqLines(this.selectedBoqProject) || [];
+        const matchedLine = projectLines.find(l => String(l.designator || '').trim().toUpperCase() === targetUpper);
+
+        if (matchedLine) {
+            const sisa = Math.max(0, (Number(matchedLine.volAwal) || 0) - this.getAllocatedSubcontVolumeForDesignator(this.selectedBoqProject, matchedLine.designator));
+            const hargaSub = this.getSubcontRateForDesignator(this.formSubcontBoq.subcontId, matchedLine.designator, matchedLine.hargaJasa);
+            return {
+                boqLineId: matchedLine.id,
+                designator: matchedLine.designator,
+                namaPekerjaan: matchedLine.namaPekerjaan,
+                satuan: matchedLine.satuan || defaultSatuan,
+                hargaJasa: Number(matchedLine.hargaJasa) || 0,
+                sisaVol: sisa,
+                volAwal: 0,
+                hargaSubcont: hargaSub
+            };
+        }
+
+        const khsMeta = this.findKhsItemForBoqBundle(targetDesignator, defaultSatuan);
+        const rate = (this.subcontRates || []).find(
+            r => r.subcontId === this.formSubcontBoq.subcontId && String(r.designator || '').trim().toUpperCase() === targetUpper
+        );
+        const hargaSub = rate ? (Number(rate.hargaSubcont) || 0) : Math.round((Number(khsMeta.hargaJasa) || 0) * 0.5);
+
+        return {
+            boqLineId: 'AUTO-' + khsMeta.designator,
+            designator: khsMeta.designator,
+            namaPekerjaan: khsMeta.namaPekerjaan,
+            satuan: khsMeta.satuan || defaultSatuan,
+            hargaJasa: Number(khsMeta.hargaJasa) || 0,
+            sisaVol: 0,
+            volAwal: 0,
+            hargaSubcont: hargaSub
+        };
+    },
+
+    syncAutoSubcontBoqBundles(changedItem = null, options = {}) {
+        const { autoAdd = false, autoRemove = false } = options;
+        if (!Array.isArray(this.formSubcontBoq?.items)) return;
+
+        const norm = (d) => String(d || '').trim().toUpperCase();
+        const rules = this.getBoqAutoBundleRules();
+
+        if (changedItem && !autoAdd && !autoRemove) {
+            const changedDesig = norm(changedItem.designator);
+            const isTargetOnly = rules.some(r => r.targets.some(t => norm(t) === changedDesig))
+                && !rules.some(r => r.triggers.some(tr => norm(tr) === changedDesig));
+            if (isTargetOnly) return;
+        }
+
+        rules.forEach(rule => {
+            const triggerSet = new Set(rule.triggers.map(norm));
+            const matchingTriggers = this.formSubcontBoq.items.filter(it => triggerSet.has(norm(it.designator)));
+
+            if (matchingTriggers.length > 0) {
+                const rawSum = matchingTriggers.reduce((sum, it) => {
+                    const v = Number(String(it.volAwal ?? '').replace(',', '.'));
+                    return sum + (Number.isFinite(v) && v > 0 ? v : 0);
+                }, 0);
+                const totalVol = Math.round(rawSum * 10000) / 10000;
+
+                rule.targets.forEach(targetDesig => {
+                    const targetUpper = norm(targetDesig);
+                    let targetItem = this.formSubcontBoq.items.find(it => norm(it.designator) === targetUpper);
+
+                    if (!targetItem && autoAdd) {
+                        const lineMeta = this.findBoqLineForSubcontBundle(targetDesig, rule.defaultSatuan);
+                        targetItem = {
+                            ...lineMeta,
+                            volAwal: totalVol > 0 ? totalVol : 0,
+                            isAutoBundled: true
+                        };
+                        this.formSubcontBoq.items.push(targetItem);
+                    } else if (targetItem) {
+                        targetItem.volAwal = totalVol > 0 ? totalVol : 0;
+                    }
+                });
+            } else if (autoRemove) {
+                const targetSet = new Set(rule.targets.map(norm));
+                this.formSubcontBoq.items = this.formSubcontBoq.items.filter(
+                    it => !(it.isAutoBundled && targetSet.has(norm(it.designator)))
+                );
+            }
+        });
+    },
+
     // --- MODAL & FILTER RINCIAN PEMBAYARAN SUBCONT ---
     openProjectSubcontPaymentsModal(prj) {
         this.selectedProjectPayModal = prj;
@@ -109,6 +320,7 @@ window.ACM_ModulesProjectBoq = {
         const idx = this.formBoqKhs.items.findIndex(it => it.khsItemId === khs.id);
         if (idx !== -1) {
             this.formBoqKhs.items.splice(idx, 1);
+            this.syncAutoBoqKhsBundles(null, { autoAdd: false, autoRemove: true });
         } else {
             this.formBoqKhs.items.push({
                 khsItemId: khs.id,
@@ -118,8 +330,10 @@ window.ACM_ModulesProjectBoq = {
                 isClientMaterial: Boolean(khs.isClientMaterial),
                 hargaMaterial: khs.isClientMaterial ? 0 : (Number(khs.hargaMaterial) || 0),
                 hargaJasa: Number(khs.hargaJasa) || 0,
-                volAwal: ''
+                volAwal: '',
+                isAutoBundled: false
             });
+            this.syncAutoBoqKhsBundles(null, { autoAdd: true, autoRemove: false });
         }
         this.scheduleIconRefresh();
     },
@@ -127,6 +341,7 @@ window.ACM_ModulesProjectBoq = {
     removeKhsItemFromBoqModal(khsId) {
         if (!Array.isArray(this.formBoqKhs?.items)) return;
         this.formBoqKhs.items = this.formBoqKhs.items.filter(it => it.khsItemId !== khsId);
+        this.syncAutoBoqKhsBundles(null, { autoAdd: false, autoRemove: true });
     },
 
     async saveBoqFromKhs() {
@@ -343,6 +558,7 @@ window.ACM_ModulesProjectBoq = {
         const idx = this.formSubcontBoq.items.findIndex(it => it.boqLineId === line.id);
         if (idx !== -1) {
             this.formSubcontBoq.items.splice(idx, 1);
+            this.syncAutoSubcontBoqBundles(null, { autoAdd: false, autoRemove: true });
         } else {
             const sisa = Math.max(0, (Number(line.volAwal) || 0) - this.getAllocatedSubcontVolumeForDesignator(this.selectedBoqProject, line.designator));
             const hargaSub = this.getSubcontRateForDesignator(this.formSubcontBoq.subcontId, line.designator, line.hargaJasa);
@@ -354,8 +570,10 @@ window.ACM_ModulesProjectBoq = {
                 hargaJasa: Number(line.hargaJasa) || 0,
                 sisaVol: sisa,
                 volAwal: sisa,
-                hargaSubcont: hargaSub
+                hargaSubcont: hargaSub,
+                isAutoBundled: false
             });
+            this.syncAutoSubcontBoqBundles(null, { autoAdd: true, autoRemove: false });
         }
         this.scheduleIconRefresh();
     },
@@ -363,6 +581,7 @@ window.ACM_ModulesProjectBoq = {
     removeBoqLineFromSubcontModal(boqLineId) {
         if (!Array.isArray(this.formSubcontBoq?.items)) return;
         this.formSubcontBoq.items = this.formSubcontBoq.items.filter(it => it.boqLineId !== boqLineId);
+        this.syncAutoSubcontBoqBundles(null, { autoAdd: false, autoRemove: true });
     },
 
     async saveSubcontBoqAllocation() {
