@@ -934,7 +934,43 @@
                                     <div class="bg-[#0c1222] border border-cyan-500/20 rounded-xl p-4"><span class="text-[10px] font-bold text-cyan-400 uppercase">3. Estimasi Selisih / Gross Margin</span><div class="text-lg font-bold font-mono text-cyan-300 mt-1" x-text="formatRupiah(getProjectBoqTotal(selectedBoqProject, boqMode) - getAllSubcontsProjectBoqTotal(selectedBoqProject, boqMode))"></div><span class="text-[10px] text-slate-400">Nilai Kontrak Klien dikurangi Total SPK Subcont</span></div>
                                 </div>
 
-                                <div class="bg-[#0c1222] border border-slate-800 rounded-xl overflow-hidden">
+                                <!-- SUBMENU TOGGLE BAGIAN A & BAGIAN B -->
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                    <button type="button" @click="toggleBoqSection('A')"
+                                            class="p-3.5 rounded-xl border text-left transition flex items-center justify-between gap-3"
+                                            :class="showBoqBagianA ? 'bg-cyan-500/15 border-cyan-500/50 shadow-lg shadow-cyan-500/10' : 'bg-[#0c1222] border-slate-800 hover:border-cyan-500/40'">
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-2 flex-wrap">
+                                                <span class="text-xs font-bold text-cyan-400 uppercase">Bagian A • BoQ Utama Klien</span>
+                                                <span class="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[10px] font-mono font-semibold" x-text="getProjectBoqLines(selectedBoqProject).length + ' Item'"></span>
+                                            </div>
+                                            <p class="text-[11px] text-slate-400 mt-0.5" x-text="showBoqBagianA ? 'Klik untuk menyembunyikan tabel rincian BoQ Klien' : 'Klik untuk menampilkan tabel rincian BoQ Klien'"></p>
+                                        </div>
+                                        <div class="flex items-center gap-2 shrink-0">
+                                            <span class="text-xs font-mono font-bold text-emerald-400 hidden sm:inline" x-text="formatRupiah(getProjectBoqTotal(selectedBoqProject, boqMode))"></span>
+                                            <i data-lucide="chevron-down" class="w-4 h-4 text-cyan-400 transition-transform duration-200" :class="showBoqBagianA ? 'rotate-180' : ''"></i>
+                                        </div>
+                                    </button>
+
+                                    <button type="button" @click="toggleBoqSection('B')"
+                                            class="p-3.5 rounded-xl border text-left transition flex items-center justify-between gap-3"
+                                            :class="showBoqBagianB ? 'bg-amber-500/15 border-amber-500/50 shadow-lg shadow-amber-500/10' : 'bg-[#0c1222] border-slate-800 hover:border-amber-500/40'">
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-2 flex-wrap">
+                                                <span class="text-xs font-bold text-amber-400 uppercase">Bagian B • BoQ &amp; SPK Subcont</span>
+                                                <span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px] font-mono font-semibold" x-text="getFilteredSubcontBoqLines().length + ' Item'"></span>
+                                            </div>
+                                            <p class="text-[11px] text-slate-400 mt-0.5" x-text="showBoqBagianB ? 'Klik untuk menyembunyikan rincian item &amp; SPK Subcont' : 'Klik untuk menampilkan rincian item, SPK unik &amp; approval Subcont'"></p>
+                                        </div>
+                                        <div class="flex items-center gap-2 shrink-0">
+                                            <span class="text-xs font-mono font-bold text-amber-300 hidden sm:inline" x-text="formatRupiah(getAllSubcontsProjectBoqTotal(selectedBoqProject, boqMode))"></span>
+                                            <i data-lucide="chevron-down" class="w-4 h-4 text-amber-400 transition-transform duration-200" :class="showBoqBagianB ? 'rotate-180' : ''"></i>
+                                        </div>
+                                    </button>
+                                </div>
+
+                                <template x-if="showBoqBagianA">
+                                    <div class="bg-[#0c1222] border border-slate-800 rounded-xl overflow-hidden">
                                     <div class="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/40">
                                         <div><h4 class="text-xs font-bold text-cyan-400 uppercase">Bagian A • BoQ Utama Klien</h4><p class="text-[10px] text-slate-400 mt-0.5">Gunakan tombol <strong class="text-amber-300">Revisi / Adendum</strong> jika terjadi penyesuaian volume atau harga kontrak tengah jalan.</p></div>
                                         <div class="text-right"><span class="text-[10px] text-slate-400 block">Subtotal BoQ Klien</span><span class="text-sm font-bold font-mono text-emerald-400" x-text="formatRupiah(getProjectBoqTotal(selectedBoqProject, boqMode))"></span></div>
@@ -981,7 +1017,10 @@
                                     </template>
                                 </div>
 
-                                <div class="bg-[#0c1222] border border-slate-800 rounded-xl overflow-hidden">
+                                </template>
+
+                                <template x-if="showBoqBagianB">
+                                    <div class="bg-[#0c1222] border border-slate-800 rounded-xl overflow-hidden">
                                     <div class="p-4 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-900/40">
                                         <div><h4 class="text-xs font-bold text-amber-400 uppercase">Bagian B • Rincian Item, Nomor SPK Unik &amp; Approval Subcont</h4><p class="text-[10px] text-slate-400 mt-0.5">Terbitkan SPK unik ke Supabase &amp; ajukan persetujuan (SM/PM → PM/BOD) sebelum cetak PDF resmi.</p></div>
                                         <div class="flex flex-wrap items-center gap-2">
@@ -1074,6 +1113,10 @@
                             </div>
                         </div>
                     </template>
+                                </template>
+
+                                
+                                
 
                     <!-- ==================== MENU PROJECT 5: INVOICE SUBCONT ==================== -->
                     <template x-if="currentTab === 'prj-subcont-inv'">
@@ -1737,7 +1780,7 @@
     <template x-if="activeModal !== ''">
         <div class="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md px-4 print:hidden">
             <div class="w-full bg-[#0c1222] border border-slate-800 rounded-2xl p-6 shadow-2xl transition-all"
-                 :class="(activeModal === 'spk-preview' || activeModal === 'rekon-preview' || activeModal === 'project-subcont-payments') ? 'max-w-4xl max-h-[92vh] flex flex-col' : (activeModal === 'boq-khs' || activeModal === 'boq-subcont') ? 'max-w-3xl max-h-[92vh] overflow-y-auto' : 'max-w-lg max-h-[92vh] overflow-y-auto'">
+                 :class="(activeModal === 'spk-preview' || activeModal === 'rekon-preview' || activeModal === 'project-subcont-payments') ? 'max-w-4xl max-h-[92vh] flex flex-col' : (activeModal === 'boq-khs' || activeModal === 'boq-subcont' || activeModal === 'subcont-rate') ? 'max-w-3xl max-h-[92vh] overflow-y-auto' : 'max-w-lg max-h-[92vh] overflow-y-auto'">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4 shrink-0">
                     <h3 class="text-sm font-bold text-white" x-text="modalTitle"></h3>
                     <button type="button" @click="activeModal = ''" class="text-slate-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
