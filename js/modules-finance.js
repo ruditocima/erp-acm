@@ -182,6 +182,7 @@ window.ACM_ModulesFinance = {
                     designator: mainBoq.designator,
                     namaPekerjaan: mainBoq.namaPekerjaan,
                     volume: addVol,
+                    keterangan: (this.waspangForm.keterangan || '').trim(),
                     waspangName: this.currentUser + ' (Waspang)',
                     attachmentUrl: this.waspangForm.attachmentUrl || '',
                     attachmentName: this.waspangForm.attachmentName || ''
@@ -200,6 +201,7 @@ window.ACM_ModulesFinance = {
                 }
                 this.waspangLogs.unshift(newLog);
                 this.waspangForm.volume = '';
+                this.waspangForm.keterangan = '';
                 this.waspangForm.attachmentUrl = '';
                 this.waspangForm.attachmentName = '';
                 this.showToast('Progress Waspang untuk Tim Internal ACM tersimpan (+' + addVol + ')!');
@@ -248,6 +250,7 @@ window.ACM_ModulesFinance = {
                 designator: sline.designator,
                 namaPekerjaan: sline.namaPekerjaan,
                 volume: addVol,
+                keterangan: (this.waspangForm.keterangan || '').trim(),
                 waspangName: this.currentUser + ' (Waspang)',
                 attachmentUrl: this.waspangForm.attachmentUrl || '',
                 attachmentName: this.waspangForm.attachmentName || ''
@@ -270,6 +273,7 @@ window.ACM_ModulesFinance = {
 
             this.waspangLogs.unshift(newLog);
             this.waspangForm.volume = '';
+            this.waspangForm.keterangan = '';
             this.waspangForm.attachmentUrl = '';
             this.waspangForm.attachmentName = '';
             this.showToast('Progress Waspang untuk ' + subName + (logSegmen ? ' (' + logSegmen + ')' : '') + ' tersimpan (+' + addVol + ')!');
