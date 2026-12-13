@@ -85,33 +85,112 @@ window.ACM_SupabaseSync = {
         }
 
         if (resMap.khs_items) this.khsItems = resMap.khs_items.map(this.mapKhsItemFromDb);
-        if (resMap.subconts) this.subconts = resMap.subconts.map(this.mapSubcontFromDb);
-        if (resMap.subcont_rates) this.subcontRates = resMap.subcont_rates.map(this.mapSubcontRateFromDb);
-        if (resMap.master_projects) this.masterProject = resMap.master_projects.map(this.mapProjectFromDb);
-        if (resMap.project_doc_status) this.projectDocStatus = resMap.project_doc_status.map(this.mapDocStatusFromDb);
-        if (resMap.project_boq_lines) this.projectBoqLines = resMap.project_boq_lines.map(this.mapProjectBoqFromDb);
-        if (resMap.subcont_boq_lines) this.subcontBoqLines = resMap.subcont_boq_lines.map(this.mapSubcontBoqFromDb);
-        if (resMap.adendum_logs) this.adendumLogs = resMap.adendum_logs.map(this.mapAdendumFromDb);
-        if (resMap.waspang_logs) this.waspangLogs = resMap.waspang_logs.map(this.mapWaspangFromDb);
+
+        const restricted = typeof this.isRegionRestricted === 'function' ? this.isRegionRestricted() : false;
+
+        // 1. Proses master_projects terlebih dahulu agar filter area/region untuk tabel anak akurat
+        if (resMap.master_projects) {
+            const allProjects = resMap.master_projects.map(this.mapProjectFromDb);
+            const metaMap = {};
+            allProjects.forEach(p => {
+                if (p.kodeProject) {
+                    metaMap[p.kodeProject] = { region: p.region || '', noPO: p.noPO || '' };
+                }
+            });
+            this._allProjectMetaMap = metaMap;
+            this.masterProject = restricted
+                ? allProjects.filter(p => this.isRegionAllowed(p.region))
+                : allProjects;
+        }
+
+        const allowedProjectCodes = new Set((this.masterProject || []).map(p => p.kodeProject).filter(Boolean));
+        const allowedPoSet = new Set((this.masterProject || []).map(p => (p.noPO || '').trim()).filter(Boolean));
+
+        // 2. Filter subconts & subcont_rates sesuai area user atau penugasan di project area user
+        if (resMap.subconts) {
+            const allSubconts = resMap.subconts.map(this.mapSubcontFromDb);
+            if (restricted) {
+                const assignedIds = new Set();
+                (this.masterProject || []).forEach(p => {
+                    (p.subcontIds || []).forEach(sid => assignedIds.add(sid));
+                });
+                this.subconts = allSubconts.filter(s => {
+                    const areaUpper = (s.area || '').trim().toUpperCase();
+                    return this.isRegionAllowed(s.area)
+                        || assignedIds.has(s.id)
+                        || ['ALL', 'SEMUA', 'NASIONAL', 'SUMATERA', 'SUMATERA INTEGRATED'].includes(areaUpper);
+                });
+            } else {
+                this.subconts = allSubconts;
+            }
+        }
+
+        if (resMap.subcont_rates) {
+            const allRates = resMap.subcont_rates.map(this.mapSubcontRateFromDb);
+            if (restricted) {
+                const allowedSubIds = new Set((this.subconts || []).map(s => s.id));
+                this.subcontRates = allRates.filter(r => allowedSubIds.has(r.subcontId));
+            } else {
+                this.subcontRates = allRates;
+            }
+        }
+
+        // 3. Filter seluruh tabel turunan project berdasarkan allowedProjectCodes
+        if (resMap.project_doc_status) {
+            const list = resMap.project_doc_status.map(this.mapDocStatusFromDb);
+            this.projectDocStatus = restricted ? list.filter(d => allowedProjectCodes.has(d.kodeProject)) : list;
+        }
+        if (resMap.project_boq_lines) {
+            const list = resMap.project_boq_lines.map(this.mapProjectBoqFromDb);
+            this.projectBoqLines = restricted ? list.filter(l => allowedProjectCodes.has(l.kodeProject)) : list;
+        }
+        if (resMap.subcont_boq_lines) {
+            const list = resMap.subcont_boq_lines.map(this.mapSubcontBoqFromDb);
+            this.subcontBoqLines = restricted ? list.filter(s => allowedProjectCodes.has(s.kodeProject)) : list;
+        }
+        if (resMap.adendum_logs) {
+            const list = resMap.adendum_logs.map(this.mapAdendumFromDb);
+            this.adendumLogs = restricted ? list.filter(a => allowedProjectCodes.has(a.kodeProject)) : list;
+        }
+        if (resMap.waspang_logs) {
+            const list = resMap.waspang_logs.map(this.mapWaspangFromDb);
+            this.waspangLogs = restricted ? list.filter(w => allowedProjectCodes.has(w.kodeProject)) : list;
+        }
         if (resMap.master_barang) this.masterBarang = resMap.master_barang.map(this.mapBarangFromDb);
         if (resMap.warehouse_transactions) {
-            this.warehouseTransactions = resMap.warehouse_transactions
+            const list = resMap.warehouse_transactions
                 .map(this.mapWarehouseTxFromDb)
                 .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
+            this.warehouseTransactions = restricted
+                ? list.filter(tx => !tx.kodeProject || allowedProjectCodes.has(tx.kodeProject))
+                : list;
         }
         if (resMap.spk_documents) {
-            this.spkDocuments = resMap.spk_documents
+            const list = resMap.spk_documents
                 .map(this.mapSpkDocFromDb)
                 .sort((a, b) => (b.seqPeriod || '').localeCompare(a.seqPeriod || '') || (b.seqNumber || 0) - (a.seqNumber || 0));
+            this.spkDocuments = restricted ? list.filter(d => allowedProjectCodes.has(d.kodeProject)) : list;
         }
         if (resMap.ba_rekon_documents) {
-            this.baRekonDocuments = resMap.ba_rekon_documents
+            const list = resMap.ba_rekon_documents
                 .map(this.mapBaRekonDocFromDb)
                 .sort((a, b) => (b.seqPeriod || '').localeCompare(a.seqPeriod || '') || (b.seqNumber || 0) - (a.seqNumber || 0));
+            this.baRekonDocuments = restricted ? list.filter(d => allowedProjectCodes.has(d.kodeProject)) : list;
         }
-        if (resMap.rekon_materials) this.rekonMaterials = resMap.rekon_materials.map(this.mapRekonMaterialFromDb);
-        if (resMap.subcont_invoices) this.subcontInvoices = resMap.subcont_invoices.map(this.mapSubcontInvFromDb);
-        if (resMap.client_invoices) this.clientInvoices = resMap.client_invoices.map(this.mapClientInvFromDb);
+        if (resMap.rekon_materials) {
+            const list = resMap.rekon_materials.map(this.mapRekonMaterialFromDb);
+            this.rekonMaterials = restricted ? list.filter(m => allowedProjectCodes.has(m.kodeProject)) : list;
+        }
+        if (resMap.subcont_invoices) {
+            const list = resMap.subcont_invoices.map(this.mapSubcontInvFromDb);
+            this.subcontInvoices = restricted ? list.filter(i => allowedProjectCodes.has(i.kodeProject)) : list;
+        }
+        if (resMap.client_invoices) {
+            const list = resMap.client_invoices.map(this.mapClientInvFromDb);
+            this.clientInvoices = restricted
+                ? list.filter(inv => this.isRegionAllowed(inv.area) || (inv.noPO && allowedPoSet.has(inv.noPO.trim())))
+                : list;
+        }
         if (resMap.notifications) {
             if (resMap.notifications.length > 0) {
                 this._notifSupportsReadBy = Object.prototype.hasOwnProperty.call(resMap.notifications[0], 'read_by');
@@ -136,6 +215,8 @@ window.ACM_SupabaseSync = {
         }
         if (this.subconts.length && (!this.selectedSubcontId || !this.subconts.some(s => s.id === this.selectedSubcontId))) {
             this.selectedSubcontId = this.subconts[0].id;
+        } else if (!this.subconts.length) {
+            this.selectedSubcontId = '';
         }
 
         if (this.selectedBoqProject && !this.masterProject.some(p => p.kodeProject === this.selectedBoqProject)) {
@@ -213,7 +294,7 @@ window.ACM_SupabaseSync = {
                 if (criticalErrors.length > 0) {
                     this.showToast('Gagal memuat ' + criticalErrors.map(e => e.table).join(', ') + ': ' + criticalErrors[0].message);
                 } else if (showFeedback) {
-                    this.showToast('Data terbaru berhasil ditarik dari Supabase!');
+                    this.showToast('Data terbaru (' + this.userRegion() + ') berhasil ditarik dari Supabase!');
                 }
 
                 this.supabaseReady = true;
