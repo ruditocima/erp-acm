@@ -1,6 +1,7 @@
 window.ACM_State = {
     isLoggedIn: false,
     isLoading: false,
+    isMobile: typeof window !== 'undefined' ? window.innerWidth < 768 : false,
     loginError: '',
     supabaseReady: !!supabaseClient,
     supabaseSyncStatus: supabaseClient ? 'Connected' : 'Disconnected',
@@ -14,12 +15,15 @@ window.ACM_State = {
     warehouseFormError: '',
     isSavingSpk: false,
     isSavingBaRekon: false,
+    isSubmitting: false,
     missingExtensionTables: [],
     _notifSupportsReadBy: true,
     notifShowAllAdmin: false,
     lastSupabaseSync: '',
     supabaseRealtimeChannel: null,
     supabasePushTimer: null,
+    _realtimePullTimer: null,
+    _dirtyTables: {},
     supaConfigForm: {
         url: typeof SUPABASE_URL !== 'undefined' && !SUPABASE_URL.includes('YOUR_PROJECT_ID') ? SUPABASE_URL : '',
         anonKey: typeof SUPABASE_ANON_KEY !== 'undefined' && SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY' ? SUPABASE_ANON_KEY : '',
@@ -47,6 +51,13 @@ window.ACM_State = {
     modalTitle: '',
     printMode: '',
     toast: { show: false, message: '' },
+    confirmDialog: {
+        show: false,
+        title: '',
+        message: '',
+        confirmLabel: 'Ya, Hapus',
+        onConfirm: null
+    },
 
     loginForm: { identifier: '', password: '' },
 
@@ -54,11 +65,13 @@ window.ACM_State = {
     clients: [],
     selectedKhsClient: '',
     selectedKhsVersionId: '',
+    khsSearch: '',
     khsVersions: [],
     khsItems: [],
     subconts: [],
     selectedSubcontId: '',
     subcontSubTab: 'rates', // 'rates' | 'projects'
+    subcontRateSearch: '',
     expandedSubcontSpkProject: '',
     subcontRates: [],
     lastCsvImport: '',
@@ -130,6 +143,8 @@ window.ACM_State = {
 
     subcontInvProjectFilter: '',
     subcontInvStatusFilter: 'ALL',
+    subcontPaySearch: '',
+    clientInvSearch: '',
     selectedProjectPayModal: { kodeProject: '', projectName: '', noPO: '', subcontIds: [] },
     selectedProjectPaySubcontFilter: 'ALL',
     paySubcontDraft: { id: '', noInvoice: '', subcontName: '', projectName: '', termin: '', nominal: 0, tanggalBayar: new Date().toISOString().split('T')[0], catatanBayar: '' },

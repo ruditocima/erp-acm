@@ -69,6 +69,32 @@ window.ACM_ModulesWarehouse = {
         });
     },
 
+    // Single-pass enrichment: menghitung stok sekali untuk seluruh daftar (menghemat ratusan ribu loop)
+    getFilteredWarehouseBarangWithStats() {
+        const stockMap = this.getWarehouseStockMap();
+        return this.getFilteredWarehouseBarang().map(b => ({
+            ...b,
+            stats: stockMap[b.kodeBarang] || { masuk: 0, keluar: 0, returnQty: 0, stokTersedia: 0 }
+        }));
+    },
+
+    getWarehouseSummaryCounts() {
+        const list = Array.isArray(this.masterBarang) ? this.masterBarang : [];
+        const stockMap = this.getWarehouseStockMap();
+        let acmCount = 0;
+        let clientCount = 0;
+        let emptyCount = 0;
+
+        for (const b of list) {
+            if (!b) continue;
+            if (b.isClientSupplied) clientCount++;
+            else acmCount++;
+            const st = stockMap[b.kodeBarang]?.stokTersedia ?? 0;
+            if (st <= 0) emptyCount++;
+        }
+        return { total: list.length, acmCount, clientCount, emptyCount };
+    },
+
     getFilteredWarehouseTransactions() {
         const list = Array.isArray(this.warehouseTransactions) ? this.warehouseTransactions : [];
         const prjFilter = this.warehouseMutProjectFilter || 'ALL';
@@ -195,9 +221,7 @@ window.ACM_ModulesWarehouse = {
             stokAwal: 0
         };
         this.activeModal = 'wh-barang';
-        this.$nextTick(() => {
-            if (window.lucide) lucide.createIcons();
-        });
+        this.scheduleIconRefresh();
     },
 
     openEditBarangModal(item) {
@@ -214,9 +238,7 @@ window.ACM_ModulesWarehouse = {
             stokAwal: 0
         };
         this.activeModal = 'wh-barang';
-        this.$nextTick(() => {
-            if (window.lucide) lucide.createIcons();
-        });
+        this.scheduleIconRefresh();
     },
 
     async saveBarang() {
@@ -280,11 +302,7 @@ window.ACM_ModulesWarehouse = {
                         createdAt: new Date().toLocaleString('id-ID')
                     };
                     if (supabaseClient) {
-                        try {
-                            await this.upsertRows('warehouse_transactions', [this.mapWarehouseTxToDb(initTx)], 'id');
-                        } catch (txErr) {
-                            console.warn('Stok awal warehouse_transactions warning:', txErr);
-                        }
+                        await this.upsertRows('warehouse_transactions', [this.mapWarehouseTxToDb(initTx)], 'id').catch(() => {});
                     }
                     if (!Array.isArray(this.warehouseTransactions)) this.warehouseTransactions = [];
                     this.warehouseTransactions.unshift(initTx);
@@ -298,9 +316,7 @@ window.ACM_ModulesWarehouse = {
         } finally {
             this.isSavingWarehouse = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
-            this.$nextTick(() => {
-                if (window.lucide) lucide.createIcons();
-            });
+            this.scheduleIconRefresh();
         }
     },
 
@@ -325,7 +341,7 @@ window.ACM_ModulesWarehouse = {
         }
     },
 
-    // --- TRANSAKSI MUTASI GUDANG (INBOUND, BAST KELUAR, RETURN) ---
+    // --- TRANSAKSI MUTASI GUDANG ---
     openWarehouseTxModal(defaultType = 'MASUK', preset = null) {
         this.warehouseFormError = '';
         const today = new Date().toISOString().split('T')[0];
@@ -342,9 +358,7 @@ window.ACM_ModulesWarehouse = {
             keterangan: ''
         };
         this.activeModal = 'wh-tx';
-        this.$nextTick(() => {
-            if (window.lucide) lucide.createIcons();
-        });
+        this.scheduleIconRefresh();
     },
 
     onWarehouseTxTypeChange() {
@@ -449,13 +463,11 @@ window.ACM_ModulesWarehouse = {
             this.activeModal = '';
             this.showToast('Transaksi gudang "' + newTx.noDokumen + '" tersimpan ke Supabase!');
         } catch (err) {
-            this.warehouseFormError = 'Gagal simpan ke Supabase (pastikan tabel warehouse_transactions sudah dibuat): ' + (err.message || err);
+            this.warehouseFormError = 'Gagal simpan ke Supabase: ' + (err.message || err);
         } finally {
             this.isSavingWarehouse = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
-            this.$nextTick(() => {
-                if (window.lucide) lucide.createIcons();
-            });
+            this.scheduleIconRefresh();
         }
     },
 
@@ -482,42 +494,5 @@ window.ACM_ModulesWarehouse = {
         this.selectedRekonProject = row.kodeProject;
         this.selectedRekonSubcont = row.subcontId;
         this.switchTab('prj-rekon');
-    },
-
-    exportWarehouseStockCSV() {
-        const headers = ['Kode Barang', 'Nama Barang', 'Kategori', 'Kepemilikan', 'Satuan', 'Total Masuk', 'Total Keluar Subcont', 'Total Return', 'Stok Tersedia'];
-        const rows = this.getFilteredWarehouseBarang().map(b => {
-            const st = this.getBarangStockStats(b.kodeBarang);
-            return [
-                b.kodeBarang,
-                b.namaBarang,
-                b.kategori,
-                b.isClientSupplied ? 'Material Klien (Free-Issue)' : 'Material ACM',
-                b.sat,
-                st.masuk,
-                st.keluar,
-                st.returnQty,
-                st.stokTersedia
-            ];
-        });
-        this.downloadCSV('ACM_Warehouse_Stok_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
-    },
-
-    exportWarehouseMutasiCSV() {
-        const headers = ['No Dokumen', 'Tanggal', 'Jenis Mutasi', 'Kode Barang', 'Nama Barang', 'Qty', 'Satuan', 'Kode Project', 'Tim Subcont', 'Keterangan', 'Dicatat Oleh'];
-        const rows = this.getFilteredWarehouseTransactions().map(tx => [
-            tx.noDokumen,
-            tx.tanggal,
-            this.getWarehouseTxLabel(tx.jenisTx),
-            tx.kodeBarang,
-            tx.namaBarang,
-            tx.qty,
-            tx.satuan,
-            tx.kodeProject || '-',
-            tx.subcontId ? this.getSubcontName(tx.subcontId) : '-',
-            tx.keterangan || '-',
-            tx.createdBy || '-'
-        ]);
-        this.downloadCSV('ACM_Warehouse_Mutasi_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
     }
 };

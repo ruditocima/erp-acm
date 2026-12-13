@@ -1,20 +1,21 @@
 function acmErpApp() {
-    const relational = Object.assign({}, window.ACM_RelationalSync || {});
-    delete relational.pullFromSupabase;
-    delete relational.pushToSupabaseNow;
-    delete relational.saveLocalState;
-
     return Object.assign(
         {
             isSavingProject: false,
             projectFormError: ''
         },
         window.ACM_State || {},
-        relational,
-        window.ACM_AuthSync || {},
         window.ACM_Helpers || {},
-        window.ACM_ModulesProject || {},
+        window.ACM_RbacNotif || {},
+        window.ACM_Auth || {},
+        window.ACM_SupabaseMappers || {},
+        window.ACM_SupabaseSync || {},
+        window.ACM_ModulesProjectMaster || {},
+        window.ACM_ModulesProjectBoq || {},
+        window.ACM_ModulesRekon || {},
+        window.ACM_ModulesDocuments || {},
         window.ACM_ModulesFinance || {},
-        window.ACM_ModulesWarehouse || {}
+        window.ACM_ModulesWarehouse || {},
+        window.ACM_ExportPdf || {}
     );
 }
