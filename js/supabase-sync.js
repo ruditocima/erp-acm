@@ -30,6 +30,18 @@ window.ACM_SupabaseSync = {
                 if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
                 return retry.data || [];
             }
+            if ((table === 'spk_documents' || table === 'ba_rekon_documents') && msg.includes('_jabatan')) {
+                const legacyRows = rows.map(r => {
+                    const { created_by_jabatan, approved_by_jabatan, approved_l1_jabatan, approved_l2_jabatan, ...rest } = r;
+                    return rest;
+                });
+                const retry = await supabaseClient
+                    .from(table)
+                    .upsert(legacyRows, { onConflict: conflictCol })
+                    .select();
+                if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
+                return retry.data || [];
+            }
             throw new Error(`[${table}] ${error.message}`);
         }
         return data || [];
@@ -88,7 +100,6 @@ window.ACM_SupabaseSync = {
 
         const restricted = typeof this.isRegionRestricted === 'function' ? this.isRegionRestricted() : false;
 
-        // 1. Proses master_projects terlebih dahulu agar filter area/region untuk tabel anak akurat
         if (resMap.master_projects) {
             const allProjects = resMap.master_projects.map(this.mapProjectFromDb);
             const metaMap = {};
@@ -106,7 +117,6 @@ window.ACM_SupabaseSync = {
         const allowedProjectCodes = new Set((this.masterProject || []).map(p => p.kodeProject).filter(Boolean));
         const allowedPoSet = new Set((this.masterProject || []).map(p => (p.noPO || '').trim()).filter(Boolean));
 
-        // 2. Filter subconts & subcont_rates sesuai area user atau penugasan di project area user
         if (resMap.subconts) {
             const allSubconts = resMap.subconts.map(this.mapSubcontFromDb);
             if (restricted) {
@@ -135,7 +145,6 @@ window.ACM_SupabaseSync = {
             }
         }
 
-        // 3. Filter seluruh tabel turunan project berdasarkan allowedProjectCodes
         if (resMap.project_doc_status) {
             const list = resMap.project_doc_status.map(this.mapDocStatusFromDb);
             this.projectDocStatus = restricted ? list.filter(d => allowedProjectCodes.has(d.kodeProject)) : list;
@@ -239,7 +248,6 @@ window.ACM_SupabaseSync = {
         }
     },
 
-    // Tarik tabel tertentu saja (super ringan untuk Realtime updates)
     async pullTablesFromSupabase(tableNames, showFeedback = false) {
         if (!supabaseClient || !Array.isArray(tableNames) || tableNames.length === 0) return false;
 
