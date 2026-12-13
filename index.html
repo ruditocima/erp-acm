@@ -1035,9 +1035,21 @@
                                             <div><h4 class="text-xs font-bold text-amber-400 uppercase">Bagian B • Rincian Item, Nomor SPK Unik &amp; Pemisahan per Titik (FDT)</h4><p class="text-[10px] text-slate-400 mt-0.5">Terbitkan SPK terpisah per <strong>Subcont + Titik/Segmen</strong> (misal FDT01 ke Subcont A, FDT02 ke Subcont A/B).</p></div>
                                             <div class="flex flex-wrap items-center gap-2">
                                                 <span class="text-[10px] text-slate-400">Subcont:</span>
-                                                <select x-model="selectedBoqSubcontFilter" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-semibold"><option value="ALL">Semua Subcont</option><template x-for="sid in (getProjectByCode(selectedBoqProject)?.subcontIds || [])" :key="sid"><option :value="sid" x-text="getSubcontName(sid)"></option></template></select>
-                                                <span class="text-[10px] text-slate-400">Titik/FDT:</span>
-                                                <select x-model="selectedBoqSegmenFilter" class="bg-slate-950 border border-cyan-500/30 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono font-semibold"><option value="ALL">Semua Titik</option><template x-for="seg in getProjectSegments(selectedBoqProject)" :key="'boq-seg-' + seg"><option :value="seg" x-text="seg"></option></template></select>
+                                                <select x-model="selectedBoqSubcontFilter"
+                                                        @change="if (selectedBoqSegmenFilter !== 'ALL' && !getProjectSegments(selectedBoqProject, selectedBoqSubcontFilter).includes(selectedBoqSegmenFilter)) { selectedBoqSegmenFilter = 'ALL'; }"
+                                                class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-semibold">
+                                                    <option value="ALL">Semua Subcont</option>
+                                                    <template x-for="sid in (getProjectByCode(selectedBoqProject)?.subcontIds || [])" :key="sid">
+                                                        <option :value="sid" x-text="getSubcontName(sid)"></option>
+                                                        </template>
+                                                        </select>
+<span class="text-[10px] text-slate-400">Titik/FDT:</span>
+<select x-model="selectedBoqSegmenFilter" class="bg-slate-950 border border-cyan-500/30 rounded-lg px-2.5 py-1.5 text-xs text-cyan-300 font-mono font-semibold">
+    <option value="ALL">Semua Titik</option>
+    <template x-for="seg in getProjectSegments(selectedBoqProject, selectedBoqSubcontFilter)" :key="'boq-seg-' + seg">
+        <option :value="seg" x-text="seg"></option>
+    </template>
+</select>
                                                 <button type="button" @click="triggerSpkExportFromHeader()" class="bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg shadow-lg shadow-rose-600/20 flex items-center gap-1.5 transition"><i data-lucide="file-check-2" class="w-3.5 h-3.5"></i><span>Buka / Ajukan SPK</span></button>
                                             </div>
                                         </div>
