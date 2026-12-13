@@ -272,10 +272,41 @@ window.ACM_ModulesProjectMaster = {
                 designator: khs.designator,
                 namaPekerjaan: khs.namaPekerjaan,
                 satuan: khs.satuan || 'Unit',
-                hargaJasa: Number(khs.hargaJasa) || 0,
+                hargaJasa: Number(k.hargaJasa) || 0,
                 hargaSubcont: existingRate ? Number(existingRate.hargaSubcont) : ''
             });
         }
+        this.scheduleIconRefresh();
+    },
+
+    selectAllFilteredKhsForSubcontRate() {
+        const filtered = this.getFilteredKhsItemsForSubcontRateModal();
+        if (!filtered.length) return;
+        this.subcontRateFormError = '';
+        if (!Array.isArray(this.formSubcontRate.items)) this.formSubcontRate.items = [];
+        const existingIds = new Set(this.formSubcontRate.items.map(it => it.khsItemId));
+        let added = 0;
+
+        filtered.forEach(k => {
+            if (existingIds.has(k.id)) return;
+            const existingRate = (this.subcontRates || []).find(
+                r => r.subcontId === this.selectedSubcontId && (r.khsItemId === k.id || r.designator === k.designator)
+            );
+            this.formSubcontRate.items.push({
+                existingId: existingRate ? existingRate.id : '',
+                khsItemId: k.id,
+                khsVersionId: k.khsVersionId || '',
+                designator: k.designator,
+                namaPekerjaan: k.namaPekerjaan,
+                satuan: k.satuan || 'Unit',
+                hargaJasa: Number(k.hargaJasa) || 0,
+                hargaSubcont: existingRate ? Number(existingRate.hargaSubcont) : ''
+            });
+            existingIds.add(k.id);
+            added++;
+        });
+
+        if (added > 0) this.showToast(added + ' item KHS ditambahkan ke daftar.');
         this.scheduleIconRefresh();
     },
 
