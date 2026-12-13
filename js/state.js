@@ -139,7 +139,7 @@ window.ACM_State = {
     formBarang: { isEdit: false, kodeBarang: '', kategori: 'Kabel FO', jenis: 'Material ACM', namaBarang: '', isClientSupplied: false, sat: 'Meter', stokAwal: 0 },
     formWarehouseTx: { tanggal: new Date().toISOString().split('T')[0], jenisTx: 'MASUK', kodeBarang: '', qty: '', kodeProject: '', subcontId: '', segmen: '', noDokumen: '', keterangan: '' },
 
-    waspangForm: { tanggal: new Date().toISOString().split('T')[0], kodeProject: '', subcontId: '', subcontBoqLineId: '', segmen: '', volume: '', attachmentUrl: '', attachmentName: '' },
+    waspangForm: { tanggal: new Date().toISOString().split('T')[0], kodeProject: '', subcontId: '', subcontBoqLineId: '', segmen: '', volume: '', keterangan: '', attachmentUrl: '', attachmentName: '' },
     waspangLogs: [],
     notifications: [],
     subcontInvoices: [],
