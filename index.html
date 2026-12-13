@@ -2161,12 +2161,115 @@
                     </form>
                 </template>
 
-                <!-- Modal: Set Harga Satuan Subcont -->
+                <!-- Modal: Set Harga Satuan Subcont (Ketik Cari & Multi-Item) -->
                 <template x-if="activeModal === 'subcont-rate'">
-                    <form @submit.prevent="saveSubcontRate()" class="space-y-3">
-                        <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Pilih Item KHS Referensi</label><select x-model="formSubcontRate.khsItemId" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"><option value="">-- Pilih Designator dari Master KHS --</option><template x-for="k in khsItems" :key="k.id"><option :value="k.id" x-text="'[' + getKhsVersionNameById(k.khsVersionId) + '] ' + k.designator + ' - ' + k.namaPekerjaan + ' (Jasa Klien: ' + formatRupiah(k.hargaJasa) + ')'"></option></template></select></div>
-                        <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Harga Satuan Subcont (Rp)</label><input type="number" x-model.number="formSubcontRate.hargaSubcont" required placeholder="2500" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-amber-400 font-mono font-bold"></div>
-                        <div class="flex justify-end gap-2 pt-3"><button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button><button type="submit" :disabled="isSubmitting" class="px-4 py-2 bg-cyan-600 disabled:opacity-50 text-white font-semibold rounded-lg text-xs">Simpan Rate Subcont</button></div>
+                    <form novalidate @submit.prevent="saveSubcontRate()" class="space-y-4">
+                        <div>
+                            <div class="flex items-center justify-between mb-1">
+                                <label class="block text-[10px] text-cyan-400 font-bold uppercase">1. Ketik &amp; Pilih Item KHS Referensi (Bisa Pilih Lebih dari 1)</label>
+                                <span class="text-[10px] text-amber-300 font-mono" x-text="(formSubcontRate.items || []).length + ' Item dipilih'"></span>
+                            </div>
+                            <div class="relative w-full" @click.outside="formSubcontRate.dropdownOpen = false">
+                                <div class="relative flex items-center">
+                                    <input type="text"
+                                           x-model="formSubcontRate.searchQuery"
+                                           @focus="formSubcontRate.dropdownOpen = true"
+                                           @input="formSubcontRate.dropdownOpen = true"
+                                           @keydown.enter.prevent="const res = getFilteredKhsItemsForSubcontRateModal(); if (res.length) { toggleKhsItemInSubcontRateModal(res[0]); }"
+                                           @keydown.escape.stop="formSubcontRate.dropdownOpen = false"
+                                           placeholder="Ketik designator, nama pekerjaan, klien, atau versi KHS..."
+                                           class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-lg pl-3 pr-28 py-2 text-xs text-white placeholder-slate-500 focus:outline-none">
+                                    <button type="button" x-show="formSubcontRate.searchQuery" @click="formSubcontRate.searchQuery = ''" class="absolute right-20 text-slate-400 hover:text-white text-[11px] font-bold px-1">✕</button>
+                                    <button type="button" @click="formSubcontRate.dropdownOpen = !formSubcontRate.dropdownOpen" class="absolute right-1.5 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-cyan-300 font-semibold">
+                                        <span x-text="formSubcontRate.dropdownOpen ? 'Tutup' : 'Daftar KHS'"></span>
+                                    </button>
+                                </div>
+                                <div x-show="formSubcontRate.dropdownOpen" x-transition.opacity.duration.100ms class="absolute left-0 right-0 mt-1.5 z-[60] bg-[#0c1222] border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
+                                    <div class="px-3 py-1.5 bg-slate-900/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-400">
+                                        <span>Klik baris atau tekan Enter untuk memilih</span>
+                                        <div class="flex items-center gap-3">
+                                            <button type="button" @click="selectAllFilteredKhsForSubcontRate()" class="text-amber-300 hover:text-amber-200 font-semibold">+ Pilih Semua Hasil</button>
+                                            <button type="button" @click="formSubcontRate.dropdownOpen = false" class="text-cyan-400 hover:text-cyan-300 font-semibold">Selesai Pilih ✓</button>
+                                        </div>
+                                    </div>
+                                    <div class="max-h-56 overflow-y-auto divide-y divide-slate-800/50">
+                                        <template x-for="k in getFilteredKhsItemsForSubcontRateModal()" :key="'msr-khs-' + k.id">
+                                            <button type="button" @click="toggleKhsItemInSubcontRateModal(k)"
+                                                    class="w-full text-left px-3 py-2 text-xs hover:bg-cyan-500/10 transition flex items-start gap-2.5"
+                                                    :class="isKhsItemSelectedInSubcontRateModal(k.id) ? 'bg-cyan-500/15' : ''">
+                                                <span class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 text-[10px] font-bold"
+                                                      :class="isKhsItemSelectedInSubcontRateModal(k.id) ? 'bg-cyan-600 border-cyan-500 text-white' : 'border-slate-600 bg-slate-950 text-transparent'">✓</span>
+                                                <div class="flex-1 min-w-0">
+                                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                                        <div class="flex items-center gap-1.5 flex-wrap">
+                                                            <span class="font-mono font-bold text-cyan-400 text-[11px]" x-text="k.designator"></span>
+                                                            <span class="px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20 text-[9px] font-mono" x-text="getKhsVersionNameById(k.khsVersionId)"></span>
+                                                            <span class="text-[9px] text-indigo-300" x-text="getClientName(k.clientId)"></span>
+                                                        </div>
+                                                        <span class="text-[10px] text-slate-400 font-mono" x-text="'Jasa Klien: ' + formatRupiah(k.hargaJasa) + ' / ' + k.satuan"></span>
+                                                    </div>
+                                                    <div class="text-[11px] text-slate-200 truncate mt-0.5" x-text="k.namaPekerjaan"></div>
+                                                </div>
+                                            </button>
+                                        </template>
+                                        <div x-show="getFilteredKhsItemsForSubcontRateModal().length === 0" class="px-3 py-4 text-center text-[11px] text-slate-500">Item KHS tidak ditemukan.</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="block text-[10px] text-slate-400 uppercase">2. Daftar Item Terpilih &amp; Input Harga Satuan Subcont (Rp)</label>
+                                <button type="button" x-show="(formSubcontRate.items || []).length > 0" @click="formSubcontRate.items = []" class="text-[10px] text-rose-400 hover:text-rose-300 underline">Kosongkan Pilihan</button>
+                            </div>
+                            <div class="max-h-60 overflow-y-auto rounded-xl border border-slate-800 bg-slate-950/70">
+                                <table class="w-full text-left border-collapse">
+                                    <thead class="sticky top-0 bg-slate-900 z-10">
+                                        <tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase">
+                                            <th class="p-2.5">Designator &amp; Uraian</th>
+                                            <th class="p-2.5 text-right">Jasa Klien</th>
+                                            <th class="p-2.5 w-44">Harga Subcont (Rp)</th>
+                                            <th class="p-2.5 text-center w-12">Hapus</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody class="divide-y divide-slate-800/60 text-xs">
+                                        <template x-for="it in (formSubcontRate.items || [])" :key="'sel-sr-' + it.khsItemId">
+                                            <tr>
+                                                <td class="p-2.5">
+                                                    <div class="flex items-center gap-1.5 flex-wrap">
+                                                        <span class="font-mono font-bold text-indigo-300 text-[11px]" x-text="it.designator"></span>
+                                                        <span x-show="it.existingId" class="px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[9px] font-semibold">Update Rate</span>
+                                                    </div>
+                                                    <div class="text-[11px] text-slate-200" x-text="it.namaPekerjaan"></div>
+                                                </td>
+                                                <td class="p-2.5 text-right font-mono text-[11px] text-slate-300" x-text="formatRupiah(it.hargaJasa) + ' / ' + it.satuan"></td>
+                                                <td class="p-2.5">
+                                                    <input type="number" step="any" min="0" x-model="it.hargaSubcont" placeholder="Contoh: 2500"
+                                                           class="w-full bg-slate-900 border border-amber-500/40 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono font-bold focus:outline-none focus:border-amber-400">
+                                                </td>
+                                                <td class="p-2.5 text-center">
+                                                    <button type="button" @click="removeKhsItemFromSubcontRateModal(it.khsItemId)" class="text-slate-500 hover:text-rose-400 p-1">✕</button>
+                                                </td>
+                                            </tr>
+                                        </template>
+                                        <tr x-show="!formSubcontRate.items || formSubcontRate.items.length === 0">
+                                            <td colspan="4" class="p-5 text-center text-slate-500 text-xs">Belum ada item KHS referensi yang dipilih. Ketik di kotak pencarian di atas untuk memilih item.</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <p x-show="subcontRateFormError" class="text-[11px] text-rose-300 bg-rose-500/15 border border-rose-500/40 rounded-lg px-3 py-2" x-text="subcontRateFormError"></p>
+                        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                            <button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button>
+                            <button type="button" @click.prevent="saveSubcontRate()"
+                                    :disabled="isSubmitting || !formSubcontRate.items || formSubcontRate.items.length === 0"
+                                    class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-40 text-white font-semibold rounded-lg text-xs">
+                                <span x-text="isSubmitting ? 'Menyimpan ke Supabase...' : ('Simpan Rate Subcont (' + (formSubcontRate.items?.length || 0) + ' Item)')"></span>
+                            </button>
+                        </div>
                     </form>
                 </template>
 
