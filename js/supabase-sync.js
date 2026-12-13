@@ -1,0 +1,341 @@
+window._acmActivePullPromise = null;
+
+window.ACM_SupabaseSync = {
+    ALL_SYNC_TABLES: [
+        'clients', 'khs_versions', 'khs_items', 'subconts', 'subcont_rates',
+        'master_projects', 'project_doc_status', 'project_boq_lines',
+        'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'master_barang',
+        'warehouse_transactions', 'spk_documents', 'ba_rekon_documents',
+        'rekon_materials', 'subcont_invoices', 'client_invoices', 'notifications'
+    ],
+
+    async upsertRows(table, rows, conflictCol) {
+        if (!supabaseClient || !rows || !rows.length) return [];
+        const { data, error } = await supabaseClient
+            .from(table)
+            .upsert(rows, { onConflict: conflictCol })
+            .select();
+        if (error) {
+            const msg = String(error.message || '');
+            if (table === 'notifications' && (msg.includes('target_roles') || msg.includes('read_by') || msg.includes('created_by_id') || msg.includes('schema cache'))) {
+                this._notifSupportsReadBy = false;
+                const legacyRows = rows.map(r => {
+                    const { target_roles, created_by_id, read_by, ...rest } = r;
+                    return rest;
+                });
+                const retry = await supabaseClient
+                    .from(table)
+                    .upsert(legacyRows, { onConflict: conflictCol })
+                    .select();
+                if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
+                return retry.data || [];
+            }
+            throw new Error(`[${table}] ${error.message}`);
+        }
+        return data || [];
+    },
+
+    async deleteRowDirect(table, pkCol, pkVal) {
+        if (!supabaseClient || !pkVal) return true;
+        const { error } = await supabaseClient
+            .from(table)
+            .delete()
+            .eq(pkCol, pkVal);
+        if (error) throw new Error(`[${table} delete] ${error.message}`);
+        return true;
+    },
+
+    async syncMasterProjects(projects) {
+        if (!supabaseClient || !Array.isArray(projects) || projects.length === 0) return;
+
+        const withId = projects.filter(p => Boolean(p.id));
+        const withoutId = projects.filter(p => !p.id);
+
+        if (withId.length > 0) {
+            const rows = withId.map(p => this.mapProjectToDb(p, true));
+            await this.upsertRows('master_projects', rows, 'id');
+        }
+
+        if (withoutId.length > 0) {
+            const rows = withoutId.map(p => this.mapProjectToDb(p, false));
+            const saved = await this.upsertRows('master_projects', rows, 'kode_project');
+            saved.forEach(dbRow => {
+                const local = withoutId.find(x => x.kodeProject === dbRow.kode_project);
+                if (local && dbRow.id) local.id = dbRow.id;
+            });
+        }
+    },
+
+    applyPulledTableData(resMap) {
+        if (resMap.clients) this.clients = resMap.clients.map(this.mapClientFromDb);
+
+        if (resMap.khs_versions) {
+            const seenVerIds = new Set();
+            const seenVerKeys = new Set();
+            this.khsVersions = resMap.khs_versions
+                .map(this.mapKhsVersionFromDb)
+                .filter(v => {
+                    if (!v.id || seenVerIds.has(v.id)) return false;
+                    const nameKey = (v.clientId || '') + '::' + (v.versionName || '').trim().toLowerCase();
+                    if (v.versionName && seenVerKeys.has(nameKey)) return false;
+                    seenVerIds.add(v.id);
+                    if (v.versionName) seenVerKeys.add(nameKey);
+                    return true;
+                });
+        }
+
+        if (resMap.khs_items) this.khsItems = resMap.khs_items.map(this.mapKhsItemFromDb);
+        if (resMap.subconts) this.subconts = resMap.subconts.map(this.mapSubcontFromDb);
+        if (resMap.subcont_rates) this.subcontRates = resMap.subcont_rates.map(this.mapSubcontRateFromDb);
+        if (resMap.master_projects) this.masterProject = resMap.master_projects.map(this.mapProjectFromDb);
+        if (resMap.project_doc_status) this.projectDocStatus = resMap.project_doc_status.map(this.mapDocStatusFromDb);
+        if (resMap.project_boq_lines) this.projectBoqLines = resMap.project_boq_lines.map(this.mapProjectBoqFromDb);
+        if (resMap.subcont_boq_lines) this.subcontBoqLines = resMap.subcont_boq_lines.map(this.mapSubcontBoqFromDb);
+        if (resMap.adendum_logs) this.adendumLogs = resMap.adendum_logs.map(this.mapAdendumFromDb);
+        if (resMap.waspang_logs) this.waspangLogs = resMap.waspang_logs.map(this.mapWaspangFromDb);
+        if (resMap.master_barang) this.masterBarang = resMap.master_barang.map(this.mapBarangFromDb);
+        if (resMap.warehouse_transactions) {
+            this.warehouseTransactions = resMap.warehouse_transactions
+                .map(this.mapWarehouseTxFromDb)
+                .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
+        }
+        if (resMap.spk_documents) {
+            this.spkDocuments = resMap.spk_documents
+                .map(this.mapSpkDocFromDb)
+                .sort((a, b) => (b.seqPeriod || '').localeCompare(a.seqPeriod || '') || (b.seqNumber || 0) - (a.seqNumber || 0));
+        }
+        if (resMap.ba_rekon_documents) {
+            this.baRekonDocuments = resMap.ba_rekon_documents
+                .map(this.mapBaRekonDocFromDb)
+                .sort((a, b) => (b.seqPeriod || '').localeCompare(a.seqPeriod || '') || (b.seqNumber || 0) - (a.seqNumber || 0));
+        }
+        if (resMap.rekon_materials) this.rekonMaterials = resMap.rekon_materials.map(this.mapRekonMaterialFromDb);
+        if (resMap.subcont_invoices) this.subcontInvoices = resMap.subcont_invoices.map(this.mapSubcontInvFromDb);
+        if (resMap.client_invoices) this.clientInvoices = resMap.client_invoices.map(this.mapClientInvFromDb);
+        if (resMap.notifications) {
+            if (resMap.notifications.length > 0) {
+                this._notifSupportsReadBy = Object.prototype.hasOwnProperty.call(resMap.notifications[0], 'read_by');
+            }
+            this.notifications = resMap.notifications.map(this.mapNotificationFromDb);
+        }
+
+        this.reconcileActiveSelections();
+    },
+
+    reconcileActiveSelections() {
+        if (this.clients.length && (!this.selectedKhsClient || !this.clients.some(c => c.id === this.selectedKhsClient))) {
+            this.selectedKhsClient = this.clients[0].id;
+        }
+        if (this.clients.length && !this.formKhsVersion.clientId) {
+            this.formKhsVersion.clientId = this.clients[0].id;
+        }
+        if (this.khsVersions.length && (!this.selectedKhsVersionId || !this.khsVersions.some(v => v.id === this.selectedKhsVersionId))) {
+            const vForClient = this.khsVersions.filter(v => v.clientId === this.selectedKhsClient);
+            const def = vForClient.find(v => v.isDefault) || vForClient[0] || this.khsVersions[0];
+            this.selectedKhsVersionId = def ? def.id : '';
+        }
+        if (this.subconts.length && (!this.selectedSubcontId || !this.subconts.some(s => s.id === this.selectedSubcontId))) {
+            this.selectedSubcontId = this.subconts[0].id;
+        }
+
+        if (this.selectedBoqProject && !this.masterProject.some(p => p.kodeProject === this.selectedBoqProject)) {
+            this.selectedBoqProject = '';
+        }
+        if (this.selectedRekonProject && !this.masterProject.some(p => p.kodeProject === this.selectedRekonProject)) {
+            this.selectedRekonProject = '';
+        }
+        if (this.selectedFinanceProject && this.selectedFinanceProject !== 'ALL' && !this.masterProject.some(p => p.kodeProject === this.selectedFinanceProject)) {
+            this.selectedFinanceProject = '';
+        }
+        if (this.selectedDocProject && this.selectedDocProject !== 'ALL' && !this.masterProject.some(p => p.kodeProject === this.selectedDocProject)) {
+            this.selectedDocProject = '';
+        }
+        if (this.subcontInvProjectFilter && this.subcontInvProjectFilter !== 'ALL' && !this.masterProject.some(p => p.kodeProject === this.subcontInvProjectFilter)) {
+            this.subcontInvProjectFilter = '';
+        }
+        if (this.waspangForm?.kodeProject && !this.masterProject.some(p => p.kodeProject === this.waspangForm.kodeProject)) {
+            this.waspangForm.kodeProject = '';
+        }
+    },
+
+    // Tarik tabel tertentu saja (super ringan untuk Realtime updates)
+    async pullTablesFromSupabase(tableNames, showFeedback = false) {
+        if (!supabaseClient || !Array.isArray(tableNames) || tableNames.length === 0) return false;
+
+        if (window._acmActivePullPromise) {
+            try { await window._acmActivePullPromise; } catch (_) {}
+        }
+
+        const isFullPull = tableNames.length >= this.ALL_SYNC_TABLES.length;
+        const runPull = async () => {
+            this.isSyncingSupabase = true;
+            this.supabaseSyncStatus = 'Syncing';
+            try {
+                const results = await Promise.all(
+                    tableNames.map(async (tbl) => {
+                        try {
+                            const res = await supabaseClient.from(tbl).select('*');
+                            return { tbl, ...res };
+                        } catch (err) {
+                            return { tbl, data: null, error: err };
+                        }
+                    })
+                );
+
+                const resMap = {};
+                const failedTables = [];
+                let anyTableSucceeded = false;
+
+                results.forEach((res) => {
+                    if (res.error) {
+                        failedTables.push({ table: res.tbl, message: res.error.message || String(res.error) });
+                        console.warn(`[Supabase Pull] Tabel "${res.tbl}" gagal dimuat:`, res.error);
+                    } else {
+                        anyTableSucceeded = true;
+                        resMap[res.tbl] = Array.isArray(res.data) ? res.data : [];
+                    }
+                });
+
+                if (isFullPull) {
+                    const extTables = ['warehouse_transactions', 'spk_documents', 'ba_rekon_documents'];
+                    this.missingExtensionTables = failedTables
+                        .filter(f => extTables.includes(f.table))
+                        .map(f => f.table);
+                }
+
+                if (!anyTableSucceeded && failedTables.length > 0) {
+                    throw new Error(failedTables[0].message);
+                }
+
+                this.applyPulledTableData(resMap);
+
+                const criticalErrors = failedTables.filter(f => ['master_projects', 'subconts'].includes(f.table));
+                if (criticalErrors.length > 0) {
+                    this.showToast('Gagal memuat ' + criticalErrors.map(e => e.table).join(', ') + ': ' + criticalErrors[0].message);
+                } else if (showFeedback) {
+                    this.showToast('Data terbaru berhasil ditarik dari Supabase!');
+                }
+
+                this.supabaseReady = true;
+                this.supabaseSyncStatus = failedTables.length > 0 ? 'Partial' : 'Connected';
+                this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+                this.scheduleIconRefresh();
+                return true;
+            } catch (err) {
+                console.error('Supabase pull error:', err);
+                this.supabaseSyncStatus = 'Error';
+                if (showFeedback) {
+                    this.showToast('Gagal tarik data: ' + (err.message || 'Periksa tabel & RLS SQL.'));
+                }
+                return false;
+            } finally {
+                this.isSyncingSupabase = false;
+            }
+        };
+
+        window._acmActivePullPromise = runPull();
+        try {
+            return await window._acmActivePullPromise;
+        } finally {
+            window._acmActivePullPromise = null;
+        }
+    },
+
+    async pullFromSupabase(showFeedback = false) {
+        return await this.pullTablesFromSupabase(this.ALL_SYNC_TABLES, showFeedback);
+    },
+
+    subscribeSupabaseRealtime() {
+        if (!supabaseClient) return;
+        try {
+            if (this.supabaseRealtimeChannel) {
+                supabaseClient.removeChannel(this.supabaseRealtimeChannel);
+            }
+
+            this._dirtyTables = {};
+            let channel = supabaseClient.channel('acm-erp-relational-live');
+
+            this.ALL_SYNC_TABLES.forEach((tbl) => {
+                channel = channel.on(
+                    'postgres_changes',
+                    { event: '*', schema: 'public', table: tbl },
+                    () => {
+                        if (this.isLocalPushing || !this.isLoggedIn) return;
+                        this._dirtyTables[tbl] = true;
+
+                        if (this._realtimePullTimer) clearTimeout(this._realtimePullTimer);
+                        this._realtimePullTimer = setTimeout(() => {
+                            if (this.isLocalPushing || !this.isLoggedIn) return;
+                            const tablesToPull = Object.keys(this._dirtyTables || {});
+                            this._dirtyTables = {};
+                            if (tablesToPull.length > 0) {
+                                this.pullTablesFromSupabase(tablesToPull, false);
+                            }
+                        }, 650);
+                    }
+                );
+            });
+
+            this.supabaseRealtimeChannel = channel.subscribe();
+        } catch (err) {
+            console.warn('Supabase Realtime warning:', err);
+        }
+    },
+
+    openSupabaseConfigModal() {
+        if (this.isLoggedIn && !this.canPerm('admin_config', 'R')) {
+            this.showToast('Akses ditolak: Hanya Super Admin yang dapat mengelola konfigurasi.');
+            return;
+        }
+        this.modalTitle = 'Koneksi & Sinkronisasi Database Supabase';
+        this.activeModal = 'supabase-config';
+        this.scheduleIconRefresh();
+    },
+
+    async saveSupabaseConfig() {
+        if (this.isLoggedIn && !this.canPerm('admin_config', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengubah konfigurasi.');
+            return;
+        }
+        const url = (this.supaConfigForm.url || (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : '') || '').trim();
+        const key = (this.supaConfigForm.anonKey || (typeof SUPABASE_ANON_KEY !== 'undefined' ? SUPABASE_ANON_KEY : '') || '').trim();
+        if (!url || !key) {
+            this.showToast('URL dan Anon Key Supabase wajib diisi.');
+            return;
+        }
+        supabaseClient = createSupabaseInstance(url, key);
+        const ok = await this.pullFromSupabase(true);
+        if (ok) {
+            this.subscribeSupabaseRealtime();
+            this.activeModal = '';
+        }
+    },
+
+    disconnectSupabase() {
+        if (this.isLoggedIn && !this.canPerm('admin_config', 'D')) {
+            this.showToast('Akses ditolak: Hanya Super Admin yang dapat memutuskan koneksi.');
+            return;
+        }
+        if (this.supabaseRealtimeChannel && supabaseClient) {
+            supabaseClient.removeChannel(this.supabaseRealtimeChannel);
+            this.supabaseRealtimeChannel = null;
+        }
+        supabaseClient = null;
+        this.supabaseReady = false;
+        this.supabaseSyncStatus = 'Disconnected';
+        this.lastSupabaseSync = '';
+        this.showToast('Koneksi Supabase diputuskan.');
+    },
+
+    async manualSyncSupabase() {
+        await this.pullFromSupabase(true);
+    },
+
+    copySupabaseSetupSql() {
+        const el = document.getElementById('supaSetupSqlPre');
+        if (!el) return;
+        navigator.clipboard.writeText(el.textContent || '')
+            .then(() => this.showToast('Skrip SQL berhasil disalin ke clipboard!'))
+            .catch(() => this.showToast('Silakan blok & salin manual skrip SQL di kotak.'));
+    }
+};
