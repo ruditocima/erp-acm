@@ -1,4 +1,53 @@
 window.ACM_RbacNotif = {
+    // --- FILTER AREA / REGION BERDASARKAN USER LOGIN ---
+    getUserAllowedRegions() {
+        const raw = (this.userRegionName || '').trim();
+        if (!raw) return [];
+        const upper = raw.toUpperCase();
+        const globalAliases = ['ALL', 'ALL AREA', 'SEMUA', 'SEMUA AREA', 'NASIONAL', 'PUSAT', 'SUMATERA', 'SUMATERA INTEGRATED'];
+        if (globalAliases.includes(upper)) return [];
+        return raw.split(/[,;|]/).map(r => r.trim().toUpperCase()).filter(Boolean);
+    },
+
+    isRegionRestricted() {
+        return this.getUserAllowedRegions().length > 0;
+    },
+
+    getDefaultUserRegion() {
+        const allowed = this.getUserAllowedRegions();
+        return allowed.length > 0 ? allowed[0] : 'Palembang';
+    },
+
+    isRegionAllowed(regionValue) {
+        const allowed = this.getUserAllowedRegions();
+        if (allowed.length === 0) return true;
+        const val = String(regionValue || '').trim().toUpperCase();
+        if (!val) return false;
+        return allowed.includes(val);
+    },
+
+    isNotificationAllowedByRegion(n) {
+        if (!this.isRegionRestricted() || !n) return true;
+        const metaMap = this._allProjectMetaMap || {};
+        const text = ((n.title || '') + ' ' + (n.detail || '')).toUpperCase();
+        const knownCodes = Object.keys(metaMap);
+        if (knownCodes.length === 0) return true;
+
+        let matchedAnyKnownProject = false;
+        let matchedAllowedProject = false;
+        for (const code of knownCodes) {
+            if (!code) continue;
+            if (text.includes(code.toUpperCase())) {
+                matchedAnyKnownProject = true;
+                if (this.isRegionAllowed(metaMap[code]?.region)) {
+                    matchedAllowedProject = true;
+                }
+            }
+        }
+        if (matchedAnyKnownProject) return matchedAllowedProject;
+        return true;
+    },
+
     getNormalizedRoleKey() {
         const r = (this.currentRole || '').trim();
         const map = {
@@ -162,10 +211,11 @@ window.ACM_RbacNotif = {
         const list = Array.isArray(this.notifications) ? this.notifications : [];
         const roleKey = this.getNormalizedRoleKey();
         if (!roleKey) return [];
+        const regionFiltered = list.filter(n => this.isNotificationAllowedByRegion(n));
         if (includeAllForAdmin && (roleKey === 'SUPER_ADMIN' || roleKey === 'BOD')) {
-            return list;
+            return regionFiltered;
         }
-        return list.filter(n => {
+        return regionFiltered.filter(n => {
             const targets = this.getNotificationTargetRoles(n);
             if (!targets.includes(roleKey)) return false;
             if (roleKey !== 'SUPER_ADMIN' && n.createdById && this.currentUserId && n.createdById === this.currentUserId) {
