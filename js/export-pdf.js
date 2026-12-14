@@ -13,10 +13,19 @@ window.ACM_ExportPdf = {
 
     async downloadKwitansiPdf(inv, isAuto = false, shouldSave = true) {
         if (!inv) return;
-        this.ensureKwitansiMetadata(inv);
-        if (shouldSave && supabaseClient && this.canPerm('accounting_main', 'U')) {
+        const hadNoKwitansi = Boolean(inv.noKwitansi);
+        if (typeof this.ensureKwitansiMetadataAsync === 'function') {
+            await this.ensureKwitansiMetadataAsync(inv);
+        } else {
+            this.ensureKwitansiMetadata(inv);
+        }
+
+        if ((shouldSave || !hadNoKwitansi) && supabaseClient && this.canPerm('accounting_main', 'U')) {
             this.upsertRows('subcont_invoices', [this.mapSubcontInvToDb(inv)], 'id').catch(() => {});
         }
+
+        const rawKwitansiNo = (inv.noKwitansi || inv.noInvoice || 'Subcont').trim();
+        const safeBaseName = rawKwitansiNo.replace(/[\\/?%*:|"<>]/g, '-');
 
         const loaded = await this.ensureJsPdfLoaded();
         if (loaded && window.jspdf && window.jspdf.jsPDF) {
@@ -155,18 +164,22 @@ window.ACM_ExportPdf = {
             doc.setTextColor(71, 85, 105);
             doc.text('Divisi Finance & Accounting', sigCenterX, footerY + 31.2, { align: 'center' });
 
-            const safeFileName = 'Kwitansi_' + (inv.noKwitansi || inv.noInvoice || 'Subcont').replace(/[^a-zA-Z0-9_-]/g, '_') + '.pdf';
+            const safeFileName = safeBaseName + '.pdf';
             doc.save(safeFileName);
             if (!isAuto) {
                 this.showToast('Kwitansi PDF "' + safeFileName + '" berhasil diunduh.');
             }
         } else {
+            document.title = safeBaseName;
             this.kwitansiPrintData = { ...inv };
             this.printMode = 'kwitansi';
             this.$nextTick(() => {
                 setTimeout(() => {
                     window.print();
-                    setTimeout(() => { this.printMode = ''; }, 500);
+                    setTimeout(() => {
+                        this.printMode = '';
+                        document.title = 'ACM-ERP | Integrated System';
+                    }, 500);
                 }, 150);
             });
         }
