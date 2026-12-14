@@ -322,6 +322,7 @@ window.ACM_SupabaseMappers = {
             kode_barang: tx.kodeBarang,
             nama_barang: tx.namaBarang || '',
             satuan: tx.satuan || '',
+            drum_id: (tx.drumId || '').trim(),
             qty: Number(tx.qty) || 0,
             kode_project: tx.kodeProject || null,
             subcont_id: tx.subcontId || null,
@@ -333,6 +334,15 @@ window.ACM_SupabaseMappers = {
         };
     },
     mapWarehouseTxFromDb(r) {
+        let drumId = (r.drum_id || '').trim();
+        let keterangan = r.keterangan || '';
+        if (!drumId && keterangan) {
+            const match = keterangan.match(/^\[DRUM:([^\]]+)\]\s*/i);
+            if (match) {
+                drumId = match[1].trim();
+                keterangan = keterangan.slice(match[0].length).trim();
+            }
+        }
         return {
             id: r.id,
             tanggal: r.tanggal ? String(r.tanggal).slice(0, 10) : '',
@@ -342,12 +352,13 @@ window.ACM_SupabaseMappers = {
             kodeBarang: r.kode_barang || '',
             namaBarang: r.nama_barang || '',
             satuan: r.satuan || '',
+            drumId,
             qty: Number(r.qty) || 0,
             kodeProject: r.kode_project || '',
             subcontId: r.subcont_id || '',
             segmen: (r.segmen || '').trim(),
             noDokumen: r.no_dokumen || '',
-            keterangan: r.keterangan || '',
+            keterangan,
             createdBy: r.created_by || '',
             createdAt: r.created_at || ''
         };

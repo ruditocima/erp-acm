@@ -70,6 +70,163 @@ window.ACM_ModulesWarehouse = {
         }
     },
 
+    // --- HELPER DRUM KABEL ADSS (1 DRUM = 3.000 MTR) ---
+    isAdssCableCode(kodeBarang) {
+        return String(kodeBarang || '').trim().toUpperCase().startsWith('ADSS');
+    },
+
+    getAdssDrumCapacity() {
+        return 3000;
+    },
+
+    parseDrumNumber(drumId) {
+        const m = String(drumId || '').match(/(\d+)/);
+        return m ? parseInt(m[1], 10) : 0;
+    },
+
+    formatDrumId(num) {
+        const n = Math.max(1, parseInt(num, 10) || 1);
+        return 'Drum' + String(n).padStart(2, '0');
+    },
+
+    getBarangDrumStats(kodeBarang, gudangFilter = 'ALL', regionFilter = 'ALL') {
+        if (!kodeBarang) return [];
+        const scopeIds = this.getWarehouseScopeIds(gudangFilter, regionFilter);
+        const drumMap = {};
+
+        (this.warehouseTransactions || []).forEach(tx => {
+            if (!tx || tx.kodeBarang !== kodeBarang) return;
+            const dId = (tx.drumId || '').trim();
+            if (!dId) return;
+
+            if (!drumMap[dId]) {
+                drumMap[dId] = {
+                    drumId: dId,
+                    masuk: 0,
+                    keluar: 0,
+                    returnQty: 0,
+                    transferIn: 0,
+                    transferOut: 0,
+                    stokTersedia: 0,
+                    globalMasuk: 0,
+                    globalKeluar: 0,
+                    globalReturn: 0,
+                    globalStock: 0
+                };
+            }
+            const entry = drumMap[dId];
+            const qty = Number(tx.qty) || 0;
+            const srcInScope = scopeIds ? scopeIds.has(tx.gudangId) : true;
+            const dstInScope = scopeIds ? scopeIds.has(tx.targetGudangId) : true;
+
+            if (tx.jenisTx === 'STOK_AWAL' || tx.jenisTx === 'MASUK' || tx.jenisTx === 'PENYESUAIAN_TAMBAH') {
+                entry.globalMasuk += qty;
+                if (srcInScope) entry.masuk += qty;
+            } else if (tx.jenisTx === 'KELUAR_SUBCONT' || tx.jenisTx === 'PENYESUAIAN_KURANG') {
+                entry.globalKeluar += qty;
+                if (srcInScope) entry.keluar += qty;
+            } else if (tx.jenisTx === 'RETURN_SUBCONT') {
+                entry.globalReturn += qty;
+                if (srcInScope) entry.returnQty += qty;
+            } else if (tx.jenisTx === 'TRANSFER') {
+                if (srcInScope) entry.transferOut += qty;
+                if (dstInScope) entry.transferIn += qty;
+            }
+        });
+
+        return Object.values(drumMap)
+            .map(d => ({
+                ...d,
+                stokTersedia: d.masuk + d.returnQty + d.transferIn - d.keluar - d.transferOut,
+                globalStock: d.globalMasuk + d.globalReturn - d.globalKeluar
+            }))
+            .sort((a, b) => {
+                const na = this.parseDrumNumber(a.drumId);
+                const nb = this.parseDrumNumber(b.drumId);
+                if (na !== nb) return na - nb;
+                return a.drumId.localeCompare(b.drumId);
+            });
+    },
+
+    getActiveDrumsForBarang(kodeBarang, gudangFilter = 'ALL', regionFilter = 'ALL') {
+        const list = this.getBarangDrumStats(kodeBarang, gudangFilter, regionFilter)
+            .filter(d => d.stokTersedia > 0);
+        const totalScope = this.getBarangStockStats(kodeBarang, gudangFilter, regionFilter).stokTersedia;
+        const drumSum = list.reduce((s, d) => s + d.stokTersedia, 0);
+        const legacyUntracked = Math.max(0, totalScope - drumSum);
+        if (legacyUntracked > 0) {
+            list.push({
+                drumId: 'NON-DRUM',
+                isLegacyUntracked: true,
+                stokTersedia: legacyUntracked,
+                globalStock: legacyUntracked
+            });
+        }
+        return list;
+    },
+
+    getEmptyDrumsForBarang(kodeBarang) {
+        return this.getBarangDrumStats(kodeBarang, 'ALL', 'ALL')
+            .filter(d => d.globalStock <= 0);
+    },
+
+    getSubcontTakenDrumsForMaterial(kodeProject, subcontId, kodeBarang) {
+        if (!kodeProject || !subcontId || !kodeBarang) return [];
+        const map = {};
+        (this.warehouseTransactions || []).forEach(tx => {
+            if (!tx || tx.kodeProject !== kodeProject || tx.subcontId !== subcontId || tx.kodeBarang !== kodeBarang) return;
+            const dId = (tx.drumId || '').trim();
+            if (!dId) return;
+            if (!map[dId]) map[dId] = { drumId: dId, taken: 0, returned: 0, remaining: 0 };
+            const q = Number(tx.qty) || 0;
+            if (tx.jenisTx === 'KELUAR_SUBCONT') map[dId].taken += q;
+            else if (tx.jenisTx === 'RETURN_SUBCONT') map[dId].returned += q;
+        });
+        return Object.values(map)
+            .map(d => ({ ...d, remaining: Math.max(0, d.taken - d.returned) }))
+            .sort((a, b) => this.parseDrumNumber(a.drumId) - this.parseDrumNumber(b.drumId));
+    },
+
+    buildAutoInboundDrumSplit(kodeBarang, totalQty, reuseEmpty = true) {
+        const qty = Number(String(totalQty ?? '').replace(',', '.')) || 0;
+        if (qty <= 0) return [];
+
+        const cap = this.getAdssDrumCapacity();
+        const allDrums = this.getBarangDrumStats(kodeBarang, 'ALL', 'ALL');
+        const emptyDrums = reuseEmpty ? allDrums.filter(d => d.globalStock <= 0) : [];
+
+        let maxNum = 0;
+        allDrums.forEach(d => {
+            const n = this.parseDrumNumber(d.drumId);
+            if (n > maxNum) maxNum = n;
+        });
+
+        const result = [];
+        let remaining = qty;
+        let emptyIdx = 0;
+
+        while (remaining > 0.0001) {
+            const chunk = Math.min(cap, Math.round(remaining * 10000) / 10000);
+            if (emptyIdx < emptyDrums.length) {
+                result.push({
+                    drumId: emptyDrums[emptyIdx].drumId,
+                    qty: chunk,
+                    isReuse: true
+                });
+                emptyIdx++;
+            } else {
+                maxNum += 1;
+                result.push({
+                    drumId: this.formatDrumId(maxNum),
+                    qty: chunk,
+                    isReuse: false
+                });
+            }
+            remaining = Math.round((remaining - chunk) * 10000) / 10000;
+        }
+        return result;
+    },
+
     // --- PERHITUNGAN STOK REALTIME PER GUDANG & REGIONAL ---
     getWarehouseScopeIds(gudangFilter = 'ALL', regionFilter = 'ALL') {
         if (gudangFilter && gudangFilter !== 'ALL') {
@@ -178,12 +335,11 @@ window.ACM_ModulesWarehouse = {
     },
 
     getFilteredWarehouseBarangWithStats() {
-        const stockMap = this.getWarehouseStockMap(
-            this.warehouseGudangFilter || 'ALL',
-            this.warehouseRegionFilter || 'ALL'
-        );
+        const gdgFilter = this.warehouseGudangFilter || 'ALL';
+        const regFilter = this.warehouseRegionFilter || 'ALL';
+        const stockMap = this.getWarehouseStockMap(gdgFilter, regFilter);
 
-        const visibleWarehouses = this.getWarehousesByRegion(this.warehouseRegionFilter || 'ALL', false);
+        const visibleWarehouses = this.getWarehousesByRegion(regFilter, false);
         const perGudangMaps = visibleWarehouses.map(w => ({
             gudang: w,
             map: this.getWarehouseStockMap(w.id, 'ALL')
@@ -191,7 +347,7 @@ window.ACM_ModulesWarehouse = {
 
         return this.getFilteredWarehouseBarang().map(b => {
             const byGudang = [];
-            if ((this.warehouseGudangFilter || 'ALL') === 'ALL') {
+            if (gdgFilter === 'ALL') {
                 perGudangMaps.forEach(entry => {
                     const st = entry.map[b.kodeBarang];
                     if (st && (st.stokTersedia !== 0 || st.masuk > 0 || st.keluar > 0 || st.transferIn > 0 || st.transferOut > 0)) {
@@ -205,8 +361,19 @@ window.ACM_ModulesWarehouse = {
                     }
                 });
             }
+            const isAdss = this.isAdssCableCode(b.kodeBarang);
+            const activeDrums = isAdss
+                ? this.getBarangDrumStats(b.kodeBarang, gdgFilter, regFilter).filter(d => d.stokTersedia > 0)
+                : [];
+            const emptyDrumsCount = isAdss
+                ? this.getEmptyDrumsForBarang(b.kodeBarang).length
+                : 0;
+
             return {
                 ...b,
+                isAdss,
+                activeDrums,
+                emptyDrumsCount,
                 stats: stockMap[b.kodeBarang] || { masuk: 0, keluar: 0, returnQty: 0, transferIn: 0, transferOut: 0, stokTersedia: 0 },
                 byGudang
             };
@@ -335,7 +502,7 @@ window.ACM_ModulesWarehouse = {
         return 'bg-rose-500/15 text-rose-300 border border-rose-500/30';
     },
 
-    autoGenerateWarehouseDocNo(jenisTx, dateStr = '') {
+    autoGenerateWarehouseDocNo(jenisTx, dateStr = '', remoteRows = null) {
         const prefixMap = {
             'STOK_AWAL': 'WH-INIT-',
             'MASUK': 'WH-IN-',
@@ -346,17 +513,51 @@ window.ACM_ModulesWarehouse = {
         };
         const prefix = prefixMap[jenisTx] || 'WH-TX-';
         const d = (dateStr || new Date().toISOString().split('T')[0]).replace(/-/g, '');
-        const yymm = d.slice(2, 6);
+        const yymm = d.length >= 6 ? d.slice(2, 6) : (String(new Date().getFullYear()).slice(-2) + String(new Date().getMonth() + 1).padStart(2, '0'));
         const fullPrefix = prefix + yymm + '-';
+        const fullPrefixUpper = fullPrefix.toUpperCase();
 
         let maxSeq = 0;
-        (this.warehouseTransactions || []).forEach(tx => {
-            if (tx.noDokumen && tx.noDokumen.startsWith(fullPrefix)) {
-                const tail = parseInt(tx.noDokumen.slice(fullPrefix.length), 10);
-                if (!isNaN(tail) && tail > maxSeq) maxSeq = tail;
+        const usedNumbers = new Set();
+
+        const inspectDocNo = (rawNo) => {
+            const no = String(rawNo || '').trim();
+            if (!no) return;
+            const upper = no.toUpperCase();
+            usedNumbers.add(upper);
+            if (upper.startsWith(fullPrefixUpper)) {
+                const tail = upper.slice(fullPrefixUpper.length);
+                const m = tail.match(/^(\d+)$/);
+                if (m) {
+                    const seq = parseInt(m[1], 10);
+                    if (!isNaN(seq) && seq > maxSeq) maxSeq = seq;
+                }
             }
-        });
-        return fullPrefix + String(maxSeq + 1).padStart(3, '0');
+        };
+
+        (this.warehouseTransactions || []).forEach(tx => inspectDocNo(tx.noDokumen));
+        if (Array.isArray(remoteRows)) {
+            remoteRows.forEach(r => inspectDocNo(r.no_dokumen ?? r.noDokumen));
+        }
+
+        let nextSeq = maxSeq + 1;
+        let candidate = fullPrefix + String(nextSeq).padStart(3, '0');
+        while (usedNumbers.has(candidate.toUpperCase())) {
+            nextSeq += 1;
+            candidate = fullPrefix + String(nextSeq).padStart(3, '0');
+        }
+        return candidate;
+    },
+
+    regenerateWarehouseDocNo() {
+        if (!this.formWarehouseTx) return;
+        const nextNo = this.autoGenerateWarehouseDocNo(
+            this.formWarehouseTx.jenisTx,
+            this.formWarehouseTx.tanggal
+        );
+        this.formWarehouseTx.noDokumen = nextNo;
+        this.formWarehouseTx._autoNoDokumen = nextNo;
+        this.showToast('Nomor dokumen otomatis diset: ' + nextNo);
     },
 
     // --- CRUD MASTER GUDANG PER REGIONAL ---
@@ -562,28 +763,62 @@ window.ACM_ModulesWarehouse = {
                 this.masterBarang.push(itemObj);
 
                 if (stokAwal > 0) {
-                    const initTx = {
-                        id: 'WH-' + Date.now(),
-                        tanggal: new Date().toISOString().split('T')[0],
-                        jenisTx: 'STOK_AWAL',
-                        gudangId,
-                        targetGudangId: '',
-                        kodeBarang: kode,
-                        namaBarang: nama,
-                        satuan: sat,
-                        qty: stokAwal,
-                        kodeProject: '',
-                        subcontId: '',
-                        noDokumen: this.autoGenerateWarehouseDocNo('STOK_AWAL'),
-                        keterangan: 'Saldo awal saat registrasi Master Barang' + (gudangId ? (' (' + this.getWarehouseName(gudangId) + ')') : ''),
-                        createdBy: this.currentUser || 'Warehouse',
-                        createdAt: new Date().toLocaleString('id-ID')
-                    };
+                    const docNo = this.autoGenerateWarehouseDocNo('STOK_AWAL');
+                    const nowStr = new Date().toLocaleString('id-ID');
+                    const today = new Date().toISOString().split('T')[0];
+                    const baseTs = Date.now();
+                    let initRows = [];
+
+                    if (this.isAdssCableCode(kode)) {
+                        const splits = this.buildAutoInboundDrumSplit(kode, stokAwal, true);
+                        initRows = splits.map((sp, i) => ({
+                            id: 'WH-' + baseTs + '-' + i,
+                            tanggal: today,
+                            jenisTx: 'STOK_AWAL',
+                            gudangId,
+                            targetGudangId: '',
+                            kodeBarang: kode,
+                            namaBarang: nama,
+                            satuan: sat,
+                            drumId: sp.drumId,
+                            qty: sp.qty,
+                            kodeProject: '',
+                            subcontId: '',
+                            segmen: '',
+                            noDokumen: docNo,
+                            keterangan: 'Saldo awal saat registrasi Master Barang' + (gudangId ? (' (' + this.getWarehouseName(gudangId) + ')') : ''),
+                            createdBy: this.currentUser || 'Warehouse',
+                            createdAt: nowStr
+                        }));
+                    } else {
+                        initRows = [{
+                            id: 'WH-' + baseTs,
+                            tanggal: today,
+                            jenisTx: 'STOK_AWAL',
+                            gudangId,
+                            targetGudangId: '',
+                            kodeBarang: kode,
+                            namaBarang: nama,
+                            satuan: sat,
+                            drumId: '',
+                            qty: stokAwal,
+                            kodeProject: '',
+                            subcontId: '',
+                            segmen: '',
+                            noDokumen: docNo,
+                            keterangan: 'Saldo awal saat registrasi Master Barang' + (gudangId ? (' (' + this.getWarehouseName(gudangId) + ')') : ''),
+                            createdBy: this.currentUser || 'Warehouse',
+                            createdAt: nowStr
+                        }];
+                    }
+
                     if (supabaseClient) {
-                        await this.upsertRows('warehouse_transactions', [this.mapWarehouseTxToDb(initTx)], 'id').catch(() => {});
+                        await this.upsertRows('warehouse_transactions', initRows.map(r => this.mapWarehouseTxToDb(r)), 'id').catch(() => {});
                     }
                     if (!Array.isArray(this.warehouseTransactions)) this.warehouseTransactions = [];
-                    this.warehouseTransactions.unshift(initTx);
+                    for (let i = initRows.length - 1; i >= 0; i--) {
+                        this.warehouseTransactions.unshift(initRows[i]);
+                    }
                 }
             }
 
@@ -619,15 +854,201 @@ window.ACM_ModulesWarehouse = {
         }
     },
 
+    // --- MULTI-ITEM SEARCHABLE DROPDOWN & DRUM LOGISTICS UNTUK MODAL MUTASI ---
+    getFilteredBarangForTxModal() {
+        const list = Array.isArray(this.masterBarang) ? this.masterBarang : [];
+        const q = (this.formWarehouseTx?.searchQuery || '').trim().toLowerCase();
+        if (!q) return list;
+        return list.filter(b => {
+            if (!b) return false;
+            return (b.kodeBarang || '').toLowerCase().includes(q)
+                || (b.namaBarang || '').toLowerCase().includes(q)
+                || (b.kategori || '').toLowerCase().includes(q)
+                || (b.jenis || '').toLowerCase().includes(q);
+        });
+    },
+
+    isBarangSelectedInTxModal(kodeBarang) {
+        return Array.isArray(this.formWarehouseTx?.items)
+            && this.formWarehouseTx.items.some(it => it.kodeBarang === kodeBarang);
+    },
+
+    buildTxItemDraft(b, presetQty = '') {
+        const isAdss = this.isAdssCableCode(b.kodeBarang);
+        const item = {
+            kodeBarang: b.kodeBarang,
+            namaBarang: b.namaBarang,
+            satuan: b.sat || 'Unit',
+            isClientSupplied: Boolean(b.isClientSupplied),
+            isAdss,
+            qty: presetQty !== '' && presetQty !== undefined ? presetQty : '',
+            drumAllocations: [],
+            drumPicks: [],
+            takenDrums: [],
+            returnDrumId: ''
+        };
+        this.syncWarehouseTxItemDrums(item, true);
+        return item;
+    },
+
+    toggleBarangInTxModal(b) {
+        if (!b || !this.formWarehouseTx) return;
+        this.warehouseFormError = '';
+        if (!Array.isArray(this.formWarehouseTx.items)) this.formWarehouseTx.items = [];
+        const idx = this.formWarehouseTx.items.findIndex(it => it.kodeBarang === b.kodeBarang);
+        if (idx !== -1) {
+            this.formWarehouseTx.items.splice(idx, 1);
+        } else {
+            this.formWarehouseTx.items.push(this.buildTxItemDraft(b));
+        }
+        this.scheduleIconRefresh();
+    },
+
+    removeBarangFromTxModal(kodeBarang) {
+        if (!Array.isArray(this.formWarehouseTx?.items)) return;
+        this.formWarehouseTx.items = this.formWarehouseTx.items.filter(it => it.kodeBarang !== kodeBarang);
+    },
+
+    hasAdssItemInTxModal() {
+        return Array.isArray(this.formWarehouseTx?.items) && this.formWarehouseTx.items.some(it => it.isAdss);
+    },
+
+    syncWarehouseTxItemDrums(item, resetPicks = false) {
+        if (!item) return;
+        const f = this.formWarehouseTx || {};
+        const jenis = f.jenisTx || 'MASUK';
+        const gudangId = f.gudangId || 'ALL';
+
+        if (!item.isAdss) {
+            item.drumAllocations = [];
+            item.drumPicks = [];
+            item.takenDrums = [];
+            return;
+        }
+
+        if (jenis === 'MASUK' || jenis === 'STOK_AWAL') {
+            item.drumPicks = [];
+            item.takenDrums = [];
+            item.drumAllocations = this.buildAutoInboundDrumSplit(
+                item.kodeBarang,
+                item.qty,
+                f.drumReuseEmpty !== false
+            );
+        } else if (jenis === 'KELUAR_SUBCONT' || jenis === 'TRANSFER' || jenis === 'PENYESUAIAN_KURANG') {
+            item.drumAllocations = [];
+            item.takenDrums = [];
+            const activeDrums = this.getActiveDrumsForBarang(item.kodeBarang, gudangId);
+            const prevPickMap = {};
+            if (!resetPicks && Array.isArray(item.drumPicks)) {
+                item.drumPicks.forEach(p => { prevPickMap[p.drumId] = p.takeQty; });
+            }
+            item.drumPicks = activeDrums.map(d => ({
+                drumId: d.drumId,
+                isLegacyUntracked: Boolean(d.isLegacyUntracked),
+                available: d.stokTersedia,
+                takeQty: prevPickMap[d.drumId] !== undefined ? prevPickMap[d.drumId] : 0
+            }));
+            if (resetPicks && (Number(String(item.qty ?? '').replace(',', '.')) || 0) > 0) {
+                this.distributeOutboundQtyToDrums(item);
+            }
+        } else if (jenis === 'RETURN_SUBCONT') {
+            item.drumAllocations = [];
+            item.drumPicks = [];
+            const taken = this.getSubcontTakenDrumsForMaterial(f.kodeProject, f.subcontId, item.kodeBarang);
+            item.takenDrums = taken;
+            if (!item.returnDrumId) {
+                const withRem = taken.find(d => d.remaining > 0) || taken[0];
+                if (withRem) {
+                    item.returnDrumId = withRem.drumId;
+                } else {
+                    const existing = this.getBarangDrumStats(item.kodeBarang, 'ALL', 'ALL');
+                    item.returnDrumId = existing.length > 0 ? existing[0].drumId : 'Drum01';
+                }
+            }
+        }
+    },
+
+    distributeOutboundQtyToDrums(item) {
+        if (!item || !item.isAdss || !Array.isArray(item.drumPicks)) return;
+        let remaining = Number(String(item.qty ?? '').replace(',', '.')) || 0;
+        if (remaining < 0) remaining = 0;
+
+        item.drumPicks.forEach(p => {
+            if (remaining <= 0.0001) {
+                p.takeQty = 0;
+                return;
+            }
+            const take = Math.min(p.available, Math.round(remaining * 10000) / 10000);
+            p.takeQty = take;
+            remaining = Math.round((remaining - take) * 10000) / 10000;
+        });
+    },
+
+    onWarehouseTxItemQtyChange(item) {
+        if (!item) return;
+        this.warehouseFormError = '';
+        const jenis = this.formWarehouseTx?.jenisTx || 'MASUK';
+        if (!item.isAdss) return;
+
+        if (jenis === 'MASUK' || jenis === 'STOK_AWAL') {
+            item.drumAllocations = this.buildAutoInboundDrumSplit(
+                item.kodeBarang,
+                item.qty,
+                this.formWarehouseTx.drumReuseEmpty !== false
+            );
+        } else if (jenis === 'KELUAR_SUBCONT' || jenis === 'TRANSFER' || jenis === 'PENYESUAIAN_KURANG') {
+            this.distributeOutboundQtyToDrums(item);
+        }
+    },
+
+    onWarehouseTxInboundDrumEdit(item) {
+        if (!item || !Array.isArray(item.drumAllocations)) return;
+        this.warehouseFormError = '';
+        const sum = item.drumAllocations.reduce((s, d) => {
+            const q = Number(String(d.qty ?? '').replace(',', '.')) || 0;
+            return s + (q > 0 ? q : 0);
+        }, 0);
+        item.qty = Math.round(sum * 10000) / 10000;
+    },
+
+    onWarehouseTxDrumPickEdit(item) {
+        if (!item || !Array.isArray(item.drumPicks)) return;
+        this.warehouseFormError = '';
+        const sum = item.drumPicks.reduce((s, p) => {
+            const q = Number(String(p.takeQty ?? '').replace(',', '.')) || 0;
+            return s + (q > 0 ? q : 0);
+        }, 0);
+        item.qty = Math.round(sum * 10000) / 10000;
+    },
+
+    setWarehouseTxDrumPickMax(item, pick) {
+        if (!pick) return;
+        pick.takeQty = pick.available;
+        this.onWarehouseTxDrumPickEdit(item);
+    },
+
+    clearWarehouseTxDrumPick(item, pick) {
+        if (!pick) return;
+        pick.takeQty = 0;
+        this.onWarehouseTxDrumPickEdit(item);
+    },
+
+    onWarehouseTxGudangOrModeChange() {
+        this.warehouseFormError = '';
+        const items = Array.isArray(this.formWarehouseTx?.items) ? this.formWarehouseTx.items : [];
+        items.forEach(it => this.syncWarehouseTxItemDrums(it, true));
+    },
+
     // --- TRANSAKSI MUTASI GUDANG & TRANSFER ---
     openWarehouseTxModal(defaultType = 'MASUK', preset = null) {
         this.warehouseFormError = '';
         const today = new Date().toISOString().split('T')[0];
-        const firstBarang = preset?.kodeBarang || this.masterBarang?.[0]?.kodeBarang || '';
         const defGudang = preset?.gudangId
             || (this.warehouseGudangFilter && this.warehouseGudangFilter !== 'ALL' ? this.warehouseGudangFilter : '')
             || (this.warehouseMutGudangFilter && this.warehouseMutGudangFilter !== 'ALL' ? this.warehouseMutGudangFilter : '')
             || (this.warehouses?.[0]?.id || '');
+
+        const autoNo = this.autoGenerateWarehouseDocNo(defaultType, today);
 
         this.modalTitle = 'Catat Mutasi Gudang (' + this.getWarehouseTxLabel(defaultType) + ')';
         this.formWarehouseTx = {
@@ -635,23 +1056,38 @@ window.ACM_ModulesWarehouse = {
             jenisTx: defaultType,
             gudangId: defGudang,
             targetGudangId: preset?.targetGudangId || '',
-            kodeBarang: firstBarang,
-            qty: '',
             kodeProject: preset?.kodeProject || '',
             subcontId: preset?.subcontId || '',
-            noDokumen: this.autoGenerateWarehouseDocNo(defaultType, today),
-            keterangan: ''
+            segmen: preset?.segmen || '',
+            noDokumen: autoNo,
+            _autoNoDokumen: autoNo,
+            keterangan: '',
+            searchQuery: '',
+            dropdownOpen: false,
+            drumReuseEmpty: true,
+            items: []
         };
+
+        if (preset?.kodeBarang) {
+            const brg = (this.masterBarang || []).find(b => b.kodeBarang === preset.kodeBarang);
+            if (brg) {
+                const initQty = preset.sisaBelumRekon && preset.sisaBelumRekon > 0 ? preset.sisaBelumRekon : '';
+                this.formWarehouseTx.items.push(this.buildTxItemDraft(brg, initQty));
+            }
+        }
+
         this.activeModal = 'wh-tx';
         this.scheduleIconRefresh();
     },
 
     onWarehouseTxTypeChange() {
         this.warehouseFormError = '';
-        this.formWarehouseTx.noDokumen = this.autoGenerateWarehouseDocNo(
+        const autoNo = this.autoGenerateWarehouseDocNo(
             this.formWarehouseTx.jenisTx,
             this.formWarehouseTx.tanggal
         );
+        this.formWarehouseTx.noDokumen = autoNo;
+        this.formWarehouseTx._autoNoDokumen = autoNo;
         this.modalTitle = 'Catat Mutasi Gudang (' + this.getWarehouseTxLabel(this.formWarehouseTx.jenisTx) + ')';
         if (this.formWarehouseTx.jenisTx !== 'KELUAR_SUBCONT' && this.formWarehouseTx.jenisTx !== 'RETURN_SUBCONT') {
             this.formWarehouseTx.kodeProject = '';
@@ -659,6 +1095,20 @@ window.ACM_ModulesWarehouse = {
         }
         if (this.formWarehouseTx.jenisTx !== 'TRANSFER') {
             this.formWarehouseTx.targetGudangId = '';
+        }
+        (this.formWarehouseTx.items || []).forEach(it => this.syncWarehouseTxItemDrums(it, true));
+    },
+
+    onWarehouseTxDateChange() {
+        if (!this.formWarehouseTx) return;
+        const curNo = (this.formWarehouseTx.noDokumen || '').trim();
+        if (!curNo || curNo === (this.formWarehouseTx._autoNoDokumen || '')) {
+            const autoNo = this.autoGenerateWarehouseDocNo(
+                this.formWarehouseTx.jenisTx,
+                this.formWarehouseTx.tanggal
+            );
+            this.formWarehouseTx.noDokumen = autoNo;
+            this.formWarehouseTx._autoNoDokumen = autoNo;
         }
     },
 
@@ -670,6 +1120,22 @@ window.ACM_ModulesWarehouse = {
             if (!this.formWarehouseTx.subcontId || !prj.subcontIds.includes(this.formWarehouseTx.subcontId)) {
                 this.formWarehouseTx.subcontId = prj.subcontIds[0];
             }
+        }
+        if (this.formWarehouseTx.jenisTx === 'RETURN_SUBCONT') {
+            (this.formWarehouseTx.items || []).forEach(it => {
+                it.returnDrumId = '';
+                this.syncWarehouseTxItemDrums(it, false);
+            });
+        }
+    },
+
+    onWarehouseTxSubcontChange() {
+        this.warehouseFormError = '';
+        if (this.formWarehouseTx.jenisTx === 'RETURN_SUBCONT') {
+            (this.formWarehouseTx.items || []).forEach(it => {
+                it.returnDrumId = '';
+                this.syncWarehouseTxItemDrums(it, false);
+            });
         }
     },
 
@@ -684,29 +1150,19 @@ window.ACM_ModulesWarehouse = {
         return all;
     },
 
-    async saveWarehouseTx() {
+    async saveWarehouseTx(downloadPdfAfter = false) {
         if (this.isSavingWarehouse) return;
         this.warehouseFormError = '';
 
         const f = this.formWarehouseTx;
-        const qty = Number(String(f.qty ?? '').replace(',', '.')) || 0;
-        const brg = (this.masterBarang || []).find(b => b.kodeBarang === f.kodeBarang);
+        const items = Array.isArray(f.items) ? f.items : [];
 
-        if (!brg) {
-            this.warehouseFormError = 'Pilih Material dari Master Barang terlebih dahulu.';
-            return;
-        }
         if ((this.warehouses || []).length > 0 && !f.gudangId) {
             this.warehouseFormError = f.jenisTx === 'TRANSFER'
                 ? 'Pilih Gudang Asal terlebih dahulu.'
                 : 'Pilih Gudang transaksi terlebih dahulu.';
             return;
         }
-        if (qty <= 0) {
-            this.warehouseFormError = 'Jumlah (Qty) harus lebih besar dari 0.';
-            return;
-        }
-
         if (f.jenisTx === 'TRANSFER') {
             if (!f.targetGudangId) {
                 this.warehouseFormError = 'Pilih Gudang Tujuan untuk transaksi Transfer.';
@@ -716,69 +1172,212 @@ window.ACM_ModulesWarehouse = {
                 this.warehouseFormError = 'Gudang Asal dan Gudang Tujuan tidak boleh sama.';
                 return;
             }
-            const srcStats = this.getBarangStockStats(brg.kodeBarang, f.gudangId);
-            if (qty > srcStats.stokTersedia) {
-                this.warehouseFormError = 'Stok di Gudang Asal (' + this.getWarehouseLabelShort(f.gudangId) + ') tidak mencukupi! Tersedia: ' + srcStats.stokTersedia + ' ' + brg.sat;
-                return;
-            }
         }
-
         if (f.jenisTx === 'KELUAR_SUBCONT' || f.jenisTx === 'RETURN_SUBCONT') {
             if (!f.kodeProject || !f.subcontId) {
                 this.warehouseFormError = 'Project dan Tim Subcont wajib dipilih untuk BAST Keluar / Return Subcont.';
                 return;
             }
         }
+        if (items.length === 0) {
+            this.warehouseFormError = 'Pilih minimal 1 Material dari daftar barang terlebih dahulu.';
+            return;
+        }
 
-        if (f.jenisTx === 'KELUAR_SUBCONT' || f.jenisTx === 'PENYESUAIAN_KURANG') {
-            const stats = this.getBarangStockStats(brg.kodeBarang, f.gudangId || 'ALL');
-            if (qty > stats.stokTersedia) {
-                const scopeLabel = f.gudangId ? ('di ' + this.getWarehouseLabelShort(f.gudangId) + ' ') : '';
-                this.warehouseFormError = 'Stok gudang ' + scopeLabel + 'tidak mencukupi! Stok tersedia: ' + stats.stokTersedia + ' ' + brg.sat;
+        // Validasi per item & per drum
+        const rowsToBuild = [];
+        for (const it of items) {
+            const qty = Number(String(it.qty ?? '').replace(',', '.')) || 0;
+            if (qty <= 0) {
+                this.warehouseFormError = 'Jumlah (Qty) untuk material "' + it.kodeBarang + '" harus lebih besar dari 0.';
                 return;
+            }
+
+            if (f.jenisTx === 'TRANSFER' || f.jenisTx === 'KELUAR_SUBCONT' || f.jenisTx === 'PENYESUAIAN_KURANG') {
+                const stats = this.getBarangStockStats(it.kodeBarang, f.gudangId || 'ALL');
+                if (qty > stats.stokTersedia) {
+                    const scopeLabel = f.gudangId ? ('di ' + this.getWarehouseLabelShort(f.gudangId) + ' ') : '';
+                    this.warehouseFormError = 'Stok "' + it.kodeBarang + '" ' + scopeLabel + 'tidak mencukupi! Tersedia: ' + stats.stokTersedia + ' ' + it.satuan;
+                    return;
+                }
+            }
+
+            if (f.jenisTx === 'RETURN_SUBCONT') {
+                const subStats = this.getWarehouseSubcontMaterialStats(f.kodeProject, f.subcontId, it.kodeBarang);
+                if (subStats.qtyAmbil > 0 && qty > subStats.sisaLapangan) {
+                    this.warehouseFormError = 'Qty Return "' + it.kodeBarang + '" (' + qty + ') melebihi sisa material yang diambil Subcont (' + subStats.sisaLapangan + ' ' + it.satuan + ').';
+                    return;
+                }
+            }
+
+            if (it.isAdss) {
+                if (f.jenisTx === 'MASUK' || f.jenisTx === 'STOK_AWAL') {
+                    const allocs = Array.isArray(it.drumAllocations) ? it.drumAllocations : [];
+                    if (allocs.length === 0) {
+                        this.warehouseFormError = 'Alokasi Drum untuk kabel "' + it.kodeBarang + '" belum terbentuk.';
+                        return;
+                    }
+                    const existingDrumMap = {};
+                    this.getBarangDrumStats(it.kodeBarang, 'ALL', 'ALL').forEach(d => {
+                        existingDrumMap[d.drumId.toUpperCase()] = d.globalStock;
+                    });
+                    const seenIds = new Set();
+                    for (const al of allocs) {
+                        const cleanDrum = (al.drumId || '').trim();
+                        const dQty = Number(String(al.qty ?? '').replace(',', '.')) || 0;
+                        if (!cleanDrum || dQty <= 0) {
+                            this.warehouseFormError = 'Setiap baris ID Drum dan Qty pada "' + it.kodeBarang + '" wajib diisi (> 0).';
+                            return;
+                        }
+                        if (dQty > this.getAdssDrumCapacity()) {
+                            this.warehouseFormError = 'Kapasitas 1 Drum kabel ADSS maksimal ' + this.getAdssDrumCapacity() + ' meter (' + cleanDrum + ' = ' + dQty + ').';
+                            return;
+                        }
+                        const upperDrum = cleanDrum.toUpperCase();
+                        if (seenIds.has(upperDrum)) {
+                            this.warehouseFormError = 'ID Drum "' + cleanDrum + '" duplikat pada item "' + it.kodeBarang + '".';
+                            return;
+                        }
+                        seenIds.add(upperDrum);
+                        if ((existingDrumMap[upperDrum] || 0) > 0) {
+                            this.warehouseFormError = 'Drum "' + cleanDrum + '" masih memiliki stok ' + existingDrumMap[upperDrum] + ' ' + it.satuan + '. Transaksi masuk hanya boleh mengisi drum yang stok = 0 atau buat ID Drum baru.';
+                            return;
+                        }
+                        rowsToBuild.push({
+                            kodeBarang: it.kodeBarang,
+                            namaBarang: it.namaBarang,
+                            satuan: it.satuan,
+                            drumId: cleanDrum,
+                            qty: dQty
+                        });
+                    }
+                } else if (f.jenisTx === 'KELUAR_SUBCONT' || f.jenisTx === 'TRANSFER' || f.jenisTx === 'PENYESUAIAN_KURANG') {
+                    const picks = (Array.isArray(it.drumPicks) ? it.drumPicks : []).filter(p => (Number(String(p.takeQty ?? '').replace(',', '.')) || 0) > 0);
+                    if (picks.length === 0) {
+                        this.warehouseFormError = 'Pilih minimal 1 ID Drum yang diambil untuk kabel "' + it.kodeBarang + '".';
+                        return;
+                    }
+                    let sumPick = 0;
+                    for (const pk of picks) {
+                        const tq = Number(String(pk.takeQty ?? '').replace(',', '.')) || 0;
+                        if (tq > pk.available) {
+                            this.warehouseFormError = 'Qty ambil Drum "' + pk.drumId + '" (' + tq + ') melebihi sisa stok drum (' + pk.available + ' ' + it.satuan + ').';
+                            return;
+                        }
+                        sumPick += tq;
+                        rowsToBuild.push({
+                            kodeBarang: it.kodeBarang,
+                            namaBarang: it.namaBarang,
+                            satuan: it.satuan,
+                            drumId: pk.isLegacyUntracked ? '' : pk.drumId,
+                            qty: tq
+                        });
+                    }
+                    if (Math.abs(sumPick - qty) > 0.01) {
+                        this.warehouseFormError = 'Total alokasi Drum (' + sumPick + ') tidak sama dengan Qty "' + it.kodeBarang + '" (' + qty + ').';
+                        return;
+                    }
+                } else if (f.jenisTx === 'RETURN_SUBCONT') {
+                    const retDrum = (it.returnDrumId || '').trim();
+                    if (!retDrum) {
+                        this.warehouseFormError = 'Isi ID Drum tujuan return untuk kabel "' + it.kodeBarang + '".';
+                        return;
+                    }
+                    rowsToBuild.push({
+                        kodeBarang: it.kodeBarang,
+                        namaBarang: it.namaBarang,
+                        satuan: it.satuan,
+                        drumId: retDrum,
+                        qty
+                    });
+                }
+            } else {
+                rowsToBuild.push({
+                    kodeBarang: it.kodeBarang,
+                    namaBarang: it.namaBarang,
+                    satuan: it.satuan,
+                    drumId: '',
+                    qty
+                });
             }
         }
 
-        if (f.jenisTx === 'RETURN_SUBCONT') {
-            const subStats = this.getWarehouseSubcontMaterialStats(f.kodeProject, f.subcontId, brg.kodeBarang);
-            if (subStats.qtyAmbil > 0 && qty > subStats.sisaLapangan) {
-                this.warehouseFormError = 'Qty Return (' + qty + ') melebihi sisa material yang diambil Subcont (' + subStats.sisaLapangan + ' ' + brg.sat + ').';
-                return;
-            }
-        }
-
-        const newTx = {
-            id: 'WH-' + Date.now(),
-            tanggal: f.tanggal || new Date().toISOString().split('T')[0],
-            jenisTx: f.jenisTx,
-            gudangId: f.gudangId || '',
-            targetGudangId: f.jenisTx === 'TRANSFER' ? (f.targetGudangId || '') : '',
-            kodeBarang: brg.kodeBarang,
-            namaBarang: brg.namaBarang,
-            satuan: brg.sat,
-            qty: qty,
-            kodeProject: (f.jenisTx === 'KELUAR_SUBCONT' || f.jenisTx === 'RETURN_SUBCONT') ? (f.kodeProject || '') : '',
-            subcontId: (f.jenisTx === 'KELUAR_SUBCONT' || f.jenisTx === 'RETURN_SUBCONT') ? (f.subcontId || '') : '',
-            noDokumen: (f.noDokumen || '').trim() || this.autoGenerateWarehouseDocNo(f.jenisTx, f.tanggal),
-            keterangan: (f.keterangan || '').trim(),
-            createdBy: this.currentUser || 'Warehouse',
-            createdAt: new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
-        };
+        const tanggal = f.tanggal || new Date().toISOString().split('T')[0];
+        let cleanDocNo = (f.noDokumen || '').trim();
+        const isCustomDocNo = Boolean(cleanDocNo) && cleanDocNo !== (f._autoNoDokumen || '');
 
         this.isSavingWarehouse = true;
         try {
+            let remoteDocRows = null;
+            if (supabaseClient) {
+                const { data, error } = await supabaseClient
+                    .from('warehouse_transactions')
+                    .select('no_dokumen');
+                if (!error && Array.isArray(data)) {
+                    remoteDocRows = data;
+                }
+            }
+
+            const existingDocSet = new Set();
+            (this.warehouseTransactions || []).forEach(tx => {
+                if (tx.noDokumen) existingDocSet.add(tx.noDokumen.trim().toUpperCase());
+            });
+            if (Array.isArray(remoteDocRows)) {
+                remoteDocRows.forEach(r => {
+                    if (r.no_dokumen) existingDocSet.add(String(r.no_dokumen).trim().toUpperCase());
+                });
+            }
+
+            if (!cleanDocNo) {
+                cleanDocNo = this.autoGenerateWarehouseDocNo(f.jenisTx, tanggal, remoteDocRows);
+            } else if (existingDocSet.has(cleanDocNo.toUpperCase())) {
+                if (isCustomDocNo) {
+                    this.warehouseFormError = 'Nomor Dokumen "' + cleanDocNo + '" sudah digunakan transaksi lain! Gunakan tombol Auto atau nomor unik.';
+                    this.isSavingWarehouse = false;
+                    return;
+                }
+                cleanDocNo = this.autoGenerateWarehouseDocNo(f.jenisTx, tanggal, remoteDocRows);
+            }
+
+            const baseTs = Date.now();
+            const createdAtStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+            const newRows = rowsToBuild.map((r, idx) => ({
+                id: 'WH-' + baseTs + '-' + idx + '-' + Math.random().toString(36).slice(2, 5),
+                tanggal,
+                jenisTx: f.jenisTx,
+                gudangId: f.gudangId || '',
+                targetGudangId: f.jenisTx === 'TRANSFER' ? (f.targetGudangId || '') : '',
+                kodeBarang: r.kodeBarang,
+                namaBarang: r.namaBarang,
+                satuan: r.satuan,
+                drumId: r.drumId || '',
+                qty: r.qty,
+                kodeProject: (f.jenisTx === 'KELUAR_SUBCONT' || f.jenisTx === 'RETURN_SUBCONT') ? (f.kodeProject || '') : '',
+                subcontId: (f.jenisTx === 'KELUAR_SUBCONT' || f.jenisTx === 'RETURN_SUBCONT') ? (f.subcontId || '') : '',
+                segmen: (f.segmen || '').trim(),
+                noDokumen: cleanDocNo,
+                keterangan: (f.keterangan || '').trim(),
+                createdBy: this.currentUser || 'Warehouse',
+                createdAt: createdAtStr
+            }));
+
             if (supabaseClient) {
                 this.isLocalPushing = true;
-                await this.upsertRows('warehouse_transactions', [this.mapWarehouseTxToDb(newTx)], 'id');
+                await this.upsertRows('warehouse_transactions', newRows.map(r => this.mapWarehouseTxToDb(r)), 'id');
             }
             if (!Array.isArray(this.warehouseTransactions)) this.warehouseTransactions = [];
-            this.warehouseTransactions.unshift(newTx);
+            for (let i = newRows.length - 1; i >= 0; i--) {
+                this.warehouseTransactions.unshift(newRows[i]);
+            }
+
             this.activeModal = '';
             this.showToast(
-                newTx.jenisTx === 'TRANSFER'
-                    ? ('Transfer "' + newTx.noDokumen + '" (' + qty + ' ' + brg.sat + ') berhasil disimpan!')
-                    : ('Transaksi gudang "' + newTx.noDokumen + '" tersimpan ke Supabase!')
+                'Transaksi "' + cleanDocNo + '" (' + items.length + ' material, ' + newRows.length + ' baris stok/drum) tersimpan!'
             );
+
+            if (downloadPdfAfter && typeof this.downloadBastBarangPdf === 'function') {
+                await this.downloadBastBarangPdf(cleanDocNo);
+            }
         } catch (err) {
             this.warehouseFormError = 'Gagal simpan ke Supabase: ' + (err.message || err);
         } finally {
@@ -856,6 +1455,7 @@ window.ACM_ModulesWarehouse = {
                 const match = (tx.noDokumen || '').toLowerCase().includes(q)
                     || (tx.kodeBarang || '').toLowerCase().includes(q)
                     || (tx.namaBarang || '').toLowerCase().includes(q)
+                    || (tx.drumId || '').toLowerCase().includes(q)
                     || (tx.kodeProject || '').toLowerCase().includes(q)
                     || (tx.keterangan || '').toLowerCase().includes(q)
                     || srcName.includes(q)
@@ -1023,7 +1623,6 @@ window.ACM_ModulesWarehouse = {
             if (tx.jenisTx === 'RETURN_SUBCONT') g.qtyReturn += qty;
         });
 
-        // Gabungkan data Rekon Material (terpasang & klaim) per proyek + subcont + barang
         const rekonMap = {};
         (this.rekonMaterials || []).forEach(rm => {
             if (!rm || !rm.kodeProject || !rm.kodeBarang) return;

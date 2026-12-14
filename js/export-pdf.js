@@ -11,6 +11,311 @@ window.ACM_ExportPdf = {
         });
     },
 
+    buildBastDocumentPayload(txOrDocNo) {
+        let docNo = '';
+        let seedTx = null;
+        if (typeof txOrDocNo === 'string') {
+            docNo = txOrDocNo.trim();
+        } else if (txOrDocNo && typeof txOrDocNo === 'object') {
+            seedTx = txOrDocNo;
+            docNo = (txOrDocNo.noDokumen || '').trim();
+        }
+
+        let items = [];
+        if (docNo) {
+            items = (this.warehouseTransactions || [])
+                .filter(t => t && (t.noDokumen || '').trim() === docNo)
+                .sort((a, b) => (a.id || '').localeCompare(b.id || ''));
+        }
+        if (items.length === 0 && seedTx) {
+            items = [seedTx];
+        }
+        if (items.length === 0) return null;
+
+        const head = items[0];
+        const titleMap = {
+            'KELUAR_SUBCONT': 'BERITA ACARA SERAH TERIMA (BAST) MATERIAL',
+            'RETURN_SUBCONT': 'BERITA ACARA PENGEMBALIAN (RETURN) MATERIAL',
+            'TRANSFER': 'BERITA ACARA TRANSFER ANTAR GUDANG',
+            'MASUK': 'BUKTI PENERIMAAN BARANG (INBOUND WAREHOUSE)',
+            'STOK_AWAL': 'BERITA ACARA STOK AWAL GUDANG',
+            'PENYESUAIAN_KURANG': 'BERITA ACARA PENYESUAIAN STOK GUDANG'
+        };
+
+        const prj = head.kodeProject ? this.getProjectByCode(head.kodeProject) : null;
+        const totalQty = items.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+
+        return {
+            noDokumen: docNo || head.id,
+            tanggal: head.tanggal || '-',
+            jenisTx: head.jenisTx,
+            jenisLabel: this.getWarehouseTxLabel(head.jenisTx),
+            docTitle: titleMap[head.jenisTx] || 'BERITA ACARA SERAH TERIMA BARANG',
+            gudangLabel: this.getWarehouseName(head.gudangId) + ' (' + this.getWarehouseRegion(head.gudangId) + ')',
+            targetGudangLabel: head.targetGudangId
+                ? (this.getWarehouseName(head.targetGudangId) + ' (' + this.getWarehouseRegion(head.targetGudangId) + ')')
+                : '',
+            kodeProject: head.kodeProject || '',
+            projectName: prj ? prj.projectName : (head.kodeProject || ''),
+            subcontName: head.subcontId ? this.getSubcontName(head.subcontId) : '',
+            keterangan: head.keterangan || '-',
+            createdBy: head.createdBy || 'Warehouse / Logistik',
+            items,
+            totalQty
+        };
+    },
+
+    async downloadBastBarangPdf(txOrDocNo) {
+        const payload = this.buildBastDocumentPayload(txOrDocNo);
+        if (!payload) {
+            this.showToast('Data dokumen BAST Barang tidak ditemukan.');
+            return;
+        }
+
+        const safeBase = 'BAST_' + String(payload.noDokumen || 'Material').replace(/[\\/?%*:|"<>]/g, '-');
+        const loaded = await this.ensureJsPdfLoaded();
+
+        if (loaded && window.jspdf && window.jspdf.jsPDF) {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            const pageW = doc.internal.pageSize.getWidth();
+            const pageH = doc.internal.pageSize.getHeight();
+            const margin = 14;
+            const contentW = pageW - margin * 2;
+
+            // Header Kop Perusahaan
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(13);
+            doc.setTextColor(15, 23, 42);
+            doc.text('PT ACERO CETHA METALINDO', margin, 17);
+
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8);
+            doc.setTextColor(71, 85, 105);
+            doc.text('Telecommunication Infrastructure, FTTH Rollout & Engineering Services', margin, 21.5);
+            doc.text('Divisi Warehouse & Logistik • Sumatera Region', margin, 25.5);
+
+            doc.setFont('courier', 'bold');
+            doc.setFontSize(9.5);
+            doc.setTextColor(15, 23, 42);
+            doc.text('No: ' + payload.noDokumen, pageW - margin, 18, { align: 'right' });
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8);
+            doc.text('Tanggal: ' + payload.tanggal, pageW - margin, 23, { align: 'right' });
+
+            doc.setDrawColor(15, 23, 42);
+            doc.setLineWidth(0.7);
+            doc.line(margin, 29, pageW - margin, 29);
+
+            // Banner Judul BAST
+            doc.setFillColor(241, 245, 249);
+            doc.setDrawColor(148, 163, 184);
+            doc.setLineWidth(0.35);
+            doc.rect(margin, 32, contentW, 9, 'FD');
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(10.5);
+            doc.setTextColor(15, 23, 42);
+            doc.text(payload.docTitle, pageW / 2, 37.8, { align: 'center' });
+
+            // Info Metadata 2 Kolom
+            let y = 45;
+            doc.setFontSize(8.2);
+            const leftX = margin;
+            const rightX = margin + 93;
+
+            const drawMeta = (x, rowY, label, val, maxW = 60) => {
+                doc.setFont('helvetica', 'normal');
+                doc.setTextColor(71, 85, 105);
+                doc.text(label, x, rowY);
+                doc.text(':', x + 27, rowY);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(15, 23, 42);
+                const lines = doc.splitTextToSize(String(val || '-'), maxW);
+                doc.text(lines, x + 29.5, rowY);
+                return Math.max(5.2, lines.length * 4 + 1.2);
+            };
+
+            let yL = y;
+            yL += drawMeta(leftX, yL, 'Jenis Transaksi', payload.jenisLabel, 60);
+            yL += drawMeta(leftX, yL, 'Gudang Asal', payload.gudangLabel, 60);
+            if (payload.targetGudangLabel) {
+                yL += drawMeta(leftX, yL, 'Gudang Tujuan', payload.targetGudangLabel, 60);
+            }
+            yL += drawMeta(leftX, yL, 'Dicatat Oleh', payload.createdBy, 60);
+
+            let yR = y;
+            if (payload.kodeProject) {
+                yR += drawMeta(rightX, yR, 'Kode Project', payload.kodeProject, 59);
+                yR += drawMeta(rightX, yR, 'Nama Project', payload.projectName, 59);
+            }
+            if (payload.subcontName) {
+                yR += drawMeta(rightX, yR, 'Tim Subcont', payload.subcontName, 59);
+            }
+            yR += drawMeta(rightX, yR, 'Keterangan', payload.keterangan, 59);
+
+            y = Math.max(yL, yR) + 3;
+
+            // Kalimat Pengantar
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8.5);
+            doc.setTextColor(30, 41, 59);
+            const introText = payload.jenisTx === 'KELUAR_SUBCONT'
+                ? 'Pada hari ini dilakukan penyerahan material proyek dari Gudang PT Acero Cetha Metalindo kepada Tim Subcont pelaksana dengan rincian material sebagai berikut:'
+                : payload.jenisTx === 'RETURN_SUBCONT'
+                ? 'Pada hari ini dilakukan pengembalian (return) sisa material proyek dari Tim Subcont ke Gudang PT Acero Cetha Metalindo dengan rincian sebagai berikut:'
+                : payload.jenisTx === 'TRANSFER'
+                ? 'Pada hari ini dilakukan pengiriman/transfer material antar gudang PT Acero Cetha Metalindo dengan rincian sebagai berikut:'
+                : 'Berikut adalah rincian catatan material pada transaksi gudang PT Acero Cetha Metalindo:';
+            const introLines = doc.splitTextToSize(introText, contentW);
+            doc.text(introLines, margin, y);
+            y += introLines.length * 4 + 2.5;
+
+            // Tabel Item Material (total lebar = 182mm)
+            const cols = [
+                { label: 'No', w: 10, align: 'center' },
+                { label: 'Kode Barang', w: 32, align: 'left' },
+                { label: 'Nama Material', w: 68, align: 'left' },
+                { label: 'ID Drum', w: 24, align: 'center' },
+                { label: 'Satuan', w: 18, align: 'center' },
+                { label: 'Qty', w: 30, align: 'right' }
+            ];
+
+            const drawTableHeader = (startY) => {
+                doc.setFillColor(226, 232, 240);
+                doc.setDrawColor(15, 23, 42);
+                doc.setLineWidth(0.3);
+                let cx = margin;
+                cols.forEach(c => {
+                    doc.rect(cx, startY, c.w, 7, 'FD');
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(8);
+                    doc.setTextColor(15, 23, 42);
+                    const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 2 : cx + 2);
+                    doc.text(c.label, tx, startY + 4.7, { align: c.align });
+                    cx += c.w;
+                });
+                return startY + 7;
+            };
+
+            y = drawTableHeader(y);
+
+            payload.items.forEach((it, idx) => {
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(8);
+                const nameLines = doc.splitTextToSize(String(it.namaBarang || '-'), cols[2].w - 4);
+                const rowH = Math.max(6.5, nameLines.length * 3.8 + 2.6);
+
+                if (y + rowH > pageH - 55) {
+                    doc.addPage();
+                    y = drawTableHeader(16);
+                }
+
+                const vals = [
+                    String(idx + 1),
+                    String(it.kodeBarang || '-'),
+                    nameLines,
+                    String(it.drumId || '-'),
+                    String(it.satuan || '-'),
+                    (Number(it.qty) || 0).toLocaleString('id-ID')
+                ];
+
+                let cx = margin;
+                cols.forEach((c, ci) => {
+                    doc.setDrawColor(100, 116, 139);
+                    doc.setLineWidth(0.2);
+                    doc.rect(cx, y, c.w, rowH);
+                    doc.setTextColor(15, 23, 42);
+                    if (ci === 1 || ci === 3 || ci === 5) doc.setFont('courier', ci === 5 ? 'bold' : 'normal');
+                    else doc.setFont('helvetica', 'normal');
+
+                    const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 2 : cx + 2);
+                    doc.text(vals[ci], tx, y + 4.3, { align: c.align });
+                    cx += c.w;
+                });
+                y += rowH;
+            });
+
+            // Footer Total
+            if (y + 12 > pageH - 50) {
+                doc.addPage();
+                y = 18;
+            }
+            doc.setFillColor(248, 250, 252);
+            doc.setDrawColor(15, 23, 42);
+            doc.setLineWidth(0.3);
+            doc.rect(margin, y, contentW - 30, 7, 'FD');
+            doc.rect(margin + contentW - 30, y, 30, 7, 'FD');
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8);
+            doc.text('TOTAL KUANTITAS (' + payload.items.length + ' Baris Item)', margin + contentW - 33, y + 4.7, { align: 'right' });
+            doc.setFont('courier', 'bold');
+            doc.text(payload.totalQty.toLocaleString('id-ID'), pageW - margin - 2, y + 4.7, { align: 'right' });
+            y += 12;
+
+            // Catatan & Penutup
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8);
+            doc.setTextColor(51, 65, 85);
+            const closing = 'Demikian Berita Acara ini dibuat dengan sebenar-benarnya untuk dipergunakan sebagaimana mestinya. Material yang telah diserahterimakan menjadi tanggung jawab pihak penerima.';
+            const closingLines = doc.splitTextToSize(closing, contentW);
+            doc.text(closingLines, margin, y);
+            y += closingLines.length * 4 + 8;
+
+            if (y + 36 > pageH - 12) {
+                doc.addPage();
+                y = 20;
+            }
+
+            // Blok Tanda Tangan 3 Kolom
+            const sigW = contentW / 3;
+            const sigCenters = [margin + sigW * 0.5, margin + sigW * 1.5, margin + sigW * 2.5];
+            const receiverRole = payload.jenisTx === 'KELUAR_SUBCONT'
+                ? (payload.subcontName || 'Penerima (Subcont)')
+                : payload.jenisTx === 'TRANSFER'
+                ? 'Kepala Gudang Tujuan'
+                : 'Kepala Gudang / Logistik';
+
+            const sigHeaders = [
+                ['Diserahkan Oleh,', 'Admin Gudang / Logistik'],
+                ['Mengetahui / Diperiksa,', 'Project Manager / Koord.'],
+                ['Diterima Oleh,', receiverRole]
+            ];
+            const sigNames = [
+                payload.createdBy || 'Warehouse / Logistik',
+                '( ........................................ )',
+                '( ........................................ )'
+            ];
+
+            sigCenters.forEach((sx, si) => {
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(8.2);
+                doc.setTextColor(15, 23, 42);
+                doc.text(sigHeaders[si][0], sx, y, { align: 'center' });
+                doc.setFont('helvetica', 'bold');
+                doc.text(sigHeaders[si][1], sx, y + 4.5, { align: 'center' });
+                doc.text(sigNames[si], sx, y + 25, { align: 'center' });
+                doc.setDrawColor(100, 116, 139);
+                doc.line(sx - 23, y + 26, sx + 23, y + 26);
+            });
+
+            doc.save(safeBase + '.pdf');
+            this.showToast('BAST PDF "' + safeBase + '.pdf" berhasil diunduh.');
+        } else {
+            document.title = safeBase;
+            this.bastPrintData = payload;
+            this.printMode = 'bast';
+            this.$nextTick(() => {
+                setTimeout(() => {
+                    window.print();
+                    setTimeout(() => {
+                        this.printMode = '';
+                        document.title = 'ACM-ERP | Integrated System';
+                    }, 500);
+                }, 150);
+            });
+        }
+    },
+
     async downloadKwitansiPdf(inv, isAuto = false, shouldSave = true) {
         if (!inv) return;
         const hadNoKwitansi = Boolean(inv.noKwitansi);
@@ -383,7 +688,7 @@ window.ACM_ExportPdf = {
         const scopeName = this.warehouseGudangFilter !== 'ALL'
             ? this.getWarehouseName(this.warehouseGudangFilter)
             : (this.warehouseRegionFilter !== 'ALL' ? ('Regional ' + this.warehouseRegionFilter) : 'Semua Gudang');
-        const headers = ['Lingkup Gudang', 'Kode Barang', 'Nama Barang', 'Kategori', 'Kepemilikan', 'Satuan', 'Total Masuk', 'Transfer Masuk', 'Keluar Subcont', 'Transfer Keluar', 'Total Return', 'Stok Tersedia'];
+        const headers = ['Lingkup Gudang', 'Kode Barang', 'Nama Barang', 'Kategori', 'Kepemilikan', 'Satuan', 'Total Masuk', 'Transfer Masuk', 'Keluar Subcont', 'Transfer Keluar', 'Total Return', 'Stok Tersedia', 'Rincian Drum Aktif'];
         const rows = this.getFilteredWarehouseBarangWithStats().map(b => [
             scopeName,
             b.kodeBarang,
@@ -396,13 +701,14 @@ window.ACM_ExportPdf = {
             b.stats.keluar,
             b.stats.transferOut || 0,
             b.stats.returnQty,
-            b.stats.stokTersedia
+            b.stats.stokTersedia,
+            (b.activeDrums && b.activeDrums.length) ? b.activeDrums.map(d => d.drumId + ':' + d.stokTersedia).join(' | ') : '-'
         ]);
         this.downloadCSV('ACM_Warehouse_Stok_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
     },
 
     exportWarehouseMutasiCSV() {
-        const headers = ['No Dokumen', 'Tanggal', 'Jenis Mutasi', 'Gudang Asal', 'Regional Asal', 'Gudang Tujuan (Transfer)', 'Regional Tujuan', 'Kode Barang', 'Nama Barang', 'Qty', 'Satuan', 'Kode Project', 'Tim Subcont', 'Keterangan', 'Dicatat Oleh'];
+        const headers = ['No Dokumen', 'Tanggal', 'Jenis Mutasi', 'Gudang Asal', 'Regional Asal', 'Gudang Tujuan (Transfer)', 'Regional Tujuan', 'Kode Barang', 'Nama Barang', 'ID Drum', 'Qty', 'Satuan', 'Kode Project', 'Tim Subcont', 'Keterangan', 'Dicatat Oleh'];
         const rows = this.getFilteredWarehouseTransactions().map(tx => [
             tx.noDokumen,
             tx.tanggal,
@@ -413,6 +719,7 @@ window.ACM_ExportPdf = {
             tx.targetGudangId ? this.getWarehouseRegion(tx.targetGudangId) : '-',
             tx.kodeBarang,
             tx.namaBarang,
+            tx.drumId || '-',
             tx.qty,
             tx.satuan,
             tx.kodeProject || '-',
@@ -424,7 +731,7 @@ window.ACM_ExportPdf = {
     },
 
     exportWarehouseRekapTxCSV() {
-        const headers = ['No Dokumen', 'Tanggal', 'Jenis Mutasi', 'Gudang Asal', 'Regional Asal', 'Gudang Tujuan', 'Regional Tujuan', 'Kode Barang', 'Nama Barang', 'Qty', 'Satuan', 'Kode Project', 'Tim Subcont', 'Keterangan', 'Dicatat Oleh'];
+        const headers = ['No Dokumen', 'Tanggal', 'Jenis Mutasi', 'Gudang Asal', 'Regional Asal', 'Gudang Tujuan', 'Regional Tujuan', 'Kode Barang', 'Nama Barang', 'ID Drum', 'Qty', 'Satuan', 'Kode Project', 'Tim Subcont', 'Keterangan', 'Dicatat Oleh'];
         const rows = this.getWhRekapTxFilteredList().map(tx => [
             tx.noDokumen,
             tx.tanggal,
@@ -435,6 +742,7 @@ window.ACM_ExportPdf = {
             tx.targetGudangId ? this.getWarehouseRegion(tx.targetGudangId) : '-',
             tx.kodeBarang,
             tx.namaBarang,
+            tx.drumId || '-',
             tx.qty,
             tx.satuan,
             tx.kodeProject || '-',

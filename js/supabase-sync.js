@@ -43,6 +43,22 @@ window.ACM_SupabaseSync = {
                 if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
                 return retry.data || [];
             }
+            if (table === 'warehouse_transactions' && (msg.includes('drum_id') || msg.includes('schema cache'))) {
+                const legacyRows = rows.map(r => {
+                    const { drum_id, ...rest } = r;
+                    if (drum_id) {
+                        const tag = `[DRUM:${drum_id}]`;
+                        rest.keterangan = rest.keterangan ? `${tag} ${rest.keterangan}` : tag;
+                    }
+                    return rest;
+                });
+                const retry = await supabaseClient
+                    .from(table)
+                    .upsert(legacyRows, { onConflict: conflictCol })
+                    .select();
+                if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
+                return retry.data || [];
+            }
             throw new Error(`[${table}] ${error.message}`);
         }
         return data || [];
