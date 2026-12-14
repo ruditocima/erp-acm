@@ -385,6 +385,9 @@ window.ACM_ModulesRekon = {
             ? this.getSelectableSpksForInv(this.selectedRekonProject, subId)
             : [];
         const matchedSpk = spks.find(d => (d.segmen || '').trim() === seg) || spks[0] || null;
+        const paidSpk = (matchedSpk && typeof this.getSpkPaidTotal === 'function')
+            ? this.getSpkPaidTotal(this.selectedRekonProject, subId, matchedSpk.noSpk, matchedSpk.segmen || '')
+            : 0;
 
         this.modalTitle = 'Ajukan Sisa Tagihan Hasil Rekon ke Accounting';
         this.formSubcontInv = {
@@ -393,6 +396,7 @@ window.ACM_ModulesRekon = {
             spkId: matchedSpk ? matchedSpk.id : '',
             noSpk: matchedSpk ? matchedSpk.noSpk : '',
             nilaiSpk: matchedSpk ? this.getSpkTotalNilai(matchedSpk) : 0,
+            paidSpk,
             spkProgress: matchedSpk ? this.getSpkPhysicalProgress(matchedSpk) : 0,
             segmen: matchedSpk ? (matchedSpk.segmen || '').trim().toUpperCase() : seg,
             noInvoice: matchedSpk ? this.generateSubcontInvoiceNumber(this.selectedRekonProject, subId, matchedSpk.noSpk) : '',
