@@ -316,6 +316,38 @@ window.ACM_ModulesFinance = {
         return items.reduce((s, it) => s + ((Number(it.volAwal) || 0) * (Number(it.hargaSubcont) || 0)), 0);
     },
 
+    getSpkPaidTotal(kodeProject, subcontId, noSpk, segmen = '') {
+        if (!kodeProject || !subcontId) return 0;
+        const cleanSpk = (noSpk || '').trim().toLowerCase();
+        const cleanSeg = (segmen || '').trim().toLowerCase();
+        const invPrefix = cleanSpk ? ('inv-' + cleanSpk + '-') : '';
+
+        return (this.subcontInvoices || []).reduce((sum, inv) => {
+            if (!inv || inv.status !== 'Paid') return sum;
+            if (inv.kodeProject !== kodeProject || inv.subcontId !== subcontId) return sum;
+
+            const noInvLower = (inv.noInvoice || '').trim().toLowerCase();
+            if (invPrefix) {
+                if (noInvLower.startsWith(invPrefix)) {
+                    const tail = noInvLower.slice(invPrefix.length);
+                    if (/^\d+$/.test(tail) || !tail.includes('-')) {
+                        return sum + (Number(inv.nominal) || 0);
+                    }
+                    return sum;
+                }
+                if (!noInvLower.startsWith('inv-spk') && (inv.segmen || '').trim().toLowerCase() === cleanSeg) {
+                    return sum + (Number(inv.nominal) || 0);
+                }
+                return sum;
+            }
+
+            if ((inv.segmen || '').trim().toLowerCase() === cleanSeg) {
+                return sum + (Number(inv.nominal) || 0);
+            }
+            return sum;
+        }, 0);
+    },
+
     getSpkPhysicalProgress(spk) {
         if (!spk) return 0;
         const seg = (spk.segmen || '').trim();
@@ -356,11 +388,11 @@ window.ACM_ModulesFinance = {
             const noInv = (inv.noInvoice || '').trim();
             if (noInv.toLowerCase().startsWith(prefixLower)) {
                 const tail = noInv.slice(prefix.length);
-                const seq = parseInt(tail, 10);
-                if (!isNaN(seq) && seq > maxSeq) {
-                    maxSeq = seq;
-                } else if (isNaN(seq)) {
-                    maxSeq = Math.max(maxSeq, 1);
+                if (/^\d+$/.test(tail)) {
+                    const seq = parseInt(tail, 10);
+                    if (!isNaN(seq) && seq > maxSeq) {
+                        maxSeq = seq;
+                    }
                 }
             }
         });
@@ -381,6 +413,7 @@ window.ACM_ModulesFinance = {
         this.formSubcontInv.spkId = '';
         this.formSubcontInv.noSpk = '';
         this.formSubcontInv.nilaiSpk = 0;
+        this.formSubcontInv.paidSpk = 0;
         this.formSubcontInv.spkProgress = 0;
         this.formSubcontInv.segmen = '';
         this.formSubcontInv.noInvoice = '';
@@ -395,6 +428,7 @@ window.ACM_ModulesFinance = {
             this.formSubcontInv.spkId = '';
             this.formSubcontInv.noSpk = '';
             this.formSubcontInv.nilaiSpk = 0;
+            this.formSubcontInv.paidSpk = 0;
             this.formSubcontInv.spkProgress = 0;
             this.formSubcontInv.segmen = '';
             this.formSubcontInv.noInvoice = '';
@@ -407,6 +441,7 @@ window.ACM_ModulesFinance = {
         if (!spk) {
             this.formSubcontInv.noSpk = '';
             this.formSubcontInv.nilaiSpk = 0;
+            this.formSubcontInv.paidSpk = 0;
             this.formSubcontInv.spkProgress = 0;
             this.formSubcontInv.segmen = '';
             this.formSubcontInv.noInvoice = '';
@@ -414,6 +449,12 @@ window.ACM_ModulesFinance = {
         }
         this.formSubcontInv.noSpk = spk.noSpk || '';
         this.formSubcontInv.nilaiSpk = this.getSpkTotalNilai(spk);
+        this.formSubcontInv.paidSpk = this.getSpkPaidTotal(
+            this.formSubcontInv.kodeProject,
+            this.formSubcontInv.subcontId,
+            spk.noSpk,
+            spk.segmen || ''
+        );
         this.formSubcontInv.spkProgress = this.getSpkPhysicalProgress(spk);
         this.formSubcontInv.segmen = (spk.segmen || '').trim().toUpperCase();
         this.formSubcontInv.noInvoice = this.generateSubcontInvoiceNumber(
@@ -431,6 +472,7 @@ window.ACM_ModulesFinance = {
             spkId: '',
             noSpk: '',
             nilaiSpk: 0,
+            paidSpk: 0,
             spkProgress: 0,
             segmen: '',
             noInvoice: '',
@@ -536,22 +578,65 @@ window.ACM_ModulesFinance = {
         this.activeModal = 'pay-subcont-confirm';
     },
 
-    ensureKwitansiMetadata(inv) {
-        const year = (inv.tanggalBayar || new Date().toISOString().split('T')[0]).slice(0, 4);
+    generateNextKwitansiNumber(payDate = '', remoteRows = null) {
+        const dStr = (payDate || new Date().toISOString().split('T')[0]).trim();
+        const year = /^\d{4}/.test(dStr) ? dStr.slice(0, 4) : String(new Date().getFullYear());
+        const usedNumbers = new Set();
+        let maxSeq = 0;
+
+        const inspectNo = (rawNo) => {
+            const no = (rawNo || '').trim();
+            if (!no) return;
+            usedNumbers.add(no.toUpperCase());
+            const m = no.match(/^KWT\/ACM\/(\d{4})\/(\d+)$/i);
+            if (m && m[1] === year) {
+                const parsed = parseInt(m[2], 10);
+                if (!isNaN(parsed) && parsed > maxSeq) {
+                    maxSeq = parsed;
+                }
+            }
+        };
+
+        (this.subcontInvoices || []).forEach(item => inspectNo(item.noKwitansi));
+        if (Array.isArray(remoteRows)) {
+            remoteRows.forEach(r => inspectNo(r.no_kwitansi ?? r.noKwitansi));
+        }
+
+        let seq = maxSeq + 1;
+        let candidate = 'KWT/ACM/' + year + '/' + String(seq).padStart(3, '0');
+        while (usedNumbers.has(candidate.toUpperCase())) {
+            seq += 1;
+            candidate = 'KWT/ACM/' + year + '/' + String(seq).padStart(3, '0');
+        }
+        return candidate;
+    },
+
+    ensureKwitansiMetadata(inv, remoteRows = null) {
+        if (!inv) return;
         if (!inv.noKwitansi) {
-            const maxSeq = (this.subcontInvoices || []).reduce((max, item) => {
-                if (!item.noKwitansi) return max;
-                const parts = item.noKwitansi.split('/');
-                const num = parseInt(parts[parts.length - 1], 10);
-                return (!isNaN(num) && num > max) ? num : max;
-            }, 0);
-            inv.noKwitansi = 'KWT/ACM/' + year + '/' + String(maxSeq + 1).padStart(3, '0');
+            inv.noKwitansi = this.generateNextKwitansiNumber(inv.tanggalBayar, remoteRows);
         }
         if (!inv.paidBy) {
             inv.paidBy = this.canPerm('accounting_main', 'U')
                 ? (this.currentUser || 'Finance & Accounting')
                 : 'Finance & Accounting';
         }
+    },
+
+    async ensureKwitansiMetadataAsync(inv) {
+        if (!inv) return;
+        let remoteRows = null;
+        if (!inv.noKwitansi && supabaseClient) {
+            try {
+                const { data, error } = await supabaseClient
+                    .from('subcont_invoices')
+                    .select('id, no_kwitansi');
+                if (!error && Array.isArray(data)) {
+                    remoteRows = data;
+                }
+            } catch (_) {}
+        }
+        this.ensureKwitansiMetadata(inv, remoteRows);
     },
 
     async confirmPaySubcontInvoice() {
@@ -571,38 +656,56 @@ window.ACM_ModulesFinance = {
         const prevTanggal = inv.tanggalBayar;
         const prevKwitansi = inv.noKwitansi;
 
-        inv.status = newStatus;
-        let notif = null;
-        if (newStatus === 'Paid') {
-            inv.tanggalBayar = customPayDate || inv.tanggalBayar || new Date().toISOString().split('T')[0];
-            this.ensureKwitansiMetadata(inv);
-            notif = {
-                id: 'NTF-' + Date.now(),
-                type: 'SUBCONT_PAID',
-                title: 'Pencairan Subcont Lunas & Kwitansi PDF Terbit: ' + inv.subcontName + ' (' + inv.kodeProject + (inv.segmen ? ' • ' + inv.segmen : '') + ')',
-                nominal: Number(inv.nominal) || 0,
-                detail: inv.noKwitansi + ' • ' + inv.noInvoice + ' • ' + inv.termin + ' • Cair Tgl: ' + inv.tanggalBayar,
-                timestamp: new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
-                isRead: false,
-                targetRoles: ['PM', 'SM', 'BOD', 'SUPER_ADMIN'],
-                createdById: this.currentUserId || '',
-                readBy: []
-            };
-        }
-
         this.isSubmitting = true;
         try {
+            inv.status = newStatus;
+            let notif = null;
+            if (newStatus === 'Paid') {
+                inv.tanggalBayar = customPayDate || inv.tanggalBayar || new Date().toISOString().split('T')[0];
+                await this.ensureKwitansiMetadataAsync(inv);
+                notif = {
+                    id: 'NTF-' + Date.now(),
+                    type: 'SUBCONT_PAID',
+                    title: 'Pencairan Subcont Lunas & Kwitansi PDF Terbit: ' + inv.subcontName + ' (' + inv.kodeProject + (inv.segmen ? ' • ' + inv.segmen : '') + ')',
+                    nominal: Number(inv.nominal) || 0,
+                    detail: inv.noKwitansi + ' • ' + inv.noInvoice + ' • ' + inv.termin + ' • Cair Tgl: ' + inv.tanggalBayar,
+                    timestamp: new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+                    isRead: false,
+                    targetRoles: ['PM', 'SM', 'BOD', 'SUPER_ADMIN'],
+                    createdById: this.currentUserId || '',
+                    readBy: []
+                };
+            }
+
             if (supabaseClient) {
                 this.isLocalPushing = true;
-                await this.upsertRows('subcont_invoices', [this.mapSubcontInvToDb(inv)], 'id');
+                let attempts = 0;
+                while (attempts < 5) {
+                    attempts++;
+                    try {
+                        await this.upsertRows('subcont_invoices', [this.mapSubcontInvToDb(inv)], 'id');
+                        break;
+                    } catch (upsertErr) {
+                        const errMsg = String(upsertErr?.message || upsertErr || '');
+                        if (newStatus === 'Paid' && !prevKwitansi && (errMsg.includes('23505') || errMsg.toLowerCase().includes('duplicate'))) {
+                            inv.noKwitansi = '';
+                            await this.ensureKwitansiMetadataAsync(inv);
+                            if (notif) {
+                                notif.detail = inv.noKwitansi + ' • ' + inv.noInvoice + ' • ' + inv.termin + ' • Cair Tgl: ' + inv.tanggalBayar;
+                            }
+                            continue;
+                        }
+                        throw upsertErr;
+                    }
+                }
                 if (notif) await this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
             }
             if (notif) this.notifications.unshift(notif);
             if (newStatus === 'Paid' && autoDownloadPdf) {
-                this.downloadKwitansiPdf(inv, true, false);
+                await this.downloadKwitansiPdf(inv, true, false);
             }
             this.showToast(newStatus === 'Paid'
-                ? ('Tagihan ' + inv.noInvoice + ' LUNAS & tersimpan di Supabase!')
+                ? ('Tagihan ' + inv.noInvoice + ' LUNAS (' + inv.noKwitansi + ') & tersimpan di Supabase!')
                 : ('Status tagihan ' + inv.noInvoice + ' diperbarui menjadi ' + newStatus));
         } catch (err) {
             inv.status = prevStatus;
