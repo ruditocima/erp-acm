@@ -166,9 +166,9 @@ window.ACM_State = {
     formProject: { masa: '', kodeProject: '', noPO: '', clientId: '', khsVersionId: '', region: '', projectName: '', subcontIds: [], segments: [] },
     formEditProject: { id: '', oldKodeProject: '', oldNoPO: '', masa: '', kodeProject: '', noPO: '', region: '', projectName: '' },
     manageSubcontProject: { kodeProject: '', projectName: '', subcontIds: [] },
-    formBoqKhs: { searchQuery: '', dropdownOpen: false, items: [] },
+    formBoqKhs: { searchQuery: '', dropdownOpen: false, items: [], dismissedAutoTargets: [] },
     formAdendum: { id: '', designator: '', namaPekerjaan: '', isClientMaterial: false, volAwal: 0, hargaMaterial: 0, hargaJasa: 0, alasan: '' },
-    formSubcontBoq: { subcontId: '', segmen: '', searchQuery: '', dropdownOpen: false, items: [] },
+    formSubcontBoq: { subcontId: '', segmen: '', searchQuery: '', dropdownOpen: false, items: [], dismissedAutoTargets: [] },
     formSubcontInv: { kodeProject: '', subcontId: '', spkId: '', noSpk: '', nilaiSpk: 0, spkProgress: 0, segmen: '', noInvoice: '', termin: '', nominal: 0, attachmentUrl: '', attachmentName: '' },
     formClientInv: { area: '', noPO: '', lokasiPekerjaan: '', termInv: '', noInvoice: '', tglInvoice: '', noFakturPajak: '', nilaiDpp: 0, statusPembayaran: 'OUTSTANDING', tglCb: '' },
     previewAttachment: { url: '', name: '' }
