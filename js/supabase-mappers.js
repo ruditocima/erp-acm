@@ -270,6 +270,27 @@ window.ACM_SupabaseMappers = {
         };
     },
 
+    mapWarehouseToDb(w) {
+        return {
+            id: w.id,
+            kode_gudang: (w.kodeGudang || '').trim().toUpperCase(),
+            nama_gudang: (w.namaGudang || '').trim(),
+            region: (w.region || '').trim(),
+            alamat: w.alamat || '',
+            pic: w.pic || ''
+        };
+    },
+    mapWarehouseFromDb(r) {
+        return {
+            id: r.id,
+            kodeGudang: r.kode_gudang || '',
+            namaGudang: r.nama_gudang || '',
+            region: r.region || '',
+            alamat: r.alamat || '',
+            pic: r.pic || ''
+        };
+    },
+
     mapBarangToDb(b) {
         return {
             kode_barang: b.kodeBarang,
@@ -296,6 +317,8 @@ window.ACM_SupabaseMappers = {
             id: tx.id,
             tanggal: tx.tanggal || null,
             jenis_tx: tx.jenisTx,
+            gudang_id: tx.gudangId || '',
+            target_gudang_id: tx.targetGudangId || '',
             kode_barang: tx.kodeBarang,
             nama_barang: tx.namaBarang || '',
             satuan: tx.satuan || '',
@@ -314,6 +337,8 @@ window.ACM_SupabaseMappers = {
             id: r.id,
             tanggal: r.tanggal ? String(r.tanggal).slice(0, 10) : '',
             jenisTx: r.jenis_tx || 'MASUK',
+            gudangId: r.gudang_id || '',
+            targetGudangId: r.target_gudang_id || '',
             kodeBarang: r.kode_barang || '',
             namaBarang: r.nama_barang || '',
             satuan: r.satuan || '',

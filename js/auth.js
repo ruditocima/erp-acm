@@ -82,6 +82,8 @@ window.ACM_Auth = {
         this.subcontRates = [];
         this.adendumLogs = [];
         this.waspangLogs = [];
+        this.warehouses = [];
+        this.allWarehouses = [];
         this.warehouseTransactions = [];
         this.spkDocuments = [];
         this.baRekonDocuments = [];
@@ -348,6 +350,7 @@ window.ACM_Auth = {
             adendumLogs: this.adendumLogs,
             rekonMaterials: this.rekonMaterials,
             waspangLogs: this.waspangLogs,
+            warehouses: this.warehouses,
             masterBarang: this.masterBarang,
             warehouseTransactions: this.warehouseTransactions,
             spkDocuments: this.spkDocuments,

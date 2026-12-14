@@ -4,9 +4,10 @@ window.ACM_SupabaseSync = {
     ALL_SYNC_TABLES: [
         'clients', 'khs_versions', 'khs_items', 'subconts', 'subcont_rates',
         'master_projects', 'project_doc_status', 'project_boq_lines',
-        'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'master_barang',
-        'warehouse_transactions', 'spk_documents', 'ba_rekon_documents',
-        'rekon_materials', 'subcont_invoices', 'client_invoices', 'notifications'
+        'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses',
+        'master_barang', 'warehouse_transactions', 'spk_documents',
+        'ba_rekon_documents', 'rekon_materials', 'subcont_invoices',
+        'client_invoices', 'notifications'
     ],
 
     async upsertRows(table, rows, conflictCol) {
@@ -165,13 +166,28 @@ window.ACM_SupabaseSync = {
             const list = resMap.waspang_logs.map(this.mapWaspangFromDb);
             this.waspangLogs = restricted ? list.filter(w => allowedProjectCodes.has(w.kodeProject)) : list;
         }
+        if (resMap.warehouses) {
+            const allWh = resMap.warehouses
+                .map(this.mapWarehouseFromDb)
+                .sort((a, b) => (a.region || '').localeCompare(b.region || '') || (a.kodeGudang || '').localeCompare(b.kodeGudang || ''));
+            this.allWarehouses = allWh;
+            this.warehouses = restricted
+                ? allWh.filter(w => this.isRegionAllowed(w.region))
+                : allWh;
+        }
+        const allowedGudangIds = new Set((this.warehouses || []).map(w => w.id).filter(Boolean));
         if (resMap.master_barang) this.masterBarang = resMap.master_barang.map(this.mapBarangFromDb);
         if (resMap.warehouse_transactions) {
             const list = resMap.warehouse_transactions
                 .map(this.mapWarehouseTxFromDb)
                 .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
             this.warehouseTransactions = restricted
-                ? list.filter(tx => !tx.kodeProject || allowedProjectCodes.has(tx.kodeProject))
+                ? list.filter(tx =>
+                    (!tx.kodeProject && !tx.gudangId && !tx.targetGudangId)
+                    || (tx.kodeProject && allowedProjectCodes.has(tx.kodeProject))
+                    || (tx.gudangId && allowedGudangIds.has(tx.gudangId))
+                    || (tx.targetGudangId && allowedGudangIds.has(tx.targetGudangId))
+                )
                 : list;
         }
         if (resMap.spk_documents) {
@@ -226,6 +242,13 @@ window.ACM_SupabaseSync = {
             this.selectedSubcontId = this.subconts[0].id;
         } else if (!this.subconts.length) {
             this.selectedSubcontId = '';
+        }
+
+        if (this.warehouseGudangFilter && this.warehouseGudangFilter !== 'ALL' && !this.warehouses.some(w => w.id === this.warehouseGudangFilter)) {
+            this.warehouseGudangFilter = 'ALL';
+        }
+        if (this.warehouseMutGudangFilter && this.warehouseMutGudangFilter !== 'ALL' && !this.warehouses.some(w => w.id === this.warehouseMutGudangFilter)) {
+            this.warehouseMutGudangFilter = 'ALL';
         }
 
         if (this.selectedBoqProject && !this.masterProject.some(p => p.kodeProject === this.selectedBoqProject)) {
@@ -286,7 +309,7 @@ window.ACM_SupabaseSync = {
                 });
 
                 if (isFullPull) {
-                    const extTables = ['warehouse_transactions', 'spk_documents', 'ba_rekon_documents'];
+                    const extTables = ['warehouses', 'warehouse_transactions', 'spk_documents', 'ba_rekon_documents'];
                     this.missingExtensionTables = failedTables
                         .filter(f => extTables.includes(f.table))
                         .map(f => f.table);

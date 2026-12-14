@@ -94,7 +94,8 @@ window.ACM_RbacNotif = {
             accounting_main:      { SUPER_ADMIN: 'CRUD', BOD: 'R', ACC: 'CRUD' },
             doc_control:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', DC: 'CRUD' },
             warehouse_master:     { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CR', SM: 'CRU', WH: 'CRUD' },
-            warehouse_mutasi:     { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CRU', SM: 'CRU', WH: 'CRUD' }
+            warehouse_mutasi:     { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CRU', SM: 'CRU', WH: 'CRUD' },
+            warehouse_rekap:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'CRUD' }
         };
     },
 
@@ -122,7 +123,9 @@ window.ACM_RbacNotif = {
             'acc-rekap-bulanan': 'accounting_main',
             'doccontrol': 'doc_control',
             'wh-master': 'warehouse_master',
-            'wh-mutasi': 'warehouse_mutasi'
+            'wh-mutasi': 'warehouse_mutasi',
+            'wh-rekap-tx': 'warehouse_rekap',
+            'wh-rekap-prj': 'warehouse_rekap'
         };
         const req = tabPermMap[tab];
         if (!req) return false;
@@ -142,7 +145,7 @@ window.ACM_RbacNotif = {
         if (mod === 'waspang') return this.canPerm('waspang_update', 'R');
         if (mod === 'accounting') return this.canPerm('accounting_main', 'R');
         if (mod === 'doccontrol') return this.canPerm('doc_control', 'R');
-        if (mod === 'warehouse') return ['warehouse_master', 'warehouse_mutasi'].some(k => this.canPerm(k, 'R'));
+        if (mod === 'warehouse') return ['warehouse_master', 'warehouse_mutasi', 'warehouse_rekap'].some(k => this.canPerm(k, 'R'));
         if (mod === 'admin') return this.canPerm('admin_config', 'R');
         return false;
     },
@@ -353,8 +356,10 @@ window.ACM_RbacNotif = {
             'acc-subcont-pay': 'Accounting • Pembayaran Tagihan Subcont',
             'acc-rekap-bulanan': 'Accounting • Rekap Bulanan & Cash Flow',
             'doccontrol': 'Document Control • Update Status Dokumen Project',
-            'wh-master': 'Warehouse • Master Barang & Stok Gudang',
-            'wh-mutasi': 'Warehouse • Mutasi Gudang & BAST Material Subcont'
+            'wh-master': 'Warehouse • Master Gudang, Barang & Stok Regional',
+            'wh-mutasi': 'Warehouse • Mutasi Gudang, Transfer & BAST Material',
+            'wh-rekap-tx': 'Warehouse • Rekap Transaksi Gudang',
+            'wh-rekap-prj': 'Warehouse • Rekap Material per Proyek'
         };
         return map[this.currentTab] || 'ACM-ERP';
     }

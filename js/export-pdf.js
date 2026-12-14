@@ -380,15 +380,21 @@ window.ACM_ExportPdf = {
     },
 
     exportWarehouseStockCSV() {
-        const headers = ['Kode Barang', 'Nama Barang', 'Kategori', 'Kepemilikan', 'Satuan', 'Total Masuk', 'Total Keluar Subcont', 'Total Return', 'Stok Tersedia'];
+        const scopeName = this.warehouseGudangFilter !== 'ALL'
+            ? this.getWarehouseName(this.warehouseGudangFilter)
+            : (this.warehouseRegionFilter !== 'ALL' ? ('Regional ' + this.warehouseRegionFilter) : 'Semua Gudang');
+        const headers = ['Lingkup Gudang', 'Kode Barang', 'Nama Barang', 'Kategori', 'Kepemilikan', 'Satuan', 'Total Masuk', 'Transfer Masuk', 'Keluar Subcont', 'Transfer Keluar', 'Total Return', 'Stok Tersedia'];
         const rows = this.getFilteredWarehouseBarangWithStats().map(b => [
+            scopeName,
             b.kodeBarang,
             b.namaBarang,
             b.kategori,
             b.isClientSupplied ? 'Material Klien (Free-Issue)' : 'Material ACM',
             b.sat,
             b.stats.masuk,
+            b.stats.transferIn || 0,
             b.stats.keluar,
+            b.stats.transferOut || 0,
             b.stats.returnQty,
             b.stats.stokTersedia
         ]);
@@ -396,11 +402,15 @@ window.ACM_ExportPdf = {
     },
 
     exportWarehouseMutasiCSV() {
-        const headers = ['No Dokumen', 'Tanggal', 'Jenis Mutasi', 'Kode Barang', 'Nama Barang', 'Qty', 'Satuan', 'Kode Project', 'Tim Subcont', 'Keterangan', 'Dicatat Oleh'];
+        const headers = ['No Dokumen', 'Tanggal', 'Jenis Mutasi', 'Gudang Asal', 'Regional Asal', 'Gudang Tujuan (Transfer)', 'Regional Tujuan', 'Kode Barang', 'Nama Barang', 'Qty', 'Satuan', 'Kode Project', 'Tim Subcont', 'Keterangan', 'Dicatat Oleh'];
         const rows = this.getFilteredWarehouseTransactions().map(tx => [
             tx.noDokumen,
             tx.tanggal,
             this.getWarehouseTxLabel(tx.jenisTx),
+            this.getWarehouseName(tx.gudangId),
+            this.getWarehouseRegion(tx.gudangId),
+            tx.targetGudangId ? this.getWarehouseName(tx.targetGudangId) : '-',
+            tx.targetGudangId ? this.getWarehouseRegion(tx.targetGudangId) : '-',
             tx.kodeBarang,
             tx.namaBarang,
             tx.qty,
@@ -411,6 +421,48 @@ window.ACM_ExportPdf = {
             tx.createdBy || '-'
         ]);
         this.downloadCSV('ACM_Warehouse_Mutasi_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
+    },
+
+    exportWarehouseRekapTxCSV() {
+        const headers = ['No Dokumen', 'Tanggal', 'Jenis Mutasi', 'Gudang Asal', 'Regional Asal', 'Gudang Tujuan', 'Regional Tujuan', 'Kode Barang', 'Nama Barang', 'Qty', 'Satuan', 'Kode Project', 'Tim Subcont', 'Keterangan', 'Dicatat Oleh'];
+        const rows = this.getWhRekapTxFilteredList().map(tx => [
+            tx.noDokumen,
+            tx.tanggal,
+            this.getWarehouseTxLabel(tx.jenisTx),
+            this.getWarehouseName(tx.gudangId),
+            this.getWarehouseRegion(tx.gudangId),
+            tx.targetGudangId ? this.getWarehouseName(tx.targetGudangId) : '-',
+            tx.targetGudangId ? this.getWarehouseRegion(tx.targetGudangId) : '-',
+            tx.kodeBarang,
+            tx.namaBarang,
+            tx.qty,
+            tx.satuan,
+            tx.kodeProject || '-',
+            tx.subcontId ? this.getSubcontName(tx.subcontId) : '-',
+            tx.keterangan || '-',
+            tx.createdBy || '-'
+        ]);
+        this.downloadCSV('ACM_Warehouse_Rekap_Transaksi_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
+    },
+
+    exportWarehouseRekapPrjCSV() {
+        const headers = ['Kode Proyek', 'Nama Proyek', 'Area Proyek', 'Tim Subcont', 'Gudang Asal', 'Kode Barang', 'Nama Barang', 'Satuan', 'Qty Ambil (BAST)', 'Qty Return Gudang', 'Qty Terpasang (Rekon)', 'Sisa Belum Rekon', 'Potongan Klaim (Rp)'];
+        const rows = this.getWhRekapPrjDetailRows().map(r => [
+            r.kodeProject,
+            r.projectName,
+            r.projectRegion,
+            r.subcontName,
+            r.gudangLabel,
+            r.kodeBarang,
+            r.namaBarang,
+            r.satuan,
+            r.qtyAmbil,
+            r.qtyReturn,
+            r.qtyTerpasangRekon,
+            r.sisaBelumRekon,
+            r.potonganKlaim
+        ]);
+        this.downloadCSV('ACM_Warehouse_Rekap_Per_Proyek_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
     },
 
     showToast(msg) {
