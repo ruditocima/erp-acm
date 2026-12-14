@@ -129,15 +129,23 @@ window.ACM_State = {
     formRekonAdjust: { subcontId: '', segmen: '', mode: 'existing', subcontBoqLineId: '', designator: '', namaPekerjaan: '', satuan: 'Meter', volAwalRef: 0, volRekonBaru: 0, hargaSubcont: 0 },
     formRekonMat: { subcontId: '', segmen: '', kodeBarang: '', qtyAmbil: 0, qtyTerpasang: 0, qtyReturn: 0, hargaSatuan: 0, keterangan: '' },
 
-    // --- 3. DATA WAREHOUSE / LOGISTIK ---
+    // --- 3. DATA WAREHOUSE / LOGISTIK (MULTI-GUDANG PER REGIONAL) ---
+    warehouses: [],
+    allWarehouses: [],
     masterBarang: [],
     warehouseTransactions: [],
     warehouseSearch: '',
     warehouseCategoryFilter: 'ALL',
+    warehouseRegionFilter: 'ALL',
+    warehouseGudangFilter: 'ALL',
     warehouseMutProjectFilter: 'ALL',
     warehouseMutTypeFilter: 'ALL',
-    formBarang: { isEdit: false, kodeBarang: '', kategori: 'Kabel FO', jenis: 'Material ACM', namaBarang: '', isClientSupplied: false, sat: 'Meter', stokAwal: 0 },
-    formWarehouseTx: { tanggal: new Date().toISOString().split('T')[0], jenisTx: 'MASUK', kodeBarang: '', qty: '', kodeProject: '', subcontId: '', segmen: '', noDokumen: '', keterangan: '' },
+    warehouseMutGudangFilter: 'ALL',
+    whRekapTxFilter: { region: 'ALL', gudangId: 'ALL', jenisTx: 'ALL', dateFrom: '', dateTo: '', search: '' },
+    whRekapPrjFilter: { kodeProject: 'ALL', region: 'ALL', gudangId: 'ALL', subcontId: 'ALL', search: '' },
+    formGudang: { isEdit: false, id: '', kodeGudang: '', namaGudang: '', region: '', alamat: '', pic: '' },
+    formBarang: { isEdit: false, kodeBarang: '', kategori: 'Kabel FO', jenis: 'Material ACM', namaBarang: '', isClientSupplied: false, sat: 'Meter', stokAwal: 0, gudangId: '' },
+    formWarehouseTx: { tanggal: new Date().toISOString().split('T')[0], jenisTx: 'MASUK', gudangId: '', targetGudangId: '', kodeBarang: '', qty: '', kodeProject: '', subcontId: '', segmen: '', noDokumen: '', keterangan: '' },
 
     waspangForm: { tanggal: new Date().toISOString().split('T')[0], kodeProject: '', subcontId: '', subcontBoqLineId: '', segmen: '', volume: '', keterangan: '', attachmentUrl: '', attachmentName: '' },
     waspangLogs: [],
