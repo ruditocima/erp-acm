@@ -182,6 +182,34 @@ window.ACM_Helpers = {
         return result;
     },
 
+    // --- HELPER BIAYA MATERIAL ACM (GUDANG) PER PROJECT ---
+    getProjectMaterialAcmCost(kodeProject) {
+        if (!kodeProject) return 0;
+        const barangMap = new Map();
+        (this.masterBarang || []).forEach(b => {
+            if (b && b.kodeBarang) barangMap.set(b.kodeBarang, b);
+        });
+
+        const qtyByBarang = {};
+        (this.warehouseTransactions || []).forEach(tx => {
+            if (!tx || tx.kodeProject !== kodeProject || !tx.kodeBarang) return;
+            if (tx.jenisTx !== 'KELUAR_SUBCONT' && tx.jenisTx !== 'RETURN_SUBCONT') return;
+            if (!qtyByBarang[tx.kodeBarang]) qtyByBarang[tx.kodeBarang] = 0;
+            const q = Number(tx.qty) || 0;
+            if (tx.jenisTx === 'KELUAR_SUBCONT') qtyByBarang[tx.kodeBarang] += q;
+            else if (tx.jenisTx === 'RETURN_SUBCONT') qtyByBarang[tx.kodeBarang] -= q;
+        });
+
+        let totalCost = 0;
+        Object.keys(qtyByBarang).forEach(kode => {
+            const brg = barangMap.get(kode);
+            if (!brg || brg.isClientSupplied) return;
+            const nettQty = Math.max(0, qtyByBarang[kode]);
+            totalCost += nettQty * (Number(brg.hargaSatuan) || 0);
+        });
+        return totalCost;
+    },
+
     // --- HELPER FILTER KEUANGAN, DOC CONTROL & WASPANG ---
     getFilteredFinanceProjects() {
         const list = Array.isArray(this.masterProject) ? this.masterProject : [];
@@ -213,6 +241,13 @@ window.ACM_Helpers = {
             subAkhir += (Number(s.volAkhir) || 0) * hs;
         });
 
+        let materialAcmCost = 0;
+        if (typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice()) {
+            list.forEach(p => {
+                materialAcmCost += this.getProjectMaterialAcmCost(p.kodeProject);
+            });
+        }
+
         let cashIn = 0;
         let cashOut = 0;
         if (isAll) {
@@ -237,7 +272,9 @@ window.ACM_Helpers = {
             klienAkhir,
             subAwal,
             subAkhir,
+            materialAcmCost,
             marginAwal: klienAwal - subAwal,
+            marginNett: klienAwal - subAwal - materialAcmCost,
             cashIn,
             cashOut
         };
@@ -399,7 +436,6 @@ window.ACM_Helpers = {
         });
     },
 
-    // Hanya memunculkan Titik/FDT yang benar-benar sudah memiliki alokasi item SPK / SPK / BA Rekon
     getProjectSegments(kodeProject, subcontId = 'ALL') {
         if (!kodeProject) return [];
         const segSet = new Set();

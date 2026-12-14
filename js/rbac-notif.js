@@ -95,7 +95,8 @@ window.ACM_RbacNotif = {
             doc_control:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', DC: 'CRUD' },
             warehouse_master:     { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CR', SM: 'CRU', WH: 'CRUD' },
             warehouse_mutasi:     { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CRU', SM: 'CRU', WH: 'CRUD' },
-            warehouse_rekap:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'CRUD' }
+            warehouse_rekap:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'CRUD' },
+            warehouse_price:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'CRU' }
         };
     },
 
@@ -104,6 +105,14 @@ window.ACM_RbacNotif = {
         if (!roleKey) return false;
         const allowed = this.getRbacMatrix()[permKey]?.[roleKey] || '';
         return allowed.includes(String(action).toUpperCase());
+    },
+
+    canViewWarehousePrice() {
+        return this.canPerm('warehouse_price', 'R');
+    },
+
+    canEditWarehousePrice() {
+        return this.canPerm('warehouse_price', 'C') || this.canPerm('warehouse_price', 'U');
     },
 
     canAccessTab(tab) {

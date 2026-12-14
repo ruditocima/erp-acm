@@ -338,6 +338,7 @@ window.ACM_ModulesWarehouse = {
         const gdgFilter = this.warehouseGudangFilter || 'ALL';
         const regFilter = this.warehouseRegionFilter || 'ALL';
         const stockMap = this.getWarehouseStockMap(gdgFilter, regFilter);
+        const canSeePrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
 
         const visibleWarehouses = this.getWarehousesByRegion(regFilter, false);
         const perGudangMaps = visibleWarehouses.map(w => ({
@@ -369,12 +370,20 @@ window.ACM_ModulesWarehouse = {
                 ? this.getEmptyDrumsForBarang(b.kodeBarang).length
                 : 0;
 
+            const stats = stockMap[b.kodeBarang] || { masuk: 0, keluar: 0, returnQty: 0, transferIn: 0, transferOut: 0, stokTersedia: 0 };
+            const hargaSatuan = canSeePrice ? (Number(b.hargaSatuan) || 0) : 0;
+            const nilaiStok = (canSeePrice && !b.isClientSupplied)
+                ? (Math.max(0, stats.stokTersedia) * hargaSatuan)
+                : 0;
+
             return {
                 ...b,
+                hargaSatuan,
+                nilaiStok,
                 isAdss,
                 activeDrums,
                 emptyDrumsCount,
-                stats: stockMap[b.kodeBarang] || { masuk: 0, keluar: 0, returnQty: 0, transferIn: 0, transferOut: 0, stokTersedia: 0 },
+                stats,
                 byGudang
             };
         });
@@ -386,9 +395,11 @@ window.ACM_ModulesWarehouse = {
             this.warehouseGudangFilter || 'ALL',
             this.warehouseRegionFilter || 'ALL'
         );
+        const canSeePrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
         let acmCount = 0;
         let clientCount = 0;
         let emptyCount = 0;
+        let totalAssetValue = 0;
 
         for (const b of list) {
             if (!b) continue;
@@ -396,12 +407,16 @@ window.ACM_ModulesWarehouse = {
             else acmCount++;
             const st = stockMap[b.kodeBarang]?.stokTersedia ?? 0;
             if (st <= 0) emptyCount++;
+            if (canSeePrice && !b.isClientSupplied && st > 0) {
+                totalAssetValue += st * (Number(b.hargaSatuan) || 0);
+            }
         }
         return {
             total: list.length,
             acmCount,
             clientCount,
             emptyCount,
+            totalAssetValue,
             warehouseCount: this.getWarehousesByRegion(this.warehouseRegionFilter || 'ALL', false).length
         };
     },
@@ -688,6 +703,7 @@ window.ACM_ModulesWarehouse = {
             namaBarang: '',
             isClientSupplied: false,
             sat: 'Meter',
+            hargaSatuan: 0,
             stokAwal: 0,
             gudangId: defGudang
         };
@@ -698,6 +714,7 @@ window.ACM_ModulesWarehouse = {
     openEditBarangModal(item) {
         this.warehouseFormError = '';
         this.modalTitle = 'Edit Master Barang • ' + item.kodeBarang;
+        const canSeePrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
         this.formBarang = {
             isEdit: true,
             kodeBarang: item.kodeBarang,
@@ -706,6 +723,7 @@ window.ACM_ModulesWarehouse = {
             namaBarang: item.namaBarang || '',
             isClientSupplied: Boolean(item.isClientSupplied),
             sat: item.sat || 'Meter',
+            hargaSatuan: canSeePrice ? (Number(item.hargaSatuan) || 0) : 0,
             stokAwal: 0,
             gudangId: ''
         };
@@ -726,11 +744,23 @@ window.ACM_ModulesWarehouse = {
         const stokAwal = Number(this.formBarang.stokAwal) || 0;
         const gudangId = this.formBarang.gudangId || this.warehouses?.[0]?.id || '';
 
+        const existingItem = (this.masterBarang || []).find(b => b.kodeBarang.toUpperCase() === kode);
+        const canEditPrice = typeof this.canEditWarehousePrice === 'function' && this.canEditWarehousePrice();
+        let hargaSatuan = existingItem ? (Number(existingItem.hargaSatuan) || 0) : 0;
+        if (canEditPrice) {
+            const rawPrice = Number(String(this.formBarang.hargaSatuan ?? '').replace(',', '.'));
+            if (Number.isFinite(rawPrice) && rawPrice < 0) {
+                this.warehouseFormError = 'Harga Satuan tidak boleh bernilai minus.';
+                return;
+            }
+            hargaSatuan = Number.isFinite(rawPrice) ? rawPrice : 0;
+        }
+
         if (!kode || !nama) {
             this.warehouseFormError = 'Kode Barang dan Nama Barang wajib diisi.';
             return;
         }
-        if (!this.formBarang.isEdit && (this.masterBarang || []).some(b => b.kodeBarang.toUpperCase() === kode)) {
+        if (!this.formBarang.isEdit && existingItem) {
             this.warehouseFormError = 'Kode Barang "' + kode + '" sudah terdaftar!';
             return;
         }
@@ -745,7 +775,8 @@ window.ACM_ModulesWarehouse = {
             jenis: isClientSupplied ? 'Material Klien' : jenis,
             namaBarang: nama,
             isClientSupplied,
-            sat
+            sat,
+            hargaSatuan
         };
 
         this.isSavingWarehouse = true;
@@ -1184,7 +1215,6 @@ window.ACM_ModulesWarehouse = {
             return;
         }
 
-        // Validasi per item & per drum
         const rowsToBuild = [];
         for (const it of items) {
             const qty = Number(String(it.qty ?? '').replace(',', '.')) || 0;
@@ -1575,6 +1605,12 @@ window.ACM_ModulesWarehouse = {
         const gdgFilter = f.gudangId || 'ALL';
         const subFilter = f.subcontId || 'ALL';
         const q = (f.search || '').trim().toLowerCase();
+        const canSeePrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
+
+        const barangMap = new Map();
+        (this.masterBarang || []).forEach(b => {
+            if (b && b.kodeBarang) barangMap.set(b.kodeBarang, b);
+        });
 
         const grouped = {};
 
@@ -1599,6 +1635,7 @@ window.ACM_ModulesWarehouse = {
             const key = tx.kodeProject + '::' + sid + '::' + tx.kodeBarang;
             if (!grouped[key]) {
                 const prj = this.getProjectByCode(tx.kodeProject);
+                const brg = barangMap.get(tx.kodeBarang);
                 grouped[key] = {
                     key,
                     kodeProject: tx.kodeProject,
@@ -1609,6 +1646,8 @@ window.ACM_ModulesWarehouse = {
                     kodeBarang: tx.kodeBarang,
                     namaBarang: tx.namaBarang || '',
                     satuan: tx.satuan || '',
+                    isClientSupplied: Boolean(brg?.isClientSupplied),
+                    hargaSatuan: canSeePrice ? (Number(brg?.hargaSatuan) || 0) : 0,
                     gudangSet: new Set(),
                     qtyAmbil: 0,
                     qtyReturn: 0,
@@ -1639,12 +1678,18 @@ window.ACM_ModulesWarehouse = {
             const rk = rekonMap[g.key] || { terpasang: 0, potongan: 0 };
             const qtyTerpasangRekon = rk.terpasang;
             const sisaBelumRekon = Math.max(0, g.qtyAmbil - g.qtyReturn - qtyTerpasangRekon);
+            const qtyNettAmbil = Math.max(0, g.qtyAmbil - g.qtyReturn);
+            const biayaMaterialAcm = (canSeePrice && !g.isClientSupplied)
+                ? (qtyNettAmbil * g.hargaSatuan)
+                : 0;
+
             return {
                 ...g,
                 gudangLabel: g.gudangSet.size > 0 ? Array.from(g.gudangSet).join(', ') : 'Gudang Umum / Legacy',
                 qtyTerpasangRekon,
                 potonganKlaim: rk.potongan,
-                sisaBelumRekon
+                sisaBelumRekon,
+                biayaMaterialAcm
             };
         }).sort((a, b) => a.kodeProject.localeCompare(b.kodeProject) || a.kodeBarang.localeCompare(b.kodeBarang));
     },
@@ -1666,7 +1711,8 @@ window.ACM_ModulesWarehouse = {
                     totalReturn: 0,
                     totalTerpasangRekon: 0,
                     totalSisaBelumRekon: 0,
-                    totalPotonganKlaim: 0
+                    totalPotonganKlaim: 0,
+                    totalBiayaMaterialAcm: 0
                 };
             }
             const p = map[r.kodeProject];
@@ -1678,6 +1724,7 @@ window.ACM_ModulesWarehouse = {
             p.totalTerpasangRekon += r.qtyTerpasangRekon;
             p.totalSisaBelumRekon += r.sisaBelumRekon;
             p.totalPotonganKlaim += r.potonganKlaim;
+            p.totalBiayaMaterialAcm += (r.biayaMaterialAcm || 0);
         }
 
         return Object.values(map).map(p => ({
@@ -1695,6 +1742,7 @@ window.ACM_ModulesWarehouse = {
         let totalTerpasang = 0;
         let totalSisa = 0;
         let totalPotongan = 0;
+        let totalBiayaMaterialAcm = 0;
 
         for (const p of prjList) {
             totalAmbil += p.totalAmbil;
@@ -1702,6 +1750,7 @@ window.ACM_ModulesWarehouse = {
             totalTerpasang += p.totalTerpasangRekon;
             totalSisa += p.totalSisaBelumRekon;
             totalPotongan += p.totalPotonganKlaim;
+            totalBiayaMaterialAcm += (p.totalBiayaMaterialAcm || 0);
         }
         return {
             projectCount: prjList.length,
@@ -1709,7 +1758,8 @@ window.ACM_ModulesWarehouse = {
             totalReturn,
             totalTerpasang,
             totalSisa,
-            totalPotongan
+            totalPotongan,
+            totalBiayaMaterialAcm
         };
     }
 };

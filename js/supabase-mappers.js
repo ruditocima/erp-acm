@@ -298,7 +298,8 @@ window.ACM_SupabaseMappers = {
             jenis: b.jenis || '',
             nama_barang: b.namaBarang,
             is_client_supplied: Boolean(b.isClientSupplied),
-            sat: b.sat || ''
+            sat: b.sat || '',
+            harga_satuan: Number(b.hargaSatuan) || 0
         };
     },
     mapBarangFromDb(r) {
@@ -308,7 +309,8 @@ window.ACM_SupabaseMappers = {
             jenis: r.jenis || '',
             namaBarang: r.nama_barang,
             isClientSupplied: Boolean(r.is_client_supplied),
-            sat: r.sat || ''
+            sat: r.sat || '',
+            hargaSatuan: Number(r.harga_satuan) || 0
         };
     },
 

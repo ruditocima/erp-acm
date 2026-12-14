@@ -292,20 +292,42 @@ window.ACM_ModulesRekon = {
     },
 
     onRekonMatSelectionChange() {
+        const canSeePrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
+        const brg = (this.masterBarang || []).find(b => b.kodeBarang === this.formRekonMat.kodeBarang);
+        const hargaMaster = canSeePrice ? (Number(brg?.hargaSatuan) || 0) : 0;
+
         if (typeof this.getWarehouseSubcontMaterialStats !== 'function') {
-            this.rekonMatWarehouseRef = { qtyAmbil: 0, qtyReturn: 0, sisaLapangan: 0, hasData: false };
-            return;
+            this.rekonMatWarehouseRef = {
+                qtyAmbil: 0,
+                qtyReturn: 0,
+                sisaLapangan: 0,
+                hargaMaster,
+                isClientSupplied: Boolean(brg?.isClientSupplied),
+                hasData: false
+            };
+        } else {
+            const st = this.getWarehouseSubcontMaterialStats(
+                this.selectedRekonProject,
+                this.formRekonMat.subcontId,
+                this.formRekonMat.kodeBarang
+            );
+            const hasData = st.qtyAmbil > 0 || st.qtyReturn > 0;
+            this.rekonMatWarehouseRef = {
+                ...st,
+                hargaMaster,
+                isClientSupplied: Boolean(brg?.isClientSupplied),
+                hasData
+            };
+            if (hasData) {
+                this.formRekonMat.qtyAmbil = st.qtyAmbil;
+                this.formRekonMat.qtyReturn = st.qtyReturn;
+            }
         }
-        const st = this.getWarehouseSubcontMaterialStats(
-            this.selectedRekonProject,
-            this.formRekonMat.subcontId,
-            this.formRekonMat.kodeBarang
-        );
-        const hasData = st.qtyAmbil > 0 || st.qtyReturn > 0;
-        this.rekonMatWarehouseRef = { ...st, hasData };
-        if (hasData) {
-            this.formRekonMat.qtyAmbil = st.qtyAmbil;
-            this.formRekonMat.qtyReturn = st.qtyReturn;
+
+        if (canSeePrice) {
+            this.formRekonMat.hargaSatuan = hargaMaster;
+        } else {
+            this.formRekonMat.hargaSatuan = 0;
         }
     },
 
@@ -322,6 +344,7 @@ window.ACM_ModulesRekon = {
     async saveRekonMaterial() {
         if (this.isSubmitting) return;
         const brg = (this.masterBarang || []).find(b => b.kodeBarang === this.formRekonMat.kodeBarang);
+        const canSeePrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
         const newMat = {
             id: 'RMAT-' + Date.now(),
             kodeProject: this.selectedRekonProject,
@@ -333,7 +356,7 @@ window.ACM_ModulesRekon = {
             qtyAmbil: Number(this.formRekonMat.qtyAmbil) || 0,
             qtyTerpasang: Number(this.formRekonMat.qtyTerpasang) || 0,
             qtyReturn: Number(this.formRekonMat.qtyReturn) || 0,
-            hargaSatuan: Number(this.formRekonMat.hargaSatuan) || 0,
+            hargaSatuan: canSeePrice ? (Number(this.formRekonMat.hargaSatuan) || 0) : 0,
             keterangan: (this.formRekonMat.keterangan || '').trim()
         };
         this.isSubmitting = true;

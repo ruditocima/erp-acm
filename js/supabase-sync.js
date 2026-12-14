@@ -59,6 +59,18 @@ window.ACM_SupabaseSync = {
                 if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
                 return retry.data || [];
             }
+            if (table === 'master_barang' && (msg.includes('harga_satuan') || msg.includes('schema cache'))) {
+                const legacyRows = rows.map(r => {
+                    const { harga_satuan, ...rest } = r;
+                    return rest;
+                });
+                const retry = await supabaseClient
+                    .from(table)
+                    .upsert(legacyRows, { onConflict: conflictCol })
+                    .select();
+                if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
+                return retry.data || [];
+            }
             throw new Error(`[${table}] ${error.message}`);
         }
         return data || [];

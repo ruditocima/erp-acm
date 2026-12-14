@@ -83,7 +83,6 @@ window.ACM_ExportPdf = {
             const margin = 14;
             const contentW = pageW - margin * 2;
 
-            // Header Kop Perusahaan
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(13);
             doc.setTextColor(15, 23, 42);
@@ -107,7 +106,6 @@ window.ACM_ExportPdf = {
             doc.setLineWidth(0.7);
             doc.line(margin, 29, pageW - margin, 29);
 
-            // Banner Judul BAST
             doc.setFillColor(241, 245, 249);
             doc.setDrawColor(148, 163, 184);
             doc.setLineWidth(0.35);
@@ -117,7 +115,6 @@ window.ACM_ExportPdf = {
             doc.setTextColor(15, 23, 42);
             doc.text(payload.docTitle, pageW / 2, 37.8, { align: 'center' });
 
-            // Info Metadata 2 Kolom
             let y = 45;
             doc.setFontSize(8.2);
             const leftX = margin;
@@ -155,7 +152,6 @@ window.ACM_ExportPdf = {
 
             y = Math.max(yL, yR) + 3;
 
-            // Kalimat Pengantar
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(8.5);
             doc.setTextColor(30, 41, 59);
@@ -170,7 +166,6 @@ window.ACM_ExportPdf = {
             doc.text(introLines, margin, y);
             y += introLines.length * 4 + 2.5;
 
-            // Tabel Item Material (total lebar = 182mm)
             const cols = [
                 { label: 'No', w: 10, align: 'center' },
                 { label: 'Kode Barang', w: 32, align: 'left' },
@@ -235,7 +230,6 @@ window.ACM_ExportPdf = {
                 y += rowH;
             });
 
-            // Footer Total
             if (y + 12 > pageH - 50) {
                 doc.addPage();
                 y = 18;
@@ -252,7 +246,6 @@ window.ACM_ExportPdf = {
             doc.text(payload.totalQty.toLocaleString('id-ID'), pageW - margin - 2, y + 4.7, { align: 'right' });
             y += 12;
 
-            // Catatan & Penutup
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(8);
             doc.setTextColor(51, 65, 85);
@@ -266,7 +259,6 @@ window.ACM_ExportPdf = {
                 y = 20;
             }
 
-            // Blok Tanda Tangan 3 Kolom
             const sigW = contentW / 3;
             const sigCenters = [margin + sigW * 0.5, margin + sigW * 1.5, margin + sigW * 2.5];
             const receiverRole = payload.jenisTx === 'KELUAR_SUBCONT'
@@ -685,25 +677,35 @@ window.ACM_ExportPdf = {
     },
 
     exportWarehouseStockCSV() {
+        const canSeePrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
         const scopeName = this.warehouseGudangFilter !== 'ALL'
             ? this.getWarehouseName(this.warehouseGudangFilter)
             : (this.warehouseRegionFilter !== 'ALL' ? ('Regional ' + this.warehouseRegionFilter) : 'Semua Gudang');
         const headers = ['Lingkup Gudang', 'Kode Barang', 'Nama Barang', 'Kategori', 'Kepemilikan', 'Satuan', 'Total Masuk', 'Transfer Masuk', 'Keluar Subcont', 'Transfer Keluar', 'Total Return', 'Stok Tersedia', 'Rincian Drum Aktif'];
-        const rows = this.getFilteredWarehouseBarangWithStats().map(b => [
-            scopeName,
-            b.kodeBarang,
-            b.namaBarang,
-            b.kategori,
-            b.isClientSupplied ? 'Material Klien (Free-Issue)' : 'Material ACM',
-            b.sat,
-            b.stats.masuk,
-            b.stats.transferIn || 0,
-            b.stats.keluar,
-            b.stats.transferOut || 0,
-            b.stats.returnQty,
-            b.stats.stokTersedia,
-            (b.activeDrums && b.activeDrums.length) ? b.activeDrums.map(d => d.drumId + ':' + d.stokTersedia).join(' | ') : '-'
-        ]);
+        if (canSeePrice) {
+            headers.push('Harga Satuan (Rp)', 'Nilai Stok ACM (Rp)');
+        }
+        const rows = this.getFilteredWarehouseBarangWithStats().map(b => {
+            const base = [
+                scopeName,
+                b.kodeBarang,
+                b.namaBarang,
+                b.kategori,
+                b.isClientSupplied ? 'Material Klien (Free-Issue)' : 'Material ACM',
+                b.sat,
+                b.stats.masuk,
+                b.stats.transferIn || 0,
+                b.stats.keluar,
+                b.stats.transferOut || 0,
+                b.stats.returnQty,
+                b.stats.stokTersedia,
+                (b.activeDrums && b.activeDrums.length) ? b.activeDrums.map(d => d.drumId + ':' + d.stokTersedia).join(' | ') : '-'
+            ];
+            if (canSeePrice) {
+                base.push(b.hargaSatuan || 0, b.nilaiStok || 0);
+            }
+            return base;
+        });
         this.downloadCSV('ACM_Warehouse_Stok_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
     },
 
@@ -754,22 +756,32 @@ window.ACM_ExportPdf = {
     },
 
     exportWarehouseRekapPrjCSV() {
+        const canSeePrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
         const headers = ['Kode Proyek', 'Nama Proyek', 'Area Proyek', 'Tim Subcont', 'Gudang Asal', 'Kode Barang', 'Nama Barang', 'Satuan', 'Qty Ambil (BAST)', 'Qty Return Gudang', 'Qty Terpasang (Rekon)', 'Sisa Belum Rekon', 'Potongan Klaim (Rp)'];
-        const rows = this.getWhRekapPrjDetailRows().map(r => [
-            r.kodeProject,
-            r.projectName,
-            r.projectRegion,
-            r.subcontName,
-            r.gudangLabel,
-            r.kodeBarang,
-            r.namaBarang,
-            r.satuan,
-            r.qtyAmbil,
-            r.qtyReturn,
-            r.qtyTerpasangRekon,
-            r.sisaBelumRekon,
-            r.potonganKlaim
-        ]);
+        if (canSeePrice) {
+            headers.push('Harga Satuan (Rp)', 'Biaya Material ACM (Rp)');
+        }
+        const rows = this.getWhRekapPrjDetailRows().map(r => {
+            const base = [
+                r.kodeProject,
+                r.projectName,
+                r.projectRegion,
+                r.subcontName,
+                r.gudangLabel,
+                r.kodeBarang,
+                r.namaBarang,
+                r.satuan,
+                r.qtyAmbil,
+                r.qtyReturn,
+                r.qtyTerpasangRekon,
+                r.sisaBelumRekon,
+                r.potonganKlaim
+            ];
+            if (canSeePrice) {
+                base.push(r.hargaSatuan || 0, r.biayaMaterialAcm || 0);
+            }
+            return base;
+        });
         this.downloadCSV('ACM_Warehouse_Rekap_Per_Proyek_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
     },
 
