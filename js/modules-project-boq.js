@@ -151,6 +151,19 @@ window.ACM_ModulesProjectBoq = {
         );
     },
 
+    calcBoqKhsDraftItemSubtotal(it) {
+        if (!it) return 0;
+        const vol = Number(String(it.volAwal ?? '').replace(',', '.'));
+        const validVol = Number.isFinite(vol) && vol > 0 ? vol : 0;
+        const unitPrice = (it.isClientMaterial ? 0 : (Number(it.hargaMaterial) || 0)) + (Number(it.hargaJasa) || 0);
+        return validVol * unitPrice;
+    },
+
+    getBoqKhsDraftTotal() {
+        const items = Array.isArray(this.formBoqKhs?.items) ? this.formBoqKhs.items : [];
+        return items.reduce((sum, it) => sum + this.calcBoqKhsDraftItemSubtotal(it), 0);
+    },
+
     findProjectBoqSourceForAutoTarget(targetNorm) {
         const lines = this.getProjectBoqLines(this.selectedBoqProject) || [];
         const matches = lines.filter(l => this.normalizeDesignatorCode(l.designator) === targetNorm);
