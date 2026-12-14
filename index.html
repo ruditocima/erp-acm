@@ -2772,4 +2772,39 @@ alter table public.warehouse_transactions add column if not exists segmen text n
                     <tr><td style="padding: 5px 4px; width: 170px; color: #475569;">Sudah Dibayarkan Kepada</td><td style="padding: 5px 4px; font-weight: 700;">: <span x-text="kwitansiPrintData.subcontName"></span></td></tr>
                     <tr><td style="padding: 5px 4px; color: #475569;">Uang Sejumlah (Terbilang)</td><td style="padding: 5px 4px; background: #f1f5f9; border: 1px solid #cbd5e1; font-style: italic; font-weight: 600; text-transform: capitalize;">: <span x-text="terbilangRupiah(kwitansiPrintData.nominal)"></span></td></tr>
                     <tr><td style="padding: 5px 4px; color: #475569;">Untuk Pembayaran</td><td style="padding: 5px 4px;">: <strong x-text="kwitansiPrintData.termin"></strong> — Project <strong x-text="kwitansiPrintData.kodeProject + (kwitansiPrintData.segmen ? ' [' + kwitansiPrintData.segmen + ']' : '')"></strong> (<span x-text="kwitansiPrintData.projectName"></span>)</td></tr>
-                    <tr><td style="padding: 5px 4px; color: #475569;">Referensi Invoice / Tagihan</td><td style="padding: 5px
+                    <tr><td style="padding: 5px 4px; color: #475569;">Referensi Invoice / Tagihan</td><td style="padding: 5px 4px; font-family: monospace;">: <span x-text="kwitansiPrintData.noInvoice"></span> (Diajukan: <span x-text="kwitansiPrintData.tanggal"></span>)</td></tr>
+                    <tr><td style="padding: 5px 4px; color: #475569;">Tanggal Pencairan / Lunas</td><td style="padding: 5px 4px; font-family: monospace; font-weight: 700;">: <span x-text="kwitansiPrintData.tanggalBayar"></span></td></tr>
+                    <tr><td style="padding: 5px 4px; color: #475569;">Referensi Transfer</td><td style="padding: 5px 4px;">: <span x-text="kwitansiPrintData.catatanBayar || 'Transfer Bank Lunas'"></span></td></tr>
+                </table>
+                <div style="display:flex; justify-content:space-between; align-items:center; border-top: 1px solid #cbd5e1; padding-top: 12px; margin-top: 10px;">
+                    <div style="border: 2px solid #0f172a; background: #f8fafc; padding: 8px 14px;"><div style="font-size: 9px; color: #475569; text-transform: uppercase;">Jumlah Pembayaran Bersih</div><div style="font-size: 15px; font-weight: 800; font-family: monospace; color: #047857;" x-text="formatRupiah(kwitansiPrintData.nominal)"></div></div>
+                    <div style="text-align:center; font-size: 10px;"><div x-text="'Sumatera, ' + (kwitansiPrintData.tanggalBayar || '')"></div><div style="font-weight: 700; margin-top: 2px;">PT ACERO CETHA METALINDO</div><div style="height: 44px; display:flex; align-items:center; justify-content:center;"><span style="border: 1.5px solid #047857; color: #047857; padding: 2px 8px; font-size: 9px; font-weight: 800;">VERIFIED &amp; PAID</span></div><div style="font-weight: 700; text-decoration: underline;" x-text="kwitansiPrintData.paidBy || 'Finance &amp; Accounting'"></div><div style="font-size: 9px; color: #475569;">Divisi Finance &amp; Accounting</div></div>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <!-- TOAST NOTIFICATION -->
+    <div x-show="toast.show" x-transition class="fixed bottom-5 right-5 z-[80] bg-slate-900 border border-cyan-500/40 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-xs print:hidden" x-cloak>
+        <i data-lucide="check-circle-2" class="w-4 h-4 text-cyan-400"></i>
+        <span x-text="toast.message"></span>
+    </div>
+
+<!-- ==================== MODULAR ALPINE.JS STATE & INTEGRATED LOGIC V5.2 ==================== -->
+<script src="js/config.js?v=5.2"></script>
+<script src="js/state.js?v=5.2"></script>
+<script src="js/helpers.js?v=5.2"></script>
+<script src="js/rbac-notif.js?v=5.2"></script>
+<script src="js/auth.js?v=5.2"></script>
+<script src="js/supabase-mappers.js?v=5.2"></script>
+<script src="js/supabase-sync.js?v=5.2"></script>
+<script src="js/modules-project-master.js?v=5.2"></script>
+<script src="js/modules-project-boq.js?v=5.2"></script>
+<script src="js/modules-rekon.js?v=5.2"></script>
+<script src="js/modules-documents.js?v=5.2"></script>
+<script src="js/modules-finance.js?v=5.2"></script>
+<script src="js/modules-warehouse.js?v=5.2"></script>
+<script src="js/export-pdf.js?v=5.2"></script>
+<script src="js/app.js?v=5.2"></script>
+</body>
+</html>
