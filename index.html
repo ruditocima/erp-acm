@@ -1778,7 +1778,7 @@
                                         <template x-for="w in getWarehousesByRegion(warehouseRegionFilter, false)" :key="'wh-gdg-' + w.id"><option :value="w.id" x-text="w.kodeGudang + ' - ' + w.namaGudang + ' (' + w.region + ')'"></option></template>
                                     </select>
                                 </div>
-                                <div><select x-model="warehouseCategoryFilter" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-purple-200 font-semibold"><option value="ALL">Semua Kategori &amp; Kepemilikan</option><option value="ACM">Material ACM</option><option value="CLIENT">Material Klien (Free-Issue)</option><template x-for="cat in getWarehouseCategories()" :key="'wh-cat-' + cat"><option :value="cat" x-text="'Kategori: ' + cat"></option></template></select></div>
+                                <div><select x-model="warehouseCategoryFilter" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-purple-200 font-semibold"><option value="ALL">Semua Kategori &amp; Kepemilikan</option><option value="ACM">Material ACM</option><option value="CLIENT">Material Klien</option><template x-for="cat in getWarehouseCategories()" :key="'wh-cat-' + cat"><option :value="cat" x-text="'Kategori: ' + cat"></option></template></select></div>
                             </div>
 
                             <template x-if="isMobile">
@@ -1834,7 +1834,7 @@
                                                             <span x-show="b.emptyDrumsCount > 0" class="px-1.5 py-0.2 rounded bg-slate-800 border border-slate-700 text-[9px] text-slate-300" x-text="b.emptyDrumsCount + ' Drum Kosong (Stok=0)'"></span>
                                                         </div>
                                                     </td>
-                                                    <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-semibold" :class="b.isClientSupplied ? 'bg-amber-500/10 text-amber-300 border border-amber-500/30' : 'bg-purple-500/10 text-purple-300 border border-purple-500/30'" x-text="b.isClientSupplied ? 'Material Klien (Free-Issue)' : 'Material ACM'"></span></td>
+                                                    <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-semibold" :class="b.isClientSupplied ? 'bg-amber-500/10 text-amber-300 border border-amber-500/30' : 'bg-purple-500/10 text-purple-300 border border-purple-500/30'" x-text="b.isClientSupplied ? 'Material Klien' : 'Material ACM'"></span></td>
                                                     <td class="p-3 text-center text-slate-300" x-text="b.sat"></td>
                                                     <td class="p-3 text-right font-mono text-emerald-300" x-text="b.stats.masuk.toLocaleString('id-ID')"></td>
                                                     <td class="p-3 text-right font-mono text-[11px]"><span class="text-emerald-300" x-text="'+' + (b.stats.transferIn||0).toLocaleString('id-ID')"></span> <span class="text-slate-500">/</span> <span class="text-rose-300" x-text="'-' + (b.stats.transferOut||0).toLocaleString('id-ID')"></span></td>
@@ -2275,7 +2275,7 @@
                         </div>
                         <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Nama Material / Barang</label><input type="text" x-model="formBarang.namaBarang" required placeholder="Kabel ADSS 24 Core Single Mode" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"></div>
                         <div class="grid grid-cols-2 gap-3">
-                            <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Kepemilikan Material</label><select x-model="formBarang.jenis" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-amber-300 font-semibold"><option value="Material ACM">Material ACM (Beli Sendiri)</option><option value="Material Klien">Material Klien (Free-Issue)</option></select></div>
+                            <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Kepemilikan Material</label><select x-model="formBarang.jenis" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-amber-300 font-semibold"><option value="Material ACM">Material ACM (Beli Sendiri)</option><option value="Material Klien">Material Klien</option></select></div>
                             <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Satuan</label><select x-model="formBarang.sat" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"><option value="Meter">Meter</option><option value="Unit">Unit</option><option value="Pcs">Pcs</option><option value="Batang">Batang</option><option value="Set">Set</option><option value="Roll">Roll</option><option value="Box">Box</option><option value="Lot">Lot</option></select></div>
                         </div>
                         <div x-show="canViewWarehousePrice()" class="p-3 rounded-xl bg-emerald-950/25 border border-emerald-500/30 space-y-1.5">
