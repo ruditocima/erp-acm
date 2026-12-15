@@ -1816,7 +1816,7 @@
                                             <template x-for="b in getFilteredWarehouseBarangWithStats()" :key="'dt-brg-' + b.kodeBarang">
                                                 <tr class="hover:bg-slate-800/30">
                                                     <td class="p-3 font-mono font-bold text-purple-300">
-                                                        <div x-text="b.kodeBarang"></div>
+                                                        <div x-text="b.kodeBarang" class="text-[10px]"></div>
                                                         <span x-show="b.isAdss" class="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 font-sans text-[9px] font-semibold">1 Drum = 3.000m</span>
                                                     </td>
                                                     <td class="p-3">
