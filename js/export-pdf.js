@@ -60,6 +60,13 @@ window.ACM_ExportPdf = {
             subcontName: head.subcontId ? this.getSubcontName(head.subcontId) : '',
             keterangan: head.keterangan || '-',
             createdBy: head.createdBy || 'Warehouse / Logistik',
+            createdAt: head.createdAt || '',
+            status: (head.status || '').trim() || 'Approved',
+            approvedBy: head.approvedBy || '',
+            approvedByJabatan: head.approvedByJabatan || head.approvedByRole || '',
+            approvedAt: head.approvedAt || '',
+            rejectedBy: head.rejectedBy || '',
+            rejectedReason: head.rejectedReason || '',
             items,
             totalQty
         };
@@ -106,16 +113,32 @@ window.ACM_ExportPdf = {
             doc.setLineWidth(0.7);
             doc.line(margin, 29, pageW - margin, 29);
 
+            let yOffset = 32;
+            if (payload.status !== 'Approved') {
+                doc.setFillColor(254, 243, 199);
+                doc.setDrawColor(180, 83, 9);
+                doc.setLineWidth(0.4);
+                doc.rect(margin, yOffset, contentW, 6.5, 'FD');
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(7.8);
+                doc.setTextColor(120, 53, 15);
+                const bannerText = payload.status === 'Rejected'
+                    ? 'DOKUMEN DITOLAK PROJECT MANAGER (REJECTED) — STOK TIDAK BERUBAH'
+                    : 'STATUS: MENUNGGU APPROVAL PROJECT MANAGER — STOK BELUM TERUPDATE';
+                doc.text(bannerText, pageW / 2, yOffset + 4.3, { align: 'center' });
+                yOffset += 8.5;
+            }
+
             doc.setFillColor(241, 245, 249);
             doc.setDrawColor(148, 163, 184);
             doc.setLineWidth(0.35);
-            doc.rect(margin, 32, contentW, 9, 'FD');
+            doc.rect(margin, yOffset, contentW, 9, 'FD');
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(10.5);
             doc.setTextColor(15, 23, 42);
-            doc.text(payload.docTitle, pageW / 2, 37.8, { align: 'center' });
+            doc.text(payload.docTitle, pageW / 2, yOffset + 5.8, { align: 'center' });
 
-            let y = 45;
+            let y = yOffset + 13;
             doc.setFontSize(8.2);
             const leftX = margin;
             const rightX = margin + 93;
@@ -148,6 +171,7 @@ window.ACM_ExportPdf = {
             if (payload.subcontName) {
                 yR += drawMeta(rightX, yR, 'Tim Subcont', payload.subcontName, 59);
             }
+            yR += drawMeta(rightX, yR, 'Status Approval', payload.status, 59);
             yR += drawMeta(rightX, yR, 'Keterangan', payload.keterangan, 59);
 
             y = Math.max(yL, yR) + 3;
@@ -176,11 +200,12 @@ window.ACM_ExportPdf = {
             ];
 
             const drawTableHeader = (startY) => {
-                doc.setFillColor(226, 232, 240);
-                doc.setDrawColor(15, 23, 42);
                 doc.setLineWidth(0.3);
                 let cx = margin;
                 cols.forEach(c => {
+                    // Reset fill & draw color pada SETIAP sel agar sel setelah kolom 'No' tidak menjadi hitam
+                    doc.setFillColor(226, 232, 240);
+                    doc.setDrawColor(15, 23, 42);
                     doc.rect(cx, startY, c.w, 7, 'FD');
                     doc.setFont('helvetica', 'bold');
                     doc.setFontSize(8);
@@ -241,6 +266,7 @@ window.ACM_ExportPdf = {
             doc.rect(margin + contentW - 30, y, 30, 7, 'FD');
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(8);
+            doc.setTextColor(15, 23, 42);
             doc.text('TOTAL KUANTITAS (' + payload.items.length + ' Baris Item)', margin + contentW - 33, y + 4.7, { align: 'right' });
             doc.setFont('courier', 'bold');
             doc.text(payload.totalQty.toLocaleString('id-ID'), pageW - margin - 2, y + 4.7, { align: 'right' });
@@ -254,7 +280,7 @@ window.ACM_ExportPdf = {
             doc.text(closingLines, margin, y);
             y += closingLines.length * 4 + 8;
 
-            if (y + 36 > pageH - 12) {
+            if (y + 38 > pageH - 12) {
                 doc.addPage();
                 y = 20;
             }
@@ -267,14 +293,18 @@ window.ACM_ExportPdf = {
                 ? 'Kepala Gudang Tujuan'
                 : 'Kepala Gudang / Logistik';
 
+            const pmApproverName = payload.status === 'Approved'
+                ? (payload.approvedBy || 'Project Manager')
+                : '( Menunggu Approval PM )';
+
             const sigHeaders = [
                 ['Diserahkan Oleh,', 'Admin Gudang / Logistik'],
-                ['Mengetahui / Diperiksa,', 'Project Manager / Koord.'],
+                ['Mengetahui / Menyetujui,', 'Project Manager'],
                 ['Diterima Oleh,', receiverRole]
             ];
             const sigNames = [
                 payload.createdBy || 'Warehouse / Logistik',
-                '( ........................................ )',
+                pmApproverName,
                 '( ........................................ )'
             ];
 
@@ -285,9 +315,28 @@ window.ACM_ExportPdf = {
                 doc.text(sigHeaders[si][0], sx, y, { align: 'center' });
                 doc.setFont('helvetica', 'bold');
                 doc.text(sigHeaders[si][1], sx, y + 4.5, { align: 'center' });
+
+                if (si === 1 && payload.status === 'Approved') {
+                    doc.setDrawColor(4, 120, 87);
+                    doc.setTextColor(4, 120, 87);
+                    doc.setFontSize(7);
+                    doc.rect(sx - 14, y + 11, 28, 6, 'D');
+                    doc.text('APPROVED BY PM', sx, y + 15, { align: 'center' });
+                }
+
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(8.2);
+                doc.setTextColor(15, 23, 42);
                 doc.text(sigNames[si], sx, y + 25, { align: 'center' });
                 doc.setDrawColor(100, 116, 139);
                 doc.line(sx - 23, y + 26, sx + 23, y + 26);
+
+                if (si === 1 && payload.status === 'Approved' && payload.approvedAt) {
+                    doc.setFont('helvetica', 'normal');
+                    doc.setFontSize(6.8);
+                    doc.setTextColor(71, 85, 105);
+                    doc.text(payload.approvedAt, sx, y + 30, { align: 'center' });
+                }
             });
 
             doc.save(safeBase + '.pdf');
@@ -710,11 +759,13 @@ window.ACM_ExportPdf = {
     },
 
     exportWarehouseMutasiCSV() {
-        const headers = ['No Dokumen', 'Tanggal', 'Jenis Mutasi', 'Gudang Asal', 'Regional Asal', 'Gudang Tujuan (Transfer)', 'Regional Tujuan', 'Kode Barang', 'Nama Barang', 'ID Drum', 'Qty', 'Satuan', 'Kode Project', 'Tim Subcont', 'Keterangan', 'Dicatat Oleh'];
+        const headers = ['No Dokumen', 'Tanggal', 'Jenis Mutasi', 'Status Approval', 'Approved By (PM)', 'Gudang Asal', 'Regional Asal', 'Gudang Tujuan (Transfer)', 'Regional Tujuan', 'Kode Barang', 'Nama Barang', 'ID Drum', 'Qty', 'Satuan', 'Kode Project', 'Tim Subcont', 'Keterangan', 'Dicatat Oleh'];
         const rows = this.getFilteredWarehouseTransactions().map(tx => [
             tx.noDokumen,
             tx.tanggal,
             this.getWarehouseTxLabel(tx.jenisTx),
+            tx.status || 'Approved',
+            tx.approvedBy || '-',
             this.getWarehouseName(tx.gudangId),
             this.getWarehouseRegion(tx.gudangId),
             tx.targetGudangId ? this.getWarehouseName(tx.targetGudangId) : '-',
@@ -733,11 +784,12 @@ window.ACM_ExportPdf = {
     },
 
     exportWarehouseRekapTxCSV() {
-        const headers = ['No Dokumen', 'Tanggal', 'Jenis Mutasi', 'Gudang Asal', 'Regional Asal', 'Gudang Tujuan', 'Regional Tujuan', 'Kode Barang', 'Nama Barang', 'ID Drum', 'Qty', 'Satuan', 'Kode Project', 'Tim Subcont', 'Keterangan', 'Dicatat Oleh'];
+        const headers = ['No Dokumen', 'Tanggal', 'Jenis Mutasi', 'Status Approval', 'Gudang Asal', 'Regional Asal', 'Gudang Tujuan', 'Regional Tujuan', 'Kode Barang', 'Nama Barang', 'ID Drum', 'Qty', 'Satuan', 'Kode Project', 'Tim Subcont', 'Keterangan', 'Dicatat Oleh'];
         const rows = this.getWhRekapTxFilteredList().map(tx => [
             tx.noDokumen,
             tx.tanggal,
             this.getWarehouseTxLabel(tx.jenisTx),
+            tx.status || 'Approved',
             this.getWarehouseName(tx.gudangId),
             this.getWarehouseRegion(tx.gudangId),
             tx.targetGudangId ? this.getWarehouseName(tx.targetGudangId) : '-',
@@ -756,6 +808,10 @@ window.ACM_ExportPdf = {
     },
 
     exportWarehouseRekapPrjCSV() {
+        if (!this.whRekapPrjFilter?.kodeProject || this.whRekapPrjFilter.kodeProject === 'ALL') {
+            this.showToast('Pilih Proyek terlebih dahulu.');
+            return;
+        }
         const canSeePrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
         const headers = ['Kode Proyek', 'Nama Proyek', 'Area Proyek', 'Tim Subcont', 'Gudang Asal', 'Kode Barang', 'Nama Barang', 'Satuan', 'Qty Ambil (BAST)', 'Qty Return Gudang', 'Qty Terpasang (Rekon)', 'Sisa Belum Rekon', 'Potongan Klaim (Rp)'];
         if (canSeePrice) {

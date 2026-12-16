@@ -332,19 +332,65 @@ window.ACM_SupabaseMappers = {
             no_dokumen: tx.noDokumen || '',
             keterangan: tx.keterangan || '',
             created_by: tx.createdBy || '',
-            created_at: tx.createdAt || ''
+            created_at: tx.createdAt || '',
+            status: tx.status || 'Approved',
+            approved_by: tx.approvedBy || '',
+            approved_by_id: tx.approvedById || '',
+            approved_by_role: tx.approvedByRole || '',
+            approved_by_jabatan: tx.approvedByJabatan || '',
+            approved_at: tx.approvedAt || '',
+            rejected_by: tx.rejectedBy || '',
+            rejected_reason: tx.rejectedReason || ''
         };
     },
     mapWarehouseTxFromDb(r) {
         let drumId = (r.drum_id || '').trim();
+        let status = (r.status || '').trim();
+        let approvedBy = (r.approved_by || '').trim();
+        let approvedById = (r.approved_by_id || '').trim();
+        let approvedByRole = (r.approved_by_role || '').trim();
+        let approvedByJabatan = (r.approved_by_jabatan || '').trim();
+        let approvedAt = (r.approved_at || '').trim();
+        let rejectedBy = (r.rejected_by || '').trim();
+        let rejectedReason = (r.rejected_reason || '').trim();
         let keterangan = r.keterangan || '';
-        if (!drumId && keterangan) {
-            const match = keterangan.match(/^\[DRUM:([^\]]+)\]\s*/i);
-            if (match) {
-                drumId = match[1].trim();
-                keterangan = keterangan.slice(match[0].length).trim();
+
+        let parsed = true;
+        while (parsed && keterangan) {
+            parsed = false;
+            const drumMatch = keterangan.match(/^\[DRUM:([^\]]+)\]\s*/i);
+            if (drumMatch) {
+                if (!drumId) drumId = drumMatch[1].trim();
+                keterangan = keterangan.slice(drumMatch[0].length).trim();
+                parsed = true;
+                continue;
+            }
+            const statusMatch = keterangan.match(/^\[STATUS:([^\]]+)\]\s*/i);
+            if (statusMatch) {
+                if (!status) status = statusMatch[1].trim();
+                keterangan = keterangan.slice(statusMatch[0].length).trim();
+                parsed = true;
+                continue;
+            }
+            const appMatch = keterangan.match(/^\[APP:([^|\]]+)\|([^\]]*)\]\s*/i);
+            if (appMatch) {
+                if (!approvedBy) approvedBy = appMatch[1].trim();
+                if (!approvedAt) approvedAt = appMatch[2].trim();
+                keterangan = keterangan.slice(appMatch[0].length).trim();
+                parsed = true;
+                continue;
+            }
+            const rejMatch = keterangan.match(/^\[REJ:([^|\]]+)\|([^\]]*)\]\s*/i);
+            if (rejMatch) {
+                if (!rejectedBy) rejectedBy = rejMatch[1].trim();
+                if (!rejectedReason) rejectedReason = rejMatch[2].trim();
+                keterangan = keterangan.slice(rejMatch[0].length).trim();
+                parsed = true;
+                continue;
             }
         }
+        if (!status) status = 'Approved';
+
         return {
             id: r.id,
             tanggal: r.tanggal ? String(r.tanggal).slice(0, 10) : '',
@@ -362,7 +408,15 @@ window.ACM_SupabaseMappers = {
             noDokumen: r.no_dokumen || '',
             keterangan,
             createdBy: r.created_by || '',
-            createdAt: r.created_at || ''
+            createdAt: r.created_at || '',
+            status,
+            approvedBy,
+            approvedById,
+            approvedByRole,
+            approvedByJabatan,
+            approvedAt,
+            rejectedBy,
+            rejectedReason
         };
     },
 
