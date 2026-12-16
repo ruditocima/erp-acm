@@ -1,0 +1,693 @@
+window.ACM_Helpers = {
+    generateUuidFallback() {
+        if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+            return window.crypto.randomUUID();
+        }
+        return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+            const r = Math.random() * 16 | 0;
+            const v = c === 'x' ? r : (r & 0x3 | 0x8);
+            return v.toString(16);
+        });
+    },
+
+    // --- KEAMANAN URL & DIALOG KONFIRMASI ---
+    isSafeUrl(url) {
+        if (!url || typeof url !== 'string') return false;
+        const trimmed = url.trim();
+        return /^https?:\/\//i.test(trimmed)
+            || /^data:image\/(png|jpeg|jpg|gif|webp);base64,/i.test(trimmed)
+            || /^data:application\/pdf;base64,/i.test(trimmed);
+    },
+
+    openConfirmModal(title, message, onConfirm, confirmLabel = 'Ya, Hapus') {
+        this.confirmDialog = {
+            show: true,
+            title: title || 'Konfirmasi Tindakan',
+            message: message || 'Apakah Anda yakin ingin melanjutkan tindakan ini?',
+            confirmLabel,
+            onConfirm
+        };
+    },
+
+    closeConfirmModal() {
+        this.confirmDialog = {
+            show: false,
+            title: '',
+            message: '',
+            confirmLabel: 'Ya, Hapus',
+            onConfirm: null
+        };
+    },
+
+    async executeConfirmAction() {
+        const fn = this.confirmDialog?.onConfirm;
+        this.closeConfirmModal();
+        if (typeof fn === 'function') {
+            await fn();
+        }
+    },
+
+    // --- HELPER FORMATTING & TERBILANG ---
+    formatRupiah(val) {
+        const num = Number(val) || 0;
+        const sign = num < 0 ? '-' : '';
+        return sign + 'Rp ' + Math.abs(num).toLocaleString('id-ID');
+    },
+
+    terbilangRupiah(angka) {
+        const rawNum = Number(angka) || 0;
+        const isNegative = rawNum < 0;
+        const num = Math.floor(Math.abs(rawNum));
+
+        if (num === 0) return 'nol rupiah';
+
+        const satuan = ['', 'satu', 'dua', 'tiga', 'empat', 'lima', 'enam', 'tujuh', 'delapan', 'sembilan', 'sepuluh', 'sebelas'];
+        const konversi = (n) => {
+            if (n < 12) return satuan[n];
+            if (n < 20) return konversi(n - 10) + ' belas';
+            if (n < 100) return konversi(Math.floor(n / 10)) + ' puluh ' + konversi(n % 10);
+            if (n < 200) return 'seratus ' + konversi(n - 100);
+            if (n < 1000) return konversi(Math.floor(n / 100)) + ' ratus ' + konversi(n % 100);
+            if (n < 2000) return 'seribu ' + konversi(n - 1000);
+            if (n < 1000000) return konversi(Math.floor(n / 1000)) + ' ribu ' + konversi(n % 1000);
+            if (n < 1000000000) return konversi(Math.floor(n / 1000000)) + ' juta ' + konversi(n % 1000000);
+            if (n < 1000000000000) return konversi(Math.floor(n / 1000000000)) + ' miliar ' + konversi(n % 1000000000);
+            return konversi(Math.floor(n / 1000000000000)) + ' triliun ' + konversi(n % 1000000000000);
+        };
+
+        const hasilTerbilang = konversi(num).replace(/\s+/g, ' ').trim() + ' rupiah';
+        return isNegative ? 'minus ' + hasilTerbilang : hasilTerbilang;
+    },
+
+    getClientName(clientId) {
+        const c = (this.clients || []).find(x => x.id === clientId);
+        return c ? c.name : (clientId || '-');
+    },
+
+    getSubcontName(subcontId) {
+        const s = (this.subconts || []).find(x => x.id === subcontId);
+        return s ? s.name : (subcontId || '-');
+    },
+
+    getProjectByCode(kodeProject) {
+        if (!kodeProject) return undefined;
+        return (this.masterProject || []).find(p => p.kodeProject === kodeProject);
+    },
+
+    // --- HELPER SEARCHABLE DROPDOWN PROJECT ---
+    filterProjectsByQuery(query) {
+        const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+        const q = (query || '').trim().toLowerCase();
+        if (!q) return list;
+        return list.filter(p => {
+            if (!p) return false;
+            return (p.kodeProject || '').toLowerCase().includes(q)
+                || (p.projectName || '').toLowerCase().includes(q)
+                || (p.noPO || '').toLowerCase().includes(q)
+                || (p.region || '').toLowerCase().includes(q);
+        });
+    },
+
+    getProjectSelectLabel(kodeProject, fallbackText = 'Pilih Project...') {
+        if (!kodeProject) return fallbackText;
+        if (kodeProject === 'ALL') return 'Semua Project';
+        const p = this.getProjectByCode(kodeProject);
+        return p ? (p.kodeProject + ' - ' + p.projectName) : kodeProject;
+    },
+
+    // --- HELPER LIST PROJECT & SPK PER SUBCONT (SINGLE-PASS) ---
+    getSubcontAllocatedProjects(subcontId) {
+        const sid = subcontId || this.selectedSubcontId;
+        if (!sid || !Array.isArray(this.masterProject)) return [];
+
+        const spkByProject = new Map();
+        (this.subcontBoqLines || []).forEach(s => {
+            if (s.subcontId !== sid) return;
+            let arr = spkByProject.get(s.kodeProject);
+            if (!arr) {
+                arr = [];
+                spkByProject.set(s.kodeProject, arr);
+            }
+            arr.push(s);
+        });
+
+        const invByProject = new Map();
+        (this.subcontInvoices || []).forEach(inv => {
+            if (inv.subcontId !== sid) return;
+            let stat = invByProject.get(inv.kodeProject);
+            if (!stat) {
+                stat = { paid: 0, pending: 0 };
+                invByProject.set(inv.kodeProject, stat);
+            }
+            const nom = Number(inv.nominal) || 0;
+            if (inv.status === 'Paid') stat.paid += nom;
+            else stat.pending += nom;
+        });
+
+        const result = [];
+        for (const p of this.masterProject) {
+            const hasSub = (Array.isArray(p.subcontIds) && p.subcontIds.includes(sid)) || spkByProject.has(p.kodeProject);
+            if (!hasSub) continue;
+
+            const spkLines = spkByProject.get(p.kodeProject) || [];
+            let nilaiSpkAwal = 0;
+            let nilaiSpkAkhir = 0;
+            let volAwalSum = 0;
+            let volAkhirSum = 0;
+
+            for (const s of spkLines) {
+                const va = Number(s.volAwal) || 0;
+                const vk = Number(s.volAkhir) || 0;
+                const hs = Number(s.hargaSubcont) || 0;
+                nilaiSpkAwal += va * hs;
+                nilaiSpkAkhir += vk * hs;
+                volAwalSum += va;
+                volAkhirSum += vk;
+            }
+
+            const progressFisik = volAwalSum === 0 ? 0 : Math.min(100, Math.round((volAkhirSum / volAwalSum) * 100));
+            const invStat = invByProject.get(p.kodeProject) || { paid: 0, pending: 0 };
+
+            result.push({
+                project: p,
+                spkLines,
+                itemCount: spkLines.length,
+                nilaiSpkAwal,
+                nilaiSpkAkhir,
+                progressFisik,
+                totalPaid: invStat.paid,
+                totalPending: invStat.pending
+            });
+        }
+        return result;
+    },
+
+    // --- HELPER BIAYA MATERIAL ACM (GUDANG) PER PROJECT (HANYA BAST APPROVED) ---
+    getProjectMaterialAcmCost(kodeProject) {
+        if (!kodeProject) return 0;
+        const barangMap = new Map();
+        (this.masterBarang || []).forEach(b => {
+            if (b && b.kodeBarang) barangMap.set(b.kodeBarang, b);
+        });
+
+        const qtyByBarang = {};
+        (this.warehouseTransactions || []).forEach(tx => {
+            if (!tx || tx.kodeProject !== kodeProject || !tx.kodeBarang) return;
+            if (tx.status && tx.status !== 'Approved') return;
+            if (tx.jenisTx !== 'KELUAR_SUBCONT' && tx.jenisTx !== 'RETURN_SUBCONT') return;
+            if (!qtyByBarang[tx.kodeBarang]) qtyByBarang[tx.kodeBarang] = 0;
+            const q = Number(tx.qty) || 0;
+            if (tx.jenisTx === 'KELUAR_SUBCONT') qtyByBarang[tx.kodeBarang] += q;
+            else if (tx.jenisTx === 'RETURN_SUBCONT') qtyByBarang[tx.kodeBarang] -= q;
+        });
+
+        let totalCost = 0;
+        Object.keys(qtyByBarang).forEach(kode => {
+            const brg = barangMap.get(kode);
+            if (!brg || brg.isClientSupplied) return;
+            const nettQty = Math.max(0, qtyByBarang[kode]);
+            totalCost += nettQty * (Number(brg.hargaSatuan) || 0);
+        });
+        return totalCost;
+    },
+
+    // --- HELPER FILTER KEUANGAN, DOC CONTROL & WASPANG ---
+    getFilteredFinanceProjects() {
+        const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+        if (!this.selectedFinanceProject) return [];
+        if (this.selectedFinanceProject === 'ALL') return list;
+        return list.filter(p => p.kodeProject === this.selectedFinanceProject);
+    },
+
+    getFinanceOverviewStats() {
+        const list = this.getFilteredFinanceProjects();
+        const codeSet = new Set(list.map(p => p.kodeProject));
+        const isAll = this.selectedFinanceProject === 'ALL';
+
+        let klienAwal = 0;
+        let klienAkhir = 0;
+        (this.projectBoqLines || []).forEach(l => {
+            if (!codeSet.has(l.kodeProject)) return;
+            const unit = (l.isClientMaterial ? 0 : (Number(l.hargaMaterial) || 0)) + (Number(l.hargaJasa) || 0);
+            klienAwal += (Number(l.volAwal) || 0) * unit;
+            klienAkhir += (Number(l.volAkhir) || 0) * unit;
+        });
+
+        let subAwal = 0;
+        let subAkhir = 0;
+        (this.subcontBoqLines || []).forEach(s => {
+            if (!codeSet.has(s.kodeProject)) return;
+            const hs = Number(s.hargaSubcont) || 0;
+            subAwal += (Number(s.volAwal) || 0) * hs;
+            subAkhir += (Number(s.volAkhir) || 0) * hs;
+        });
+
+        let materialAcmCost = 0;
+        if (typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice()) {
+            list.forEach(p => {
+                materialAcmCost += this.getProjectMaterialAcmCost(p.kodeProject);
+            });
+        }
+
+        let cashIn = 0;
+        let cashOut = 0;
+        if (isAll) {
+            cashIn = this.totalClientCashIn();
+            cashOut = this.totalSubcontPaidAll();
+        } else {
+            const poSet = new Set(list.map(p => p.noPO).filter(Boolean));
+            (this.clientInvoices || []).forEach(i => {
+                if (i.statusPembayaran === 'LUNAS' && poSet.has(i.noPO)) {
+                    cashIn += Number(i.nettTerima) || 0;
+                }
+            });
+            (this.subcontInvoices || []).forEach(i => {
+                if (i.status === 'Paid' && codeSet.has(i.kodeProject)) {
+                    cashOut += Number(i.nominal) || 0;
+                }
+            });
+        }
+
+        return {
+            klienAwal,
+            klienAkhir,
+            subAwal,
+            subAkhir,
+            materialAcmCost,
+            marginAwal: klienAwal - subAwal,
+            marginNett: klienAwal - subAwal - materialAcmCost,
+            cashIn,
+            cashOut
+        };
+    },
+
+    getFilteredDocProjects() {
+        const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+        if (!this.selectedDocProject) return [];
+        if (this.selectedDocProject === 'ALL') return list;
+        return list.filter(p => p.kodeProject === this.selectedDocProject);
+    },
+
+    getFilteredWaspangLogs() {
+        if (!this.waspangForm || !this.waspangForm.kodeProject) return [];
+        return (this.waspangLogs || []).filter(l => l.kodeProject === this.waspangForm.kodeProject);
+    },
+
+    // --- HELPER MULTI-VERSI KHS ---
+    getFilteredKhsVersions() {
+        return (this.khsVersions || []).filter(v => v.clientId === this.selectedKhsClient);
+    },
+
+    getFormProjectKhsVersions() {
+        const cid = this.formProject?.clientId || '';
+        const seenIds = new Set();
+        const seenNames = new Set();
+        return (this.khsVersions || []).filter(v => {
+            if (!v || v.clientId !== cid) return false;
+            const idKey = String(v.id || '').trim();
+            const nameKey = String(v.versionName || '').trim().toLowerCase();
+            if (!idKey || seenIds.has(idKey)) return false;
+            if (nameKey && seenNames.has(nameKey)) return false;
+            seenIds.add(idKey);
+            if (nameKey) seenNames.add(nameKey);
+            return true;
+        });
+    },
+
+    getProjectKhsVersionsForProject(prj) {
+        if (!prj) return [];
+        const all = Array.isArray(this.khsVersions) ? this.khsVersions : [];
+        const matched = prj.clientId
+            ? all.filter(v => v.clientId === prj.clientId || v.id === prj.khsVersionId)
+            : all;
+        const seen = new Set();
+        return matched.filter(v => {
+            if (!v || !v.id || seen.has(v.id)) return false;
+            seen.add(v.id);
+            return true;
+        });
+    },
+
+    onClientFilterChange() {
+        const list = this.getFilteredKhsVersions();
+        const def = list.find(v => v.isDefault) || list[0];
+        this.selectedKhsVersionId = def ? def.id : '';
+    },
+
+    getActiveKhsVersionName() {
+        const v = (this.khsVersions || []).find(x => x.id === this.selectedKhsVersionId);
+        return v ? v.versionName : 'Semua Versi KHS';
+    },
+
+    getKhsVersionNameById(vid) {
+        const v = (this.khsVersions || []).find(x => x.id === vid);
+        return v ? v.versionName : 'KHS Standar';
+    },
+
+    getFilteredKhsItems() {
+        const q = (this.khsSearch || '').trim().toLowerCase();
+        return (this.khsItems || []).filter(i => {
+            if (i.clientId !== this.selectedKhsClient) return false;
+            if (this.selectedKhsVersionId && i.khsVersionId && i.khsVersionId !== this.selectedKhsVersionId) {
+                return false;
+            }
+            if (q) {
+                const match = (i.designator || '').toLowerCase().includes(q)
+                    || (i.namaPekerjaan || '').toLowerCase().includes(q)
+                    || (i.satuan || '').toLowerCase().includes(q);
+                if (!match) return false;
+            }
+            return true;
+        });
+    },
+
+    getAvailableKhsItemsForBoqProject() {
+        const prj = this.getProjectByCode(this.selectedBoqProject);
+        if (!prj || !prj.clientId) return this.khsItems || [];
+        return (this.khsItems || []).filter(k => {
+            if (k.clientId !== prj.clientId) return false;
+            if (prj.khsVersionId && k.khsVersionId) return k.khsVersionId === prj.khsVersionId;
+            return true;
+        });
+    },
+
+    getFilteredSubcontRates() {
+        const q = (this.subcontRateSearch || '').trim().toLowerCase();
+        return (this.subcontRates || []).filter(r => {
+            if (r.subcontId !== this.selectedSubcontId) return false;
+            if (q) {
+                return (r.designator || '').toLowerCase().includes(q)
+                    || (r.namaPekerjaan || '').toLowerCase().includes(q);
+            }
+            return true;
+        });
+    },
+
+    getFilteredClientInvoicesList() {
+        const q = (this.clientInvSearch || '').trim().toLowerCase();
+        const list = Array.isArray(this.clientInvoices) ? this.clientInvoices : [];
+        if (!q) return list;
+        return list.filter(inv =>
+            (inv.area || '').toLowerCase().includes(q)
+            || (inv.noPO || '').toLowerCase().includes(q)
+            || (inv.lokasiPekerjaan || '').toLowerCase().includes(q)
+            || (inv.noInvoice || '').toLowerCase().includes(q)
+            || (inv.statusPembayaran || '').toLowerCase().includes(q)
+        );
+    },
+
+    getFilteredSubcontPayList() {
+        const q = (this.subcontPaySearch || '').trim().toLowerCase();
+        const list = Array.isArray(this.subcontInvoices) ? this.subcontInvoices : [];
+        if (!q) return list;
+        return list.filter(inv =>
+            (inv.noInvoice || '').toLowerCase().includes(q)
+            || (inv.kodeProject || '').toLowerCase().includes(q)
+            || (inv.projectName || '').toLowerCase().includes(q)
+            || (inv.subcontName || '').toLowerCase().includes(q)
+            || (inv.segmen || '').toLowerCase().includes(q)
+            || (inv.status || '').toLowerCase().includes(q)
+        );
+    },
+
+    // --- PERHITUNGAN BOQ KLIEN VS MULTI-SUBCONT, SEGMEN & INTERNAL ---
+    getProjectBoqLines(kodeProject) {
+        if (!kodeProject) return [];
+        return (this.projectBoqLines || []).filter(l => l.kodeProject === kodeProject);
+    },
+
+    calcBoqLineClientTotal(line, mode) {
+        const vol = mode === 'awal' ? (Number(line.volAwal) || 0) : (Number(line.volAkhir) || 0);
+        const mat = line.isClientMaterial ? 0 : (Number(line.hargaMaterial) || 0);
+        const jasa = Number(line.hargaJasa) || 0;
+        return vol * (mat + jasa);
+    },
+
+    getProjectBoqTotal(kodeProject, mode) {
+        return this.getProjectBoqLines(kodeProject).reduce((sum, l) => sum + this.calcBoqLineClientTotal(l, mode), 0);
+    },
+
+    getSubcontBoqLines(kodeProject, subcontId, segmen = null) {
+        if (!kodeProject) return [];
+        return (this.subcontBoqLines || []).filter(s => {
+            if (s.kodeProject !== kodeProject) return false;
+            if (subcontId && s.subcontId !== subcontId) return false;
+            if (segmen !== null && segmen !== 'ALL' && (s.segmen || '').trim() !== String(segmen).trim()) return false;
+            return true;
+        });
+    },
+
+    getProjectSegments(kodeProject, subcontId = 'ALL') {
+        if (!kodeProject) return [];
+        const segSet = new Set();
+        const filterSub = Boolean(subcontId && subcontId !== 'ALL');
+
+        (this.subcontBoqLines || []).forEach(s => {
+            if (s.kodeProject !== kodeProject) return;
+            if (filterSub && s.subcontId !== subcontId) return;
+            if ((s.segmen || '').trim()) {
+                segSet.add(s.segmen.trim());
+            }
+        });
+        (this.spkDocuments || []).forEach(d => {
+            if (d.kodeProject !== kodeProject) return;
+            if (filterSub && d.subcontId !== subcontId) return;
+            if ((d.segmen || '').trim()) {
+                segSet.add(d.segmen.trim());
+            }
+        });
+        (this.baRekonDocuments || []).forEach(d => {
+            if (d.kodeProject !== kodeProject) return;
+            if (filterSub && d.subcontId !== subcontId) return;
+            if ((d.segmen || '').trim()) {
+                segSet.add(d.segmen.trim());
+            }
+        });
+        return Array.from(segSet).sort();
+    },
+
+    getProjectSpkGroups(kodeProject) {
+        const prj = this.getProjectByCode(kodeProject);
+        if (!prj) return [];
+        const groups = [];
+        const seen = new Set();
+
+        (this.subcontBoqLines || []).forEach(s => {
+            if (s.kodeProject !== kodeProject || !s.subcontId) return;
+            const seg = (s.segmen || '').trim();
+            const key = s.subcontId + '::' + seg;
+            if (!seen.has(key)) {
+                seen.add(key);
+                groups.push({ key, subcontId: s.subcontId, segmen: seg });
+            }
+        });
+
+        (this.spkDocuments || []).forEach(d => {
+            if (d.kodeProject !== kodeProject || !d.subcontId) return;
+            const seg = (d.segmen || '').trim();
+            const key = d.subcontId + '::' + seg;
+            if (!seen.has(key)) {
+                seen.add(key);
+                groups.push({ key, subcontId: d.subcontId, segmen: seg });
+            }
+        });
+
+        (prj.subcontIds || []).forEach(sid => {
+            if (!groups.some(g => g.subcontId === sid)) {
+                groups.push({ key: sid + '::', subcontId: sid, segmen: '' });
+            }
+        });
+
+        return groups;
+    },
+
+    getFilteredSubcontBoqLines() {
+        if (!this.selectedBoqProject) return [];
+        return (this.subcontBoqLines || []).filter(s => {
+            if (s.kodeProject !== this.selectedBoqProject) return false;
+            if (this.selectedBoqSubcontFilter !== 'ALL' && s.subcontId !== this.selectedBoqSubcontFilter) return false;
+            if (this.selectedBoqSegmenFilter && this.selectedBoqSegmenFilter !== 'ALL' && (s.segmen || '').trim() !== this.selectedBoqSegmenFilter) return false;
+            return true;
+        });
+    },
+
+    getSubcontProjectBoqTotal(kodeProject, subcontId, mode, segmen = null) {
+        return this.getSubcontBoqLines(kodeProject, subcontId, segmen).reduce((sum, s) => {
+            const vol = mode === 'awal' ? (Number(s.volAwal) || 0) : (Number(s.volAkhir) || 0);
+            return sum + (vol * (Number(s.hargaSubcont) || 0));
+        }, 0);
+    },
+
+    getAllSubcontsProjectBoqTotal(kodeProject, mode) {
+        if (!kodeProject) return 0;
+        return (this.subcontBoqLines || [])
+            .filter(s => s.kodeProject === kodeProject)
+            .reduce((sum, s) => {
+                const vol = mode === 'awal' ? (Number(s.volAwal) || 0) : (Number(s.volAkhir) || 0);
+                return sum + (vol * (Number(s.hargaSubcont) || 0));
+            }, 0);
+    },
+
+    getAllocatedSubcontVolumeForDesignator(kodeProject, designator) {
+        return (this.subcontBoqLines || [])
+            .filter(s => s.kodeProject === kodeProject && s.designator === designator)
+            .reduce((sum, s) => sum + (Number(s.volAwal) || 0), 0);
+    },
+
+    getInternalBoqTarget(kodeProject, boqLine) {
+        if (!boqLine) return 0;
+        const allocatedSub = this.getAllocatedSubcontVolumeForDesignator(kodeProject, boqLine.designator);
+        return Math.max(0, (Number(boqLine.volAwal) || 0) - allocatedSub);
+    },
+
+    getInternalBoqRealisasi(kodeProject, boqLine) {
+        if (!boqLine) return 0;
+        const subRealisasi = (this.subcontBoqLines || [])
+            .filter(s => s.kodeProject === kodeProject && s.designator === boqLine.designator)
+            .reduce((sum, s) => sum + (Number(s.volAkhir) || 0), 0);
+        return Math.max(0, (Number(boqLine.volAkhir) || 0) - subRealisasi);
+    },
+
+    getProjectPhysicalProgress(kodeProject) {
+        const lines = this.getProjectBoqLines(kodeProject);
+        if (!lines.length) return 0;
+        const totalAwal = lines.reduce((s, l) => s + (Number(l.volAwal) || 0), 0);
+        const totalAkhir = lines.reduce((s, l) => s + (Number(l.volAkhir) || 0), 0);
+        if (totalAwal === 0) return 0;
+        return Math.min(100, Math.round((totalAkhir / totalAwal) * 100));
+    },
+
+    getSubcontPhysicalProgress(kodeProject, subcontId, segmen = null) {
+        const lines = this.getSubcontBoqLines(kodeProject, subcontId, segmen);
+        if (!lines.length) return 0;
+        const totalAwal = lines.reduce((s, l) => s + (Number(l.volAwal) || 0), 0);
+        const totalAkhir = lines.reduce((s, l) => s + (Number(l.volAkhir) || 0), 0);
+        if (totalAwal === 0) return 0;
+        return Math.min(100, Math.round((totalAkhir / totalAwal) * 100));
+    },
+
+    getProjectClientPaid(noPO) {
+        if (!noPO) return 0;
+        return (this.clientInvoices || [])
+            .filter(i => i.noPO === noPO && i.statusPembayaran === 'LUNAS')
+            .reduce((s, i) => s + (Number(i.nettTerima) || 0), 0);
+    },
+
+    getProjectSubcontPaid(kodeProject) {
+        return (this.subcontInvoices || [])
+            .filter(i => i.kodeProject === kodeProject && i.status === 'Paid')
+            .reduce((s, i) => s + (Number(i.nominal) || 0), 0);
+    },
+
+    getProjectSubcontPaidCount(kodeProject) {
+        return (this.subcontInvoices || []).filter(i => i.kodeProject === kodeProject && i.status === 'Paid').length;
+    },
+
+    // --- HELPER STATUS INVOICE & STATUS DOKUMEN ---
+    getProjectStatusInv(prj) {
+        if (!prj || !prj.noPO) return 'Belum Ada Invoice';
+        const lunas = (this.clientInvoices || []).filter(i => i.noPO === prj.noPO && i.statusPembayaran === 'LUNAS');
+        if (!lunas.length) return 'Belum Cair';
+        const last = lunas[lunas.length - 1];
+        return last.termInv + (last.tglCb ? ' \u2022 ' + last.tglCb : '');
+    },
+
+    getProjectDocMeta(kodeProject) {
+        return (this.projectDocStatus || []).find(x => x.kodeProject === kodeProject) || {};
+    },
+
+    getProjectStatusDoc(kodeProject) {
+        const d = this.getProjectDocMeta(kodeProject);
+        return d.status || 'BELUM LENGKAP';
+    },
+
+    async setProjectDocStatus(prj, status) {
+        if (!prj || !status) return;
+        const existing = (this.projectDocStatus || []).find(x => x.kodeProject === prj.kodeProject);
+        const ts = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        let rowObj;
+        const prevStatus = existing ? existing.status : '';
+        if (existing) {
+            existing.status = status;
+            existing.updatedBy = this.currentUser;
+            existing.updatedAt = ts;
+            rowObj = existing;
+        } else {
+            rowObj = { kodeProject: prj.kodeProject, status, updatedBy: this.currentUser, updatedAt: ts };
+            this.projectDocStatus.push(rowObj);
+        }
+        try {
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                await this.upsertRows('project_doc_status', [this.mapDocStatusToDb(rowObj)], 'kode_project');
+            }
+            this.showToast('Status dokumen ' + prj.kodeProject + ' diperbarui ke: ' + status);
+        } catch (err) {
+            if (existing) existing.status = prevStatus;
+            this.showToast('Gagal simpan status dokumen ke Supabase: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
+    docStatusStats() {
+        const stats = {
+            'BELUM LENGKAP': 0,
+            'ONGOING': 0,
+            'LENGKAP (Siap Dibayar)': 0,
+            'TERKIRIM KE KLIEN': 0
+        };
+        this.getFilteredDocProjects().forEach(p => {
+            const st = this.getProjectStatusDoc(p.kodeProject);
+            if (['IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING', 'UPLOAD', 'RFSC'].includes(st)) {
+                stats['ONGOING'] += 1;
+            } else if (['RECON ACM-YOFC', 'VERIF PUSAT', 'PAC | BAST I'].includes(st)) {
+                stats['LENGKAP (Siap Dibayar)'] += 1;
+            } else if (['FAC | BAST FINAL', 'CLOSED DC'].includes(st)) {
+                stats['TERKIRIM KE KLIEN'] += 1;
+            } else {
+                stats['BELUM LENGKAP'] += 1;
+            }
+        });
+        return stats;
+    },
+
+    getProjectFinanceStatusText(prj) {
+        const invs = (this.clientInvoices || []).filter(i => i.noPO === prj.noPO);
+        if (!invs.length) return 'Belum Ada Invoice Klien';
+        const lunasCount = invs.filter(i => i.statusPembayaran === 'LUNAS').length;
+        return lunasCount + '/' + invs.length + ' Term Cair Klien';
+    },
+
+    totalProjectContractValue() {
+        const validCodes = new Set((this.masterProject || []).map(p => p.kodeProject));
+        return (this.projectBoqLines || []).reduce((s, l) => {
+            if (!validCodes.has(l.kodeProject)) return s;
+            return s + this.calcBoqLineClientTotal(l, 'awal');
+        }, 0);
+    },
+
+    totalClientCashIn() {
+        return (this.clientInvoices || []).filter(i => i.statusPembayaran === 'LUNAS').reduce((s, i) => s + (Number(i.nettTerima) || 0), 0);
+    },
+
+    totalSubcontPending() {
+        return (this.subcontInvoices || []).filter(i => i.status !== 'Paid').reduce((s, i) => s + (Number(i.nominal) || 0), 0);
+    },
+
+    totalSubcontPaidAll() {
+        return (this.subcontInvoices || []).filter(i => i.status === 'Paid').reduce((s, i) => s + (Number(i.nominal) || 0), 0);
+    },
+
+    unreadNotificationsCount() {
+        if (typeof this.getMyNotifications === 'function' && typeof this.isNotificationReadByMe === 'function') {
+            return this.getMyNotifications(false).filter(n => !this.isNotificationReadByMe(n)).length;
+        }
+        return (this.notifications || []).filter(n => !n.isRead).length;
+    },
+
+    getProjectAdendumLogs(kodeProject) {
+        if (!kodeProject) return [];
+        return (this.adendumLogs || []).filter(l => l.kodeProject === kodeProject);
+    }
+};
