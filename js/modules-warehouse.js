@@ -197,31 +197,65 @@ window.ACM_ModulesWarehouse = {
             .filter(d => d.globalStock <= 0);
     },
 
-    openAdssDrumDetailModal(item) {
-        if (!item || !this.isAdssCableCode(item.kodeBarang)) return;
+    openAdssDrumDetailModal(itemOrKode) {
+        const kodeBarang = typeof itemOrKode === 'string'
+            ? itemOrKode.trim()
+            : (itemOrKode?.kodeBarang || '').trim();
+        if (!kodeBarang || !this.isAdssCableCode(kodeBarang)) return;
+
         const gdgFilter = this.warehouseGudangFilter || 'ALL';
         const regFilter = this.warehouseRegionFilter || 'ALL';
-        const drums = this.getActiveDrumsForBarang(item.kodeBarang, gdgFilter, regFilter)
-            .filter(d => d.stokTersedia > 0)
+        const masterItem = (typeof itemOrKode === 'object' && itemOrKode)
+            ? itemOrKode
+            : (this.masterBarang || []).find(b => b && b.kodeBarang === kodeBarang);
+
+        const namaBarang = masterItem?.namaBarang || kodeBarang;
+        const sat = masterItem?.sat || 'Meter';
+        const stats = masterItem?.stats || this.getBarangStockStats(kodeBarang, gdgFilter, regFilter);
+        const totalStok = Number(stats?.stokTersedia) || 0;
+
+        let drums = this.getActiveDrumsForBarang(kodeBarang, gdgFilter, regFilter)
+            .filter(d => (Number(d.stokTersedia) || 0) > 0)
             .map(d => ({
-                kodeBarang: item.kodeBarang,
-                namaBarang: item.namaBarang,
-                drumId: d.drumId,
-                stokTersedia: d.stokTersedia
+                kodeBarang,
+                namaBarang,
+                drumId: d.drumId || 'NON-DRUM',
+                stokTersedia: Number(d.stokTersedia) || 0
             }));
+
+        if (drums.length === 0 && Array.isArray(masterItem?.activeDrums) && masterItem.activeDrums.length > 0) {
+            drums = masterItem.activeDrums
+                .filter(d => (Number(d.stokTersedia) || 0) > 0)
+                .map(d => ({
+                    kodeBarang,
+                    namaBarang,
+                    drumId: d.drumId || 'NON-DRUM',
+                    stokTersedia: Number(d.stokTersedia) || 0
+                }));
+        }
+
+        if (drums.length === 0 && totalStok > 0) {
+            drums = [{
+                kodeBarang,
+                namaBarang,
+                drumId: 'NON-DRUM',
+                stokTersedia: totalStok
+            }];
+        }
+
         const scopeLabel = gdgFilter !== 'ALL'
             ? this.getWarehouseName(gdgFilter)
             : (regFilter !== 'ALL' ? ('Regional ' + regFilter) : 'Semua Gudang');
 
         this.whAdssDetailModal = {
-            kodeBarang: item.kodeBarang,
-            namaBarang: item.namaBarang,
-            sat: item.sat || 'Meter',
-            totalStok: item.stats?.stokTersedia || 0,
+            kodeBarang,
+            namaBarang,
+            sat,
+            totalStok,
             scopeLabel,
             drums
         };
-        this.modalTitle = 'Rincian Stok Kabel ADSS per Drum ID • ' + item.kodeBarang;
+        this.modalTitle = 'Rincian Stok Kabel ADSS per Drum ID • ' + kodeBarang;
         this.activeModal = 'wh-adss-drums';
         this.scheduleIconRefresh();
     },
