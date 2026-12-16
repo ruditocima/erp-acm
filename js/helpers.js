@@ -182,7 +182,7 @@ window.ACM_Helpers = {
         return result;
     },
 
-    // --- HELPER BIAYA MATERIAL ACM (GUDANG) PER PROJECT ---
+    // --- HELPER BIAYA MATERIAL ACM (GUDANG) PER PROJECT (HANYA BAST APPROVED) ---
     getProjectMaterialAcmCost(kodeProject) {
         if (!kodeProject) return 0;
         const barangMap = new Map();
@@ -193,6 +193,7 @@ window.ACM_Helpers = {
         const qtyByBarang = {};
         (this.warehouseTransactions || []).forEach(tx => {
             if (!tx || tx.kodeProject !== kodeProject || !tx.kodeBarang) return;
+            if (tx.status && tx.status !== 'Approved') return;
             if (tx.jenisTx !== 'KELUAR_SUBCONT' && tx.jenisTx !== 'RETURN_SUBCONT') return;
             if (!qtyByBarang[tx.kodeBarang]) qtyByBarang[tx.kodeBarang] = 0;
             const q = Number(tx.qty) || 0;
