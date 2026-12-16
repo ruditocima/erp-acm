@@ -70,33 +70,34 @@ window.ACM_RbacNotif = {
 
     getRbacMatrix() {
         return {
-            admin_config:         { SUPER_ADMIN: 'CRUD' },
-            dashboard:            { SUPER_ADMIN: 'R', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R', MITRA: 'R' },
-            khs:                  { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R' },
-            project_list:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R' },
-            project_create:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU' },
-            project_export:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R' },
-            project_import:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU' },
-            project_finance:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', SM: 'R' },
-            subcont_data:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R' },
-            subcont_boq_spk:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SM: 'CRU' },
-            spk_create:           { SUPER_ADMIN: 'CRUD', PM: 'CRU', SM: 'CRU' },
-            spk_approve:          { SUPER_ADMIN: 'CRUD', BOD: 'CRU', PM: 'CRU' },
-            subcont_inv_input:    { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', ACC: 'CRU', SM: 'CRU' },
-            ba_rekon:             { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', SM: 'CRU', WH: 'R' },
-            ba_rekon_create:      { SUPER_ADMIN: 'CRUD', PM: 'CRU', SM: 'CRU', SPV: 'CRU', WH: 'CRU' },
-            ba_rekon_approve_l1:  { SUPER_ADMIN: 'CRUD', BOD: 'CRU', PM: 'CRU' },
-            ba_rekon_approve_l2:  { SUPER_ADMIN: 'CRUD', BOD: 'CRU', ACC: 'CRU' },
-            pekerjaan_tk:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', SM: 'CRU' },
-            rekon_material:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', SM: 'CRU', WH: 'CRU' },
-            sisa_tagihan_subcont: { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SM: 'CRU' },
-            waspang_update:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', SPV: 'CRUD', SM: 'CRUD', MITRA: 'CR' },
-            accounting_main:      { SUPER_ADMIN: 'CRUD', BOD: 'R', ACC: 'CRUD' },
-            doc_control:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', DC: 'CRUD' },
-            warehouse_master:     { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CR', SM: 'CRU', WH: 'CRUD' },
-            warehouse_mutasi:     { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CRU', SM: 'CRU', WH: 'CRUD' },
-            warehouse_rekap:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'CRUD' },
-            warehouse_price:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'CRU' }
+            admin_config:          { SUPER_ADMIN: 'CRUD' },
+            dashboard:             { SUPER_ADMIN: 'R', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R', MITRA: 'R' },
+            khs:                   { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R' },
+            project_list:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R' },
+            project_create:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU' },
+            project_export:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R' },
+            project_import:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU' },
+            project_finance:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', SM: 'R' },
+            subcont_data:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R' },
+            subcont_boq_spk:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SM: 'CRU' },
+            spk_create:            { SUPER_ADMIN: 'CRUD', PM: 'CRU', SM: 'CRU' },
+            spk_approve:           { SUPER_ADMIN: 'CRUD', BOD: 'CRU', PM: 'CRU' },
+            subcont_inv_input:     { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', ACC: 'CRU', SM: 'CRU' },
+            ba_rekon:              { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', SM: 'CRU', WH: 'R' },
+            ba_rekon_create:       { SUPER_ADMIN: 'CRUD', PM: 'CRU', SM: 'CRU', SPV: 'CRU', WH: 'CRU' },
+            ba_rekon_approve_l1:   { SUPER_ADMIN: 'CRUD', BOD: 'CRU', PM: 'CRU' },
+            ba_rekon_approve_l2:   { SUPER_ADMIN: 'CRUD', BOD: 'CRU', ACC: 'CRU' },
+            pekerjaan_tk:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', SM: 'CRU' },
+            rekon_material:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', SM: 'CRU', WH: 'CRU' },
+            sisa_tagihan_subcont:  { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SM: 'CRU' },
+            waspang_update:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', SPV: 'CRUD', SM: 'CRUD', MITRA: 'CR' },
+            accounting_main:       { SUPER_ADMIN: 'CRUD', BOD: 'R', ACC: 'CRUD' },
+            doc_control:           { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', DC: 'CRUD' },
+            warehouse_master:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CR', SM: 'CRU', WH: 'CRUD' },
+            warehouse_mutasi:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CRU', SM: 'CRU', WH: 'CRUD' },
+            warehouse_bast_approve:{ SUPER_ADMIN: 'CRUD', PM: 'CRU' },
+            warehouse_rekap:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'CRUD' },
+            warehouse_price:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'CRU' }
         };
     },
 
@@ -105,6 +106,11 @@ window.ACM_RbacNotif = {
         if (!roleKey) return false;
         const allowed = this.getRbacMatrix()[permKey]?.[roleKey] || '';
         return allowed.includes(String(action).toUpperCase());
+    },
+
+    canApproveWarehouseBast(docOrTx = null) {
+        if (docOrTx && docOrTx.status && docOrTx.status !== 'Pending Approval') return false;
+        return this.canPerm('warehouse_bast_approve', 'U');
     },
 
     canViewWarehousePrice() {
@@ -207,6 +213,9 @@ window.ACM_RbacNotif = {
         if (t === 'BAREKON_L1_APPROVED') return ['ACC', 'BOD', 'SUPER_ADMIN'];
         if (t === 'BAREKON_APPROVED') return ['PM', 'SM', 'SPV', 'WH', 'DC', 'SUPER_ADMIN'];
         if (t === 'BAREKON_REJECTED') return ['SPV', 'SM', 'PM', 'WH', 'SUPER_ADMIN'];
+        if (t === 'WH_BAST_SUBMITTED') return ['PM', 'SUPER_ADMIN'];
+        if (t === 'WH_BAST_APPROVED') return ['WH', 'SM', 'SPV', 'PM', 'SUPER_ADMIN'];
+        if (t === 'WH_BAST_REJECTED') return ['WH', 'SM', 'SPV', 'SUPER_ADMIN'];
         return ['SUPER_ADMIN', 'BOD', 'ACC'];
     },
 
