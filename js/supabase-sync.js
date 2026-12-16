@@ -43,36 +43,19 @@ window.ACM_SupabaseSync = {
                 if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
                 return retry.data || [];
             }
-            if (table === 'warehouse_transactions' && (msg.includes('drum_id') || msg.includes('status') || msg.includes('approved_') || msg.includes('rejected_') || msg.includes('schema cache'))) {
-                const needsStripDrum = msg.includes('drum_id');
-                const buildLegacyWhRows = (stripDrum) => rows.map(r => {
-                    const {
-                        status, approved_by, approved_by_id, approved_by_role, approved_by_jabatan, approved_at,
-                        rejected_by, rejected_reason, drum_id, ...rest
-                    } = r;
-                    const tags = [];
-                    if (stripDrum && drum_id) tags.push(`[DRUM:${drum_id}]`);
-                    else if (!stripDrum) rest.drum_id = drum_id;
-                    if (status) tags.push(`[STATUS:${status}]`);
-                    if (approved_by) tags.push(`[APP:${approved_by}|${approved_at || ''}]`);
-                    if (rejected_by) tags.push(`[REJ:${rejected_by}|${rejected_reason || ''}]`);
-                    if (tags.length > 0) {
-                        const prefix = tags.join(' ');
-                        rest.keterangan = rest.keterangan ? `${prefix} ${rest.keterangan}` : prefix;
+            if (table === 'warehouse_transactions' && (msg.includes('drum_id') || msg.includes('schema cache'))) {
+                const legacyRows = rows.map(r => {
+                    const { drum_id, ...rest } = r;
+                    if (drum_id) {
+                        const tag = `[DRUM:${drum_id}]`;
+                        rest.keterangan = rest.keterangan ? `${tag} ${rest.keterangan}` : tag;
                     }
                     return rest;
                 });
-
-                let retry = await supabaseClient
+                const retry = await supabaseClient
                     .from(table)
-                    .upsert(buildLegacyWhRows(needsStripDrum), { onConflict: conflictCol })
+                    .upsert(legacyRows, { onConflict: conflictCol })
                     .select();
-                if (retry.error && !needsStripDrum && String(retry.error.message || '').includes('drum_id')) {
-                    retry = await supabaseClient
-                        .from(table)
-                        .upsert(buildLegacyWhRows(true), { onConflict: conflictCol })
-                        .select();
-                }
                 if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
                 return retry.data || [];
             }
@@ -313,9 +296,6 @@ window.ACM_SupabaseSync = {
         }
         if (this.waspangForm?.kodeProject && !this.masterProject.some(p => p.kodeProject === this.waspangForm.kodeProject)) {
             this.waspangForm.kodeProject = '';
-        }
-        if (this.whRekapPrjFilter?.kodeProject && this.whRekapPrjFilter.kodeProject !== 'ALL' && !this.masterProject.some(p => p.kodeProject === this.whRekapPrjFilter.kodeProject)) {
-            this.whRekapPrjFilter.kodeProject = '';
         }
     },
 

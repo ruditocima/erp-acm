@@ -89,20 +89,7 @@ window.ACM_ModulesWarehouse = {
         return 'Drum' + String(n).padStart(2, '0');
     },
 
-    isWarehouseTxApproved(tx) {
-        if (!tx) return false;
-        const st = (tx.status || '').trim();
-        return !st || st === 'Approved';
-    },
-
-    getWarehouseBastStatusBadgeClass(status) {
-        if (!status || status === 'Approved') return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40';
-        if (status === 'Pending Approval') return 'bg-amber-500/15 text-amber-300 border border-amber-500/40';
-        if (status === 'Rejected') return 'bg-rose-500/15 text-rose-300 border border-rose-500/40';
-        return 'bg-slate-800 text-slate-300 border border-slate-700';
-    },
-
-    getBarangDrumStats(kodeBarang, gudangFilter = 'ALL', regionFilter = 'ALL', includePendingInbound = false) {
+    getBarangDrumStats(kodeBarang, gudangFilter = 'ALL', regionFilter = 'ALL') {
         if (!kodeBarang) return [];
         const scopeIds = this.getWarehouseScopeIds(gudangFilter, regionFilter);
         const drumMap = {};
@@ -111,13 +98,6 @@ window.ACM_ModulesWarehouse = {
             if (!tx || tx.kodeBarang !== kodeBarang) return;
             const dId = (tx.drumId || '').trim();
             if (!dId) return;
-
-            const isApproved = this.isWarehouseTxApproved(tx);
-            const isPendingInbound = includePendingInbound
-                && tx.status === 'Pending Approval'
-                && (tx.jenisTx === 'STOK_AWAL' || tx.jenisTx === 'MASUK' || tx.jenisTx === 'PENYESUAIAN_TAMBAH');
-
-            if (!isApproved && !isPendingInbound) return;
 
             if (!drumMap[dId]) {
                 drumMap[dId] = {
@@ -131,18 +111,11 @@ window.ACM_ModulesWarehouse = {
                     globalMasuk: 0,
                     globalKeluar: 0,
                     globalReturn: 0,
-                    globalStock: 0,
-                    pendingInbound: 0
+                    globalStock: 0
                 };
             }
             const entry = drumMap[dId];
             const qty = Number(tx.qty) || 0;
-
-            if (isPendingInbound) {
-                entry.pendingInbound += qty;
-                return;
-            }
-
             const srcInScope = scopeIds ? scopeIds.has(tx.gudangId) : true;
             const dstInScope = scopeIds ? scopeIds.has(tx.targetGudangId) : true;
 
@@ -176,7 +149,7 @@ window.ACM_ModulesWarehouse = {
     },
 
     getActiveDrumsForBarang(kodeBarang, gudangFilter = 'ALL', regionFilter = 'ALL') {
-        const list = this.getBarangDrumStats(kodeBarang, gudangFilter, regionFilter, false)
+        const list = this.getBarangDrumStats(kodeBarang, gudangFilter, regionFilter)
             .filter(d => d.stokTersedia > 0);
         const totalScope = this.getBarangStockStats(kodeBarang, gudangFilter, regionFilter).stokTersedia;
         const drumSum = list.reduce((s, d) => s + d.stokTersedia, 0);
@@ -193,45 +166,15 @@ window.ACM_ModulesWarehouse = {
     },
 
     getEmptyDrumsForBarang(kodeBarang) {
-        return this.getBarangDrumStats(kodeBarang, 'ALL', 'ALL', false)
+        return this.getBarangDrumStats(kodeBarang, 'ALL', 'ALL')
             .filter(d => d.globalStock <= 0);
-    },
-
-    openAdssDrumDetailModal(item) {
-        if (!item || !this.isAdssCableCode(item.kodeBarang)) return;
-        const gdgFilter = this.warehouseGudangFilter || 'ALL';
-        const regFilter = this.warehouseRegionFilter || 'ALL';
-        const drums = this.getActiveDrumsForBarang(item.kodeBarang, gdgFilter, regFilter)
-            .filter(d => d.stokTersedia > 0)
-            .map(d => ({
-                kodeBarang: item.kodeBarang,
-                namaBarang: item.namaBarang,
-                drumId: d.drumId,
-                stokTersedia: d.stokTersedia
-            }));
-        const scopeLabel = gdgFilter !== 'ALL'
-            ? this.getWarehouseName(gdgFilter)
-            : (regFilter !== 'ALL' ? ('Regional ' + regFilter) : 'Semua Gudang');
-
-        this.whAdssDetailModal = {
-            kodeBarang: item.kodeBarang,
-            namaBarang: item.namaBarang,
-            sat: item.sat || 'Meter',
-            totalStok: item.stats?.stokTersedia || 0,
-            scopeLabel,
-            drums
-        };
-        this.modalTitle = 'Rincian Stok Kabel ADSS per Drum ID • ' + item.kodeBarang;
-        this.activeModal = 'wh-adss-drums';
-        this.scheduleIconRefresh();
     },
 
     getSubcontTakenDrumsForMaterial(kodeProject, subcontId, kodeBarang) {
         if (!kodeProject || !subcontId || !kodeBarang) return [];
         const map = {};
         (this.warehouseTransactions || []).forEach(tx => {
-            if (!tx || !this.isWarehouseTxApproved(tx)) return;
-            if (tx.kodeProject !== kodeProject || tx.subcontId !== subcontId || tx.kodeBarang !== kodeBarang) return;
+            if (!tx || tx.kodeProject !== kodeProject || tx.subcontId !== subcontId || tx.kodeBarang !== kodeBarang) return;
             const dId = (tx.drumId || '').trim();
             if (!dId) return;
             if (!map[dId]) map[dId] = { drumId: dId, taken: 0, returned: 0, remaining: 0 };
@@ -249,8 +192,8 @@ window.ACM_ModulesWarehouse = {
         if (qty <= 0) return [];
 
         const cap = this.getAdssDrumCapacity();
-        const allDrums = this.getBarangDrumStats(kodeBarang, 'ALL', 'ALL', true);
-        const emptyDrums = reuseEmpty ? allDrums.filter(d => d.globalStock <= 0 && (d.pendingInbound || 0) <= 0) : [];
+        const allDrums = this.getBarangDrumStats(kodeBarang, 'ALL', 'ALL');
+        const emptyDrums = reuseEmpty ? allDrums.filter(d => d.globalStock <= 0) : [];
 
         let maxNum = 0;
         allDrums.forEach(d => {
@@ -284,7 +227,7 @@ window.ACM_ModulesWarehouse = {
         return result;
     },
 
-    // --- PERHITUNGAN STOK REALTIME PER GUDANG & REGIONAL (HANYA TRANSAKSI APPROVED) ---
+    // --- PERHITUNGAN STOK REALTIME PER GUDANG & REGIONAL ---
     getWarehouseScopeIds(gudangFilter = 'ALL', regionFilter = 'ALL') {
         if (gudangFilter && gudangFilter !== 'ALL') {
             return new Set([gudangFilter]);
@@ -315,7 +258,7 @@ window.ACM_ModulesWarehouse = {
         const scopeIds = this.getWarehouseScopeIds(gudangFilter, regionFilter);
 
         (this.warehouseTransactions || []).forEach(tx => {
-            if (!tx || !tx.kodeBarang || !this.isWarehouseTxApproved(tx)) return;
+            if (!tx || !tx.kodeBarang) return;
             if (!map[tx.kodeBarang]) {
                 map[tx.kodeBarang] = { masuk: 0, keluar: 0, returnQty: 0, transferIn: 0, transferOut: 0, stokTersedia: 0 };
             }
@@ -403,51 +346,47 @@ window.ACM_ModulesWarehouse = {
             map: this.getWarehouseStockMap(w.id, 'ALL')
         }));
 
-        return this.getFilteredWarehouseBarang()
-            .map(b => {
-                const stats = stockMap[b.kodeBarang] || { masuk: 0, keluar: 0, returnQty: 0, transferIn: 0, transferOut: 0, stokTersedia: 0 };
-                if ((Number(stats.stokTersedia) || 0) <= 0) return null;
+        return this.getFilteredWarehouseBarang().map(b => {
+            const byGudang = [];
+            if (gdgFilter === 'ALL') {
+                perGudangMaps.forEach(entry => {
+                    const st = entry.map[b.kodeBarang];
+                    if (st && (st.stokTersedia !== 0 || st.masuk > 0 || st.keluar > 0 || st.transferIn > 0 || st.transferOut > 0)) {
+                        byGudang.push({
+                            gudangId: entry.gudang.id,
+                            kodeGudang: entry.gudang.kodeGudang,
+                            namaGudang: entry.gudang.namaGudang,
+                            region: entry.gudang.region,
+                            stokTersedia: st.stokTersedia
+                        });
+                    }
+                });
+            }
+            const isAdss = this.isAdssCableCode(b.kodeBarang);
+            const activeDrums = isAdss
+                ? this.getBarangDrumStats(b.kodeBarang, gdgFilter, regFilter).filter(d => d.stokTersedia > 0)
+                : [];
+            const emptyDrumsCount = isAdss
+                ? this.getEmptyDrumsForBarang(b.kodeBarang).length
+                : 0;
 
-                const byGudang = [];
-                if (gdgFilter === 'ALL') {
-                    perGudangMaps.forEach(entry => {
-                        const st = entry.map[b.kodeBarang];
-                        if (st && st.stokTersedia > 0) {
-                            byGudang.push({
-                                gudangId: entry.gudang.id,
-                                kodeGudang: entry.gudang.kodeGudang,
-                                namaGudang: entry.gudang.namaGudang,
-                                region: entry.gudang.region,
-                                stokTersedia: st.stokTersedia
-                            });
-                        }
-                    });
-                }
-                const isAdss = this.isAdssCableCode(b.kodeBarang);
-                const activeDrums = isAdss
-                    ? this.getBarangDrumStats(b.kodeBarang, gdgFilter, regFilter, false).filter(d => d.stokTersedia > 0)
-                    : [];
-                const emptyDrumsCount = isAdss
-                    ? this.getEmptyDrumsForBarang(b.kodeBarang).length
-                    : 0;
+            const stats = stockMap[b.kodeBarang] || { masuk: 0, keluar: 0, returnQty: 0, transferIn: 0, transferOut: 0, stokTersedia: 0 };
+            const hargaSatuan = canSeePrice ? (Number(b.hargaSatuan) || 0) : 0;
+            const nilaiStok = (canSeePrice && !b.isClientSupplied)
+                ? (Math.max(0, stats.stokTersedia) * hargaSatuan)
+                : 0;
 
-                const hargaSatuan = canSeePrice ? (Number(b.hargaSatuan) || 0) : 0;
-                const nilaiStok = (canSeePrice && !b.isClientSupplied)
-                    ? (Math.max(0, stats.stokTersedia) * hargaSatuan)
-                    : 0;
-
-                return {
-                    ...b,
-                    hargaSatuan,
-                    nilaiStok,
-                    isAdss,
-                    activeDrums,
-                    emptyDrumsCount,
-                    stats,
-                    byGudang
-                };
-            })
-            .filter(Boolean);
+            return {
+                ...b,
+                hargaSatuan,
+                nilaiStok,
+                isAdss,
+                activeDrums,
+                emptyDrumsCount,
+                stats,
+                byGudang
+            };
+        });
     },
 
     getWarehouseSummaryCounts() {
@@ -487,299 +426,13 @@ window.ACM_ModulesWarehouse = {
         const prjFilter = this.warehouseMutProjectFilter || 'ALL';
         const typeFilter = this.warehouseMutTypeFilter || 'ALL';
         const gdgFilter = this.warehouseMutGudangFilter || 'ALL';
-        const statusFilter = this.warehouseMutStatusFilter || 'ALL';
         return list.filter(tx => {
             if (!tx) return false;
             if (prjFilter !== 'ALL' && tx.kodeProject !== prjFilter) return false;
             if (typeFilter !== 'ALL' && tx.jenisTx !== typeFilter) return false;
             if (gdgFilter !== 'ALL' && tx.gudangId !== gdgFilter && tx.targetGudangId !== gdgFilter) return false;
-            if (statusFilter !== 'ALL' && (tx.status || 'Approved') !== statusFilter) return false;
             return true;
         });
-    },
-
-    // --- ANTRIAN APPROVAL & REVIEW BAST WAREHOUSE OLEH PROJECT MANAGER ---
-    getPendingWarehouseBastApprovals() {
-        const map = {};
-        (this.warehouseTransactions || []).forEach(tx => {
-            if (!tx || tx.status !== 'Pending Approval') return;
-            const docNo = (tx.noDokumen || tx.id || '').trim();
-            if (!docNo) return;
-            if (!map[docNo]) {
-                const prj = tx.kodeProject ? this.getProjectByCode(tx.kodeProject) : null;
-                map[docNo] = {
-                    noDokumen: docNo,
-                    tanggal: tx.tanggal || '-',
-                    jenisTx: tx.jenisTx,
-                    jenisLabel: this.getWarehouseTxLabel(tx.jenisTx),
-                    gudangId: tx.gudangId || '',
-                    gudangLabel: this.getWarehouseLabelShort(tx.gudangId),
-                    targetGudangId: tx.targetGudangId || '',
-                    targetGudangLabel: tx.targetGudangId ? this.getWarehouseLabelShort(tx.targetGudangId) : '',
-                    kodeProject: tx.kodeProject || '',
-                    projectName: prj ? prj.projectName : '',
-                    subcontId: tx.subcontId || '',
-                    subcontName: tx.subcontId ? this.getSubcontName(tx.subcontId) : '',
-                    createdBy: tx.createdBy || 'Warehouse',
-                    createdAt: tx.createdAt || '',
-                    status: 'Pending Approval',
-                    itemCount: 0,
-                    totalQty: 0,
-                    rows: []
-                };
-            }
-            map[docNo].itemCount += 1;
-            map[docNo].totalQty += Number(tx.qty) || 0;
-            map[docNo].rows.push(tx);
-        });
-        return Object.values(map).sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.noDokumen || '').localeCompare(a.noDokumen || ''));
-    },
-
-    openWarehouseBastPreviewModal(txOrDocNo) {
-        const payload = this.buildBastDocumentPayload(txOrDocNo);
-        if (!payload) {
-            this.showToast('Data BAST Warehouse tidak ditemukan.');
-            return;
-        }
-        this.rejectDocBox = { show: false, type: '', reason: '' };
-        this.whBastDraft = payload;
-        this.modalTitle = 'Detail & Approval BAST Warehouse • ' + payload.noDokumen;
-        this.activeModal = 'wh-bast-preview';
-        this.scheduleIconRefresh();
-    },
-
-    async approveWarehouseBast(noDokumen) {
-        if (this.isSavingWarehouse) return;
-        const cleanDocNo = String(noDokumen || '').trim();
-        if (!cleanDocNo) return;
-
-        if (!this.canApproveWarehouseBast()) {
-            this.showToast('Akses ditolak: Persetujuan BAST Warehouse wajib dilakukan oleh Project Manager (PM).');
-            return;
-        }
-
-        const pendingRows = (this.warehouseTransactions || []).filter(
-            tx => tx && (tx.noDokumen || '').trim() === cleanDocNo && tx.status === 'Pending Approval'
-        );
-        if (pendingRows.length === 0) {
-            this.showToast('Tidak ada baris BAST berstatus Pending Approval untuk "' + cleanDocNo + '".');
-            return;
-        }
-
-        // Validasi ulang kecukupan stok & drum saat Approval
-        const outboundNeedBySku = {};
-        const outboundNeedByDrum = {};
-        for (const r of pendingRows) {
-            const qty = Number(r.qty) || 0;
-            if (r.jenisTx === 'TRANSFER' || r.jenisTx === 'KELUAR_SUBCONT' || r.jenisTx === 'PENYESUAIAN_KURANG') {
-                const skuKey = (r.gudangId || 'ALL') + '::' + r.kodeBarang;
-                if (!outboundNeedBySku[skuKey]) {
-                    outboundNeedBySku[skuKey] = { gudangId: r.gudangId || 'ALL', kodeBarang: r.kodeBarang, satuan: r.satuan, qty: 0 };
-                }
-                outboundNeedBySku[skuKey].qty += qty;
-
-                if (r.drumId && this.isAdssCableCode(r.kodeBarang)) {
-                    const drumKey = (r.gudangId || 'ALL') + '::' + r.kodeBarang + '::' + r.drumId;
-                    if (!outboundNeedByDrum[drumKey]) {
-                        outboundNeedByDrum[drumKey] = { gudangId: r.gudangId || 'ALL', kodeBarang: r.kodeBarang, drumId: r.drumId, satuan: r.satuan, qty: 0 };
-                    }
-                    outboundNeedByDrum[drumKey].qty += qty;
-                }
-            } else if (r.jenisTx === 'RETURN_SUBCONT' && r.kodeProject && r.subcontId) {
-                const subStats = this.getWarehouseSubcontMaterialStats(r.kodeProject, r.subcontId, r.kodeBarang);
-                if (subStats.qtyAmbil > 0 && qty > subStats.sisaLapangan) {
-                    this.showToast('Gagal Approve: Qty Return "' + r.kodeBarang + '" melebihi sisa material yang diambil Subcont (' + subStats.sisaLapangan + ' ' + r.satuan + ').');
-                    return;
-                }
-            } else if ((r.jenisTx === 'MASUK' || r.jenisTx === 'STOK_AWAL') && r.drumId && this.isAdssCableCode(r.kodeBarang)) {
-                const drumInfo = this.getBarangDrumStats(r.kodeBarang, 'ALL', 'ALL', false)
-                    .find(d => d.drumId.toUpperCase() === r.drumId.toUpperCase());
-                if (drumInfo && drumInfo.globalStock > 0) {
-                    this.showToast('Gagal Approve: Drum "' + r.drumId + '" pada "' + r.kodeBarang + '" sudah memiliki stok aktif (' + drumInfo.globalStock + ' ' + r.satuan + ').');
-                    return;
-                }
-            }
-        }
-
-        for (const need of Object.values(outboundNeedBySku)) {
-            const avail = this.getBarangStockStats(need.kodeBarang, need.gudangId).stokTersedia;
-            if (need.qty > avail) {
-                this.showToast(
-                    'Gagal Approve: Stok Approved "' + need.kodeBarang + '" di ' + this.getWarehouseLabelShort(need.gudangId)
-                    + ' tidak mencukupi (Butuh: ' + need.qty + ', Tersedia: ' + avail + ' ' + need.satuan + ').'
-                );
-                return;
-            }
-        }
-
-        for (const dNeed of Object.values(outboundNeedByDrum)) {
-            const dInfo = this.getBarangDrumStats(dNeed.kodeBarang, dNeed.gudangId, 'ALL', false)
-                .find(d => d.drumId.toUpperCase() === dNeed.drumId.toUpperCase());
-            const dAvail = dInfo ? dInfo.stokTersedia : 0;
-            if (dNeed.qty > dAvail) {
-                this.showToast(
-                    'Gagal Approve: Stok Drum "' + dNeed.drumId + '" (' + dNeed.kodeBarang + ') tidak mencukupi (Butuh: ' + dNeed.qty + ', Tersedia: ' + dAvail + ' ' + dNeed.satuan + ').'
-                );
-                return;
-            }
-        }
-
-        const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-        const approverName = this.currentUser || 'Project Manager';
-        const approverJabatan = (this.userJabatan || '').trim() || this.currentRole || 'Project Manager';
-
-        const prevStates = pendingRows.map(r => ({
-            row: r,
-            status: r.status,
-            approvedBy: r.approvedBy,
-            approvedById: r.approvedById,
-            approvedByRole: r.approvedByRole,
-            approvedByJabatan: r.approvedByJabatan,
-            approvedAt: r.approvedAt,
-            rejectedBy: r.rejectedBy,
-            rejectedReason: r.rejectedReason
-        }));
-
-        pendingRows.forEach(r => {
-            r.status = 'Approved';
-            r.approvedBy = approverName;
-            r.approvedById = this.currentUserId || '';
-            r.approvedByRole = this.currentRole || 'Project Manager';
-            r.approvedByJabatan = approverJabatan;
-            r.approvedAt = nowStr;
-            r.rejectedBy = '';
-            r.rejectedReason = '';
-        });
-
-        this.isSavingWarehouse = true;
-        try {
-            if (supabaseClient) {
-                this.isLocalPushing = true;
-                await this.upsertRows('warehouse_transactions', pendingRows.map(r => this.mapWarehouseTxToDb(r)), 'id');
-            }
-
-            const head = pendingRows[0];
-            const totalQty = pendingRows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
-            const notif = {
-                id: 'NTF-' + Date.now(),
-                type: 'WH_BAST_APPROVED',
-                title: 'BAST Warehouse Disetujui PM: ' + cleanDocNo,
-                nominal: 0,
-                detail: this.getWarehouseTxLabel(head.jenisTx) + ' • ' + pendingRows.length + ' baris (' + totalQty.toLocaleString('id-ID') + ') • Approved oleh: ' + approverName + ' (' + approverJabatan + ')',
-                timestamp: nowStr,
-                isRead: false,
-                targetRoles: ['WH', 'SM', 'SPV', 'PM', 'SUPER_ADMIN'],
-                createdById: this.currentUserId || '',
-                readBy: []
-            };
-            if (supabaseClient) {
-                this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
-            }
-            if (!Array.isArray(this.notifications)) this.notifications = [];
-            this.notifications.unshift(notif);
-
-            if (this.activeModal === 'wh-bast-preview' && this.whBastDraft?.noDokumen === cleanDocNo) {
-                this.whBastDraft = this.buildBastDocumentPayload(cleanDocNo);
-            }
-            this.rejectDocBox = { show: false, type: '', reason: '' };
-            this.showToast('BAST "' + cleanDocNo + '" resmi APPROVED! Stok barang gudang telah terupdate.');
-        } catch (err) {
-            prevStates.forEach(p => {
-                p.row.status = p.status;
-                p.row.approvedBy = p.approvedBy;
-                p.row.approvedById = p.approvedById;
-                p.row.approvedByRole = p.approvedByRole;
-                p.row.approvedByJabatan = p.approvedByJabatan;
-                p.row.approvedAt = p.approvedAt;
-                p.row.rejectedBy = p.rejectedBy;
-                p.row.rejectedReason = p.rejectedReason;
-            });
-            this.showToast('Gagal approve BAST Warehouse: ' + (err.message || err));
-        } finally {
-            this.isSavingWarehouse = false;
-            setTimeout(() => { this.isLocalPushing = false; }, 1000);
-            this.scheduleIconRefresh();
-        }
-    },
-
-    async confirmRejectWarehouseBast() {
-        if (this.isSavingWarehouse) return;
-        const cleanDocNo = String(this.whBastDraft?.noDokumen || '').trim();
-        const reason = (this.rejectDocBox?.reason || '').trim();
-        if (!cleanDocNo) return;
-        if (!this.canApproveWarehouseBast()) {
-            this.showToast('Akses ditolak: Hanya Project Manager / Super Admin yang dapat menolak BAST ini.');
-            return;
-        }
-        if (!reason) {
-            this.showToast('Alasan penolakan BAST wajib diisi.');
-            return;
-        }
-
-        const pendingRows = (this.warehouseTransactions || []).filter(
-            tx => tx && (tx.noDokumen || '').trim() === cleanDocNo && tx.status === 'Pending Approval'
-        );
-        if (pendingRows.length === 0) {
-            this.showToast('Tidak ada baris BAST berstatus Pending Approval untuk ditolak.');
-            return;
-        }
-
-        const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-        const rejecterLabel = (this.currentUser || 'PM') + (this.userJabatan ? ' (' + this.userJabatan + ')' : '');
-
-        const prevStates = pendingRows.map(r => ({
-            row: r,
-            status: r.status,
-            rejectedBy: r.rejectedBy,
-            rejectedReason: r.rejectedReason
-        }));
-
-        pendingRows.forEach(r => {
-            r.status = 'Rejected';
-            r.rejectedBy = rejecterLabel;
-            r.rejectedReason = reason;
-        });
-
-        this.isSavingWarehouse = true;
-        try {
-            if (supabaseClient) {
-                this.isLocalPushing = true;
-                await this.upsertRows('warehouse_transactions', pendingRows.map(r => this.mapWarehouseTxToDb(r)), 'id');
-            }
-
-            const notif = {
-                id: 'NTF-' + Date.now(),
-                type: 'WH_BAST_REJECTED',
-                title: 'BAST Warehouse Ditolak PM: ' + cleanDocNo,
-                nominal: 0,
-                detail: 'Alasan: ' + reason + ' • Oleh: ' + rejecterLabel,
-                timestamp: nowStr,
-                isRead: false,
-                targetRoles: ['WH', 'SM', 'SPV', 'SUPER_ADMIN'],
-                createdById: this.currentUserId || '',
-                readBy: []
-            };
-            if (supabaseClient) {
-                this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
-            }
-            if (!Array.isArray(this.notifications)) this.notifications = [];
-            this.notifications.unshift(notif);
-
-            this.whBastDraft = this.buildBastDocumentPayload(cleanDocNo);
-            this.rejectDocBox = { show: false, type: '', reason: '' };
-            this.showToast('BAST "' + cleanDocNo + '" ditolak. Stok gudang tidak berubah.');
-        } catch (err) {
-            prevStates.forEach(p => {
-                p.row.status = p.status;
-                p.row.rejectedBy = p.rejectedBy;
-                p.row.rejectedReason = p.rejectedReason;
-            });
-            this.showToast('Gagal menolak BAST Warehouse: ' + (err.message || err));
-        } finally {
-            this.isSavingWarehouse = false;
-            setTimeout(() => { this.isLocalPushing = false; }, 1000);
-            this.scheduleIconRefresh();
-        }
     },
 
     getWarehouseSubcontMaterialStats(kodeProject, subcontId, kodeBarang) {
@@ -789,7 +442,6 @@ window.ACM_ModulesWarehouse = {
         let qtyAmbil = 0;
         let qtyReturn = 0;
         (this.warehouseTransactions || []).forEach(tx => {
-            if (!this.isWarehouseTxApproved(tx)) return;
             if (tx.kodeProject !== kodeProject || tx.subcontId !== subcontId || tx.kodeBarang !== kodeBarang) return;
             const q = Number(tx.qty) || 0;
             if (tx.jenisTx === 'KELUAR_SUBCONT') qtyAmbil += q;
@@ -807,7 +459,6 @@ window.ACM_ModulesWarehouse = {
         const gdgFilter = this.warehouseMutGudangFilter || 'ALL';
 
         (this.warehouseTransactions || []).forEach(tx => {
-            if (!this.isWarehouseTxApproved(tx)) return;
             if (!tx.kodeProject || !tx.subcontId || !tx.kodeBarang) return;
             if (this.warehouseMutProjectFilter !== 'ALL' && tx.kodeProject !== this.warehouseMutProjectFilter) return;
             if (gdgFilter !== 'ALL' && tx.gudangId !== gdgFilter) return;
@@ -1149,45 +800,46 @@ window.ACM_ModulesWarehouse = {
                     const baseTs = Date.now();
                     let initRows = [];
 
-                    const baseFields = {
-                        tanggal: today,
-                        jenisTx: 'STOK_AWAL',
-                        gudangId,
-                        targetGudangId: '',
-                        kodeBarang: kode,
-                        namaBarang: nama,
-                        satuan: sat,
-                        kodeProject: '',
-                        subcontId: '',
-                        segmen: '',
-                        noDokumen: docNo,
-                        keterangan: 'Saldo awal saat registrasi Master Barang' + (gudangId ? (' (' + this.getWarehouseName(gudangId) + ')') : ''),
-                        createdBy: this.currentUser || 'Warehouse',
-                        createdAt: nowStr,
-                        status: 'Pending Approval',
-                        approvedBy: '',
-                        approvedById: '',
-                        approvedByRole: '',
-                        approvedByJabatan: '',
-                        approvedAt: '',
-                        rejectedBy: '',
-                        rejectedReason: ''
-                    };
-
                     if (this.isAdssCableCode(kode)) {
                         const splits = this.buildAutoInboundDrumSplit(kode, stokAwal, true);
                         initRows = splits.map((sp, i) => ({
-                            ...baseFields,
                             id: 'WH-' + baseTs + '-' + i,
+                            tanggal: today,
+                            jenisTx: 'STOK_AWAL',
+                            gudangId,
+                            targetGudangId: '',
+                            kodeBarang: kode,
+                            namaBarang: nama,
+                            satuan: sat,
                             drumId: sp.drumId,
-                            qty: sp.qty
+                            qty: sp.qty,
+                            kodeProject: '',
+                            subcontId: '',
+                            segmen: '',
+                            noDokumen: docNo,
+                            keterangan: 'Saldo awal saat registrasi Master Barang' + (gudangId ? (' (' + this.getWarehouseName(gudangId) + ')') : ''),
+                            createdBy: this.currentUser || 'Warehouse',
+                            createdAt: nowStr
                         }));
                     } else {
                         initRows = [{
-                            ...baseFields,
                             id: 'WH-' + baseTs,
+                            tanggal: today,
+                            jenisTx: 'STOK_AWAL',
+                            gudangId,
+                            targetGudangId: '',
+                            kodeBarang: kode,
+                            namaBarang: nama,
+                            satuan: sat,
                             drumId: '',
-                            qty: stokAwal
+                            qty: stokAwal,
+                            kodeProject: '',
+                            subcontId: '',
+                            segmen: '',
+                            noDokumen: docNo,
+                            keterangan: 'Saldo awal saat registrasi Master Barang' + (gudangId ? (' (' + this.getWarehouseName(gudangId) + ')') : ''),
+                            createdBy: this.currentUser || 'Warehouse',
+                            createdAt: nowStr
                         }];
                     }
 
@@ -1198,33 +850,11 @@ window.ACM_ModulesWarehouse = {
                     for (let i = initRows.length - 1; i >= 0; i--) {
                         this.warehouseTransactions.unshift(initRows[i]);
                     }
-
-                    const notif = {
-                        id: 'NTF-' + Date.now(),
-                        type: 'WH_BAST_SUBMITTED',
-                        title: 'Approval BAST Stok Awal Warehouse: ' + docNo,
-                        nominal: 0,
-                        detail: kode + ' (' + stokAwal + ' ' + sat + ') • Menunggu Approval Project Manager',
-                        timestamp: nowStr,
-                        isRead: false,
-                        targetRoles: ['PM', 'SUPER_ADMIN'],
-                        createdById: this.currentUserId || '',
-                        readBy: []
-                    };
-                    if (supabaseClient) {
-                        this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
-                    }
-                    if (!Array.isArray(this.notifications)) this.notifications = [];
-                    this.notifications.unshift(notif);
                 }
             }
 
             this.activeModal = '';
-            this.showToast(
-                (!this.formBarang.isEdit && stokAwal > 0)
-                    ? ('Master Barang "' + kode + '" disimpan! Saldo stok awal menunggu Approval PM.')
-                    : ('Master Barang "' + kode + '" berhasil disimpan ke Supabase!')
-            );
+            this.showToast('Master Barang "' + kode + '" berhasil disimpan ke Supabase!');
         } catch (err) {
             this.warehouseFormError = 'Gagal simpan ke Supabase: ' + (err.message || err);
         } finally {
@@ -1362,7 +992,7 @@ window.ACM_ModulesWarehouse = {
                 if (withRem) {
                     item.returnDrumId = withRem.drumId;
                 } else {
-                    const existing = this.getBarangDrumStats(item.kodeBarang, 'ALL', 'ALL', false);
+                    const existing = this.getBarangDrumStats(item.kodeBarang, 'ALL', 'ALL');
                     item.returnDrumId = existing.length > 0 ? existing[0].drumId : 'Drum01';
                 }
             }
@@ -1597,7 +1227,7 @@ window.ACM_ModulesWarehouse = {
                 const stats = this.getBarangStockStats(it.kodeBarang, f.gudangId || 'ALL');
                 if (qty > stats.stokTersedia) {
                     const scopeLabel = f.gudangId ? ('di ' + this.getWarehouseLabelShort(f.gudangId) + ' ') : '';
-                    this.warehouseFormError = 'Stok Approved "' + it.kodeBarang + '" ' + scopeLabel + 'tidak mencukupi! Tersedia: ' + stats.stokTersedia + ' ' + it.satuan;
+                    this.warehouseFormError = 'Stok "' + it.kodeBarang + '" ' + scopeLabel + 'tidak mencukupi! Tersedia: ' + stats.stokTersedia + ' ' + it.satuan;
                     return;
                 }
             }
@@ -1618,8 +1248,8 @@ window.ACM_ModulesWarehouse = {
                         return;
                     }
                     const existingDrumMap = {};
-                    this.getBarangDrumStats(it.kodeBarang, 'ALL', 'ALL', true).forEach(d => {
-                        existingDrumMap[d.drumId.toUpperCase()] = Math.max(d.globalStock, d.pendingInbound || 0);
+                    this.getBarangDrumStats(it.kodeBarang, 'ALL', 'ALL').forEach(d => {
+                        existingDrumMap[d.drumId.toUpperCase()] = d.globalStock;
                     });
                     const seenIds = new Set();
                     for (const al of allocs) {
@@ -1640,7 +1270,7 @@ window.ACM_ModulesWarehouse = {
                         }
                         seenIds.add(upperDrum);
                         if ((existingDrumMap[upperDrum] || 0) > 0) {
-                            this.warehouseFormError = 'Drum "' + cleanDrum + '" sudah memiliki stok / antrian masuk ' + existingDrumMap[upperDrum] + ' ' + it.satuan + '. Buat ID Drum baru.';
+                            this.warehouseFormError = 'Drum "' + cleanDrum + '" masih memiliki stok ' + existingDrumMap[upperDrum] + ' ' + it.satuan + '. Transaksi masuk hanya boleh mengisi drum yang stok = 0 atau buat ID Drum baru.';
                             return;
                         }
                         rowsToBuild.push({
@@ -1758,49 +1388,21 @@ window.ACM_ModulesWarehouse = {
                 noDokumen: cleanDocNo,
                 keterangan: (f.keterangan || '').trim(),
                 createdBy: this.currentUser || 'Warehouse',
-                createdAt: createdAtStr,
-                status: 'Pending Approval',
-                approvedBy: '',
-                approvedById: '',
-                approvedByRole: '',
-                approvedByJabatan: '',
-                approvedAt: '',
-                rejectedBy: '',
-                rejectedReason: ''
+                createdAt: createdAtStr
             }));
-
-            const totalQty = newRows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
-            const notif = {
-                id: 'NTF-' + Date.now(),
-                type: 'WH_BAST_SUBMITTED',
-                title: 'Pengajuan Approval BAST Warehouse: ' + cleanDocNo,
-                nominal: 0,
-                detail: this.getWarehouseTxLabel(f.jenisTx)
-                    + ' • ' + this.getWarehouseLabelShort(f.gudangId)
-                    + (f.kodeProject ? (' • Project: ' + f.kodeProject) : '')
-                    + ' • ' + items.length + ' Material (' + totalQty.toLocaleString('id-ID') + ') • Menunggu Approval PM',
-                timestamp: createdAtStr,
-                isRead: false,
-                targetRoles: ['PM', 'SUPER_ADMIN'],
-                createdById: this.currentUserId || '',
-                readBy: []
-            };
 
             if (supabaseClient) {
                 this.isLocalPushing = true;
                 await this.upsertRows('warehouse_transactions', newRows.map(r => this.mapWarehouseTxToDb(r)), 'id');
-                await this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
             }
             if (!Array.isArray(this.warehouseTransactions)) this.warehouseTransactions = [];
             for (let i = newRows.length - 1; i >= 0; i--) {
                 this.warehouseTransactions.unshift(newRows[i]);
             }
-            if (!Array.isArray(this.notifications)) this.notifications = [];
-            this.notifications.unshift(notif);
 
             this.activeModal = '';
             this.showToast(
-                'BAST "' + cleanDocNo + '" disimpan (Pending Approval PM). Stok akan terupdate setelah disetujui Project Manager.'
+                'Transaksi "' + cleanDocNo + '" (' + items.length + ' material, ' + newRows.length + ' baris stok/drum) tersimpan!'
             );
 
             if (downloadPdfAfter && typeof this.downloadBastBarangPdf === 'function') {
@@ -1896,7 +1498,7 @@ window.ACM_ModulesWarehouse = {
     },
 
     getWhRekapTxSummary() {
-        const rows = this.getWhRekapTxFilteredList().filter(tx => this.isWarehouseTxApproved(tx));
+        const rows = this.getWhRekapTxFilteredList();
         let totalMasuk = 0;
         let totalKeluar = 0;
         let totalReturn = 0;
@@ -1936,7 +1538,7 @@ window.ACM_ModulesWarehouse = {
     },
 
     getWhRekapTxByMaterial() {
-        const rows = this.getWhRekapTxFilteredList().filter(tx => this.isWarehouseTxApproved(tx));
+        const rows = this.getWhRekapTxFilteredList();
         const f = this.whRekapTxFilter || {};
         const scopeIds = this.getWarehouseScopeIds(f.gudangId || 'ALL', f.region || 'ALL');
         const map = {};
@@ -1983,7 +1585,7 @@ window.ACM_ModulesWarehouse = {
 
     // --- MENU BARU 2: REKAP MATERIAL PER PROYEK ---
     resetWhRekapPrjFilters() {
-        this.whRekapPrjFilter = { kodeProject: '', region: 'ALL', gudangId: 'ALL', subcontId: 'ALL', search: '' };
+        this.whRekapPrjFilter = { kodeProject: 'ALL', region: 'ALL', gudangId: 'ALL', subcontId: 'ALL', search: '' };
     },
 
     onWhRekapPrjRegionChange() {
@@ -1998,9 +1600,7 @@ window.ACM_ModulesWarehouse = {
 
     getWhRekapPrjDetailRows() {
         const f = this.whRekapPrjFilter || {};
-        const prjFilter = f.kodeProject || '';
-        if (!prjFilter || prjFilter === 'ALL') return [];
-
+        const prjFilter = f.kodeProject || 'ALL';
         const regFilter = (f.region || 'ALL').trim().toLowerCase();
         const gdgFilter = f.gudangId || 'ALL';
         const subFilter = f.subcontId || 'ALL';
@@ -2015,9 +1615,9 @@ window.ACM_ModulesWarehouse = {
         const grouped = {};
 
         (this.warehouseTransactions || []).forEach(tx => {
-            if (!tx || !this.isWarehouseTxApproved(tx) || !tx.kodeProject || !tx.kodeBarang) return;
+            if (!tx || !tx.kodeProject || !tx.kodeBarang) return;
             if (tx.jenisTx !== 'KELUAR_SUBCONT' && tx.jenisTx !== 'RETURN_SUBCONT') return;
-            if (tx.kodeProject !== prjFilter) return;
+            if (prjFilter !== 'ALL' && tx.kodeProject !== prjFilter) return;
             if (subFilter !== 'ALL' && (tx.subcontId || '') !== subFilter) return;
             if (gdgFilter !== 'ALL' && tx.gudangId !== gdgFilter) return;
             if (regFilter !== 'all') {
@@ -2161,861 +1761,5 @@ window.ACM_ModulesWarehouse = {
             totalPotongan,
             totalBiayaMaterialAcm
         };
-    }
-};
-```
-
----
-
-#### 7. `js/export-pdf.js`
-```javascript
-window.ACM_ExportPdf = {
-    async ensureJsPdfLoaded() {
-        if (window.jspdf && window.jspdf.jsPDF) return true;
-        return await new Promise((resolve) => {
-            const script = document.createElement('script');
-            script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
-            script.async = true;
-            script.onload = () => resolve(Boolean(window.jspdf && window.jspdf.jsPDF));
-            script.onerror = () => resolve(false);
-            document.head.appendChild(script);
-        });
-    },
-
-    buildBastDocumentPayload(txOrDocNo) {
-        let docNo = '';
-        let seedTx = null;
-        if (typeof txOrDocNo === 'string') {
-            docNo = txOrDocNo.trim();
-        } else if (txOrDocNo && typeof txOrDocNo === 'object') {
-            seedTx = txOrDocNo;
-            docNo = (txOrDocNo.noDokumen || '').trim();
-        }
-
-        let items = [];
-        if (docNo) {
-            items = (this.warehouseTransactions || [])
-                .filter(t => t && (t.noDokumen || '').trim() === docNo)
-                .sort((a, b) => (a.id || '').localeCompare(b.id || ''));
-        }
-        if (items.length === 0 && seedTx) {
-            items = [seedTx];
-        }
-        if (items.length === 0) return null;
-
-        const head = items[0];
-        const titleMap = {
-            'KELUAR_SUBCONT': 'BERITA ACARA SERAH TERIMA (BAST) MATERIAL',
-            'RETURN_SUBCONT': 'BERITA ACARA PENGEMBALIAN (RETURN) MATERIAL',
-            'TRANSFER': 'BERITA ACARA TRANSFER ANTAR GUDANG',
-            'MASUK': 'BUKTI PENERIMAAN BARANG (INBOUND WAREHOUSE)',
-            'STOK_AWAL': 'BERITA ACARA STOK AWAL GUDANG',
-            'PENYESUAIAN_KURANG': 'BERITA ACARA PENYESUAIAN STOK GUDANG'
-        };
-
-        const prj = head.kodeProject ? this.getProjectByCode(head.kodeProject) : null;
-        const totalQty = items.reduce((s, x) => s + (Number(x.qty) || 0), 0);
-
-        return {
-            noDokumen: docNo || head.id,
-            tanggal: head.tanggal || '-',
-            jenisTx: head.jenisTx,
-            jenisLabel: this.getWarehouseTxLabel(head.jenisTx),
-            docTitle: titleMap[head.jenisTx] || 'BERITA ACARA SERAH TERIMA BARANG',
-            gudangLabel: this.getWarehouseName(head.gudangId) + ' (' + this.getWarehouseRegion(head.gudangId) + ')',
-            targetGudangLabel: head.targetGudangId
-                ? (this.getWarehouseName(head.targetGudangId) + ' (' + this.getWarehouseRegion(head.targetGudangId) + ')')
-                : '',
-            kodeProject: head.kodeProject || '',
-            projectName: prj ? prj.projectName : (head.kodeProject || ''),
-            subcontName: head.subcontId ? this.getSubcontName(head.subcontId) : '',
-            keterangan: head.keterangan || '-',
-            createdBy: head.createdBy || 'Warehouse / Logistik',
-            createdAt: head.createdAt || '',
-            status: (head.status || '').trim() || 'Approved',
-            approvedBy: head.approvedBy || '',
-            approvedByJabatan: head.approvedByJabatan || head.approvedByRole || '',
-            approvedAt: head.approvedAt || '',
-            rejectedBy: head.rejectedBy || '',
-            rejectedReason: head.rejectedReason || '',
-            items,
-            totalQty
-        };
-    },
-
-    async downloadBastBarangPdf(txOrDocNo) {
-        const payload = this.buildBastDocumentPayload(txOrDocNo);
-        if (!payload) {
-            this.showToast('Data dokumen BAST Barang tidak ditemukan.');
-            return;
-        }
-
-        const safeBase = 'BAST_' + String(payload.noDokumen || 'Material').replace(/[\\/?%*:|"<>]/g, '-');
-        const loaded = await this.ensureJsPdfLoaded();
-
-        if (loaded && window.jspdf && window.jspdf.jsPDF) {
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-            const pageW = doc.internal.pageSize.getWidth();
-            const pageH = doc.internal.pageSize.getHeight();
-            const margin = 14;
-            const contentW = pageW - margin * 2;
-
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(13);
-            doc.setTextColor(15, 23, 42);
-            doc.text('PT ACERO CETHA METALINDO', margin, 17);
-
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8);
-            doc.setTextColor(71, 85, 105);
-            doc.text('Telecommunication Infrastructure, FTTH Rollout & Engineering Services', margin, 21.5);
-            doc.text('Divisi Warehouse & Logistik • Sumatera Region', margin, 25.5);
-
-            doc.setFont('courier', 'bold');
-            doc.setFontSize(9.5);
-            doc.setTextColor(15, 23, 42);
-            doc.text('No: ' + payload.noDokumen, pageW - margin, 18, { align: 'right' });
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8);
-            doc.text('Tanggal: ' + payload.tanggal, pageW - margin, 23, { align: 'right' });
-
-            doc.setDrawColor(15, 23, 42);
-            doc.setLineWidth(0.7);
-            doc.line(margin, 29, pageW - margin, 29);
-
-            let yOffset = 32;
-            if (payload.status !== 'Approved') {
-                doc.setFillColor(254, 243, 199);
-                doc.setDrawColor(180, 83, 9);
-                doc.setLineWidth(0.4);
-                doc.rect(margin, yOffset, contentW, 6.5, 'FD');
-                doc.setFont('helvetica', 'bold');
-                doc.setFontSize(7.8);
-                doc.setTextColor(120, 53, 15);
-                const bannerText = payload.status === 'Rejected'
-                    ? 'DOKUMEN DITOLAK PROJECT MANAGER (REJECTED) — STOK TIDAK BERUBAH'
-                    : 'STATUS: MENUNGGU APPROVAL PROJECT MANAGER — STOK BELUM TERUPDATE';
-                doc.text(bannerText, pageW / 2, yOffset + 4.3, { align: 'center' });
-                yOffset += 8.5;
-            }
-
-            doc.setFillColor(241, 245, 249);
-            doc.setDrawColor(148, 163, 184);
-            doc.setLineWidth(0.35);
-            doc.rect(margin, yOffset, contentW, 9, 'FD');
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(10.5);
-            doc.setTextColor(15, 23, 42);
-            doc.text(payload.docTitle, pageW / 2, yOffset + 5.8, { align: 'center' });
-
-            let y = yOffset + 13;
-            doc.setFontSize(8.2);
-            const leftX = margin;
-            const rightX = margin + 93;
-
-            const drawMeta = (x, rowY, label, val, maxW = 60) => {
-                doc.setFont('helvetica', 'normal');
-                doc.setTextColor(71, 85, 105);
-                doc.text(label, x, rowY);
-                doc.text(':', x + 27, rowY);
-                doc.setFont('helvetica', 'bold');
-                doc.setTextColor(15, 23, 42);
-                const lines = doc.splitTextToSize(String(val || '-'), maxW);
-                doc.text(lines, x + 29.5, rowY);
-                return Math.max(5.2, lines.length * 4 + 1.2);
-            };
-
-            let yL = y;
-            yL += drawMeta(leftX, yL, 'Jenis Transaksi', payload.jenisLabel, 60);
-            yL += drawMeta(leftX, yL, 'Gudang Asal', payload.gudangLabel, 60);
-            if (payload.targetGudangLabel) {
-                yL += drawMeta(leftX, yL, 'Gudang Tujuan', payload.targetGudangLabel, 60);
-            }
-            yL += drawMeta(leftX, yL, 'Dicatat Oleh', payload.createdBy, 60);
-
-            let yR = y;
-            if (payload.kodeProject) {
-                yR += drawMeta(rightX, yR, 'Kode Project', payload.kodeProject, 59);
-                yR += drawMeta(rightX, yR, 'Nama Project', payload.projectName, 59);
-            }
-            if (payload.subcontName) {
-                yR += drawMeta(rightX, yR, 'Tim Subcont', payload.subcontName, 59);
-            }
-            yR += drawMeta(rightX, yR, 'Status Approval', payload.status, 59);
-            yR += drawMeta(rightX, yR, 'Keterangan', payload.keterangan, 59);
-
-            y = Math.max(yL, yR) + 3;
-
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8.5);
-            doc.setTextColor(30, 41, 59);
-            const introText = payload.jenisTx === 'KELUAR_SUBCONT'
-                ? 'Pada hari ini dilakukan penyerahan material proyek dari Gudang PT Acero Cetha Metalindo kepada Tim Subcont pelaksana dengan rincian material sebagai berikut:'
-                : payload.jenisTx === 'RETURN_SUBCONT'
-                ? 'Pada hari ini dilakukan pengembalian (return) sisa material proyek dari Tim Subcont ke Gudang PT Acero Cetha Metalindo dengan rincian sebagai berikut:'
-                : payload.jenisTx === 'TRANSFER'
-                ? 'Pada hari ini dilakukan pengiriman/transfer material antar gudang PT Acero Cetha Metalindo dengan rincian sebagai berikut:'
-                : 'Berikut adalah rincian catatan material pada transaksi gudang PT Acero Cetha Metalindo:';
-            const introLines = doc.splitTextToSize(introText, contentW);
-            doc.text(introLines, margin, y);
-            y += introLines.length * 4 + 2.5;
-
-            const cols = [
-                { label: 'No', w: 10, align: 'center' },
-                { label: 'Kode Barang', w: 32, align: 'left' },
-                { label: 'Nama Material', w: 68, align: 'left' },
-                { label: 'ID Drum', w: 24, align: 'center' },
-                { label: 'Satuan', w: 18, align: 'center' },
-                { label: 'Qty', w: 30, align: 'right' }
-            ];
-
-            const drawTableHeader = (startY) => {
-                doc.setLineWidth(0.3);
-                let cx = margin;
-                cols.forEach(c => {
-                    // Reset fill & draw color pada SETIAP sel agar sel setelah kolom 'No' tidak menjadi hitam
-                    doc.setFillColor(226, 232, 240);
-                    doc.setDrawColor(15, 23, 42);
-                    doc.rect(cx, startY, c.w, 7, 'FD');
-                    doc.setFont('helvetica', 'bold');
-                    doc.setFontSize(8);
-                    doc.setTextColor(15, 23, 42);
-                    const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 2 : cx + 2);
-                    doc.text(c.label, tx, startY + 4.7, { align: c.align });
-                    cx += c.w;
-                });
-                return startY + 7;
-            };
-
-            y = drawTableHeader(y);
-
-            payload.items.forEach((it, idx) => {
-                doc.setFont('helvetica', 'normal');
-                doc.setFontSize(8);
-                const nameLines = doc.splitTextToSize(String(it.namaBarang || '-'), cols[2].w - 4);
-                const rowH = Math.max(6.5, nameLines.length * 3.8 + 2.6);
-
-                if (y + rowH > pageH - 55) {
-                    doc.addPage();
-                    y = drawTableHeader(16);
-                }
-
-                const vals = [
-                    String(idx + 1),
-                    String(it.kodeBarang || '-'),
-                    nameLines,
-                    String(it.drumId || '-'),
-                    String(it.satuan || '-'),
-                    (Number(it.qty) || 0).toLocaleString('id-ID')
-                ];
-
-                let cx = margin;
-                cols.forEach((c, ci) => {
-                    doc.setDrawColor(100, 116, 139);
-                    doc.setLineWidth(0.2);
-                    doc.rect(cx, y, c.w, rowH);
-                    doc.setTextColor(15, 23, 42);
-                    if (ci === 1 || ci === 3 || ci === 5) doc.setFont('courier', ci === 5 ? 'bold' : 'normal');
-                    else doc.setFont('helvetica', 'normal');
-
-                    const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 2 : cx + 2);
-                    doc.text(vals[ci], tx, y + 4.3, { align: c.align });
-                    cx += c.w;
-                });
-                y += rowH;
-            });
-
-            if (y + 12 > pageH - 50) {
-                doc.addPage();
-                y = 18;
-            }
-            doc.setFillColor(248, 250, 252);
-            doc.setDrawColor(15, 23, 42);
-            doc.setLineWidth(0.3);
-            doc.rect(margin, y, contentW - 30, 7, 'FD');
-            doc.rect(margin + contentW - 30, y, 30, 7, 'FD');
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(8);
-            doc.setTextColor(15, 23, 42);
-            doc.text('TOTAL KUANTITAS (' + payload.items.length + ' Baris Item)', margin + contentW - 33, y + 4.7, { align: 'right' });
-            doc.setFont('courier', 'bold');
-            doc.text(payload.totalQty.toLocaleString('id-ID'), pageW - margin - 2, y + 4.7, { align: 'right' });
-            y += 12;
-
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8);
-            doc.setTextColor(51, 65, 85);
-            const closing = 'Demikian Berita Acara ini dibuat dengan sebenar-benarnya untuk dipergunakan sebagaimana mestinya. Material yang telah diserahterimakan menjadi tanggung jawab pihak penerima.';
-            const closingLines = doc.splitTextToSize(closing, contentW);
-            doc.text(closingLines, margin, y);
-            y += closingLines.length * 4 + 8;
-
-            if (y + 38 > pageH - 12) {
-                doc.addPage();
-                y = 20;
-            }
-
-            const sigW = contentW / 3;
-            const sigCenters = [margin + sigW * 0.5, margin + sigW * 1.5, margin + sigW * 2.5];
-            const receiverRole = payload.jenisTx === 'KELUAR_SUBCONT'
-                ? (payload.subcontName || 'Penerima (Subcont)')
-                : payload.jenisTx === 'TRANSFER'
-                ? 'Kepala Gudang Tujuan'
-                : 'Kepala Gudang / Logistik';
-
-            const pmApproverName = payload.status === 'Approved'
-                ? (payload.approvedBy || 'Project Manager')
-                : '( Menunggu Approval PM )';
-
-            const sigHeaders = [
-                ['Diserahkan Oleh,', 'Admin Gudang / Logistik'],
-                ['Mengetahui / Menyetujui,', 'Project Manager'],
-                ['Diterima Oleh,', receiverRole]
-            ];
-            const sigNames = [
-                payload.createdBy || 'Warehouse / Logistik',
-                pmApproverName,
-                '( ........................................ )'
-            ];
-
-            sigCenters.forEach((sx, si) => {
-                doc.setFont('helvetica', 'normal');
-                doc.setFontSize(8.2);
-                doc.setTextColor(15, 23, 42);
-                doc.text(sigHeaders[si][0], sx, y, { align: 'center' });
-                doc.setFont('helvetica', 'bold');
-                doc.text(sigHeaders[si][1], sx, y + 4.5, { align: 'center' });
-
-                if (si === 1 && payload.status === 'Approved') {
-                    doc.setDrawColor(4, 120, 87);
-                    doc.setTextColor(4, 120, 87);
-                    doc.setFontSize(7);
-                    doc.rect(sx - 14, y + 11, 28, 6, 'D');
-                    doc.text('APPROVED BY PM', sx, y + 15, { align: 'center' });
-                }
-
-                doc.setFont('helvetica', 'bold');
-                doc.setFontSize(8.2);
-                doc.setTextColor(15, 23, 42);
-                doc.text(sigNames[si], sx, y + 25, { align: 'center' });
-                doc.setDrawColor(100, 116, 139);
-                doc.line(sx - 23, y + 26, sx + 23, y + 26);
-
-                if (si === 1 && payload.status === 'Approved' && payload.approvedAt) {
-                    doc.setFont('helvetica', 'normal');
-                    doc.setFontSize(6.8);
-                    doc.setTextColor(71, 85, 105);
-                    doc.text(payload.approvedAt, sx, y + 30, { align: 'center' });
-                }
-            });
-
-            doc.save(safeBase + '.pdf');
-            this.showToast('BAST PDF "' + safeBase + '.pdf" berhasil diunduh.');
-        } else {
-            document.title = safeBase;
-            this.bastPrintData = payload;
-            this.printMode = 'bast';
-            this.$nextTick(() => {
-                setTimeout(() => {
-                    window.print();
-                    setTimeout(() => {
-                        this.printMode = '';
-                        document.title = 'ACM-ERP | Integrated System';
-                    }, 500);
-                }, 150);
-            });
-        }
-    },
-
-    async downloadKwitansiPdf(inv, isAuto = false, shouldSave = true) {
-        if (!inv) return;
-        const hadNoKwitansi = Boolean(inv.noKwitansi);
-        if (typeof this.ensureKwitansiMetadataAsync === 'function') {
-            await this.ensureKwitansiMetadataAsync(inv);
-        } else {
-            this.ensureKwitansiMetadata(inv);
-        }
-
-        if ((shouldSave || !hadNoKwitansi) && supabaseClient && this.canPerm('accounting_main', 'U')) {
-            this.upsertRows('subcont_invoices', [this.mapSubcontInvToDb(inv)], 'id').catch(() => {});
-        }
-
-        const rawKwitansiNo = (inv.noKwitansi || inv.noInvoice || 'Subcont').trim();
-        const safeBaseName = rawKwitansiNo.replace(/[\\/?%*:|"<>]/g, '-');
-
-        const loaded = await this.ensureJsPdfLoaded();
-        if (loaded && window.jspdf && window.jspdf.jsPDF) {
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a5' });
-            const w = doc.internal.pageSize.getWidth();
-            const h = doc.internal.pageSize.getHeight();
-
-            doc.setDrawColor(15, 23, 42);
-            doc.setLineWidth(0.7);
-            doc.rect(7, 7, w - 14, h - 14);
-            doc.setLineWidth(0.25);
-            doc.rect(8.5, 8.5, w - 17, h - 17);
-
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(12);
-            doc.setTextColor(15, 23, 42);
-            doc.text('PT ACERO CETHA METALINDO', 13, 16.5);
-
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(7.5);
-            doc.setTextColor(71, 85, 105);
-            doc.text('Telecommunication Infrastructure, FTTH Rollout & Engineering Services', 13, 20.5);
-            doc.text('Divisi Finance & Accounting • Sumatera Region', 13, 24);
-
-            doc.setDrawColor(4, 120, 87);
-            doc.setFillColor(236, 253, 245);
-            doc.setLineWidth(0.5);
-            doc.roundedRect(w - 69, 11.5, 56, 8.5, 1.5, 1.5, 'FD');
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(9.5);
-            doc.setTextColor(4, 120, 87);
-            doc.text('KWITANSI PEMBAYARAN', w - 41, 17, { align: 'center' });
-
-            doc.setFont('courier', 'bold');
-            doc.setFontSize(8.5);
-            doc.setTextColor(15, 23, 42);
-            doc.text('No: ' + inv.noKwitansi, w - 13, 24.5, { align: 'right' });
-
-            doc.setDrawColor(15, 23, 42);
-            doc.setLineWidth(0.5);
-            doc.line(13, 27.5, w - 13, 27.5);
-
-            const labelX = 13;
-            const colonX = 63;
-            const valX = 66;
-            const maxValW = w - valX - 13;
-            let y = 34.5;
-
-            const drawRow = (label, value, isBold = false) => {
-                doc.setFont('helvetica', 'normal');
-                doc.setFontSize(8.5);
-                doc.setTextColor(71, 85, 105);
-                doc.text(label, labelX, y);
-                doc.text(':', colonX, y);
-
-                doc.setFont('helvetica', isBold ? 'bold' : 'normal');
-                doc.setTextColor(15, 23, 42);
-                const wrapped = doc.splitTextToSize(String(value || '-'), maxValW);
-                doc.text(wrapped, valX, y);
-                y += Math.max(6.2, wrapped.length * 4.5 + 1.8);
-            };
-
-            drawRow('Sudah Dibayarkan Kepada', inv.subcontName, true);
-
-            const terbilangStr = this.terbilangRupiah(inv.nominal);
-            const terbilangLines = doc.splitTextToSize(terbilangStr.charAt(0).toUpperCase() + terbilangStr.slice(1), maxValW - 4);
-            const boxH = Math.max(7.5, terbilangLines.length * 4.5 + 3);
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8.5);
-            doc.setTextColor(71, 85, 105);
-            doc.text('Uang Sejumlah (Terbilang)', labelX, y);
-            doc.text(':', colonX, y);
-            doc.setFillColor(241, 245, 249);
-            doc.setDrawColor(203, 213, 225);
-            doc.setLineWidth(0.25);
-            doc.rect(valX, y - 4, maxValW, boxH, 'FD');
-            doc.setFont('helvetica', 'bolditalic');
-            doc.setTextColor(15, 23, 42);
-            doc.text(terbilangLines, valX + 2, y);
-            y += boxH + 2.5;
-
-            const segTxt = (inv.segmen || '').trim() ? (' [' + inv.segmen.trim() + ']') : '';
-            drawRow('Untuk Pembayaran', (inv.termin || '-') + ' — Project ' + (inv.kodeProject || '-') + segTxt + ' (' + (inv.projectName || '-') + ')', false);
-            drawRow('Ref. Invoice Subcont', (inv.noInvoice || '-') + '  |  Tgl Pengajuan: ' + (inv.tanggal || '-'), false);
-            drawRow('Tanggal Pencairan / Lunas', inv.tanggalBayar || '-', true);
-            drawRow('Referensi Transfer / Catatan', inv.catatanBayar || 'Transfer Bank Lunas', false);
-
-            const footerY = Math.max(y + 3, 98);
-            doc.setDrawColor(203, 213, 225);
-            doc.setLineWidth(0.3);
-            doc.line(13, footerY - 2, w - 13, footerY - 2);
-
-            doc.setFillColor(248, 250, 252);
-            doc.setDrawColor(15, 23, 42);
-            doc.setLineWidth(0.6);
-            doc.rect(13, footerY + 3, 82, 19, 'FD');
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(7.5);
-            doc.setTextColor(71, 85, 105);
-            doc.text('JUMLAH PEMBAYARAN BERSIH', 17, footerY + 8.5);
-            doc.setFont('courier', 'bold');
-            doc.setFontSize(13);
-            doc.setTextColor(4, 120, 87);
-            doc.text(this.formatRupiah(inv.nominal), 17, footerY + 16.5);
-
-            doc.setDrawColor(4, 120, 87);
-            doc.setLineWidth(0.6);
-            doc.roundedRect(13, footerY + 25, 42, 7.5, 1, 1, 'D');
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(8);
-            doc.setTextColor(4, 120, 87);
-            doc.text('STATUS: LUNAS / PAID', 34, footerY + 29.8, { align: 'center' });
-
-            const sigCenterX = w - 45;
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8);
-            doc.setTextColor(15, 23, 42);
-            doc.text('Diterbitkan tanggal: ' + (inv.tanggalBayar || '-'), sigCenterX, footerY + 5, { align: 'center' });
-            doc.setFont('helvetica', 'bold');
-            doc.text('PT ACERO CETHA METALINDO', sigCenterX, footerY + 9.5, { align: 'center' });
-
-            doc.setDrawColor(16, 185, 129);
-            doc.setTextColor(4, 120, 87);
-            doc.setFontSize(7);
-            doc.rect(sigCenterX - 18, footerY + 13, 36, 6.5, 'D');
-            doc.text('VERIFIED BY ACCOUNTING', sigCenterX, footerY + 17.2, { align: 'center' });
-
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(8.5);
-            doc.setTextColor(15, 23, 42);
-            doc.text(inv.paidBy || 'Finance & Accounting', sigCenterX, footerY + 26.5, { align: 'center' });
-            doc.line(sigCenterX - 24, footerY + 27.5, sigCenterX + 24, footerY + 27.5);
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(7.5);
-            doc.setTextColor(71, 85, 105);
-            doc.text('Divisi Finance & Accounting', sigCenterX, footerY + 31.2, { align: 'center' });
-
-            const safeFileName = safeBaseName + '.pdf';
-            doc.save(safeFileName);
-            if (!isAuto) {
-                this.showToast('Kwitansi PDF "' + safeFileName + '" berhasil diunduh.');
-            }
-        } else {
-            document.title = safeBaseName;
-            this.kwitansiPrintData = { ...inv };
-            this.printMode = 'kwitansi';
-            this.$nextTick(() => {
-                setTimeout(() => {
-                    window.print();
-                    setTimeout(() => {
-                        this.printMode = '';
-                        document.title = 'ACM-ERP | Integrated System';
-                    }, 500);
-                }, 150);
-            });
-        }
-    },
-
-    downloadCSV(filename, headers, rows) {
-        const escapeCell = (val) => {
-            const str = (val === null || val === undefined) ? '' : String(val);
-            return '"' + str.replace(/"/g, '""') + '"';
-        };
-        const csvContent = '\uFEFF' + [
-            headers.map(escapeCell).join(','),
-            ...rows.map(r => r.map(escapeCell).join(','))
-        ].join('\n');
-
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.setAttribute('href', url);
-        link.setAttribute('download', filename);
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        URL.revokeObjectURL(url);
-        this.showToast('File "' + filename + '" berhasil diunduh.');
-    },
-
-    downloadProjectTemplateCSV() {
-        const headers = ['Masa', 'Kode Project', 'No PO', 'Klien', 'Region', 'Nama Project'];
-        const sampleRows = [
-            ['2026-03-01', 'PRJ-PLB-001', 'PO-2026-0001', 'YOFC', 'Palembang', 'FTTH Rollout Cluster Sukarami']
-        ];
-        this.downloadCSV('Template_Import_Master_Project_ACM.csv', headers, sampleRows);
-    },
-
-    exportProjectsCSV() {
-        const headers = ['Masa', 'Kode Project', 'No PO Klien', 'Klien', 'Region', 'Nama Project', 'Tim Subcont', 'Titik / Segmen', 'BoQ Klien Awal', 'BoQ Klien Akhir', 'Total BoQ Subcont Awal', 'Progress Fisik (%)', 'Cair Klien', 'Bayar Subcont Cair'];
-        const rows = (this.masterProject || []).map(p => [
-            p.masa || '-',
-            p.kodeProject,
-            p.noPO || '-',
-            this.getClientName(p.clientId),
-            p.region,
-            p.projectName,
-            (p.subcontIds || []).map(id => this.getSubcontName(id)).join(' | '),
-            this.getProjectSegments(p.kodeProject).join(' | ') || '-',
-            this.getProjectBoqTotal(p.kodeProject, 'awal'),
-            this.getProjectBoqTotal(p.kodeProject, 'akhir'),
-            this.getAllSubcontsProjectBoqTotal(p.kodeProject, 'awal'),
-            this.getProjectPhysicalProgress(p.kodeProject),
-            this.getProjectClientPaid(p.noPO),
-            this.getProjectSubcontPaid(p.kodeProject)
-        ]);
-        this.downloadCSV('ACM_Data_Project_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
-    },
-
-    exportProjectSubcontPaymentsCSV() {
-        const kodeProject = this.selectedProjectPayModal.kodeProject;
-        const invs = this.getProjectPayModalInvoices();
-        const headers = ['Kode Project', 'Nama Project', 'No Invoice Subcont', 'Tanggal Pengajuan', 'Tim Subcont', 'Titik / Segmen', 'Termin / Progress', 'Nominal Pembayaran (Rp)', 'Tanggal Dicairkan Accounting', 'Status Pencairan', 'Catatan Transfer'];
-        const rows = invs.map(i => [
-            i.kodeProject,
-            i.projectName,
-            i.noInvoice,
-            i.tanggal,
-            i.subcontName,
-            i.segmen || '-',
-            i.termin,
-            i.nominal,
-            i.status === 'Paid' ? (i.tanggalBayar || '-') : 'Belum Cair',
-            i.status === 'Paid' ? 'Lunas Dicairkan' : i.status,
-            i.catatanBayar || '-'
-        ]);
-        this.downloadCSV('Rincian_Bayar_Subcont_' + kodeProject + '_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
-    },
-
-    exportSubcontInvoicesCSV() {
-        const invs = this.getFilteredSubcontInvoicesList();
-        const headers = ['No Invoice Subcont', 'Tanggal Pengajuan', 'Kode Project', 'Nama Project', 'Nama Tim Subcont', 'Titik / Segmen', 'Termin / Progress', 'Nominal (Rp)', 'Tanggal Dicairkan Accounting', 'Status Pencairan'];
-        const rows = invs.map(i => [
-            i.noInvoice,
-            i.tanggal,
-            i.kodeProject,
-            i.projectName,
-            i.subcontName,
-            i.segmen || '-',
-            i.termin,
-            i.nominal,
-            i.status === 'Paid' ? (i.tanggalBayar || '-') : 'Belum Cair',
-            i.status === 'Paid' ? 'Lunas Dicairkan' : i.status
-        ]);
-        this.downloadCSV('ACM_Invoice_Pembayaran_Subcont_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
-    },
-
-    exportBoqCSV() {
-        if (!this.selectedBoqProject) {
-            this.showToast('Pilih Project terlebih dahulu.');
-            return;
-        }
-        const headers = ['Tipe BoQ', 'Kode Project', 'Subcont', 'Titik / Segmen', 'Designator', 'Nama Pekerjaan', 'Satuan', 'Vol Awal', 'Vol Akhir', 'Harga Satuan Material', 'Harga Satuan Jasa/Subcont', 'Total Nilai Awal'];
-        const clientRows = this.getProjectBoqLines(this.selectedBoqProject).map(l => [
-            'BoQ Klien',
-            l.kodeProject,
-            'Klien Utama',
-            '-',
-            l.designator,
-            l.namaPekerjaan,
-            l.satuan || '',
-            l.volAwal,
-            l.volAkhir,
-            l.isClientMaterial ? 0 : l.hargaMaterial,
-            l.hargaJasa,
-            this.calcBoqLineClientTotal(l, 'awal')
-        ]);
-        const subRows = this.getFilteredSubcontBoqLines().map(s => [
-            'SPK Subcont',
-            s.kodeProject,
-            this.getSubcontName(s.subcontId),
-            s.segmen || '-',
-            s.designator,
-            s.namaPekerjaan,
-            s.satuan || '',
-            s.volAwal,
-            s.volAkhir,
-            0,
-            s.hargaSubcont,
-            (Number(s.volAwal) || 0) * (Number(s.hargaSubcont) || 0)
-        ]);
-        this.downloadCSV('BoQ_' + this.selectedBoqProject + '_' + new Date().toISOString().split('T')[0] + '.csv', headers, [...clientRows, ...subRows]);
-    },
-
-    exportRekonSubcontCSV() {
-        if (!this.selectedRekonProject) {
-            this.showToast('Pilih Project terlebih dahulu.');
-            return;
-        }
-        const summary = this.getRekonSummary();
-        const headers = ['Kategori', 'Kode Project', 'Subcont', 'Titik / Segmen', 'Kode / Designator', 'Uraian', 'Satuan', 'Vol Awal / Ambil', 'Vol Tambah / Terpasang', 'Vol Kurang / Return', 'Vol Rekon / Selisih', 'Harga Satuan', 'Total Nilai (Rp)'];
-        const jasaRows = this.getRekonJasaRows().map(r => [
-            'Rekon Jasa',
-            r.kodeProject,
-            this.getSubcontName(r.subcontId),
-            r.segmen || '-',
-            r.designator,
-            r.namaPekerjaan,
-            r.satuan,
-            r.volAwal,
-            r.volTambah,
-            r.volKurang,
-            r.volRekon,
-            r.hargaSubcont,
-            r.nilaiRekon
-        ]);
-        const matRows = this.getFilteredRekonMaterials().map(m => [
-            'Potongan Material',
-            m.kodeProject,
-            this.getSubcontName(m.subcontId),
-            m.segmen || '-',
-            m.kodeBarang,
-            m.namaBarang,
-            m.satuan,
-            m.qtyAmbil,
-            m.qtyTerpasang,
-            m.qtyReturn,
-            this.calcMaterialSelisih(m),
-            m.hargaSatuan,
-            -this.calcMaterialPotongan(m)
-        ]);
-        const summaryRows = [
-            ['RINGKASAN', this.selectedRekonProject, this.selectedRekonSubcont === 'ALL' ? 'Semua Subcont' : this.getSubcontName(this.selectedRekonSubcont), this.selectedRekonSegmen === 'ALL' ? 'Semua Segmen' : this.selectedRekonSegmen, '-', 'Total Hak Jasa Hasil Rekon', '-', '-', '-', '-', '-', '-', summary.totalJasaRekon],
-            ['RINGKASAN', this.selectedRekonProject, '-', '-', '-', 'Potongan Selisih Material', '-', '-', '-', '-', '-', '-', -summary.potonganMaterial],
-            ['RINGKASAN', this.selectedRekonProject, '-', '-', '-', 'Sudah Dicairkan Accounting (Paid)', '-', '-', '-', '-', '-', '-', -summary.totalSudahDicairkan],
-            ['RINGKASAN', this.selectedRekonProject, '-', '-', '-', 'Tagihan Masih Proses (Pending)', '-', '-', '-', '-', '-', '-', -summary.totalMasihProses],
-            ['RINGKASAN', this.selectedRekonProject, '-', '-', '-', 'TOTAL SISA HAK TAGIHAN SUBCONT', '-', '-', '-', '-', '-', '-', summary.sisaTagihanSubcont]
-        ];
-        this.downloadCSV('Hasil_Rekon_Subcont_' + this.selectedRekonProject + '_' + new Date().toISOString().split('T')[0] + '.csv', headers, [...jasaRows, ...matRows, ...summaryRows]);
-    },
-
-    exportClientInvoicesCSV() {
-        const headers = ['No', 'Area', 'No PO', 'Lokasi Pekerjaan', 'Term Inv', 'No Invoice', 'Tgl Invoice', 'No Faktur Pajak', 'Nilai DPP', 'PPh 1.75%', 'PPN 11%', 'Nett Terima CB', 'Tgl CB', 'Status Pembayaran'];
-        const rows = (this.clientInvoices || []).map((inv, i) => [
-            i + 1,
-            inv.area,
-            inv.noPO,
-            inv.lokasiPekerjaan,
-            inv.termInv,
-            inv.noInvoice || '-',
-            inv.tglInvoice || '-',
-            inv.noFakturPajak || '-',
-            inv.nilaiDpp,
-            inv.pph175,
-            inv.ppn11,
-            inv.nettTerima,
-            inv.tglCb || '-',
-            inv.statusPembayaran
-        ]);
-        this.downloadCSV('ACM_Rekap_Invoice_Klien_CB_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
-    },
-
-    exportWarehouseStockCSV() {
-        const canSeePrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
-        const scopeName = this.warehouseGudangFilter !== 'ALL'
-            ? this.getWarehouseName(this.warehouseGudangFilter)
-            : (this.warehouseRegionFilter !== 'ALL' ? ('Regional ' + this.warehouseRegionFilter) : 'Semua Gudang');
-        const headers = ['Lingkup Gudang', 'Kode Barang', 'Nama Barang', 'Kategori', 'Kepemilikan', 'Satuan', 'Total Masuk', 'Transfer Masuk', 'Keluar Subcont', 'Transfer Keluar', 'Total Return', 'Stok Tersedia', 'Rincian Drum Aktif'];
-        if (canSeePrice) {
-            headers.push('Harga Satuan (Rp)', 'Nilai Stok ACM (Rp)');
-        }
-        const rows = this.getFilteredWarehouseBarangWithStats().map(b => {
-            const base = [
-                scopeName,
-                b.kodeBarang,
-                b.namaBarang,
-                b.kategori,
-                b.isClientSupplied ? 'Material Klien (Free-Issue)' : 'Material ACM',
-                b.sat,
-                b.stats.masuk,
-                b.stats.transferIn || 0,
-                b.stats.keluar,
-                b.stats.transferOut || 0,
-                b.stats.returnQty,
-                b.stats.stokTersedia,
-                (b.activeDrums && b.activeDrums.length) ? b.activeDrums.map(d => d.drumId + ':' + d.stokTersedia).join(' | ') : '-'
-            ];
-            if (canSeePrice) {
-                base.push(b.hargaSatuan || 0, b.nilaiStok || 0);
-            }
-            return base;
-        });
-        this.downloadCSV('ACM_Warehouse_Stok_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
-    },
-
-    exportWarehouseMutasiCSV() {
-        const headers = ['No Dokumen', 'Tanggal', 'Jenis Mutasi', 'Status Approval', 'Approved By (PM)', 'Gudang Asal', 'Regional Asal', 'Gudang Tujuan (Transfer)', 'Regional Tujuan', 'Kode Barang', 'Nama Barang', 'ID Drum', 'Qty', 'Satuan', 'Kode Project', 'Tim Subcont', 'Keterangan', 'Dicatat Oleh'];
-        const rows = this.getFilteredWarehouseTransactions().map(tx => [
-            tx.noDokumen,
-            tx.tanggal,
-            this.getWarehouseTxLabel(tx.jenisTx),
-            tx.status || 'Approved',
-            tx.approvedBy || '-',
-            this.getWarehouseName(tx.gudangId),
-            this.getWarehouseRegion(tx.gudangId),
-            tx.targetGudangId ? this.getWarehouseName(tx.targetGudangId) : '-',
-            tx.targetGudangId ? this.getWarehouseRegion(tx.targetGudangId) : '-',
-            tx.kodeBarang,
-            tx.namaBarang,
-            tx.drumId || '-',
-            tx.qty,
-            tx.satuan,
-            tx.kodeProject || '-',
-            tx.subcontId ? this.getSubcontName(tx.subcontId) : '-',
-            tx.keterangan || '-',
-            tx.createdBy || '-'
-        ]);
-        this.downloadCSV('ACM_Warehouse_Mutasi_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
-    },
-
-    exportWarehouseRekapTxCSV() {
-        const headers = ['No Dokumen', 'Tanggal', 'Jenis Mutasi', 'Status Approval', 'Gudang Asal', 'Regional Asal', 'Gudang Tujuan', 'Regional Tujuan', 'Kode Barang', 'Nama Barang', 'ID Drum', 'Qty', 'Satuan', 'Kode Project', 'Tim Subcont', 'Keterangan', 'Dicatat Oleh'];
-        const rows = this.getWhRekapTxFilteredList().map(tx => [
-            tx.noDokumen,
-            tx.tanggal,
-            this.getWarehouseTxLabel(tx.jenisTx),
-            tx.status || 'Approved',
-            this.getWarehouseName(tx.gudangId),
-            this.getWarehouseRegion(tx.gudangId),
-            tx.targetGudangId ? this.getWarehouseName(tx.targetGudangId) : '-',
-            tx.targetGudangId ? this.getWarehouseRegion(tx.targetGudangId) : '-',
-            tx.kodeBarang,
-            tx.namaBarang,
-            tx.drumId || '-',
-            tx.qty,
-            tx.satuan,
-            tx.kodeProject || '-',
-            tx.subcontId ? this.getSubcontName(tx.subcontId) : '-',
-            tx.keterangan || '-',
-            tx.createdBy || '-'
-        ]);
-        this.downloadCSV('ACM_Warehouse_Rekap_Transaksi_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
-    },
-
-    exportWarehouseRekapPrjCSV() {
-        if (!this.whRekapPrjFilter?.kodeProject || this.whRekapPrjFilter.kodeProject === 'ALL') {
-            this.showToast('Pilih Proyek terlebih dahulu.');
-            return;
-        }
-        const canSeePrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
-        const headers = ['Kode Proyek', 'Nama Proyek', 'Area Proyek', 'Tim Subcont', 'Gudang Asal', 'Kode Barang', 'Nama Barang', 'Satuan', 'Qty Ambil (BAST)', 'Qty Return Gudang', 'Qty Terpasang (Rekon)', 'Sisa Belum Rekon', 'Potongan Klaim (Rp)'];
-        if (canSeePrice) {
-            headers.push('Harga Satuan (Rp)', 'Biaya Material ACM (Rp)');
-        }
-        const rows = this.getWhRekapPrjDetailRows().map(r => {
-            const base = [
-                r.kodeProject,
-                r.projectName,
-                r.projectRegion,
-                r.subcontName,
-                r.gudangLabel,
-                r.kodeBarang,
-                r.namaBarang,
-                r.satuan,
-                r.qtyAmbil,
-                r.qtyReturn,
-                r.qtyTerpasangRekon,
-                r.sisaBelumRekon,
-                r.potonganKlaim
-            ];
-            if (canSeePrice) {
-                base.push(r.hargaSatuan || 0, r.biayaMaterialAcm || 0);
-            }
-            return base;
-        });
-        this.downloadCSV('ACM_Warehouse_Rekap_Per_Proyek_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
-    },
-
-    showToast(msg) {
-        this.toast.message = msg;
-        this.toast.show = true;
-        if (this._toastTimer) clearTimeout(this._toastTimer);
-        this._toastTimer = setTimeout(() => { this.toast.show = false; }, 3500);
     }
 };

@@ -141,17 +141,8 @@ window.ACM_State = {
     warehouseMutProjectFilter: 'ALL',
     warehouseMutTypeFilter: 'ALL',
     warehouseMutGudangFilter: 'ALL',
-    warehouseMutStatusFilter: 'ALL',
     whRekapTxFilter: { region: 'ALL', gudangId: 'ALL', jenisTx: 'ALL', dateFrom: '', dateTo: '', search: '' },
-    whRekapPrjFilter: { kodeProject: '', region: 'ALL', gudangId: 'ALL', subcontId: 'ALL', search: '' },
-    whAdssDetailModal: { kodeBarang: '', namaBarang: '', sat: '', totalStok: 0, scopeLabel: '', drums: [] },
-    whBastDraft: {
-        noDokumen: '', tanggal: '', jenisTx: '', jenisLabel: '', docTitle: '',
-        gudangLabel: '', targetGudangLabel: '', kodeProject: '', projectName: '',
-        subcontName: '', keterangan: '', createdBy: '', status: 'Pending Approval',
-        approvedBy: '', approvedByJabatan: '', approvedAt: '', rejectedBy: '', rejectedReason: '',
-        items: [], totalQty: 0
-    },
+    whRekapPrjFilter: { kodeProject: 'ALL', region: 'ALL', gudangId: 'ALL', subcontId: 'ALL', search: '' },
     formGudang: { isEdit: false, id: '', kodeGudang: '', namaGudang: '', region: '', alamat: '', pic: '' },
     formBarang: { isEdit: false, kodeBarang: '', kategori: 'Kabel FO', jenis: 'Material ACM', namaBarang: '', isClientSupplied: false, sat: 'Meter', hargaSatuan: 0, stokAwal: 0, gudangId: '' },
     formWarehouseTx: {
@@ -175,7 +166,6 @@ window.ACM_State = {
         tanggal: '',
         jenisTx: '',
         jenisLabel: '',
-        docTitle: '',
         gudangLabel: '',
         targetGudangLabel: '',
         kodeProject: '',
@@ -183,9 +173,6 @@ window.ACM_State = {
         subcontName: '',
         keterangan: '',
         createdBy: '',
-        status: 'Approved',
-        approvedBy: '',
-        approvedAt: '',
         items: [],
         totalQty: 0
     },
