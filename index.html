@@ -1921,9 +1921,8 @@
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div class="flex items-center gap-2 text-xs font-bold text-amber-300 uppercase">
                                         <i data-lucide="shield-alert" class="w-4 h-4 text-amber-400"></i>
-                                        <span>Antrian BAST Menunggu Approval Project Manager (<span x-text="getPendingWarehouseBastApprovals().length"></span> Dokumen)</span>
+                                        <span>Antrian BAST Menunggu Approval(<span x-text="getPendingWarehouseBastApprovals().length"></span> Dokumen)</span>
                                     </div>
-                                    <span class="text-[10px] text-amber-200/80">Stok belum berubah sebelum BAST di-Approve oleh PM.</span>
                                 </div>
                                 <div class="flex flex-wrap gap-2">
                                     <template x-for="doc in getPendingWarehouseBastApprovals()" :key="'mut-pend-' + doc.noDokumen">
@@ -2451,7 +2450,7 @@
                                 <span class="px-2 py-0.5 rounded bg-purple-500/15 text-purple-300 border border-purple-500/30 text-[10px] font-semibold" x-text="whBastDraft.jenisLabel"></span>
                                 <span class="text-[11px] text-slate-300">Dibuat: <strong class="text-cyan-300" x-text="whBastDraft.createdBy"></strong></span>
                                 <span x-show="whBastDraft.status === 'Approved' && whBastDraft.approvedBy" class="text-[11px] text-emerald-300">• Approved PM: <strong x-text="whBastDraft.approvedBy + (whBastDraft.approvedAt ? (' (' + whBastDraft.approvedAt + ')') : '')"></strong></span>
-                                <span x-show="whBastDraft.status === 'Pending Approval'" class="text-[11px] text-amber-300">• Menunggu Approval Project Manager (stok belum berubah)</span>
+                                <span x-show="whBastDraft.status === 'Pending Approval'" class="text-[11px] text-amber-300">• Menunggu Approval</span>
                             </div>
                         </div>
 
@@ -2786,7 +2785,7 @@
                         <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-800">
                             <button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button>
                             <button type="button" @click.prevent="saveWarehouseTx(false)" :disabled="isSavingWarehouse || !formWarehouseTx.items || formWarehouseTx.items.length === 0" class="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-semibold rounded-lg text-xs">
-                                <span x-text="isSavingWarehouse ? 'Menyimpan...' : 'Ajukan BAST (Pending PM)'"></span>
+                                <span x-text="isSavingWarehouse ? 'Menyimpan...' : 'Ajukan BAST'"></span>
                             </button>
                             <button type="button" @click.prevent="saveWarehouseTx(true)" :disabled="isSavingWarehouse || !formWarehouseTx.items || formWarehouseTx.items.length === 0" class="px-4 py-2 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 disabled:opacity-40 text-white font-semibold rounded-lg text-xs inline-flex items-center gap-1.5">
                                 <i data-lucide="file-down" class="w-3.5 h-3.5"></i>
