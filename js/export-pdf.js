@@ -11,6 +11,424 @@ window.ACM_ExportPdf = {
         });
     },
 
+    async downloadSpkPdf(d) {
+        if (!d) return;
+        const safeBase = String(d.noSpk || 'SPK_Subcont').replace(/[\\/?%*:|"<>]/g, '-');
+        const loaded = await this.ensureJsPdfLoaded();
+
+        if (!loaded || !window.jspdf || !window.jspdf.jsPDF) {
+            document.title = safeBase;
+            this.printMode = 'spk';
+            this.$nextTick(() => {
+                setTimeout(() => {
+                    window.print();
+                    setTimeout(() => {
+                        this.printMode = '';
+                        document.title = 'ACM-ERP | Integrated System';
+                    }, 500);
+                }, 150);
+            });
+            return;
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const pageW = doc.internal.pageSize.getWidth();
+        const pageH = doc.internal.pageSize.getHeight();
+        const margin = 14;
+        const contentW = pageW - margin * 2;
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(13);
+        doc.setTextColor(15, 23, 42);
+        doc.text('PT ACERO CETHA METALINDO', margin, 17);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(71, 85, 105);
+        doc.text('Telecommunication Infrastructure, FTTH Rollout & Engineering Services', margin, 21.5);
+        doc.text('Divisi Operasional & Project Management • Sumatera Region', margin, 25.5);
+
+        doc.setDrawColor(15, 23, 42);
+        doc.setLineWidth(0.5);
+        doc.rect(pageW - margin - 62, 12, 62, 7.5);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(9);
+        doc.setTextColor(15, 23, 42);
+        doc.text('SURAT PERINTAH KERJA (SPK)', pageW - margin - 31, 17, { align: 'center' });
+        doc.setFont('courier', 'bold');
+        doc.setFontSize(8.5);
+        doc.text('No: ' + (d.noSpk || '-'), pageW - margin, 24, { align: 'right' });
+
+        doc.setLineWidth(0.7);
+        doc.line(margin, 28, pageW - margin, 28);
+
+        let y = 32;
+        if (d.status !== 'Approved') {
+            doc.setFillColor(254, 243, 199);
+            doc.setDrawColor(180, 83, 9);
+            doc.setLineWidth(0.35);
+            doc.rect(margin, y, contentW, 6.5, 'FD');
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(7.8);
+            doc.setTextColor(120, 53, 15);
+            doc.text('DOKUMEN DRAFT / BELUM APPROVED RESMI (' + (d.status || 'NEW') + ')', pageW / 2, y + 4.3, { align: 'center' });
+            y += 9;
+        }
+
+        doc.setFontSize(8.2);
+        const drawMeta = (x, rowY, label, val, maxW = 58) => {
+            doc.setFont('helvetica', 'normal');
+            doc.setTextColor(71, 85, 105);
+            doc.text(label, x, rowY);
+            doc.text(':', x + 26, rowY);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(15, 23, 42);
+            const lines = doc.splitTextToSize(String(val || '-'), maxW);
+            doc.text(lines, x + 28.5, rowY);
+            return Math.max(5, lines.length * 3.8 + 1);
+        };
+
+        let yL = y;
+        yL += drawMeta(margin, yL, 'Kode Project', d.kodeProject);
+        yL += drawMeta(margin, yL, 'Nama Project', d.projectName);
+        if (d.segmen) yL += drawMeta(margin, yL, 'Segmen', d.segmen);
+        yL += drawMeta(margin, yL, 'No. PO Klien', d.noPO || '-');
+        yL += drawMeta(margin, yL, 'Area / Region', d.region || '-');
+
+        let yR = y;
+        yR += drawMeta(margin + 93, yR, 'Nama Subcont', d.subcontName);
+        yR += drawMeta(margin + 93, yR, 'Area Kerja', d.subcontArea || '-');
+        yR += drawMeta(margin + 93, yR, 'Tanggal SPK', d.tanggal || '-');
+        yR += drawMeta(margin + 93, yR, 'Jangka Waktu', d.durasiKerja || '30 Hari Kalender');
+
+        y = Math.max(yL, yR) + 4;
+
+        const cols = [
+            { label: 'No', w: 9, align: 'center' },
+            { label: 'Designator', w: 30, align: 'left' },
+            { label: 'Uraian Pekerjaan', w: 61, align: 'left' },
+            { label: 'Sat', w: 14, align: 'center' },
+            { label: 'Vol', w: 18, align: 'right' },
+            { label: 'Harga Satuan', w: 24, align: 'right' },
+            { label: 'Jumlah Harga', w: 26, align: 'right' }
+        ];
+
+        const drawHeader = (sy) => {
+            let cx = margin;
+            cols.forEach(c => {
+                doc.setFillColor(226, 232, 240);
+                doc.setDrawColor(15, 23, 42);
+                doc.setLineWidth(0.25);
+                doc.rect(cx, sy, c.w, 6.8, 'FD');
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(7.5);
+                doc.setTextColor(15, 23, 42);
+                const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 1.5 : cx + 1.5);
+                doc.text(c.label, tx, sy + 4.5, { align: c.align });
+                cx += c.w;
+            });
+            return sy + 6.8;
+        };
+
+        y = drawHeader(y);
+
+        (d.items || []).forEach((it, idx) => {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.5);
+            const descLines = doc.splitTextToSize(String(it.namaPekerjaan || '-'), cols[2].w - 3);
+            const rowH = Math.max(6, descLines.length * 3.5 + 2.5);
+            if (y + rowH > pageH - 52) {
+                doc.addPage();
+                y = drawHeader(16);
+            }
+            const vals = [
+                String(idx + 1),
+                String(it.designator || '-'),
+                descLines,
+                String(it.satuan || '-'),
+                (Number(it.volAwal) || 0).toLocaleString('id-ID'),
+                this.formatRupiah(it.hargaSubcont),
+                this.formatRupiah((Number(it.volAwal) || 0) * (Number(it.hargaSubcont) || 0))
+            ];
+            let cx = margin;
+            cols.forEach((c, ci) => {
+                doc.setDrawColor(100, 116, 139);
+                doc.setLineWidth(0.2);
+                doc.rect(cx, y, c.w, rowH);
+                doc.setTextColor(15, 23, 42);
+                doc.setFont((ci === 1 || ci >= 4) ? 'courier' : 'helvetica', ci === 6 ? 'bold' : 'normal');
+                const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 1.5 : cx + 1.5);
+                doc.text(vals[ci], tx, y + 4, { align: c.align });
+                cx += c.w;
+            });
+            y += rowH;
+        });
+
+        if (y + 20 > pageH - 42) {
+            doc.addPage();
+            y = 18;
+        }
+        doc.setFillColor(241, 245, 249);
+        doc.setDrawColor(15, 23, 42);
+        doc.rect(margin, y, contentW - 26, 7, 'FD');
+        doc.rect(margin + contentW - 26, y, 26, 7, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.text('TOTAL NILAI SPK (EXCL. PPN)', margin + contentW - 28, y + 4.7, { align: 'right' });
+        doc.setFont('courier', 'bold');
+        doc.text(this.formatRupiah(d.totalNilai), pageW - margin - 1.5, y + 4.7, { align: 'right' });
+        y += 9;
+
+        const terb = 'Terbilang: ' + this.terbilangRupiah(d.totalNilai);
+        const terbLines = doc.splitTextToSize(terb, contentW - 4);
+        const terbH = Math.max(6.5, terbLines.length * 3.8 + 2.5);
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(148, 163, 184);
+        doc.rect(margin, y, contentW, terbH, 'FD');
+        doc.setFont('helvetica', 'bolditalic');
+        doc.setFontSize(7.8);
+        doc.text(terbLines, margin + 2, y + 4.3);
+        y += terbH + 8;
+
+        if (y + 38 > pageH - 12) {
+            doc.addPage();
+            y = 20;
+        }
+        const sigW = contentW / 3;
+        const centers = [margin + sigW * 0.5, margin + sigW * 1.5, margin + sigW * 2.5];
+        const headers = [
+            ['Dibuat Oleh,', 'Creator / Operasional'],
+            ['Disetujui Oleh,', 'PT ACERO CETHA METALINDO'],
+            ['Pihak Kedua,', d.subcontName || 'Subcont']
+        ];
+        const names = [
+            d.createdBy || this.currentUser || 'Project',
+            d.approvedBy || '( Menunggu Approval )',
+            '( .................................... )'
+        ];
+        centers.forEach((sx, si) => {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8);
+            doc.setTextColor(15, 23, 42);
+            doc.text(headers[si][0], sx, y, { align: 'center' });
+            doc.setFont('helvetica', 'bold');
+            doc.text(doc.splitTextToSize(headers[si][1], sigW - 4), sx, y + 4.2, { align: 'center' });
+            if (si === 1 && d.status === 'Approved') {
+                doc.setDrawColor(4, 120, 87);
+                doc.setTextColor(4, 120, 87);
+                doc.setFontSize(7);
+                doc.rect(sx - 12, y + 11, 24, 5.5);
+                doc.text('APPROVED', sx, y + 14.8, { align: 'center' });
+            }
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8);
+            doc.setTextColor(15, 23, 42);
+            doc.text(names[si], sx, y + 24, { align: 'center' });
+            doc.line(sx - 22, y + 25, sx + 22, y + 25);
+        });
+
+        doc.save(safeBase + '.pdf');
+        this.showToast('SPK PDF "' + safeBase + '.pdf" berhasil diunduh.');
+    },
+
+    async downloadBaRekonPdf(d) {
+        if (!d) return;
+        const safeBase = String(d.noBaRekon || 'BA_Rekon').replace(/[\\/?%*:|"<>]/g, '-');
+        const loaded = await this.ensureJsPdfLoaded();
+
+        if (!loaded || !window.jspdf || !window.jspdf.jsPDF) {
+            document.title = safeBase;
+            this.printMode = 'rekon';
+            this.$nextTick(() => {
+                setTimeout(() => {
+                    window.print();
+                    setTimeout(() => {
+                        this.printMode = '';
+                        document.title = 'ACM-ERP | Integrated System';
+                    }, 500);
+                }, 150);
+            });
+            return;
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const pageW = doc.internal.pageSize.getWidth();
+        const pageH = doc.internal.pageSize.getHeight();
+        const margin = 13;
+        const contentW = pageW - margin * 2;
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text('PT ACERO CETHA METALINDO', margin, 16);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.8);
+        doc.setTextColor(71, 85, 105);
+        doc.text('Telecommunication Infrastructure, FTTH Rollout & Engineering Services', margin, 20.5);
+
+        doc.setDrawColor(15, 23, 42);
+        doc.setLineWidth(0.5);
+        doc.rect(pageW - margin - 64, 11.5, 64, 7.5);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text('BERITA ACARA REKONSILIASI', pageW - margin - 32, 16.5, { align: 'center' });
+        doc.setFont('courier', 'bold');
+        doc.setFontSize(8);
+        doc.text('No: ' + (d.noBaRekon || '-'), pageW - margin, 23, { align: 'right' });
+
+        doc.setLineWidth(0.7);
+        doc.line(margin, 26, pageW - margin, 26);
+
+        let y = 29.5;
+        if (d.status !== 'Approved') {
+            doc.setFillColor(254, 243, 199);
+            doc.setDrawColor(180, 83, 9);
+            doc.rect(margin, y, contentW, 6, 'FD');
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(7.5);
+            doc.setTextColor(120, 53, 15);
+            doc.text('DOKUMEN DRAFT / PROSES APPROVAL (' + (d.status || 'NEW') + ')', pageW / 2, y + 4.1, { align: 'center' });
+            y += 8.5;
+        }
+
+        doc.setFontSize(8);
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('helvetica', 'normal');
+        doc.text('Kode Project: ' + (d.kodeProject || '-') + (d.segmen ? '  [' + d.segmen + ']' : ''), margin, y);
+        doc.text('Nama Subcont: ' + (d.subcontName || '-'), margin + 94, y);
+        y += 4.5;
+        doc.text('Nama Project: ' + (d.projectName || '-'), margin, y);
+        doc.text('Tanggal / SPK: ' + (d.tanggal || '-') + ' • ' + (d.noSpk || '-'), margin + 94, y);
+        y += 6.5;
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.2);
+        doc.text('A. REKAPITULASI OPNAME JASA & PEKERJAAN TAMBAH / KURANG', margin, y);
+        y += 2;
+
+        const jCols = [
+            { label: 'No', w: 8, align: 'center' },
+            { label: 'Designator & Uraian', w: 66, align: 'left' },
+            { label: 'Vol SPK', w: 18, align: 'right' },
+            { label: '(+)', w: 15, align: 'right' },
+            { label: '(-)', w: 15, align: 'right' },
+            { label: 'Rekon', w: 18, align: 'right' },
+            { label: 'Hrg Sat', w: 21, align: 'right' },
+            { label: 'Nilai Rekon', w: 23, align: 'right' }
+        ];
+
+        const drawJHeader = (sy) => {
+            let cx = margin;
+            jCols.forEach(c => {
+                doc.setFillColor(226, 232, 240);
+                doc.setDrawColor(15, 23, 42);
+                doc.setLineWidth(0.2);
+                doc.rect(cx, sy, c.w, 6, 'FD');
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(7);
+                doc.setTextColor(15, 23, 42);
+                const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 1 : cx + 1);
+                doc.text(c.label, tx, sy + 4.1, { align: c.align });
+                cx += c.w;
+            });
+            return sy + 6;
+        };
+
+        y = drawJHeader(y);
+        (d.jasaRows || []).forEach((r, idx) => {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7);
+            const lines = doc.splitTextToSize((r.designator || '') + ' - ' + (r.namaPekerjaan || ''), jCols[1].w - 2);
+            const rowH = Math.max(5.5, lines.length * 3.3 + 2);
+            if (y + rowH > pageH - 40) {
+                doc.addPage();
+                y = drawJHeader(15);
+            }
+            const vals = [
+                String(idx + 1),
+                lines,
+                Number(r.volAwal || 0).toLocaleString('id-ID'),
+                r.volTambah > 0 ? '+' + Number(r.volTambah).toLocaleString('id-ID') : '0',
+                r.volKurang > 0 ? '-' + Number(r.volKurang).toLocaleString('id-ID') : '0',
+                Number(r.volRekon || 0).toLocaleString('id-ID'),
+                this.formatRupiah(r.hargaSubcont),
+                this.formatRupiah(r.nilaiRekon)
+            ];
+            let cx = margin;
+            jCols.forEach((c, ci) => {
+                doc.setDrawColor(100, 116, 139);
+                doc.rect(cx, y, c.w, rowH);
+                doc.setFont(ci >= 2 ? 'courier' : 'helvetica', ci === 7 ? 'bold' : 'normal');
+                const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 1 : cx + 1);
+                doc.text(vals[ci], tx, y + 3.8, { align: c.align });
+                cx += c.w;
+            });
+            y += rowH;
+        });
+
+        const sum = d.summary || {};
+        y += 5;
+        if (y + 42 > pageH - 35) {
+            doc.addPage();
+            y = 16;
+        }
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.2);
+        doc.text('B. RINGKASAN NILAI AKHIR & SISA HAK TAGIHAN SUBCONT', margin, y);
+        y += 2.5;
+
+        const summaryRows = [
+            ['1. Nilai Kontrak SPK Awal', this.formatRupiah(sum.nilaiKontrakAwal)],
+            ['2. Nett Pekerjaan Tambah / Kurang', (sum.nilaiTambahKurang >= 0 ? '+' : '') + this.formatRupiah(sum.nilaiTambahKurang)],
+            ['3. Total Nilai Jasa Hasil Rekon (1 + 2)', this.formatRupiah(sum.totalJasaRekon)],
+            ['4. Dikurangi: Potongan Selisih Material Gudang', '-' + this.formatRupiah(sum.potonganMaterial)],
+            ['5. Dikurangi: Invoice / Termin Sudah Diajukan/Dibayar', '-' + this.formatRupiah(sum.totalSudahDitagih)],
+            ['6. SISA HAK TAGIHAN BERSIH SUBCONT', this.formatRupiah(sum.sisaTagihanSubcont)]
+        ];
+        summaryRows.forEach((sr, idx) => {
+            const isFinal = idx === summaryRows.length - 1;
+            doc.setFillColor(isFinal ? 226 : 248, isFinal ? 232 : 250, isFinal ? 240 : 252);
+            doc.setDrawColor(15, 23, 42);
+            doc.rect(margin, y, contentW - 42, 6, isFinal ? 'FD' : 'D');
+            doc.rect(margin + contentW - 42, y, 42, 6, isFinal ? 'FD' : 'D');
+            doc.setFont('helvetica', isFinal ? 'bold' : 'normal');
+            doc.setFontSize(7.8);
+            doc.text(sr[0], margin + 2, y + 4.2);
+            doc.setFont('courier', isFinal ? 'bold' : 'normal');
+            doc.text(sr[1], pageW - margin - 2, y + 4.2, { align: 'right' });
+            y += 6;
+        });
+
+        y += 8;
+        if (y + 34 > pageH - 12) {
+            doc.addPage();
+            y = 20;
+        }
+        const sigW = contentW / 4;
+        const sigTitles = [
+            ['Opname / Pembuat,', 'Waspang / Logistik', d.createdBy || d.waspangName || '( ............ )'],
+            ['Approval L1,', 'Project Manager', d.approvedL1By || '( Menunggu PM )'],
+            ['Approval Final,', 'Accounting / BOD', d.approvedL2By || '( Menunggu Final )'],
+            ['Pihak Kedua,', d.subcontName || 'Subcont', '( ............ )']
+        ];
+        sigTitles.forEach((st, idx) => {
+            const sx = margin + sigW * (idx + 0.5);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7.5);
+            doc.text(st[0], sx, y, { align: 'center' });
+            doc.setFont('helvetica', 'bold');
+            doc.text(doc.splitTextToSize(st[1], sigW - 3), sx, y + 3.8, { align: 'center' });
+            doc.text(st[2], sx, y + 21, { align: 'center' });
+            doc.line(sx - 18, y + 22, sx + 18, y + 22);
+        });
+
+        doc.save(safeBase + '.pdf');
+        this.showToast('BA Rekon PDF "' + safeBase + '.pdf" berhasil diunduh.');
+    },
+
     buildBastDocumentPayload(txOrDocNo) {
         let docNo = '';
         let seedTx = null;
@@ -75,7 +493,7 @@ window.ACM_ExportPdf = {
     async downloadBastBarangPdf(txOrDocNo) {
         const payload = this.buildBastDocumentPayload(txOrDocNo);
         if (!payload) {
-            this.showToast('Data dokumen BAST Barang tidak ditemukan.', 'error');
+            this.showToast('Data dokumen BAST Barang tidak ditemukan.');
             return;
         }
 
@@ -339,12 +757,20 @@ window.ACM_ExportPdf = {
             });
 
             doc.save(safeBase + '.pdf');
-            this.showToast('BAST PDF "' + safeBase + '.pdf" berhasil diunduh.', 'success');
+            this.showToast('BAST PDF "' + safeBase + '.pdf" berhasil diunduh.');
         } else {
+            document.title = safeBase;
             this.bastPrintData = payload;
-            if (typeof this._runSafePrint === 'function') {
-                this._runSafePrint('bast', safeBase);
-            }
+            this.printMode = 'bast';
+            this.$nextTick(() => {
+                setTimeout(() => {
+                    window.print();
+                    setTimeout(() => {
+                        this.printMode = '';
+                        document.title = 'ACM-ERP | Integrated System';
+                    }, 500);
+                }, 150);
+            });
         }
     },
 
@@ -504,29 +930,32 @@ window.ACM_ExportPdf = {
             const safeFileName = safeBaseName + '.pdf';
             doc.save(safeFileName);
             if (!isAuto) {
-                this.showToast('Kwitansi PDF "' + safeFileName + '" berhasil diunduh.', 'success');
+                this.showToast('Kwitansi PDF "' + safeFileName + '" berhasil diunduh.');
             }
         } else {
+            document.title = safeBaseName;
             this.kwitansiPrintData = { ...inv };
-            if (typeof this._runSafePrint === 'function') {
-                this._runSafePrint('kwitansi', safeBaseName);
-            }
+            this.printMode = 'kwitansi';
+            this.$nextTick(() => {
+                setTimeout(() => {
+                    window.print();
+                    setTimeout(() => {
+                        this.printMode = '';
+                        document.title = 'ACM-ERP | Integrated System';
+                    }, 500);
+                }, 150);
+            });
         }
     },
 
     downloadCSV(filename, headers, rows) {
-        // Sanitasi formula injection Excel (=, +, @, dll.) namun tetap izinkan angka negatif murni
-        const sanitizeCsvCell = (val) => {
-            if (val === null || val === undefined) return '';
-            let str = String(val);
-            if (/^[=+\t\r@]/.test(str) || (/^-/.test(str) && !/^-(\d+(\.\d+)?)?$/.test(str))) {
-                str = "'" + str;
-            }
+        const escapeCell = (val) => {
+            const str = (val === null || val === undefined) ? '' : String(val);
             return '"' + str.replace(/"/g, '""') + '"';
         };
         const csvContent = '\uFEFF' + [
-            headers.map(sanitizeCsvCell).join(','),
-            ...rows.map(r => r.map(sanitizeCsvCell).join(','))
+            headers.map(escapeCell).join(','),
+            ...rows.map(r => r.map(escapeCell).join(','))
         ].join('\n');
 
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
@@ -538,7 +967,7 @@ window.ACM_ExportPdf = {
         link.click();
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
-        this.showToast('File "' + filename + '" berhasil diunduh.', 'success');
+        this.showToast('File "' + filename + '" berhasil diunduh.');
     },
 
     downloadProjectTemplateCSV() {
@@ -610,7 +1039,7 @@ window.ACM_ExportPdf = {
 
     exportBoqCSV() {
         if (!this.selectedBoqProject) {
-            this.showToast('Pilih Project terlebih dahulu.', 'error');
+            this.showToast('Pilih Project terlebih dahulu.');
             return;
         }
         const headers = ['Tipe BoQ', 'Kode Project', 'Subcont', 'Titik / Segmen', 'Designator', 'Nama Pekerjaan', 'Satuan', 'Vol Awal', 'Vol Akhir', 'Harga Satuan Material', 'Harga Satuan Jasa/Subcont', 'Total Nilai Awal'];
@@ -647,7 +1076,7 @@ window.ACM_ExportPdf = {
 
     exportRekonSubcontCSV() {
         if (!this.selectedRekonProject) {
-            this.showToast('Pilih Project terlebih dahulu.', 'error');
+            this.showToast('Pilih Project terlebih dahulu.');
             return;
         }
         const summary = this.getRekonSummary();
@@ -718,11 +1147,16 @@ window.ACM_ExportPdf = {
         const scopeName = this.warehouseGudangFilter !== 'ALL'
             ? this.getWarehouseName(this.warehouseGudangFilter)
             : (this.warehouseRegionFilter !== 'ALL' ? ('Regional ' + this.warehouseRegionFilter) : 'Semua Gudang');
+        const gdgFilter = this.warehouseGudangFilter || 'ALL';
+        const regFilter = this.warehouseRegionFilter || 'ALL';
         const headers = ['Lingkup Gudang', 'Kode Barang', 'Nama Barang', 'Kategori', 'Kepemilikan', 'Satuan', 'Total Masuk', 'Transfer Masuk', 'Keluar Subcont', 'Transfer Keluar', 'Total Return', 'Stok Tersedia', 'Rincian Drum Aktif'];
         if (canSeePrice) {
             headers.push('Harga Satuan (Rp)', 'Nilai Stok ACM (Rp)');
         }
         const rows = this.getFilteredWarehouseBarangWithStats().map(b => {
+            const drums = b.isAdss
+                ? this.getBarangDrumStats(b.kodeBarang, gdgFilter, regFilter, false).filter(d => d.stokTersedia > 0)
+                : [];
             const base = [
                 scopeName,
                 b.kodeBarang,
@@ -736,7 +1170,7 @@ window.ACM_ExportPdf = {
                 b.stats.transferOut || 0,
                 b.stats.returnQty,
                 b.stats.stokTersedia,
-                (b.activeDrums && b.activeDrums.length) ? b.activeDrums.map(d => d.drumId + ':' + d.stokTersedia).join(' | ') : '-'
+                drums.length ? drums.map(d => d.drumId + ':' + d.stokTersedia).join(' | ') : '-'
             ];
             if (canSeePrice) {
                 base.push(b.hargaSatuan || 0, b.nilaiStok || 0);
@@ -797,7 +1231,7 @@ window.ACM_ExportPdf = {
 
     exportWarehouseRekapPrjCSV() {
         if (!this.whRekapPrjFilter?.kodeProject || this.whRekapPrjFilter.kodeProject === 'ALL') {
-            this.showToast('Pilih Proyek terlebih dahulu.', 'error');
+            this.showToast('Pilih Proyek terlebih dahulu.');
             return;
         }
         const canSeePrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
@@ -829,23 +1263,10 @@ window.ACM_ExportPdf = {
         this.downloadCSV('ACM_Warehouse_Rekap_Per_Proyek_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
     },
 
-    showToast(msg, type = '') {
-        let resolvedType = type;
-        if (!resolvedType) {
-            const lower = String(msg || '').toLowerCase();
-            if (lower.includes('gagal') || lower.includes('ditolak') || lower.includes('error') || lower.includes('duplikat') || lower.includes('tidak mencukupi') || lower.includes('melebihi') || lower.includes('wajib')) {
-                resolvedType = 'error';
-            } else if (lower.includes('berhasil') || lower.includes('tersimpan') || lower.includes('approved') || lower.includes('lunas') || lower.includes('disetujui') || lower.includes('diperbarui')) {
-                resolvedType = 'success';
-            } else {
-                resolvedType = 'info';
-            }
-        }
-        this.toast = { show: true, message: msg, type: resolvedType };
+    showToast(msg) {
+        this.toast.message = msg;
+        this.toast.show = true;
         if (this._toastTimer) clearTimeout(this._toastTimer);
         this._toastTimer = setTimeout(() => { this.toast.show = false; }, 3500);
-        if (typeof this.scheduleIconRefresh === 'function') {
-            this.scheduleIconRefresh();
-        }
     }
 };

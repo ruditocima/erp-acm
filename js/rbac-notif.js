@@ -1,4 +1,5 @@
 window.ACM_RbacNotif = {
+    // --- FILTER AREA / REGION BERDASARKAN USER LOGIN ---
     getUserAllowedRegions() {
         const raw = (this.userRegionName || '').trim();
         if (!raw) return [];
@@ -100,106 +101,6 @@ window.ACM_RbacNotif = {
         };
     },
 
-    getRequiredSyncTablesForRole() {
-        const roleKey = this.getNormalizedRoleKey();
-        if (!roleKey || ['SUPER_ADMIN', 'BOD', 'PM'].includes(roleKey)) {
-            return [...this.ALL_SYNC_TABLES];
-        }
-        if (roleKey === 'ACC') {
-            return [
-                'clients', 'khs_versions', 'master_projects', 'project_boq_lines',
-                'subconts', 'subcont_boq_lines', 'spk_documents', 'ba_rekon_documents',
-                'rekon_materials', 'subcont_invoices', 'client_invoices',
-                'master_barang', 'warehouse_transactions', 'notifications'
-            ];
-        }
-        if (roleKey === 'DC') {
-            return [
-                'clients', 'master_projects', 'project_doc_status',
-                'client_invoices', 'subconts', 'notifications'
-            ];
-        }
-        if (roleKey === 'WH') {
-            return [
-                'master_projects', 'subconts', 'warehouses', 'master_barang',
-                'warehouse_transactions', 'rekon_materials', 'spk_documents',
-                'ba_rekon_documents', 'subcont_boq_lines', 'notifications'
-            ];
-        }
-        if (roleKey === 'SPV') {
-            return [
-                'clients', 'master_projects', 'subconts', 'project_boq_lines',
-                'subcont_boq_lines', 'waspang_logs', 'warehouses', 'master_barang',
-                'warehouse_transactions', 'rekon_materials', 'ba_rekon_documents',
-                'spk_documents', 'subcont_invoices', 'notifications'
-            ];
-        }
-        if (roleKey === 'MITRA') {
-            return [
-                'master_projects', 'subconts', 'project_boq_lines',
-                'subcont_boq_lines', 'waspang_logs', 'notifications'
-            ];
-        }
-        if (roleKey === 'SM') {
-            return [
-                'clients', 'khs_versions', 'khs_items', 'master_projects', 'project_boq_lines',
-                'subconts', 'subcont_rates', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs',
-                'warehouses', 'master_barang', 'warehouse_transactions', 'spk_documents',
-                'ba_rekon_documents', 'rekon_materials', 'subcont_invoices', 'project_doc_status',
-                'notifications'
-            ];
-        }
-        return [...this.ALL_SYNC_TABLES];
-    },
-
-    getQuickActionsForRole() {
-        const actions = [];
-        if (this.canPerm('waspang_update', 'C')) {
-            actions.push({ key: 'waspang', label: '+ Update Waspang', icon: 'clipboard-check', cls: 'bg-amber-600/20 hover:bg-amber-600/35 text-amber-300 border-amber-500/40' });
-        }
-        if (this.canPerm('warehouse_mutasi', 'C')) {
-            actions.push({ key: 'wh-out', label: '+ BAST Keluar Gudang', icon: 'truck', cls: 'bg-purple-600/20 hover:bg-purple-600/35 text-purple-300 border-purple-500/40' });
-        }
-        if (this.canPerm('project_create', 'C')) {
-            actions.push({ key: 'new-prj', label: '+ Project Baru', icon: 'folder-plus', cls: 'bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-300 border-cyan-500/40' });
-        }
-        if (this.canPerm('subcont_inv_input', 'C')) {
-            actions.push({ key: 'sub-inv', label: '+ Tagihan Subcont', icon: 'receipt', cls: 'bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border-emerald-500/40' });
-        }
-        if (this.canPerm('accounting_main', 'C')) {
-            actions.push({ key: 'acc-inv', label: '+ Invoice Klien', icon: 'file-spreadsheet', cls: 'bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border-emerald-500/40' });
-        }
-        if (this.canPerm('doc_control', 'U')) {
-            actions.push({ key: 'doc-ctrl', label: 'Update Status Doc', icon: 'folder-check', cls: 'bg-sky-600/20 hover:bg-sky-600/35 text-sky-300 border-sky-500/40' });
-        }
-        if (actions.length === 0 && this.canPerm('project_list', 'R')) {
-            actions.push({ key: 'prj-list', label: 'Lihat Master Project', icon: 'folder-kanban', cls: 'bg-cyan-600/20 hover:bg-cyan-600/35 text-cyan-300 border-cyan-500/40' });
-        }
-        return actions;
-    },
-
-    runQuickAction(key) {
-        if (key === 'waspang') {
-            this.switchTab('waspang-daily');
-        } else if (key === 'wh-out') {
-            this.switchTab('wh-mutasi');
-            this.openWarehouseTxModal('KELUAR_SUBCONT');
-        } else if (key === 'new-prj') {
-            this.switchTab('prj-list');
-            this.openNewProjectModal();
-        } else if (key === 'sub-inv') {
-            this.switchTab('prj-subcont-inv');
-            this.openSubcontInvoiceModal();
-        } else if (key === 'acc-inv') {
-            this.switchTab('acc-client-inv');
-            this.openClientInvoiceModal();
-        } else if (key === 'doc-ctrl') {
-            this.switchTab('doccontrol');
-        } else if (key === 'prj-list') {
-            this.switchTab('prj-list');
-        }
-    },
-
     canPerm(permKey, action = 'R') {
         const roleKey = this.getNormalizedRoleKey();
         if (!roleKey) return false;
@@ -274,9 +175,31 @@ window.ACM_RbacNotif = {
         else this.currentTab = 'dashboard';
     },
 
+    getMobileBottomNavItems() {
+        const items = [
+            { tab: 'dashboard', label: 'Beranda', icon: 'layout-dashboard', show: true }
+        ];
+        if (this.canAccessTab('prj-list')) {
+            items.push({ tab: 'prj-list', label: 'Project', icon: 'folder-kanban', show: true });
+        }
+        if (this.canAccessTab('waspang-daily')) {
+            items.push({ tab: 'waspang-daily', label: 'Waspang', icon: 'clipboard-check', show: true });
+        }
+        if (this.canAccessTab('wh-master')) {
+            items.push({ tab: 'wh-master', label: 'Gudang', icon: 'package', show: true });
+        } else if (this.canAccessTab('acc-subcont-pay')) {
+            items.push({ tab: 'acc-subcont-pay', label: 'Bayar', icon: 'wallet', show: true });
+        } else if (this.canAccessTab('doccontrol')) {
+            items.push({ tab: 'doccontrol', label: 'Dokumen', icon: 'folder-check', show: true });
+        } else if (this.canAccessTab('prj-boq')) {
+            items.push({ tab: 'prj-boq', label: 'BoQ/SPK', icon: 'calculator', show: true });
+        }
+        return items.slice(0, 4);
+    },
+
     switchTab(tab) {
         if (!this.canAccessTab(tab)) {
-            this.showToast('Akses ditolak: Role "' + this.currentRole + '" tidak memiliki izin membuka menu ini.', 'error');
+            this.showToast('Akses ditolak: Role "' + this.currentRole + '" tidak memiliki izin membuka menu ini.');
             return;
         }
         this.currentTab = tab;
@@ -383,9 +306,9 @@ window.ACM_RbacNotif = {
                 this.isLocalPushing = true;
                 await this.upsertRows('notifications', toUpdate.map(n => this.mapNotificationToDb(n)), 'id');
             }
-            this.showToast('Semua notifikasi Anda ditandai sudah dibaca.', 'success');
+            this.showToast('Semua notifikasi Anda ditandai sudah dibaca.');
         } catch (err) {
-            this.showToast('Gagal update notifikasi: ' + (err.message || err), 'error');
+            this.showToast('Gagal update notifikasi: ' + (err.message || err));
         } finally {
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
@@ -459,24 +382,24 @@ window.ACM_RbacNotif = {
 
     getTabTitle() {
         const map = {
-            'dashboard': 'Dashboard Eksekutif & Ringkasan Terpadu',
-            'prj-khs': 'Project • Master KHS (Multi-Versi) & Klien',
-            'prj-subcont': 'Project • Master Subcont > Data Master & Rate Subcont',
-            'prj-list': 'Project • Master Project & Tim Subcont Pelaksana',
-            'prj-keuangan': 'Project • Keuangan Project, Margin & Realisasi Pembayaran',
-            'prj-boq': 'Project • Master Subcont > BoQ & SPK Subcont',
-            'prj-subcont-inv': 'Project • Master Subcont > Invoice Subcont',
-            'prj-rekon': 'Project • Master Subcont > Rekon Subcont',
-            'waspang-daily': 'Waspang • Input Volume Harian per Tim Subcont',
-            'acc-notif': 'Accounting • Notifikasi Real-Time dari Divisi Project',
-            'acc-client-inv': 'Accounting • Input Invoice Klien & Rekap Cash Bank',
-            'acc-subcont-pay': 'Accounting • Pembayaran Tagihan Subcont',
-            'acc-rekap-bulanan': 'Accounting • Rekap Bulanan & Cash Flow',
-            'doccontrol': 'Document Control • Update Status Dokumen Project',
-            'wh-master': 'Warehouse • Master Gudang, Barang & Stok Regional',
-            'wh-mutasi': 'Warehouse • Mutasi Gudang, Transfer & BAST Material',
-            'wh-rekap-tx': 'Warehouse • Rekap Transaksi Gudang',
-            'wh-rekap-prj': 'Warehouse • Rekap Material per Proyek'
+            'dashboard': 'Dashboard & Antrian Approval',
+            'prj-khs': 'Master KHS & Klien',
+            'prj-subcont': 'Master Subcont & Rate Card',
+            'prj-list': 'Master Project',
+            'prj-keuangan': 'Keuangan Project & Margin',
+            'prj-boq': 'BoQ & SPK Subcont',
+            'prj-subcont-inv': 'Invoice Subcont',
+            'prj-rekon': 'Rekon Subcont',
+            'waspang-daily': 'Update Waspang Lapangan',
+            'acc-notif': 'Notifikasi & Antrian Accounting',
+            'acc-client-inv': 'Invoice Klien & Rekap CB',
+            'acc-subcont-pay': 'Pembayaran Tagihan Subcont',
+            'acc-rekap-bulanan': 'Rekap Bulanan & Cash Flow',
+            'doccontrol': 'Document Control Project',
+            'wh-master': 'Warehouse • Gudang & Stok',
+            'wh-mutasi': 'Warehouse • Mutasi & BAST',
+            'wh-rekap-tx': 'Warehouse • Rekap Transaksi',
+            'wh-rekap-prj': 'Warehouse • Rekap per Proyek'
         };
         return map[this.currentTab] || 'ACM-ERP';
     }

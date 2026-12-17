@@ -10,6 +10,28 @@ window.ACM_SupabaseSync = {
         'client_invoices', 'notifications'
     ],
 
+    async fetchTableRows(tableName) {
+        const pageSize = 1000;
+        let allRows = [];
+        let from = 0;
+
+        while (true) {
+            const { data, error } = await supabaseClient
+                .from(tableName)
+                .select('*')
+                .range(from, from + pageSize - 1);
+
+            if (error) return { data: null, error };
+            const batch = Array.isArray(data) ? data : [];
+            allRows = allRows.concat(batch);
+
+            if (batch.length < pageSize) break;
+            from += pageSize;
+            if (from > 25000) break;
+        }
+        return { data: allRows, error: null };
+    },
+
     async upsertRows(table, rows, conflictCol) {
         if (!supabaseClient || !rows || !rows.length) return [];
         const { data, error } = await supabaseClient
@@ -125,6 +147,8 @@ window.ACM_SupabaseSync = {
     },
 
     applyPulledTableData(resMap) {
+        if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+
         if (resMap.clients) this.clients = resMap.clients.map(this.mapClientFromDb);
 
         if (resMap.khs_versions) {
@@ -269,7 +293,6 @@ window.ACM_SupabaseSync = {
         }
 
         this.reconcileActiveSelections();
-        if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
     },
 
     reconcileActiveSelections() {
@@ -322,20 +345,12 @@ window.ACM_SupabaseSync = {
 
     async pullTablesFromSupabase(tableNames, showFeedback = false) {
         if (!supabaseClient || !Array.isArray(tableNames) || tableNames.length === 0) return false;
-        if (!this.isOnline) {
-            if (showFeedback) this.showToast('Perangkat sedang Offline. Periksa koneksi internet Anda.', 'error');
-            return false;
-        }
 
         if (window._acmActivePullPromise) {
             try { await window._acmActivePullPromise; } catch (_) {}
         }
 
-        const expectedTables = typeof this.getRequiredSyncTablesForRole === 'function'
-            ? this.getRequiredSyncTablesForRole()
-            : this.ALL_SYNC_TABLES;
-        const isFullPull = tableNames.length >= expectedTables.length;
-
+        const isFullPull = tableNames.length >= this.ALL_SYNC_TABLES.length;
         const runPull = async () => {
             this.isSyncingSupabase = true;
             this.supabaseSyncStatus = 'Syncing';
@@ -343,7 +358,7 @@ window.ACM_SupabaseSync = {
                 const results = await Promise.all(
                     tableNames.map(async (tbl) => {
                         try {
-                            const res = await supabaseClient.from(tbl).select('*');
+                            const res = await this.fetchTableRows(tbl);
                             return { tbl, ...res };
                         } catch (err) {
                             return { tbl, data: null, error: err };
@@ -380,9 +395,9 @@ window.ACM_SupabaseSync = {
 
                 const criticalErrors = failedTables.filter(f => ['master_projects', 'subconts'].includes(f.table));
                 if (criticalErrors.length > 0) {
-                    this.showToast('Gagal memuat ' + criticalErrors.map(e => e.table).join(', ') + ': ' + criticalErrors[0].message, 'error');
+                    this.showToast('Gagal memuat ' + criticalErrors.map(e => e.table).join(', ') + ': ' + criticalErrors[0].message);
                 } else if (showFeedback) {
-                    this.showToast('Data terbaru (' + this.userRegion() + ') berhasil ditarik dari Supabase!', 'success');
+                    this.showToast('Data terbaru (' + this.userRegion() + ') berhasil ditarik dari Supabase!');
                 }
 
                 this.supabaseReady = true;
@@ -394,7 +409,7 @@ window.ACM_SupabaseSync = {
                 console.error('Supabase pull error:', err);
                 this.supabaseSyncStatus = 'Error';
                 if (showFeedback) {
-                    this.showToast('Gagal tarik data: ' + (err.message || 'Periksa tabel & RLS SQL.'), 'error');
+                    this.showToast('Gagal tarik data: ' + (err.message || 'Periksa tabel & RLS SQL.'));
                 }
                 return false;
             } finally {
@@ -411,10 +426,7 @@ window.ACM_SupabaseSync = {
     },
 
     async pullFromSupabase(showFeedback = false) {
-        const tables = typeof this.getRequiredSyncTablesForRole === 'function'
-            ? this.getRequiredSyncTablesForRole()
-            : this.ALL_SYNC_TABLES;
-        return await this.pullTablesFromSupabase(tables, showFeedback);
+        return await this.pullTablesFromSupabase(this.ALL_SYNC_TABLES, showFeedback);
     },
 
     subscribeSupabaseRealtime() {
@@ -426,11 +438,8 @@ window.ACM_SupabaseSync = {
 
             this._dirtyTables = {};
             let channel = supabaseClient.channel('acm-erp-relational-live');
-            const tablesToListen = typeof this.getRequiredSyncTablesForRole === 'function'
-                ? this.getRequiredSyncTablesForRole()
-                : this.ALL_SYNC_TABLES;
 
-            tablesToListen.forEach((tbl) => {
+            this.ALL_SYNC_TABLES.forEach((tbl) => {
                 channel = channel.on(
                     'postgres_changes',
                     { event: '*', schema: 'public', table: tbl },
@@ -438,17 +447,15 @@ window.ACM_SupabaseSync = {
                         if (this.isLocalPushing || !this.isLoggedIn) return;
                         this._dirtyTables[tbl] = true;
 
-                        if (typeof document !== 'undefined' && document.hidden) return;
-
                         if (this._realtimePullTimer) clearTimeout(this._realtimePullTimer);
                         this._realtimePullTimer = setTimeout(() => {
-                            if (this.isLocalPushing || !this.isLoggedIn || !this.isOnline) return;
+                            if (this.isLocalPushing || !this.isLoggedIn) return;
                             const tablesToPull = Object.keys(this._dirtyTables || {});
                             this._dirtyTables = {};
                             if (tablesToPull.length > 0) {
                                 this.pullTablesFromSupabase(tablesToPull, false);
                             }
-                        }, 1100);
+                        }, 800);
                     }
                 );
             });
@@ -461,7 +468,7 @@ window.ACM_SupabaseSync = {
 
     openSupabaseConfigModal() {
         if (this.isLoggedIn && !this.canPerm('admin_config', 'R')) {
-            this.showToast('Akses ditolak: Hanya Super Admin yang dapat mengelola konfigurasi.', 'error');
+            this.showToast('Akses ditolak: Hanya Super Admin yang dapat mengelola konfigurasi.');
             return;
         }
         this.modalTitle = 'Koneksi & Sinkronisasi Database Supabase';
@@ -471,13 +478,13 @@ window.ACM_SupabaseSync = {
 
     async saveSupabaseConfig() {
         if (this.isLoggedIn && !this.canPerm('admin_config', 'U')) {
-            this.showToast('Akses ditolak: Anda tidak memiliki izin mengubah konfigurasi.', 'error');
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengubah konfigurasi.');
             return;
         }
         const url = (this.supaConfigForm.url || (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : '') || '').trim();
         const key = (this.supaConfigForm.anonKey || (typeof SUPABASE_ANON_KEY !== 'undefined' ? SUPABASE_ANON_KEY : '') || '').trim();
         if (!url || !key) {
-            this.showToast('URL dan Anon Key Supabase wajib diisi.', 'error');
+            this.showToast('URL dan Anon Key Supabase wajib diisi.');
             return;
         }
         supabaseClient = createSupabaseInstance(url, key);
@@ -490,7 +497,7 @@ window.ACM_SupabaseSync = {
 
     disconnectSupabase() {
         if (this.isLoggedIn && !this.canPerm('admin_config', 'D')) {
-            this.showToast('Akses ditolak: Hanya Super Admin yang dapat memutuskan koneksi.', 'error');
+            this.showToast('Akses ditolak: Hanya Super Admin yang dapat memutuskan koneksi.');
             return;
         }
         if (this.supabaseRealtimeChannel && supabaseClient) {
@@ -512,7 +519,7 @@ window.ACM_SupabaseSync = {
         const el = document.getElementById('supaSetupSqlPre');
         if (!el) return;
         navigator.clipboard.writeText(el.textContent || '')
-            .then(() => this.showToast('Skrip SQL berhasil disalin ke clipboard!', 'success'))
+            .then(() => this.showToast('Skrip SQL berhasil disalin ke clipboard!'))
             .catch(() => this.showToast('Silakan blok & salin manual skrip SQL di kotak.'));
     }
 };

@@ -12,46 +12,45 @@ window.ACM_ModulesRekon = {
     },
 
     getRekonJasaRows() {
-        const key = 'rkJasa:' + (this.selectedRekonProject || '') + ':' + (this.selectedRekonSubcont || '') + ':' + (this.selectedRekonSegmen || '');
-        return this._memo(key, () => {
-            return (this.subcontBoqLines || [])
-                .filter(s => {
-                    if (s.kodeProject !== this.selectedRekonProject) return false;
-                    if (this.selectedRekonSubcont !== 'ALL' && s.subcontId !== this.selectedRekonSubcont) return false;
-                    if (this.selectedRekonSegmen && this.selectedRekonSegmen !== 'ALL' && (s.segmen || '').trim() !== this.selectedRekonSegmen) return false;
-                    return true;
-                })
-                .map(s => {
-                    const volAwal = Number(s.volAwal) || 0;
-                    const volRekon = Number(s.volAkhir) || 0;
-                    const hargaSubcont = Number(s.hargaSubcont) || 0;
-                    const volTambah = volRekon > volAwal ? (volRekon - volAwal) : 0;
-                    const volKurang = volRekon < volAwal ? (volAwal - volRekon) : 0;
-                    const nilaiAwal = volAwal * hargaSubcont;
-                    const nilaiRekon = volRekon * hargaSubcont;
-                    const nilaiSelisih = nilaiRekon - nilaiAwal;
-                    return {
-                        ...s,
-                        volAwal,
-                        volRekon,
-                        volTambah,
-                        volKurang,
-                        hargaSubcont,
-                        nilaiAwal,
-                        nilaiRekon,
-                        nilaiSelisih
-                    };
-                });
-        });
+        const key = 'rkJasa:' + (this.selectedRekonProject || '') + ':' + (this.selectedRekonSubcont || 'ALL') + ':' + (this.selectedRekonSegmen || 'ALL');
+        return this.memoizeFrame(key, () => (this.subcontBoqLines || [])
+            .filter(s => {
+                if (s.kodeProject !== this.selectedRekonProject) return false;
+                if (this.selectedRekonSubcont !== 'ALL' && s.subcontId !== this.selectedRekonSubcont) return false;
+                if (this.selectedRekonSegmen && this.selectedRekonSegmen !== 'ALL' && (s.segmen || '').trim() !== this.selectedRekonSegmen) return false;
+                return true;
+            })
+            .map(s => {
+                const volAwal = Number(s.volAwal) || 0;
+                const volRekon = Number(s.volAkhir) || 0;
+                const hargaSubcont = Number(s.hargaSubcont) || 0;
+                const volTambah = volRekon > volAwal ? (volRekon - volAwal) : 0;
+                const volKurang = volRekon < volAwal ? (volAwal - volRekon) : 0;
+                const nilaiAwal = volAwal * hargaSubcont;
+                const nilaiRekon = volRekon * hargaSubcont;
+                const nilaiSelisih = nilaiRekon - nilaiAwal;
+                return {
+                    ...s,
+                    volAwal,
+                    volRekon,
+                    volTambah,
+                    volKurang,
+                    hargaSubcont,
+                    nilaiAwal,
+                    nilaiRekon,
+                    nilaiSelisih
+                };
+            }));
     },
 
     getFilteredRekonMaterials() {
-        return (this.rekonMaterials || []).filter(m => {
+        const key = 'rkMats:' + (this.selectedRekonProject || '') + ':' + (this.selectedRekonSubcont || 'ALL') + ':' + (this.selectedRekonSegmen || 'ALL');
+        return this.memoizeFrame(key, () => (this.rekonMaterials || []).filter(m => {
             if (m.kodeProject !== this.selectedRekonProject) return false;
             if (this.selectedRekonSubcont !== 'ALL' && m.subcontId !== this.selectedRekonSubcont) return false;
             if (this.selectedRekonSegmen && this.selectedRekonSegmen !== 'ALL' && (m.segmen || '').trim() !== this.selectedRekonSegmen) return false;
             return true;
-        });
+        }));
     },
 
     calcMaterialSelisih(m) {
@@ -66,17 +65,18 @@ window.ACM_ModulesRekon = {
     },
 
     getFilteredRekonInvoices() {
-        return (this.subcontInvoices || []).filter(inv => {
+        const key = 'rkInvs:' + (this.selectedRekonProject || '') + ':' + (this.selectedRekonSubcont || 'ALL') + ':' + (this.selectedRekonSegmen || 'ALL');
+        return this.memoizeFrame(key, () => (this.subcontInvoices || []).filter(inv => {
             if (inv.kodeProject !== this.selectedRekonProject) return false;
             if (this.selectedRekonSubcont !== 'ALL' && inv.subcontId !== this.selectedRekonSubcont) return false;
             if (this.selectedRekonSegmen && this.selectedRekonSegmen !== 'ALL' && (inv.segmen || '').trim() !== this.selectedRekonSegmen) return false;
             return true;
-        });
+        }));
     },
 
     getRekonSummary() {
-        const key = 'rkSum:' + (this.selectedRekonProject || '') + ':' + (this.selectedRekonSubcont || '') + ':' + (this.selectedRekonSegmen || '');
-        return this._memo(key, () => {
+        const key = 'rkSum:' + (this.selectedRekonProject || '') + ':' + (this.selectedRekonSubcont || 'ALL') + ':' + (this.selectedRekonSegmen || 'ALL');
+        return this.memoizeFrame(key, () => {
             const rows = this.getRekonJasaRows();
             const mats = this.getFilteredRekonMaterials();
             const invs = this.getFilteredRekonInvoices();
@@ -139,7 +139,7 @@ window.ACM_ModulesRekon = {
 
     openRekonAdjustModal() {
         if (!this.selectedRekonProject) {
-            this.showToast('Pilih Project terlebih dahulu.', 'error');
+            this.showToast('Pilih Project terlebih dahulu.');
             return;
         }
         const prj = this.getProjectByCode(this.selectedRekonProject);
@@ -191,10 +191,6 @@ window.ACM_ModulesRekon = {
     },
 
     async saveRekonAdjust() {
-        if (!this.canPerm('pekerjaan_tk', 'C') && !this.canPerm('pekerjaan_tk', 'U')) {
-            this.showToast('Akses ditolak: Anda tidak memiliki izin mengubah volume rekon.', 'error');
-            return;
-        }
         if (this.isSubmitting) return;
         this.isSubmitting = true;
 
@@ -229,8 +225,8 @@ window.ACM_ModulesRekon = {
                         throw dbErr;
                     }
                 }
-                this.invalidateMemo();
-                this.showToast('Volume hasil rekon item ' + line.designator + ' tersimpan.', 'success');
+                if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+                this.showToast('Volume hasil rekon item ' + line.designator + ' tersimpan.');
             } else {
                 if (!this.formRekonAdjust.subcontId) return;
                 const cleanSegmen = (this.formRekonAdjust.segmen || '').trim().toUpperCase();
@@ -264,12 +260,12 @@ window.ACM_ModulesRekon = {
                 }
                 if (!Array.isArray(this.subcontBoqLines)) this.subcontBoqLines = [];
                 this.subcontBoqLines.push(newExtra);
-                this.invalidateMemo();
-                this.showToast('Item pekerjaan tambah baru tersimpan.', 'success');
+                if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+                this.showToast('Item pekerjaan tambah baru tersimpan.');
             }
             this.activeModal = '';
         } catch (err) {
-            this.showToast('Gagal simpan rekon jasa: ' + (err.message || err), 'error');
+            this.showToast('Gagal simpan rekon jasa: ' + (err.message || err));
         } finally {
             this.isSubmitting = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
@@ -278,7 +274,7 @@ window.ACM_ModulesRekon = {
 
     openRekonMaterialModal() {
         if (!this.selectedRekonProject) {
-            this.showToast('Pilih Project terlebih dahulu.', 'error');
+            this.showToast('Pilih Project terlebih dahulu.');
             return;
         }
         const prj = this.getProjectByCode(this.selectedRekonProject);
@@ -350,14 +346,10 @@ window.ACM_ModulesRekon = {
         }
         this.formRekonMat.qtyAmbil = this.rekonMatWarehouseRef.qtyAmbil;
         this.formRekonMat.qtyReturn = this.rekonMatWarehouseRef.qtyReturn;
-        this.showToast('Qty Ambil & Return ditarik dari data BAST Warehouse.', 'success');
+        this.showToast('Qty Ambil & Return ditarik dari data BAST Warehouse.');
     },
 
     async saveRekonMaterial() {
-        if (!this.canPerm('rekon_material', 'C') && !this.canPerm('rekon_material', 'U')) {
-            this.showToast('Akses ditolak: Anda tidak memiliki izin mencatat rekon material.', 'error');
-            return;
-        }
         if (this.isSubmitting) return;
         const brg = (this.masterBarang || []).find(b => b.kodeBarang === this.formRekonMat.kodeBarang);
         const canSeePrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
@@ -383,11 +375,11 @@ window.ACM_ModulesRekon = {
             }
             if (!Array.isArray(this.rekonMaterials)) this.rekonMaterials = [];
             this.rekonMaterials.push(newMat);
-            this.invalidateMemo();
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
             this.activeModal = '';
-            this.showToast('Data rekonsiliasi material tersimpan ke Supabase.', 'success');
+            this.showToast('Data rekonsiliasi material tersimpan ke Supabase.');
         } catch (err) {
-            this.showToast('Gagal simpan rekon material: ' + (err.message || err), 'error');
+            this.showToast('Gagal simpan rekon material: ' + (err.message || err));
         } finally {
             this.isSubmitting = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
@@ -395,20 +387,16 @@ window.ACM_ModulesRekon = {
     },
 
     async removeRekonMaterial(id) {
-        if (!this.canPerm('rekon_material', 'D')) {
-            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus rekon material.', 'error');
-            return;
-        }
         try {
             if (supabaseClient) {
                 this.isLocalPushing = true;
                 await this.deleteRowDirect('rekon_materials', 'id', id);
             }
             this.rekonMaterials = (this.rekonMaterials || []).filter(m => m.id !== id);
-            this.invalidateMemo();
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
             this.showToast('Baris rekon material dihapus.');
         } catch (err) {
-            this.showToast('Gagal hapus rekon material: ' + (err.message || err), 'error');
+            this.showToast('Gagal hapus rekon material: ' + (err.message || err));
         } finally {
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
@@ -416,7 +404,7 @@ window.ACM_ModulesRekon = {
 
     openSubcontInvoiceModalForRekon() {
         if (!this.selectedRekonProject) {
-            this.showToast('Pilih Project terlebih dahulu.', 'error');
+            this.showToast('Pilih Project terlebih dahulu.');
             return;
         }
         const prj = this.getProjectByCode(this.selectedRekonProject);
