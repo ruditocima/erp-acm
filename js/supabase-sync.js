@@ -269,6 +269,7 @@ window.ACM_SupabaseSync = {
         }
 
         this.reconcileActiveSelections();
+        if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
     },
 
     reconcileActiveSelections() {
@@ -321,6 +322,10 @@ window.ACM_SupabaseSync = {
 
     async pullTablesFromSupabase(tableNames, showFeedback = false) {
         if (!supabaseClient || !Array.isArray(tableNames) || tableNames.length === 0) return false;
+        if (!this.isOnline) {
+            if (showFeedback) this.showToast('Perangkat sedang Offline. Periksa koneksi internet Anda.', 'error');
+            return false;
+        }
 
         if (window._acmActivePullPromise) {
             try { await window._acmActivePullPromise; } catch (_) {}
@@ -433,12 +438,11 @@ window.ACM_SupabaseSync = {
                         if (this.isLocalPushing || !this.isLoggedIn) return;
                         this._dirtyTables[tbl] = true;
 
-                        // Jika app di background / layar HP mati, tunggu sampai pengguna kembali membuka aplikasi
                         if (typeof document !== 'undefined' && document.hidden) return;
 
                         if (this._realtimePullTimer) clearTimeout(this._realtimePullTimer);
                         this._realtimePullTimer = setTimeout(() => {
-                            if (this.isLocalPushing || !this.isLoggedIn) return;
+                            if (this.isLocalPushing || !this.isLoggedIn || !this.isOnline) return;
                             const tablesToPull = Object.keys(this._dirtyTables || {});
                             this._dirtyTables = {};
                             if (tablesToPull.length > 0) {

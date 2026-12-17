@@ -13,24 +13,37 @@ window.ACM_Auth = {
     },
 
     async init() {
-        if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
-            const mq = window.matchMedia('(max-width: 767px)');
-            this.isMobile = mq.matches;
-            const onResize = (e) => {
-                this.isMobile = e.matches;
-                this.scheduleIconRefresh();
-            };
-            if (typeof mq.addEventListener === 'function') {
-                mq.addEventListener('change', onResize);
-            } else if (typeof mq.addListener === 'function') {
-                mq.addListener(onResize);
+        if (typeof window !== 'undefined') {
+            if (typeof window.matchMedia === 'function') {
+                const mq = window.matchMedia('(max-width: 767px)');
+                this.isMobile = mq.matches;
+                const onResize = (e) => {
+                    this.isMobile = e.matches;
+                    this.scheduleIconRefresh();
+                };
+                if (typeof mq.addEventListener === 'function') {
+                    mq.addEventListener('change', onResize);
+                } else if (typeof mq.addListener === 'function') {
+                    mq.addListener(onResize);
+                }
             }
+
+            window.addEventListener('online', () => {
+                this.isOnline = true;
+                if (this.isLoggedIn && supabaseClient) {
+                    this.showToast('Koneksi internet kembali terhubung. Menyinkronkan data...', 'info');
+                    this.pullFromSupabase(false);
+                }
+            });
+            window.addEventListener('offline', () => {
+                this.isOnline = false;
+                this.showToast('Koneksi internet terputus (Offline).', 'error');
+            });
         }
 
-        // Hemat baterai & data di Android: tunda pull realtime saat tab di background, lalu tarik saat kembali aktif
         if (typeof document !== 'undefined') {
             document.addEventListener('visibilitychange', () => {
-                if (!document.hidden && this.isLoggedIn && supabaseClient && !this.isLocalPushing) {
+                if (!document.hidden && this.isLoggedIn && this.isOnline && supabaseClient && !this.isLocalPushing) {
                     const dirty = Object.keys(this._dirtyTables || {});
                     if (dirty.length > 0) {
                         this._dirtyTables = {};
@@ -88,8 +101,10 @@ window.ACM_Auth = {
         this.userJabatan = '';
         this.userDivisi = '';
         this.userRegionName = 'Sumatera Integrated';
+        this.showLoginPassword = false;
         this._allProjectMetaMap = {};
         this._dirtyTables = {};
+        this._frameMemoCache = null;
         this.masterProject = [];
         this.projectBoqLines = [];
         this.subcontBoqLines = [];
@@ -112,6 +127,14 @@ window.ACM_Auth = {
         this.selectedFinanceProject = '';
         this.selectedDocProject = '';
         this.subcontInvProjectFilter = '';
+        this.previewAttachment = { url: '', name: '' };
+        this.kwitansiPrintData = {};
+        this.bastPrintData = {
+            noDokumen: '', tanggal: '', jenisTx: '', jenisLabel: '', docTitle: '',
+            gudangLabel: '', targetGudangLabel: '', kodeProject: '', projectName: '',
+            subcontName: '', keterangan: '', createdBy: '', status: 'Approved',
+            approvedBy: '', approvedAt: '', items: [], totalQty: 0
+        };
     },
 
     async fetchUserProfileFromSupabase(authUser) {
@@ -149,10 +172,11 @@ window.ACM_Auth = {
                 return false;
             }
 
-            const matchedRole = (profile?.role || authUser.user_metadata?.role || '').trim();
+            // Keamanan: hanya percaya role dari tabel user_profiles atau app_metadata (bukan user_metadata yang bisa diedit user)
+            const matchedRole = (profile?.role || authUser.app_metadata?.role || '').trim();
 
             if (!matchedRole) {
-                this.loginError = 'Role pengguna tidak ditemukan di database Supabase.';
+                this.loginError = 'Role pengguna tidak ditemukan di database user_profiles. Hubungi Super Admin.';
                 await supabaseClient.auth.signOut();
                 this.clearSessionState();
                 return false;
@@ -165,7 +189,7 @@ window.ACM_Auth = {
             this.currentRole = matchedRole;
             this.userJabatan = profile?.jabatan || '';
             this.userDivisi = profile?.divisi || '';
-            this.userRegionName = (profile?.region || authUser.user_metadata?.region || '').trim() || 'Sumatera Integrated';
+            this.userRegionName = (profile?.region || authUser.app_metadata?.region || '').trim() || 'Sumatera Integrated';
             this.loginError = '';
 
             this.redirectDefaultTabByRole();
@@ -209,6 +233,16 @@ window.ACM_Auth = {
 
     async login() {
         this.loginError = '';
+        if (!this.isOnline) {
+            this.loginError = 'Perangkat sedang Offline. Sambungkan internet untuk masuk.';
+            this.showToast(this.loginError, 'error');
+            return;
+        }
+        if (this.loginCooldownUntil && Date.now() < this.loginCooldownUntil) {
+            const sisaDetik = Math.ceil((this.loginCooldownUntil - Date.now()) / 1000);
+            this.loginError = 'Terlalu banyak percobaan gagal. Silakan coba lagi dalam ' + sisaDetik + ' detik.';
+            return;
+        }
         if (!supabaseClient) {
             this.loginError = 'Koneksi Supabase belum aktif. Silakan atur URL & Anon Key Supabase.';
             this.openSupabaseConfigModal();
@@ -241,11 +275,21 @@ window.ACM_Auth = {
                 throw new Error(this.loginError || 'Role akun belum terdaftar.');
             }
 
+            this.loginFailCount = 0;
+            this.loginCooldownUntil = 0;
             this.subscribeSupabaseRealtime();
             this.loginForm.password = '';
+            this.showLoginPassword = false;
             this.showToast('Login berhasil • Area: ' + this.userRegion() + ' • Role: ' + this.currentRole, 'success');
         } catch (err) {
-            this.loginError = err.message || 'Gagal login ke sistem.';
+            this.loginFailCount = (this.loginFailCount || 0) + 1;
+            if (this.loginFailCount >= 5) {
+                this.loginCooldownUntil = Date.now() + 15000;
+                this.loginFailCount = 0;
+                this.loginError = 'Terlalu banyak percobaan login gagal. Tunggu 15 detik.';
+            } else {
+                this.loginError = err.message || 'Gagal login ke sistem.';
+            }
             this.showToast(this.loginError, 'error');
         } finally {
             this._isLoggingIn = false;

@@ -123,6 +123,10 @@ window.ACM_ModulesFinance = {
     },
 
     async submitWaspangDaily() {
+        if (!this.canPerm('waspang_update', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin input laporan Waspang.', 'error');
+            return;
+        }
         if (this.isSubmitting) return;
         if (!this.waspangForm.kodeProject) {
             this.showToast('Pilih Project terlebih dahulu.', 'error');
@@ -199,6 +203,7 @@ window.ACM_ModulesFinance = {
                     }
                 }
                 this.waspangLogs.unshift(newLog);
+                this.invalidateMemo();
                 this.waspangForm.volume = '';
                 this.waspangForm.keterangan = '';
                 this.waspangForm.attachmentUrl = '';
@@ -270,6 +275,7 @@ window.ACM_ModulesFinance = {
             }
 
             this.waspangLogs.unshift(newLog);
+            this.invalidateMemo();
             this.waspangForm.volume = '';
             this.waspangForm.keterangan = '';
             this.waspangForm.attachmentUrl = '';
@@ -483,6 +489,10 @@ window.ACM_ModulesFinance = {
     },
 
     async saveSubcontInvoice() {
+        if (!this.canPerm('subcont_inv_input', 'C') && !this.canPerm('sisa_tagihan_subcont', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengajukan invoice subcont.', 'error');
+            return;
+        }
         if (this.isSubmitting) return;
         const prj = this.getProjectByCode(this.formSubcontInv.kodeProject);
         if (!this.formSubcontInv.kodeProject || !prj) {
@@ -549,6 +559,7 @@ window.ACM_ModulesFinance = {
             }
             this.subcontInvoices.unshift(newInv);
             this.notifications.unshift(notif);
+            this.invalidateMemo();
             this.activeModal = '';
             this.showToast('Tagihan Subcont (' + newInv.noInvoice + ') diajukan & tersimpan di Supabase!', 'success');
             this.scheduleIconRefresh();
@@ -648,6 +659,10 @@ window.ACM_ModulesFinance = {
     },
 
     async processSubcontInvoice(inv, newStatus, customPayDate, autoDownloadPdf = false) {
+        if (!this.canPerm('accounting_main', 'U')) {
+            this.showToast('Akses ditolak: Hanya Accounting / Super Admin yang dapat memverifikasi atau mencairkan tagihan.', 'error');
+            return;
+        }
         if (this.isSubmitting) return;
         const prevStatus = inv.status;
         const prevTanggal = inv.tanggalBayar;
@@ -698,6 +713,7 @@ window.ACM_ModulesFinance = {
                 if (notif) await this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
             }
             if (notif) this.notifications.unshift(notif);
+            this.invalidateMemo();
             if (newStatus === 'Paid' && autoDownloadPdf) {
                 await this.downloadKwitansiPdf(inv, true, false);
             }
@@ -789,6 +805,10 @@ window.ACM_ModulesFinance = {
     },
 
     async saveClientInvoice() {
+        if (!this.canPerm('accounting_main', 'C')) {
+            this.showToast('Akses ditolak: Hanya Accounting / Super Admin yang dapat membuat invoice klien.', 'error');
+            return;
+        }
         if (this.isSubmitting) return;
         const dpp = Number(this.formClientInv.nilaiDpp) || 0;
         const { pph175, ppn11, nettTerima } = this.calcClientInvoiceTaxes(dpp);
@@ -808,6 +828,7 @@ window.ACM_ModulesFinance = {
                 await this.upsertRows('client_invoices', [this.mapClientInvToDb(newInv)], 'id');
             }
             this.clientInvoices.unshift(newInv);
+            this.invalidateMemo();
             this.activeModal = '';
             this.showToast('Invoice Klien & Rekap Cash Bank tersimpan di Supabase.', 'success');
         } catch (err) {
@@ -819,6 +840,10 @@ window.ACM_ModulesFinance = {
     },
 
     async markClientInvoicePaid(inv) {
+        if (!this.canPerm('accounting_main', 'U')) {
+            this.showToast('Akses ditolak: Hanya Accounting / Super Admin yang dapat melunaskan invoice klien.', 'error');
+            return;
+        }
         if (this.isSubmitting) return;
         const prevStatus = inv.statusPembayaran;
         const prevCb = inv.tglCb;
@@ -846,6 +871,7 @@ window.ACM_ModulesFinance = {
                 await this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
             }
             this.notifications.unshift(notif);
+            this.invalidateMemo();
             this.showToast('Invoice ' + (inv.noInvoice || inv.noPO) + ' ditandai LUNAS & tersimpan!', 'success');
         } catch (err) {
             inv.statusPembayaran = prevStatus;

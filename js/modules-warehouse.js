@@ -695,6 +695,7 @@ window.ACM_ModulesWarehouse = {
                 await this.upsertRows('warehouse_transactions', pendingRows.map(r => this.mapWarehouseTxToDb(r)), 'id');
             }
 
+            this.invalidateMemo();
             const head = pendingRows[0];
             const totalQty = pendingRows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
             const notif = {
@@ -731,6 +732,7 @@ window.ACM_ModulesWarehouse = {
                 p.row.rejectedBy = p.rejectedBy;
                 p.row.rejectedReason = p.rejectedReason;
             });
+            this.invalidateMemo();
             this.showToast('Gagal approve BAST Warehouse: ' + (err.message || err), 'error');
         } finally {
             this.isSavingWarehouse = false;
@@ -783,6 +785,7 @@ window.ACM_ModulesWarehouse = {
                 this.isLocalPushing = true;
                 await this.upsertRows('warehouse_transactions', pendingRows.map(r => this.mapWarehouseTxToDb(r)), 'id');
             }
+            this.invalidateMemo();
 
             const notif = {
                 id: 'NTF-' + Date.now(),
@@ -811,6 +814,7 @@ window.ACM_ModulesWarehouse = {
                 p.row.rejectedBy = p.rejectedBy;
                 p.row.rejectedReason = p.rejectedReason;
             });
+            this.invalidateMemo();
             this.showToast('Gagal menolak BAST Warehouse: ' + (err.message || err), 'error');
         } finally {
             this.isSavingWarehouse = false;
@@ -997,6 +1001,11 @@ window.ACM_ModulesWarehouse = {
     },
 
     async saveGudang() {
+        const permAction = this.formGudang.isEdit ? 'U' : 'C';
+        if (!this.canPerm('warehouse_master', permAction)) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengelola master gudang.', 'error');
+            return;
+        }
         if (this.isSavingWarehouse) return;
         this.warehouseFormError = '';
 
@@ -1042,6 +1051,7 @@ window.ACM_ModulesWarehouse = {
             if (idx !== -1) this.warehouses[idx] = obj;
             else if (!this.isRegionRestricted() || this.isRegionAllowed(obj.region)) this.warehouses.push(obj);
 
+            this.invalidateMemo();
             this.activeModal = '';
             this.showToast('Gudang "' + obj.kodeGudang + ' - ' + obj.namaGudang + '" tersimpan ke Supabase!', 'success');
         } catch (err) {
@@ -1054,6 +1064,10 @@ window.ACM_ModulesWarehouse = {
     },
 
     async deleteGudang(id) {
+        if (!this.canPerm('warehouse_master', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus gudang.', 'error');
+            return;
+        }
         const used = (this.warehouseTransactions || []).some(tx => tx.gudangId === id || tx.targetGudangId === id);
         if (used) {
             this.showToast('Tidak dapat menghapus gudang karena sudah memiliki riwayat transaksi.', 'error');
@@ -1068,6 +1082,7 @@ window.ACM_ModulesWarehouse = {
             this.warehouses = (this.warehouses || []).filter(w => w.id !== id);
             if (this.warehouseGudangFilter === id) this.warehouseGudangFilter = 'ALL';
             if (this.warehouseMutGudangFilter === id) this.warehouseMutGudangFilter = 'ALL';
+            this.invalidateMemo();
             this.showToast('Gudang berhasil dihapus.');
         } catch (err) {
             this.showToast('Gagal hapus gudang: ' + (err.message || err), 'error');
@@ -1119,6 +1134,11 @@ window.ACM_ModulesWarehouse = {
     },
 
     async saveBarang() {
+        const permAction = this.formBarang.isEdit ? 'U' : 'C';
+        if (!this.canPerm('warehouse_master', permAction)) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengelola master barang.', 'error');
+            return;
+        }
         if (this.isSavingWarehouse) return;
         this.warehouseFormError = '';
 
@@ -1257,6 +1277,7 @@ window.ACM_ModulesWarehouse = {
                 }
             }
 
+            this.invalidateMemo();
             this.activeModal = '';
             this.showToast(
                 (!this.formBarang.isEdit && stokAwal > 0)
@@ -1274,6 +1295,10 @@ window.ACM_ModulesWarehouse = {
     },
 
     async deleteBarang(kodeBarang) {
+        if (!this.canPerm('warehouse_master', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus master barang.', 'error');
+            return;
+        }
         const usedInTx = (this.warehouseTransactions || []).some(tx => tx.kodeBarang === kodeBarang);
         const usedInRekon = (this.rekonMaterials || []).some(rm => rm.kodeBarang === kodeBarang);
         if (usedInTx || usedInRekon) {
@@ -1286,6 +1311,7 @@ window.ACM_ModulesWarehouse = {
                 await this.deleteRowDirect('master_barang', 'kode_barang', kodeBarang);
             }
             this.masterBarang = (this.masterBarang || []).filter(b => b.kodeBarang !== kodeBarang);
+            this.invalidateMemo();
             this.showToast('Barang "' + kodeBarang + '" berhasil dihapus.');
         } catch (err) {
             this.showToast('Gagal hapus barang: ' + (err.message || err), 'error');
@@ -1589,6 +1615,10 @@ window.ACM_ModulesWarehouse = {
     },
 
     async saveWarehouseTx(downloadPdfAfter = false) {
+        if (!this.canPerm('warehouse_mutasi', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mencatat mutasi gudang.', 'error');
+            return;
+        }
         if (this.isSavingWarehouse) return;
         this.warehouseFormError = '';
 
@@ -1834,6 +1864,7 @@ window.ACM_ModulesWarehouse = {
             }
             if (!Array.isArray(this.notifications)) this.notifications = [];
             this.notifications.unshift(notif);
+            this.invalidateMemo();
 
             this.activeModal = '';
             this.showToast(
@@ -1854,12 +1885,17 @@ window.ACM_ModulesWarehouse = {
     },
 
     async deleteWarehouseTx(id) {
+        if (!this.canPerm('warehouse_mutasi', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus mutasi gudang.', 'error');
+            return;
+        }
         try {
             if (supabaseClient) {
                 this.isLocalPushing = true;
                 await this.deleteRowDirect('warehouse_transactions', 'id', id);
             }
             this.warehouseTransactions = (this.warehouseTransactions || []).filter(t => t.id !== id);
+            this.invalidateMemo();
             this.showToast('Catatan mutasi gudang dihapus.');
         } catch (err) {
             this.showToast('Gagal hapus mutasi: ' + (err.message || err), 'error');
@@ -2221,3 +2257,5 @@ window.ACM_ModulesWarehouse = {
         });
     }
 };
+```
+

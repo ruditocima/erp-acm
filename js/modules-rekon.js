@@ -191,6 +191,10 @@ window.ACM_ModulesRekon = {
     },
 
     async saveRekonAdjust() {
+        if (!this.canPerm('pekerjaan_tk', 'C') && !this.canPerm('pekerjaan_tk', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengubah volume rekon.', 'error');
+            return;
+        }
         if (this.isSubmitting) return;
         this.isSubmitting = true;
 
@@ -225,6 +229,7 @@ window.ACM_ModulesRekon = {
                         throw dbErr;
                     }
                 }
+                this.invalidateMemo();
                 this.showToast('Volume hasil rekon item ' + line.designator + ' tersimpan.', 'success');
             } else {
                 if (!this.formRekonAdjust.subcontId) return;
@@ -259,6 +264,7 @@ window.ACM_ModulesRekon = {
                 }
                 if (!Array.isArray(this.subcontBoqLines)) this.subcontBoqLines = [];
                 this.subcontBoqLines.push(newExtra);
+                this.invalidateMemo();
                 this.showToast('Item pekerjaan tambah baru tersimpan.', 'success');
             }
             this.activeModal = '';
@@ -348,6 +354,10 @@ window.ACM_ModulesRekon = {
     },
 
     async saveRekonMaterial() {
+        if (!this.canPerm('rekon_material', 'C') && !this.canPerm('rekon_material', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mencatat rekon material.', 'error');
+            return;
+        }
         if (this.isSubmitting) return;
         const brg = (this.masterBarang || []).find(b => b.kodeBarang === this.formRekonMat.kodeBarang);
         const canSeePrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
@@ -373,6 +383,7 @@ window.ACM_ModulesRekon = {
             }
             if (!Array.isArray(this.rekonMaterials)) this.rekonMaterials = [];
             this.rekonMaterials.push(newMat);
+            this.invalidateMemo();
             this.activeModal = '';
             this.showToast('Data rekonsiliasi material tersimpan ke Supabase.', 'success');
         } catch (err) {
@@ -384,12 +395,17 @@ window.ACM_ModulesRekon = {
     },
 
     async removeRekonMaterial(id) {
+        if (!this.canPerm('rekon_material', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus rekon material.', 'error');
+            return;
+        }
         try {
             if (supabaseClient) {
                 this.isLocalPushing = true;
                 await this.deleteRowDirect('rekon_materials', 'id', id);
             }
             this.rekonMaterials = (this.rekonMaterials || []).filter(m => m.id !== id);
+            this.invalidateMemo();
             this.showToast('Baris rekon material dihapus.');
         } catch (err) {
             this.showToast('Gagal hapus rekon material: ' + (err.message || err), 'error');

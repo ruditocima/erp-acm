@@ -100,7 +100,6 @@ window.ACM_RbacNotif = {
         };
     },
 
-    // Sinkronisasi hanya tabel yang dibutuhkan role agar startup & realtime di Android jauh lebih ringan
     getRequiredSyncTablesForRole() {
         const roleKey = this.getNormalizedRoleKey();
         if (!roleKey || ['SUPER_ADMIN', 'BOD', 'PM'].includes(roleKey)) {
@@ -277,7 +276,7 @@ window.ACM_RbacNotif = {
 
     switchTab(tab) {
         if (!this.canAccessTab(tab)) {
-            this.showToast('Akses ditolak: Role "' + this.currentRole + '" tidak memiliki izin membuka menu ini.');
+            this.showToast('Akses ditolak: Role "' + this.currentRole + '" tidak memiliki izin membuka menu ini.', 'error');
             return;
         }
         this.currentTab = tab;
@@ -384,9 +383,9 @@ window.ACM_RbacNotif = {
                 this.isLocalPushing = true;
                 await this.upsertRows('notifications', toUpdate.map(n => this.mapNotificationToDb(n)), 'id');
             }
-            this.showToast('Semua notifikasi Anda ditandai sudah dibaca.');
+            this.showToast('Semua notifikasi Anda ditandai sudah dibaca.', 'success');
         } catch (err) {
-            this.showToast('Gagal update notifikasi: ' + (err.message || err));
+            this.showToast('Gagal update notifikasi: ' + (err.message || err), 'error');
         } finally {
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
@@ -482,4 +481,3 @@ window.ACM_RbacNotif = {
         return map[this.currentTab] || 'ACM-ERP';
     }
 };
-                                              

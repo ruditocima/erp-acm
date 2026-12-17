@@ -515,13 +515,18 @@ window.ACM_ExportPdf = {
     },
 
     downloadCSV(filename, headers, rows) {
-        const escapeCell = (val) => {
-            const str = (val === null || val === undefined) ? '' : String(val);
+        // Sanitasi formula injection Excel (=, +, @, dll.) namun tetap izinkan angka negatif murni
+        const sanitizeCsvCell = (val) => {
+            if (val === null || val === undefined) return '';
+            let str = String(val);
+            if (/^[=+\t\r@]/.test(str) || (/^-/.test(str) && !/^-(\d+(\.\d+)?)?$/.test(str))) {
+                str = "'" + str;
+            }
             return '"' + str.replace(/"/g, '""') + '"';
         };
         const csvContent = '\uFEFF' + [
-            headers.map(escapeCell).join(','),
-            ...rows.map(r => r.map(escapeCell).join(','))
+            headers.map(sanitizeCsvCell).join(','),
+            ...rows.map(r => r.map(sanitizeCsvCell).join(','))
         ].join('\n');
 
         const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });

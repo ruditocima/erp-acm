@@ -11,6 +11,10 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async saveClient() {
+        if (!this.canPerm('khs', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menambah klien.', 'error');
+            return;
+        }
         if (this.isSubmitting) return;
         const name = (this.formClient?.name || '').trim();
         const code = (this.formClient?.code || '').trim().toUpperCase();
@@ -34,6 +38,7 @@ window.ACM_ModulesProjectMaster = {
             this.clients.push(newClient);
             this.selectedKhsClient = newClient.id;
             this.onClientFilterChange();
+            this.invalidateMemo();
             this.activeModal = '';
             this.showToast('Klien baru berhasil disimpan ke Supabase.', 'success');
         } catch (err) {
@@ -51,6 +56,10 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async saveKhsVersion() {
+        if (!this.canPerm('khs', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin membuat versi KHS.', 'error');
+            return;
+        }
         if (this.isSubmitting) return;
         const versionName = (this.formKhsVersion?.versionName || '').trim();
         const clientId = this.formKhsVersion?.clientId || this.selectedKhsClient;
@@ -90,6 +99,7 @@ window.ACM_ModulesProjectMaster = {
             this.khsVersions = nextVersions;
             this.selectedKhsClient = newVer.clientId;
             this.selectedKhsVersionId = newVer.id;
+            this.invalidateMemo();
             this.activeModal = '';
             this.showToast('Versi KHS baru "' + versionName + '" berhasil disimpan.', 'success');
         } catch (err) {
@@ -117,6 +127,10 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async saveKhsItem() {
+        if (!this.canPerm('khs', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menambah item KHS.', 'error');
+            return;
+        }
         if (this._isSavingKhs) return;
         this._isSavingKhs = true;
 
@@ -162,6 +176,7 @@ window.ACM_ModulesProjectMaster = {
 
             if (!Array.isArray(this.khsItems)) this.khsItems = [];
             this.khsItems.push(newItem);
+            this.invalidateMemo();
 
             const versionName = this.getKhsVersionNameById(newItem.khsVersionId);
             this.activeModal = '';
@@ -183,6 +198,10 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async saveSubcont() {
+        if (!this.canPerm('subcont_data', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menambah subcont.', 'error');
+            return;
+        }
         if (this.isSubmitting) return;
         const name = (this.formSubcont?.name || '').trim();
         const area = (this.formSubcont?.area || '').trim();
@@ -207,6 +226,7 @@ window.ACM_ModulesProjectMaster = {
             }
             this.subconts.push(newSub);
             this.selectedSubcontId = newSub.id;
+            this.invalidateMemo();
             this.activeModal = '';
             this.showToast('Tim Subcont baru tersimpan ke Supabase.', 'success');
             this.$nextTick(() => {
@@ -314,6 +334,10 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async saveSubcontRate() {
+        if (!this.canPerm('subcont_data', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengubah rate subcont.', 'error');
+            return;
+        }
         if (this.isSubmitting) return;
         this.subcontRateFormError = '';
 
@@ -378,6 +402,7 @@ window.ACM_ModulesProjectMaster = {
                 else this.subcontRates.push(rate);
             });
 
+            this.invalidateMemo();
             this.subcontRateFormError = '';
             this.activeModal = '';
             this.showToast(ratesToSave.length + ' Harga satuan Subcont tersimpan ke Supabase.', 'success');
@@ -429,6 +454,10 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async saveNewProject() {
+        if (!this.canPerm('project_create', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menambah project baru.', 'error');
+            return;
+        }
         if (this.isSavingProject) return;
         this.projectFormError = '';
 
@@ -553,6 +582,7 @@ window.ACM_ModulesProjectMaster = {
 
             if (!Array.isArray(this.notifications)) this.notifications = [];
             this.notifications.unshift(notif);
+            this.invalidateMemo();
 
             this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
             this.projectFormError = '';
@@ -577,6 +607,10 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async updateProjectDirect(prj, toastMsg = '') {
+        if (!this.canPerm('project_list', 'U') && !this.canPerm('subcont_boq_spk', 'C') && !this.canPerm('pekerjaan_tk', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin memperbarui project.', 'error');
+            return false;
+        }
         if (!prj) return false;
         if (!supabaseClient && this.supaConfigForm?.url && this.supaConfigForm?.anonKey) {
             supabaseClient = createSupabaseInstance(this.supaConfigForm.url, this.supaConfigForm.anonKey);
@@ -626,6 +660,7 @@ window.ACM_ModulesProjectMaster = {
                 setTimeout(() => { this.isLocalPushing = false; }, 1000);
             }
         }
+        this.invalidateMemo();
         if (toastMsg) this.showToast(toastMsg, 'success');
         return true;
     },
@@ -685,6 +720,10 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async saveEditProject() {
+        if (!this.canPerm('project_list', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengedit project.', 'error');
+            return;
+        }
         if (this.isSavingProject) return;
         this.projectFormError = '';
 
@@ -833,6 +872,7 @@ window.ACM_ModulesProjectMaster = {
             });
         }
 
+        this.invalidateMemo();
         this.isSavingProject = false;
         this.projectFormError = '';
         this.activeModal = '';
@@ -851,6 +891,10 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async saveManageProjectSubconts() {
+        if (!this.canPerm('project_list', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengelola subcont project.', 'error');
+            return;
+        }
         const prj = this.getProjectByCode(this.manageSubcontProject.kodeProject);
         if (!prj) return;
         const prevIds = [...(prj.subcontIds || [])];
@@ -864,6 +908,11 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async importProjectsFromCSV(event) {
+        if (!this.canPerm('project_import', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin import CSV.', 'error');
+            if (event?.target) event.target.value = '';
+            return;
+        }
         const file = event?.target?.files?.[0];
         if (!file) return;
 
@@ -992,8 +1041,9 @@ window.ACM_ModulesProjectMaster = {
                 } else {
                     this.masterProject.unshift(imp);
                 }
-});
+            });
 
+            this.invalidateMemo();
             this.lastCsvImport = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' (' + importedRows.length + ' project)';
             this.showToast(
                 importedRows.length + ' Project (' + this.userRegion() + ') berhasil diimport!'
