@@ -56,7 +56,7 @@ window.ACM_Auth = {
                 if (event === 'SIGNED_OUT' || !session?.user) {
                     this.clearSessionState();
                 } else if (session?.user) {
-                    if (this._isLoggingIn) return;
+                    if (this._isLoggingIn || this._isHydratingAuth) return;
                     if (this.currentUserId !== session.user.id || !this.isLoggedIn) {
                         await this.hydrateUserProfileAndRole(session.user);
                         this.subscribeSupabaseRealtime();
@@ -69,7 +69,6 @@ window.ACM_Auth = {
     },
 
     clearSessionState() {
-        if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
         this.isLoggedIn = false;
         this.currentUserId = '';
         this.currentUser = '';
@@ -129,6 +128,8 @@ window.ACM_Auth = {
     },
 
     async hydrateUserProfileAndRole(authUser) {
+        if (this._isHydratingAuth) return false;
+        this._isHydratingAuth = true;
         try {
             const profile = await this.fetchUserProfileFromSupabase(authUser);
 
@@ -168,6 +169,8 @@ window.ACM_Auth = {
             console.error('Gagal memuat role user dari Supabase:', err);
             this.loginError = 'Gagal mencocokkan role dari Supabase: ' + (err.message || '');
             return false;
+        } finally {
+            this._isHydratingAuth = false;
         }
     },
 

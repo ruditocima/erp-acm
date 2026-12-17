@@ -1,24 +1,10 @@
 window.ACM_Helpers = {
     invalidateMemo() {
-        this._frameMemo = null;
-        this._memoFlushScheduled = false;
+        // Reaktivitas ditangani langsung oleh Alpine.js Proxy
     },
 
     memoizeFrame(key, computeFn) {
-        if (!this._frameMemo) this._frameMemo = Object.create(null);
-        if (Object.prototype.hasOwnProperty.call(this._frameMemo, key)) {
-            return this._frameMemo[key];
-        }
-        const val = computeFn();
-        this._frameMemo[key] = val;
-        if (!this._memoFlushScheduled) {
-            this._memoFlushScheduled = true;
-            queueMicrotask(() => {
-                this._frameMemo = null;
-                this._memoFlushScheduled = false;
-            });
-        }
-        return val;
+        return computeFn();
     },
 
     generateUuidFallback() {
@@ -137,104 +123,100 @@ window.ACM_Helpers = {
         return p ? (p.kodeProject + ' - ' + p.projectName) : kodeProject;
     },
 
-    // --- HELPER LIST PROJECT & SPK PER SUBCONT (SINGLE-PASS + MEMOIZED) ---
+    // --- HELPER LIST PROJECT & SPK PER SUBCONT (SINGLE-PASS) ---
     getSubcontAllocatedProjects(subcontId) {
         const sid = subcontId || this.selectedSubcontId;
         if (!sid || !Array.isArray(this.masterProject)) return [];
 
-        return this.memoizeFrame('subAllocPrj:' + sid, () => {
-            const spkByProject = new Map();
-            (this.subcontBoqLines || []).forEach(s => {
-                if (s.subcontId !== sid) return;
-                let arr = spkByProject.get(s.kodeProject);
-                if (!arr) {
-                    arr = [];
-                    spkByProject.set(s.kodeProject, arr);
-                }
-                arr.push(s);
-            });
-
-            const invByProject = new Map();
-            (this.subcontInvoices || []).forEach(inv => {
-                if (inv.subcontId !== sid) return;
-                let stat = invByProject.get(inv.kodeProject);
-                if (!stat) {
-                    stat = { paid: 0, pending: 0 };
-                    invByProject.set(inv.kodeProject, stat);
-                }
-                const nom = Number(inv.nominal) || 0;
-                if (inv.status === 'Paid') stat.paid += nom;
-                else stat.pending += nom;
-            });
-
-            const result = [];
-            for (const p of this.masterProject) {
-                const hasSub = (Array.isArray(p.subcontIds) && p.subcontIds.includes(sid)) || spkByProject.has(p.kodeProject);
-                if (!hasSub) continue;
-
-                const spkLines = spkByProject.get(p.kodeProject) || [];
-                let nilaiSpkAwal = 0;
-                let nilaiSpkAkhir = 0;
-                let volAwalSum = 0;
-                let volAkhirSum = 0;
-
-                for (const s of spkLines) {
-                    const va = Number(s.volAwal) || 0;
-                    const vk = Number(s.volAkhir) || 0;
-                    const hs = Number(s.hargaSubcont) || 0;
-                    nilaiSpkAwal += va * hs;
-                    nilaiSpkAkhir += vk * hs;
-                    volAwalSum += va;
-                    volAkhirSum += vk;
-                }
-
-                const progressFisik = volAwalSum === 0 ? 0 : Math.min(100, Math.round((volAkhirSum / volAwalSum) * 100));
-                const invStat = invByProject.get(p.kodeProject) || { paid: 0, pending: 0 };
-
-                result.push({
-                    project: p,
-                    spkLines,
-                    itemCount: spkLines.length,
-                    nilaiSpkAwal,
-                    nilaiSpkAkhir,
-                    progressFisik,
-                    totalPaid: invStat.paid,
-                    totalPending: invStat.pending
-                });
+        const spkByProject = new Map();
+        (this.subcontBoqLines || []).forEach(s => {
+            if (s.subcontId !== sid) return;
+            let arr = spkByProject.get(s.kodeProject);
+            if (!arr) {
+                arr = [];
+                spkByProject.set(s.kodeProject, arr);
             }
-            return result;
+            arr.push(s);
         });
+
+        const invByProject = new Map();
+        (this.subcontInvoices || []).forEach(inv => {
+            if (inv.subcontId !== sid) return;
+            let stat = invByProject.get(inv.kodeProject);
+            if (!stat) {
+                stat = { paid: 0, pending: 0 };
+                invByProject.set(inv.kodeProject, stat);
+            }
+            const nom = Number(inv.nominal) || 0;
+            if (inv.status === 'Paid') stat.paid += nom;
+            else stat.pending += nom;
+        });
+
+        const result = [];
+        for (const p of this.masterProject) {
+            const hasSub = (Array.isArray(p.subcontIds) && p.subcontIds.includes(sid)) || spkByProject.has(p.kodeProject);
+            if (!hasSub) continue;
+
+            const spkLines = spkByProject.get(p.kodeProject) || [];
+            let nilaiSpkAwal = 0;
+            let nilaiSpkAkhir = 0;
+            let volAwalSum = 0;
+            let volAkhirSum = 0;
+
+            for (const s of spkLines) {
+                const va = Number(s.volAwal) || 0;
+                const vk = Number(s.volAkhir) || 0;
+                const hs = Number(s.hargaSubcont) || 0;
+                nilaiSpkAwal += va * hs;
+                nilaiSpkAkhir += vk * hs;
+                volAwalSum += va;
+                volAkhirSum += vk;
+            }
+
+            const progressFisik = volAwalSum === 0 ? 0 : Math.min(100, Math.round((volAkhirSum / volAwalSum) * 100));
+            const invStat = invByProject.get(p.kodeProject) || { paid: 0, pending: 0 };
+
+            result.push({
+                project: p,
+                spkLines,
+                itemCount: spkLines.length,
+                nilaiSpkAwal,
+                nilaiSpkAkhir,
+                progressFisik,
+                totalPaid: invStat.paid,
+                totalPending: invStat.pending
+            });
+        }
+        return result;
     },
 
     // --- HELPER BIAYA MATERIAL ACM (GUDANG) PER PROJECT (HANYA BAST APPROVED) ---
     getProjectMaterialAcmCost(kodeProject) {
         if (!kodeProject) return 0;
-        return this.memoizeFrame('matAcmCost:' + kodeProject, () => {
-            const barangMap = new Map();
-            (this.masterBarang || []).forEach(b => {
-                if (b && b.kodeBarang) barangMap.set(b.kodeBarang, b);
-            });
-
-            const qtyByBarang = {};
-            (this.warehouseTransactions || []).forEach(tx => {
-                if (!tx || tx.kodeProject !== kodeProject || !tx.kodeBarang) return;
-                if (tx.status && tx.status !== 'Approved') return;
-                if (tx.jenisTx !== 'KELUAR_SUBCONT' && tx.jenisTx !== 'RETURN_SUBCONT') return;
-                if (!qtyByBarang[tx.kodeBarang]) qtyByBarang[tx.kodeBarang] = 0;
-                const q = Number(tx.qty) || 0;
-                if (tx.jenisTx === 'KELUAR_SUBCONT') qtyByBarang[tx.kodeBarang] += q;
-                else if (tx.jenisTx === 'RETURN_SUBCONT') qtyByBarang[tx.kodeBarang] -= q;
-            });
-
-            let totalCost = 0;
-            Object.keys(qtyByBarang).forEach(kode => {
-                const brg = barangMap.get(kode);
-                if (!brg || brg.isClientSupplied) return;
-                const nettQty = Math.max(0, qtyByBarang[kode]);
-                totalCost += nettQty * (Number(brg.hargaSatuan) || 0);
-            });
-            return totalCost;
+        const barangMap = new Map();
+        (this.masterBarang || []).forEach(b => {
+            if (b && b.kodeBarang) barangMap.set(b.kodeBarang, b);
         });
+
+        const qtyByBarang = {};
+        (this.warehouseTransactions || []).forEach(tx => {
+            if (!tx || tx.kodeProject !== kodeProject || !tx.kodeBarang) return;
+            if (tx.status && tx.status !== 'Approved') return;
+            if (tx.jenisTx !== 'KELUAR_SUBCONT' && tx.jenisTx !== 'RETURN_SUBCONT') return;
+            if (!qtyByBarang[tx.kodeBarang]) qtyByBarang[tx.kodeBarang] = 0;
+            const q = Number(tx.qty) || 0;
+            if (tx.jenisTx === 'KELUAR_SUBCONT') qtyByBarang[tx.kodeBarang] += q;
+            else if (tx.jenisTx === 'RETURN_SUBCONT') qtyByBarang[tx.kodeBarang] -= q;
+        });
+
+        let totalCost = 0;
+        Object.keys(qtyByBarang).forEach(kode => {
+            const brg = barangMap.get(kode);
+            if (!brg || brg.isClientSupplied) return;
+            const nettQty = Math.max(0, qtyByBarang[kode]);
+            totalCost += nettQty * (Number(brg.hargaSatuan) || 0);
+        });
+        return totalCost;
     },
 
     // --- HELPER FILTER KEUANGAN, DOC CONTROL & WASPANG ---
@@ -246,67 +228,65 @@ window.ACM_Helpers = {
     },
 
     getFinanceOverviewStats() {
-        return this.memoizeFrame('finStats:' + (this.selectedFinanceProject || ''), () => {
-            const list = this.getFilteredFinanceProjects();
-            const codeSet = new Set(list.map(p => p.kodeProject));
-            const isAll = this.selectedFinanceProject === 'ALL';
+        const list = this.getFilteredFinanceProjects();
+        const codeSet = new Set(list.map(p => p.kodeProject));
+        const isAll = this.selectedFinanceProject === 'ALL';
 
-            let klienAwal = 0;
-            let klienAkhir = 0;
-            (this.projectBoqLines || []).forEach(l => {
-                if (!codeSet.has(l.kodeProject)) return;
-                const unit = (l.isClientMaterial ? 0 : (Number(l.hargaMaterial) || 0)) + (Number(l.hargaJasa) || 0);
-                klienAwal += (Number(l.volAwal) || 0) * unit;
-                klienAkhir += (Number(l.volAkhir) || 0) * unit;
-            });
-
-            let subAwal = 0;
-            let subAkhir = 0;
-            (this.subcontBoqLines || []).forEach(s => {
-                if (!codeSet.has(s.kodeProject)) return;
-                const hs = Number(s.hargaSubcont) || 0;
-                subAwal += (Number(s.volAwal) || 0) * hs;
-                subAkhir += (Number(s.volAkhir) || 0) * hs;
-            });
-
-            let materialAcmCost = 0;
-            if (typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice()) {
-                list.forEach(p => {
-                    materialAcmCost += this.getProjectMaterialAcmCost(p.kodeProject);
-                });
-            }
-
-            let cashIn = 0;
-            let cashOut = 0;
-            if (isAll) {
-                cashIn = this.totalClientCashIn();
-                cashOut = this.totalSubcontPaidAll();
-            } else {
-                const poSet = new Set(list.map(p => p.noPO).filter(Boolean));
-                (this.clientInvoices || []).forEach(i => {
-                    if (i.statusPembayaran === 'LUNAS' && poSet.has(i.noPO)) {
-                        cashIn += Number(i.nettTerima) || 0;
-                    }
-                });
-                (this.subcontInvoices || []).forEach(i => {
-                    if (i.status === 'Paid' && codeSet.has(i.kodeProject)) {
-                        cashOut += Number(i.nominal) || 0;
-                    }
-                });
-            }
-
-            return {
-                klienAwal,
-                klienAkhir,
-                subAwal,
-                subAkhir,
-                materialAcmCost,
-                marginAwal: klienAwal - subAwal,
-                marginNett: klienAwal - subAwal - materialAcmCost,
-                cashIn,
-                cashOut
-            };
+        let klienAwal = 0;
+        let klienAkhir = 0;
+        (this.projectBoqLines || []).forEach(l => {
+            if (!codeSet.has(l.kodeProject)) return;
+            const unit = (l.isClientMaterial ? 0 : (Number(l.hargaMaterial) || 0)) + (Number(l.hargaJasa) || 0);
+            klienAwal += (Number(l.volAwal) || 0) * unit;
+            klienAkhir += (Number(l.volAkhir) || 0) * unit;
         });
+
+        let subAwal = 0;
+        let subAkhir = 0;
+        (this.subcontBoqLines || []).forEach(s => {
+            if (!codeSet.has(s.kodeProject)) return;
+            const hs = Number(s.hargaSubcont) || 0;
+            subAwal += (Number(s.volAwal) || 0) * hs;
+            subAkhir += (Number(s.volAkhir) || 0) * hs;
+        });
+
+        let materialAcmCost = 0;
+        if (typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice()) {
+            list.forEach(p => {
+                materialAcmCost += this.getProjectMaterialAcmCost(p.kodeProject);
+            });
+        }
+
+        let cashIn = 0;
+        let cashOut = 0;
+        if (isAll) {
+            cashIn = this.totalClientCashIn();
+            cashOut = this.totalSubcontPaidAll();
+        } else {
+            const poSet = new Set(list.map(p => p.noPO).filter(Boolean));
+            (this.clientInvoices || []).forEach(i => {
+                if (i.statusPembayaran === 'LUNAS' && poSet.has(i.noPO)) {
+                    cashIn += Number(i.nettTerima) || 0;
+                }
+            });
+            (this.subcontInvoices || []).forEach(i => {
+                if (i.status === 'Paid' && codeSet.has(i.kodeProject)) {
+                    cashOut += Number(i.nominal) || 0;
+                }
+            });
+        }
+
+        return {
+            klienAwal,
+            klienAkhir,
+            subAwal,
+            subAkhir,
+            materialAcmCost,
+            marginAwal: klienAwal - subAwal,
+            marginNett: klienAwal - subAwal - materialAcmCost,
+            cashIn,
+            cashOut
+        };
     },
 
     getFilteredDocProjects() {
@@ -745,13 +725,11 @@ window.ACM_Helpers = {
     },
 
     totalProjectContractValue() {
-        return this.memoizeFrame('totPrjContract', () => {
-            const validCodes = new Set((this.masterProject || []).map(p => p.kodeProject));
-            return (this.projectBoqLines || []).reduce((s, l) => {
-                if (!validCodes.has(l.kodeProject)) return s;
-                return s + this.calcBoqLineClientTotal(l, 'awal');
-            }, 0);
-        });
+        const validCodes = new Set((this.masterProject || []).map(p => p.kodeProject));
+        return (this.projectBoqLines || []).reduce((s, l) => {
+            if (!validCodes.has(l.kodeProject)) return s;
+            return s + this.calcBoqLineClientTotal(l, 'awal');
+        }, 0);
     },
 
     totalClientCashIn() {
@@ -780,98 +758,96 @@ window.ACM_Helpers = {
 
     // --- WIDGET TUGAS & APPROVAL HARI INI SESUAI ROLE ---
     getMyRoleActionItems() {
-        return this.memoizeFrame('roleActionItems', () => {
-            const items = [];
-            const roleKey = this.getNormalizedRoleKey();
+        const items = [];
+        const roleKey = this.getNormalizedRoleKey();
 
-            const spkActionable = (typeof this.getPendingSpkApprovals === 'function' ? this.getPendingSpkApprovals() : [])
-                .filter(d => this.canApproveSpkDoc(d));
-            if (spkActionable.length > 0) {
+        const spkActionable = (typeof this.getPendingSpkApprovals === 'function' ? this.getPendingSpkApprovals() : [])
+            .filter(d => this.canApproveSpkDoc(d));
+        if (spkActionable.length > 0) {
+            items.push({
+                id: 'act-spk',
+                badge: 'SPK SUBCONT',
+                badgeClass: 'bg-rose-500/20 text-rose-300',
+                title: spkActionable.length + ' SPK Menunggu Approval Anda',
+                subtitle: 'Contoh: ' + spkActionable[0].noSpk + ' (' + spkActionable[0].subcontName + ')',
+                actionLabel: 'Review SPK →',
+                onClick: () => this.openApprovalQueueItem('SPK', spkActionable[0])
+            });
+        }
+
+        const rekonActionable = (typeof this.getPendingBaRekonApprovals === 'function' ? this.getPendingBaRekonApprovals() : [])
+            .filter(d => this.canApproveBaRekonL1(d) || this.canApproveBaRekonL2(d));
+        if (rekonActionable.length > 0) {
+            items.push({
+                id: 'act-rekon',
+                badge: 'BA REKON',
+                badgeClass: 'bg-indigo-500/20 text-indigo-300',
+                title: rekonActionable.length + ' BA Rekon Menunggu Verifikasi',
+                subtitle: 'Contoh: ' + rekonActionable[0].noBaRekon + ' (' + rekonActionable[0].status + ')',
+                actionLabel: 'Review Rekon →',
+                onClick: () => this.openApprovalQueueItem('BA_REKON', rekonActionable[0])
+            });
+        }
+
+        const bastActionable = (typeof this.getPendingWarehouseBastApprovals === 'function' ? this.getPendingWarehouseBastApprovals() : [])
+            .filter(d => this.canApproveWarehouseBast(d));
+        if (bastActionable.length > 0) {
+            items.push({
+                id: 'act-bast',
+                badge: 'BAST GUDANG',
+                badgeClass: 'bg-purple-500/20 text-purple-300',
+                title: bastActionable.length + ' BAST Gudang Menunggu Approval PM',
+                subtitle: 'Contoh: ' + bastActionable[0].noDokumen + ' (' + bastActionable[0].jenisLabel + ')',
+                actionLabel: 'Review BAST →',
+                onClick: () => this.openWarehouseBastPreviewModal(bastActionable[0].noDokumen)
+            });
+        }
+
+        if ((roleKey === 'ACC' || roleKey === 'BOD' || roleKey === 'SUPER_ADMIN') && this.canPerm('accounting_main', 'U')) {
+            const pendingPay = (this.subcontInvoices || []).filter(i => i.status !== 'Paid');
+            if (pendingPay.length > 0) {
                 items.push({
-                    id: 'act-spk',
-                    badge: 'SPK SUBCONT',
-                    badgeClass: 'bg-rose-500/20 text-rose-300',
-                    title: spkActionable.length + ' SPK Menunggu Approval Anda',
-                    subtitle: 'Contoh: ' + spkActionable[0].noSpk + ' (' + spkActionable[0].subcontName + ')',
-                    actionLabel: 'Review SPK →',
-                    onClick: () => this.openApprovalQueueItem('SPK', spkActionable[0])
+                    id: 'act-acc-pay',
+                    badge: 'ACCOUNTING',
+                    badgeClass: 'bg-emerald-500/20 text-emerald-300',
+                    title: pendingPay.length + ' Tagihan Subcont Belum Lunas',
+                    subtitle: 'Total: ' + this.formatRupiah(pendingPay.reduce((s, i) => s + (Number(i.nominal) || 0), 0)),
+                    actionLabel: 'Proses Bayar →',
+                    onClick: () => this.switchTab('acc-subcont-pay')
                 });
             }
+        }
 
-            const rekonActionable = (typeof this.getPendingBaRekonApprovals === 'function' ? this.getPendingBaRekonApprovals() : [])
-                .filter(d => this.canApproveBaRekonL1(d) || this.canApproveBaRekonL2(d));
-            if (rekonActionable.length > 0) {
+        if (roleKey === 'DC' && this.canPerm('doc_control', 'U')) {
+            const notDone = (this.masterProject || []).filter(p => {
+                const st = this.getProjectStatusDoc(p.kodeProject);
+                return st === 'BELUM LENGKAP' || st === 'IMPLEMENTASI';
+            });
+            if (notDone.length > 0) {
                 items.push({
-                    id: 'act-rekon',
-                    badge: 'BA REKON',
-                    badgeClass: 'bg-indigo-500/20 text-indigo-300',
-                    title: rekonActionable.length + ' BA Rekon Menunggu Verifikasi',
-                    subtitle: 'Contoh: ' + rekonActionable[0].noBaRekon + ' (' + rekonActionable[0].status + ')',
-                    actionLabel: 'Review Rekon →',
-                    onClick: () => this.openApprovalQueueItem('BA_REKON', rekonActionable[0])
+                    id: 'act-dc',
+                    badge: 'DOC CONTROL',
+                    badgeClass: 'bg-sky-500/20 text-sky-300',
+                    title: notDone.length + ' Project Perlu Update Dokumen',
+                    subtitle: 'Klik untuk memperbarui status dokumen proyek',
+                    actionLabel: 'Buka Doc Control →',
+                    onClick: () => this.switchTab('doccontrol')
                 });
             }
+        }
 
-            const bastActionable = (typeof this.getPendingWarehouseBastApprovals === 'function' ? this.getPendingWarehouseBastApprovals() : [])
-                .filter(d => this.canApproveWarehouseBast(d));
-            if (bastActionable.length > 0) {
-                items.push({
-                    id: 'act-bast',
-                    badge: 'BAST GUDANG',
-                    badgeClass: 'bg-purple-500/20 text-purple-300',
-                    title: bastActionable.length + ' BAST Gudang Menunggu Approval PM',
-                    subtitle: 'Contoh: ' + bastActionable[0].noDokumen + ' (' + bastActionable[0].jenisLabel + ')',
-                    actionLabel: 'Review BAST →',
-                    onClick: () => this.openWarehouseBastPreviewModal(bastActionable[0].noDokumen)
-                });
-            }
+        if ((roleKey === 'SPV' || roleKey === 'MITRA') && this.canAccessTab('waspang-daily')) {
+            items.push({
+                id: 'act-wsp',
+                badge: 'LAPANGAN',
+                badgeClass: 'bg-amber-500/20 text-amber-300',
+                title: 'Input Laporan Harian Waspang',
+                subtitle: 'Catat progres volume harian & unggah foto lapangan',
+                actionLabel: 'Update Waspang →',
+                onClick: () => this.switchTab('waspang-daily')
+            });
+        }
 
-            if ((roleKey === 'ACC' || roleKey === 'BOD' || roleKey === 'SUPER_ADMIN') && this.canPerm('accounting_main', 'U')) {
-                const pendingPay = (this.subcontInvoices || []).filter(i => i.status !== 'Paid');
-                if (pendingPay.length > 0) {
-                    items.push({
-                        id: 'act-acc-pay',
-                        badge: 'ACCOUNTING',
-                        badgeClass: 'bg-emerald-500/20 text-emerald-300',
-                        title: pendingPay.length + ' Tagihan Subcont Belum Lunas',
-                        subtitle: 'Total: ' + this.formatRupiah(pendingPay.reduce((s, i) => s + (Number(i.nominal) || 0), 0)),
-                        actionLabel: 'Proses Bayar →',
-                        onClick: () => this.switchTab('acc-subcont-pay')
-                    });
-                }
-            }
-
-            if (roleKey === 'DC' && this.canPerm('doc_control', 'U')) {
-                const notDone = (this.masterProject || []).filter(p => {
-                    const st = this.getProjectStatusDoc(p.kodeProject);
-                    return st === 'BELUM LENGKAP' || st === 'IMPLEMENTASI';
-                });
-                if (notDone.length > 0) {
-                    items.push({
-                        id: 'act-dc',
-                        badge: 'DOC CONTROL',
-                        badgeClass: 'bg-sky-500/20 text-sky-300',
-                        title: notDone.length + ' Project Perlu Update Dokumen',
-                        subtitle: 'Klik untuk memperbarui status dokumen proyek',
-                        actionLabel: 'Buka Doc Control →',
-                        onClick: () => this.switchTab('doccontrol')
-                    });
-                }
-            }
-
-            if ((roleKey === 'SPV' || roleKey === 'MITRA') && this.canAccessTab('waspang-daily')) {
-                items.push({
-                    id: 'act-wsp',
-                    badge: 'LAPANGAN',
-                    badgeClass: 'bg-amber-500/20 text-amber-300',
-                    title: 'Input Laporan Harian Waspang',
-                    subtitle: 'Catat progres volume harian & unggah foto lapangan',
-                    actionLabel: 'Update Waspang →',
-                    onClick: () => this.switchTab('waspang-daily')
-                });
-            }
-
-            return items;
-        });
+        return items;
     }
 };
