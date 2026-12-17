@@ -1747,8 +1747,8 @@
                                 <div class="flex flex-wrap items-center gap-2">
                                     <button type="button" @click="exportWarehouseStockCSV()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i> Export Stok CSV</button>
                                     <button type="button" x-show="canPerm('warehouse_master', 'C')" @click="openGudangModal()" class="bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/30 text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5"><i data-lucide="warehouse" class="w-3.5 h-3.5"></i>Tambah Gudang</button>
-                                    <button type="button" x-show="canPerm('warehouse_mutasi', 'C')" @click="openWarehouseTxModal('TRANSFER')" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5"><i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>Transfer Gudang</button>
-                                    <button type="button" x-show="canPerm('warehouse_mutasi', 'C')" @click="openWarehouseTxModal('MASUK')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5"><i data-lucide="arrow-down-to-line" class="w-3.5 h-3.5"></i>Barang Masuk</button>
+                                    <button type="button" x-show="canPerm('warehouse_mutasi', 'C')" @click="openWarehouseTxModal('TRANSFER')" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5"><i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>Transfer</button>
+                                    <button type="button" x-show="canPerm('warehouse_mutasi', 'C')" @click="openWarehouseTxModal('MASUK')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5"><i data-lucide="arrow-down-to-line" class="w-3.5 h-3.5"></i>Masuk</button>
                                     <button type="button" x-show="canPerm('warehouse_mutasi', 'C')" @click="openWarehouseTxModal('KELUAR_SUBCONT')" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-3 py-2 rounded-lg flex items-center gap-1.5"><i data-lucide="truck" class="w-3.5 h-3.5"></i>Keluar</button>
                                     <button type="button" x-show="canPerm('warehouse_master', 'C')" @click="openBarangModal()" class="bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold px-3.5 py-2 rounded-lg shadow-lg shadow-purple-600/20 flex items-center gap-1.5"><i data-lucide="plus" class="w-4 h-4"></i>Master Barang</button>
                                 </div>
@@ -1758,7 +1758,7 @@
                                 <div class="bg-[#0c1222] border border-cyan-500/30 rounded-xl p-4"><span class="text-[10px] font-bold text-cyan-300 uppercase block">Gudang Aktif (Regional)</span><div class="text-lg font-bold font-mono text-white mt-1" x-text="getWarehouseSummaryCounts().warehouseCount + ' Gudang'"></div></div>
                                 <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-4"><span class="text-[10px] font-bold text-slate-400 uppercase block">Total SKU Master Barang</span><div class="text-lg font-bold font-mono text-white mt-1" x-text="getWarehouseSummaryCounts().total + ' Item'"></div></div>
                                 <div class="bg-[#0c1222] border border-purple-500/30 rounded-xl p-4"><span class="text-[10px] font-bold text-purple-300 uppercase block">Material ACM / Klien</span><div class="text-lg font-bold font-mono text-purple-300 mt-1" x-text="getWarehouseSummaryCounts().acmCount + ' / ' + getWarehouseSummaryCounts().clientCount"></div></div>
-                                <div class="bg-[#0c1222] border border-rose-500/30 rounded-xl p-4"><span class="text-[10px] font-bold text-rose-400 uppercase block">Stok Kosong (&le; 0, Hidden)</span><div class="text-lg font-bold font-mono text-rose-400 mt-1" x-text="getWarehouseSummaryCounts().emptyCount + ' Item'"></div></div>
+                                <div class="bg-[#0c1222] border border-rose-500/30 rounded-xl p-4"><span class="text-[10px] font-bold text-rose-400 uppercase block">Stok Kosong</span><div class="text-lg font-bold font-mono text-rose-400 mt-1" x-text="getWarehouseSummaryCounts().emptyCount + ' Item'"></div></div>
                                 <div x-show="canViewWarehousePrice()" class="col-span-2 lg:col-span-1 bg-[#0c1222] border border-emerald-500/30 rounded-xl p-4"><span class="text-[10px] font-bold text-emerald-400 uppercase block">Nilai Aset Stok ACM</span><div class="text-base font-bold font-mono text-emerald-400 mt-1" x-text="formatRupiah(getWarehouseSummaryCounts().totalAssetValue)"></div></div>
                             </div>
 
@@ -1766,9 +1766,8 @@
                             <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-4 space-y-3">
                                 <div class="flex flex-wrap items-center justify-between gap-2">
                                     <div>
-                                        <h4 class="text-xs font-bold text-cyan-400 uppercase">Daftar Gudang per Regional</h4>
-                                        <p class="text-[10px] text-slate-400">Klik kartu gudang untuk melihat stok spesifik di gudang tersebut.</p>
-                                    </div>
+                                        <h4 class="text-xs font-bold text-cyan-400 uppercase">Daftar Gudang</h4>
+                                 </div>
                                     <button type="button" x-show="warehouseGudangFilter !== 'ALL'" @click="warehouseGudangFilter = 'ALL'" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-cyan-300 font-semibold">Tampilkan Semua Gudang</button>
                                 </div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" x-show="getWarehousesByRegion(warehouseRegionFilter, false).length > 0">
@@ -1859,7 +1858,6 @@
                                                 <tr class="hover:bg-slate-800/30">
                                                     <td class="p-3 font-mono font-bold text-purple-300">
                                                         <div x-text="b.kodeBarang" class="text-[10px]"></div>
-                                                        <span x-show="b.isAdss" class="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 font-sans text-[9px] font-semibold">1 Drum = 3.000m</span>
                                                     </td>
                                                     <td class="p-3">
                                                         <div class="font-normal text-white" x-text="b.namaBarang"></div>
