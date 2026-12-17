@@ -2,6 +2,10 @@ window.ACM_State = {
     isLoggedIn: false,
     isLoading: false,
     isInitialLoading: false,
+    isOnline: typeof navigator !== 'undefined' ? navigator.onLine : true,
+    showLoginPassword: false,
+    loginFailCount: 0,
+    loginCooldownUntil: 0,
     isMobile: typeof window !== 'undefined' ? window.innerWidth < 768 : false,
     loginError: '',
     supabaseReady: !!supabaseClient,
@@ -175,23 +179,10 @@ window.ACM_State = {
         items: []
     },
     bastPrintData: {
-        noDokumen: '',
-        tanggal: '',
-        jenisTx: '',
-        jenisLabel: '',
-        docTitle: '',
-        gudangLabel: '',
-        targetGudangLabel: '',
-        kodeProject: '',
-        projectName: '',
-        subcontName: '',
-        keterangan: '',
-        createdBy: '',
-        status: 'Approved',
-        approvedBy: '',
-        approvedAt: '',
-        items: [],
-        totalQty: 0
+        noDokumen: '', tanggal: '', jenisTx: '', jenisLabel: '', docTitle: '',
+        gudangLabel: '', targetGudangLabel: '', kodeProject: '', projectName: '',
+        subcontName: '', keterangan: '', createdBy: '', status: 'Approved',
+        approvedBy: '', approvedAt: '', items: [], totalQty: 0
     },
 
     waspangForm: { tanggal: new Date().toISOString().split('T')[0], kodeProject: '', subcontId: '', subcontBoqLineId: '', segmen: '', volume: '', keterangan: '', attachmentUrl: '', attachmentName: '' },
