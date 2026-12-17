@@ -1,5 +1,4 @@
 window.ACM_ModulesFinance = {
-    // --- FILE ATTACHMENT & PREVIEW ---
     handleFileUpload(event, target) {
         const file = event.target?.files?.[0];
         if (!file) return;
@@ -12,7 +11,7 @@ window.ACM_ModulesFinance = {
                 this.formSubcontInv.attachmentUrl = url;
                 this.formSubcontInv.attachmentName = name;
             }
-            this.showToast('Lampiran "' + name + '" siap disimpan.');
+            this.showToast('Lampiran "' + name + '" terkompresi & siap disimpan.', 'success');
         };
 
         if (file.type.startsWith('image/')) {
@@ -21,20 +20,20 @@ window.ACM_ModulesFinance = {
                 const img = new Image();
                 img.onload = () => {
                     const canvas = document.createElement('canvas');
-                    const maxW = 900;
+                    const maxW = 720;
                     const scale = img.width > maxW ? maxW / img.width : 1;
-                    canvas.width = img.width * scale;
-                    canvas.height = img.height * scale;
+                    canvas.width = Math.round(img.width * scale);
+                    canvas.height = Math.round(img.height * scale);
                     const ctx = canvas.getContext('2d');
                     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                    applyUrl(canvas.toDataURL('image/jpeg', 0.65), file.name);
+                    applyUrl(canvas.toDataURL('image/jpeg', 0.55), file.name);
                 };
                 img.src = e.target.result;
             };
             reader.readAsDataURL(file);
         } else {
-            if (file.size > 1.5 * 1024 * 1024) {
-                this.showToast('Ukuran PDF/dokumen maksimal 1.5 MB agar tersimpan di Cloud Sync.');
+            if (file.size > 750 * 1024) {
+                this.showToast('Ukuran PDF maksimal 750 KB agar ringan di HP. Untuk file besar, gunakan Link Google Drive.', 'error');
                 event.target.value = '';
                 return;
             }
@@ -56,7 +55,6 @@ window.ACM_ModulesFinance = {
         return url.startsWith('data:image/') || /\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i.test(url) || url.includes('placehold.co');
     },
 
-    // --- ACTIONS: WASPANG HARIAN (INTERNAL, SUBCONT & SEGMEN/FDT) ---
     getSelectedWaspangBoqLine() {
         if (!this.waspangForm.subcontBoqLineId) return null;
         return (this.subcontBoqLines || []).find(x => x.id === this.waspangForm.subcontBoqLineId) || null;
@@ -127,18 +125,18 @@ window.ACM_ModulesFinance = {
     async submitWaspangDaily() {
         if (this.isSubmitting) return;
         if (!this.waspangForm.kodeProject) {
-            this.showToast('Pilih Project terlebih dahulu.');
+            this.showToast('Pilih Project terlebih dahulu.', 'error');
             return;
         }
         const prj = this.getProjectByCode(this.waspangForm.kodeProject);
         if (!prj || !this.waspangForm.subcontId || !this.waspangForm.subcontBoqLineId) {
-            this.showToast('Pilih Pelaksana (Internal / Subcont) dan Item Pekerjaan terlebih dahulu.');
+            this.showToast('Pilih Pelaksana (Internal / Subcont) dan Item Pekerjaan terlebih dahulu.', 'error');
             return;
         }
 
         const addVol = Number(String(this.waspangForm.volume ?? '').replace(',', '.')) || 0;
         if (addVol <= 0) {
-            this.showToast('Volume harian harus lebih besar dari 0.');
+            this.showToast('Volume harian harus lebih besar dari 0.', 'error');
             return;
         }
 
@@ -151,7 +149,7 @@ window.ACM_ModulesFinance = {
                     b => b.id === this.waspangForm.subcontBoqLineId && b.kodeProject === this.waspangForm.kodeProject
                 );
                 if (!mainBoq) {
-                    this.showToast('Item BoQ Project tidak ditemukan.');
+                    this.showToast('Item BoQ Project tidak ditemukan.', 'error');
                     return;
                 }
 
@@ -163,7 +161,8 @@ window.ACM_ModulesFinance = {
                     this.showToast(
                         maxRemaining <= 0
                             ? 'Sisa target internal untuk item ini sudah 0 (terpenuhi atau sudah dialokasikan ke SPK Subcont).'
-                            : 'Validasi Ditolak: Volume (' + addVol + ') melebihi sisa target internal (' + maxRemaining + ').'
+                            : 'Validasi Ditolak: Volume (' + addVol + ') melebihi sisa target internal (' + maxRemaining + ').',
+                        'error'
                     );
                     return;
                 }
@@ -204,21 +203,20 @@ window.ACM_ModulesFinance = {
                 this.waspangForm.keterangan = '';
                 this.waspangForm.attachmentUrl = '';
                 this.waspangForm.attachmentName = '';
-                this.showToast('Progress Waspang untuk Tim Internal ACM tersimpan (+' + addVol + ')!');
+                this.showToast('Progress Waspang untuk Tim Internal ACM tersimpan (+' + addVol + ')!', 'success');
                 this.scheduleIconRefresh();
                 return;
             }
 
-            // MODE SUBCONT
             const sline = this.getSelectedWaspangBoqLine();
             if (!sline) {
-                this.showToast('Item pekerjaan subcont tidak ditemukan.');
+                this.showToast('Item pekerjaan subcont tidak ditemukan.', 'error');
                 return;
             }
 
             const maxRemaining = Math.max(0, (Number(sline.volAwal) || 0) - (Number(sline.volAkhir) || 0));
             if (addVol > maxRemaining) {
-                this.showToast('Validasi Ditolak: Volume (' + addVol + ') melebihi sisa target SPK subcont (' + maxRemaining + ').');
+                this.showToast('Validasi Ditolak: Volume (' + addVol + ') melebihi sisa target SPK subcont (' + maxRemaining + ').', 'error');
                 return;
             }
 
@@ -276,17 +274,16 @@ window.ACM_ModulesFinance = {
             this.waspangForm.keterangan = '';
             this.waspangForm.attachmentUrl = '';
             this.waspangForm.attachmentName = '';
-            this.showToast('Progress Waspang untuk ' + subName + (logSegmen ? ' (' + logSegmen + ')' : '') + ' tersimpan (+' + addVol + ')!');
+            this.showToast('Progress Waspang untuk ' + subName + (logSegmen ? ' (' + logSegmen + ')' : '') + ' tersimpan (+' + addVol + ')!', 'success');
             this.scheduleIconRefresh();
         } catch (err) {
-            this.showToast('Gagal simpan Waspang ke Supabase: ' + (err.message || err));
+            this.showToast('Gagal simpan Waspang ke Supabase: ' + (err.message || err), 'error');
         } finally {
             this.isSubmitting = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     },
 
-    // --- TAGIHAN SUBCONT & VERIFIKASI ACCOUNTING ---
     getSelectableSubcontsForInv(kodeProject) {
         if (!kodeProject) return [];
         const prj = this.getProjectByCode(kodeProject);
@@ -489,17 +486,17 @@ window.ACM_ModulesFinance = {
         if (this.isSubmitting) return;
         const prj = this.getProjectByCode(this.formSubcontInv.kodeProject);
         if (!this.formSubcontInv.kodeProject || !prj) {
-            this.showToast('Pilih Project terlebih dahulu.');
+            this.showToast('Pilih Project terlebih dahulu.', 'error');
             return;
         }
         if (!this.formSubcontInv.subcontId) {
-            this.showToast('Pilih Subcont Penagih terlebih dahulu.');
+            this.showToast('Pilih Subcont Penagih terlebih dahulu.', 'error');
             return;
         }
         const spks = this.getSelectableSpksForInv(this.formSubcontInv.kodeProject, this.formSubcontInv.subcontId);
         const selectedSpk = spks.find(d => d.id === this.formSubcontInv.spkId) || null;
         if (!selectedSpk) {
-            this.showToast('Pilih No SPK terlebih dahulu.');
+            this.showToast('Pilih No SPK terlebih dahulu.', 'error');
             return;
         }
 
@@ -553,10 +550,10 @@ window.ACM_ModulesFinance = {
             this.subcontInvoices.unshift(newInv);
             this.notifications.unshift(notif);
             this.activeModal = '';
-            this.showToast('Tagihan Subcont (' + newInv.noInvoice + ') diajukan & tersimpan di Supabase!');
+            this.showToast('Tagihan Subcont (' + newInv.noInvoice + ') diajukan & tersimpan di Supabase!', 'success');
             this.scheduleIconRefresh();
         } catch (err) {
-            this.showToast('Gagal simpan tagihan subcont: ' + (err.message || err));
+            this.showToast('Gagal simpan tagihan subcont: ' + (err.message || err), 'error');
         } finally {
             this.isSubmitting = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
@@ -704,14 +701,17 @@ window.ACM_ModulesFinance = {
             if (newStatus === 'Paid' && autoDownloadPdf) {
                 await this.downloadKwitansiPdf(inv, true, false);
             }
-            this.showToast(newStatus === 'Paid'
-                ? ('Tagihan ' + inv.noInvoice + ' LUNAS (' + inv.noKwitansi + ') & tersimpan di Supabase!')
-                : ('Status tagihan ' + inv.noInvoice + ' diperbarui menjadi ' + newStatus));
+            this.showToast(
+                newStatus === 'Paid'
+                    ? ('Tagihan ' + inv.noInvoice + ' LUNAS (' + inv.noKwitansi + ') & tersimpan di Supabase!')
+                    : ('Status tagihan ' + inv.noInvoice + ' diperbarui menjadi ' + newStatus),
+                'success'
+            );
         } catch (err) {
             inv.status = prevStatus;
             inv.tanggalBayar = prevTanggal;
             inv.noKwitansi = prevKwitansi;
-            this.showToast('Gagal update tagihan di Supabase: ' + (err.message || err));
+            this.showToast('Gagal update tagihan di Supabase: ' + (err.message || err), 'error');
         } finally {
             this.isSubmitting = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
@@ -719,7 +719,6 @@ window.ACM_ModulesFinance = {
         }
     },
 
-    // --- INVOICE KLIEN & REKAP CB ---
     getUniqueProjectRegions() {
         const regions = (this.masterProject || [])
             .map(p => (p.region || '').trim())
@@ -810,9 +809,9 @@ window.ACM_ModulesFinance = {
             }
             this.clientInvoices.unshift(newInv);
             this.activeModal = '';
-            this.showToast('Invoice Klien & Rekap Cash Bank tersimpan di Supabase.');
+            this.showToast('Invoice Klien & Rekap Cash Bank tersimpan di Supabase.', 'success');
         } catch (err) {
-            this.showToast('Gagal simpan invoice klien: ' + (err.message || err));
+            this.showToast('Gagal simpan invoice klien: ' + (err.message || err), 'error');
         } finally {
             this.isSubmitting = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
@@ -847,11 +846,11 @@ window.ACM_ModulesFinance = {
                 await this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
             }
             this.notifications.unshift(notif);
-            this.showToast('Invoice ' + (inv.noInvoice || inv.noPO) + ' ditandai LUNAS & tersimpan!');
+            this.showToast('Invoice ' + (inv.noInvoice || inv.noPO) + ' ditandai LUNAS & tersimpan!', 'success');
         } catch (err) {
             inv.statusPembayaran = prevStatus;
             inv.tglCb = prevCb;
-            this.showToast('Gagal update invoice klien: ' + (err.message || err));
+            this.showToast('Gagal update invoice klien: ' + (err.message || err), 'error');
         } finally {
             this.isSubmitting = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);

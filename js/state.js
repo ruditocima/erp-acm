@@ -1,6 +1,7 @@
 window.ACM_State = {
     isLoggedIn: false,
     isLoading: false,
+    isInitialLoading: false,
     isMobile: typeof window !== 'undefined' ? window.innerWidth < 768 : false,
     loginError: '',
     supabaseReady: !!supabaseClient,
@@ -52,7 +53,7 @@ window.ACM_State = {
     activeModal: '',
     modalTitle: '',
     printMode: '',
-    toast: { show: false, message: '' },
+    toast: { show: false, message: '', type: 'info' },
     confirmDialog: {
         show: false,
         title: '',
@@ -68,6 +69,7 @@ window.ACM_State = {
     selectedKhsClient: '',
     selectedKhsVersionId: '',
     khsSearch: '',
+    khsDisplayLimit: 40,
     khsVersions: [],
     khsItems: [],
     subconts: [],
@@ -142,6 +144,8 @@ window.ACM_State = {
     warehouseMutTypeFilter: 'ALL',
     warehouseMutGudangFilter: 'ALL',
     warehouseMutStatusFilter: 'ALL',
+    whTxDisplayLimit: 30,
+    whRekapDisplayLimit: 40,
     whRekapTxFilter: { region: 'ALL', gudangId: 'ALL', jenisTx: 'ALL', dateFrom: '', dateTo: '', search: '' },
     whRekapPrjFilter: { kodeProject: '', region: 'ALL', gudangId: 'ALL', subcontId: 'ALL', search: '' },
     whAdssDetailModal: { kodeBarang: '', namaBarang: '', sat: '', totalStok: 0, scopeLabel: '', drums: [] },
@@ -192,6 +196,7 @@ window.ACM_State = {
 
     waspangForm: { tanggal: new Date().toISOString().split('T')[0], kodeProject: '', subcontId: '', subcontBoqLineId: '', segmen: '', volume: '', keterangan: '', attachmentUrl: '', attachmentName: '' },
     waspangLogs: [],
+    waspangDisplayLimit: 30,
     notifications: [],
     subcontInvoices: [],
 
@@ -200,8 +205,10 @@ window.ACM_State = {
 
     subcontInvProjectFilter: '',
     subcontInvStatusFilter: 'ALL',
+    subcontInvDisplayLimit: 30,
     subcontPaySearch: '',
     clientInvSearch: '',
+    clientInvDisplayLimit: 30,
     selectedProjectPayModal: { kodeProject: '', projectName: '', noPO: '', subcontIds: [] },
     selectedProjectPaySubcontFilter: 'ALL',
     paySubcontDraft: { id: '', noInvoice: '', subcontName: '', projectName: '', termin: '', nominal: 0, tanggalBayar: new Date().toISOString().split('T')[0], catatanBayar: '' },

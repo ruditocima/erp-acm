@@ -8,7 +8,6 @@ window.ACM_ModulesProjectBoq = {
         this.scheduleIconRefresh();
     },
 
-    // --- ATURAN OTOMATIS DESIGNATOR & VOLUME BOQ / SPK SUBCONT ---
     normalizeDesignatorCode(code) {
         return String(code || '').trim().toUpperCase();
     },
@@ -20,34 +19,13 @@ window.ACM_ModulesProjectBoq = {
 
     getBoqAutoDependencyRules() {
         return [
-            {
-                triggers: ['ADSS-24D', 'ADSS-36D', 'ADSS-48D'],
-                targets: ['ADSS-24-48-ACC']
-            },
-            {
-                triggers: ['ADSS-72D', 'ADSS-96D'],
-                targets: ['ADSS-72-96-ACC']
-            },
-            {
-                triggers: ['ADSS-144D'],
-                targets: ['ADSS-144-ACC']
-            },
-            {
-                triggers: ['ADSS-288D'],
-                targets: ['ADSS-288-ACC']
-            },
-            {
-                triggers: ['PU-S7.2-5-I', 'PU-S7.3-I', 'PU-S7.4-I', 'PU-S9.4-I'],
-                targets: ['DIGGER', 'CONC-POLE', 'PC-TT-POLE', 'POLE-LAB']
-            },
-            {
-                triggers: ['FAT-A-16'],
-                targets: ['FAT-LAB', 'TC-FDT-FAT']
-            },
-            {
-                triggers: ['FDT-C-048', 'FDT-C-072', 'FDT-C-096'],
-                targets: ['FDT-LAB']
-            }
+            { triggers: ['ADSS-24D', 'ADSS-36D', 'ADSS-48D'], targets: ['ADSS-24-48-ACC'] },
+            { triggers: ['ADSS-72D', 'ADSS-96D'], targets: ['ADSS-72-96-ACC'] },
+            { triggers: ['ADSS-144D'], targets: ['ADSS-144-ACC'] },
+            { triggers: ['ADSS-288D'], targets: ['ADSS-288-ACC'] },
+            { triggers: ['PU-S7.2-5-I', 'PU-S7.3-I', 'PU-S7.4-I', 'PU-S9.4-I'], targets: ['DIGGER', 'CONC-POLE', 'PC-TT-POLE', 'POLE-LAB'] },
+            { triggers: ['FAT-A-16'], targets: ['FAT-LAB', 'TC-FDT-FAT'] },
+            { triggers: ['FDT-C-048', 'FDT-C-072', 'FDT-C-096'], targets: ['FDT-LAB'] }
         ];
     },
 
@@ -198,7 +176,6 @@ window.ACM_ModulesProjectBoq = {
         );
     },
 
-    // --- MODAL & FILTER RINCIAN PEMBAYARAN SUBCONT ---
     openProjectSubcontPaymentsModal(prj) {
         this.selectedProjectPayModal = prj;
         this.selectedProjectPaySubcontFilter = 'ALL';
@@ -261,10 +238,9 @@ window.ACM_ModulesProjectBoq = {
         });
     },
 
-    // --- MULTI-ITEM SEARCHABLE: TAMBAH ITEM BOQ KLIEN DARI MASTER KHS ---
     openAddBoqFromKhsModal() {
         if (!this.selectedBoqProject) {
-            this.showToast('Pilih Project terlebih dahulu.');
+            this.showToast('Pilih Project terlebih dahulu.', 'error');
             return;
         }
         this.boqFormError = '';
@@ -339,20 +315,20 @@ window.ACM_ModulesProjectBoq = {
 
         if (!this.selectedBoqProject) {
             this.boqFormError = 'Pilih Project terlebih dahulu.';
-            this.showToast(this.boqFormError);
+            this.showToast(this.boqFormError, 'error');
             return;
         }
         const items = Array.isArray(this.formBoqKhs?.items) ? this.formBoqKhs.items : [];
         if (items.length === 0) {
             this.boqFormError = 'Pilih minimal 1 designator dari daftar KHS terlebih dahulu.';
-            this.showToast(this.boqFormError);
+            this.showToast(this.boqFormError, 'error');
             return;
         }
         for (const it of items) {
             const v = Number(String(it.volAwal ?? '').replace(',', '.'));
             if (!Number.isFinite(v) || v <= 0) {
                 this.boqFormError = 'Volume Awal untuk designator "' + it.designator + '" wajib diisi lebih besar dari 0.';
-                this.showToast(this.boqFormError);
+                this.showToast(this.boqFormError, 'error');
                 return;
             }
         }
@@ -406,12 +382,12 @@ window.ACM_ModulesProjectBoq = {
             this.showBoqBagianA = true;
             this.boqFormError = '';
             this.activeModal = '';
-            this.showToast(newLines.length + ' Item BoQ Klien berhasil ditambahkan & tersimpan ke Supabase!');
+            this.showToast(newLines.length + ' Item BoQ Klien berhasil ditambahkan & tersimpan ke Supabase!', 'success');
             this.scheduleIconRefresh();
         } catch (err) {
             console.error('saveBoqFromKhs Supabase error:', err);
             this.boqFormError = 'Gagal simpan ke Supabase: ' + (err.message || err);
-            this.showToast(this.boqFormError);
+            this.showToast(this.boqFormError, 'error');
         } finally {
             this.isSavingBoq = false;
             this.isSyncingSupabase = false;
@@ -419,7 +395,6 @@ window.ACM_ModulesProjectBoq = {
         }
     },
 
-    // --- REVISI / ADENDUM BOQ ---
     openBoqAdendumModal(line) {
         this.modalTitle = 'Revisi / Adendum Item Kontrak BoQ';
         this.formAdendum = {
@@ -473,22 +448,21 @@ window.ACM_ModulesProjectBoq = {
             if (!Array.isArray(this.adendumLogs)) this.adendumLogs = [];
             this.adendumLogs.unshift(newLog);
             this.activeModal = '';
-            this.showToast('Revisi / Adendum BoQ tersimpan ke Supabase.');
+            this.showToast('Revisi / Adendum BoQ tersimpan ke Supabase.', 'success');
         } catch (err) {
             line.volAwal = oldVol;
             line.hargaMaterial = oldMat;
             line.hargaJasa = oldJasa;
-            this.showToast('Gagal simpan Adendum: ' + (err.message || err));
+            this.showToast('Gagal simpan Adendum: ' + (err.message || err), 'error');
         } finally {
             this.isSubmitting = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     },
 
-    // --- ALOKASI MULTI-SUBCONT & SEGMEN / TITIK (FDT01, FDT02, DST) ---
     openAddSubcontBoqModal() {
         if (!this.selectedBoqProject) {
-            this.showToast('Pilih Project terlebih dahulu.');
+            this.showToast('Pilih Project terlebih dahulu.', 'error');
             return;
         }
         this.boqFormError = '';
@@ -593,25 +567,25 @@ window.ACM_ModulesProjectBoq = {
 
         if (!this.selectedBoqProject) {
             this.boqFormError = 'Pilih Project terlebih dahulu.';
-            this.showToast(this.boqFormError);
+            this.showToast(this.boqFormError, 'error');
             return;
         }
         if (!this.formSubcontBoq.subcontId) {
             this.boqFormError = 'Pilih Tim Subcont Pelaksana terlebih dahulu.';
-            this.showToast(this.boqFormError);
+            this.showToast(this.boqFormError, 'error');
             return;
         }
         const items = Array.isArray(this.formSubcontBoq?.items) ? this.formSubcontBoq.items : [];
         if (items.length === 0) {
             this.boqFormError = 'Pilih minimal 1 item BoQ untuk dialokasikan ke Subcont.';
-            this.showToast(this.boqFormError);
+            this.showToast(this.boqFormError, 'error');
             return;
         }
         for (const it of items) {
             const v = Number(String(it.volAwal ?? '').replace(',', '.'));
             if (!Number.isFinite(v) || v <= 0) {
                 this.boqFormError = 'Volume alokasi untuk designator "' + it.designator + '" harus lebih besar dari 0.';
-                this.showToast(this.boqFormError);
+                this.showToast(this.boqFormError, 'error');
                 return;
             }
         }
@@ -686,12 +660,12 @@ window.ACM_ModulesProjectBoq = {
             this.selectedBoqSegmenFilter = cleanSegmen || 'ALL';
             this.boqFormError = '';
             this.activeModal = '';
-            this.showToast(newSboqs.length + ' item pekerjaan' + (cleanSegmen ? ' (' + cleanSegmen + ')' : '') + ' berhasil dialokasikan & tersimpan ke Supabase!');
+            this.showToast(newSboqs.length + ' item pekerjaan' + (cleanSegmen ? ' (' + cleanSegmen + ')' : '') + ' berhasil dialokasikan & tersimpan ke Supabase!', 'success');
             this.scheduleIconRefresh();
         } catch (err) {
             console.error('saveSubcontBoqAllocation error:', err);
             this.boqFormError = 'Gagal simpan alokasi subcont: ' + (err.message || err);
-            this.showToast(this.boqFormError);
+            this.showToast(this.boqFormError, 'error');
         } finally {
             this.isSavingBoq = false;
             this.isSyncingSupabase = false;
@@ -723,7 +697,7 @@ window.ACM_ModulesProjectBoq = {
 
             this.showToast('Alokasi item subcont dihapus.');
         } catch (err) {
-            this.showToast('Gagal hapus item subcont: ' + (err.message || err));
+            this.showToast('Gagal hapus item subcont: ' + (err.message || err), 'error');
         } finally {
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }

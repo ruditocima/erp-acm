@@ -326,7 +326,11 @@ window.ACM_SupabaseSync = {
             try { await window._acmActivePullPromise; } catch (_) {}
         }
 
-        const isFullPull = tableNames.length >= this.ALL_SYNC_TABLES.length;
+        const expectedTables = typeof this.getRequiredSyncTablesForRole === 'function'
+            ? this.getRequiredSyncTablesForRole()
+            : this.ALL_SYNC_TABLES;
+        const isFullPull = tableNames.length >= expectedTables.length;
+
         const runPull = async () => {
             this.isSyncingSupabase = true;
             this.supabaseSyncStatus = 'Syncing';
@@ -371,9 +375,9 @@ window.ACM_SupabaseSync = {
 
                 const criticalErrors = failedTables.filter(f => ['master_projects', 'subconts'].includes(f.table));
                 if (criticalErrors.length > 0) {
-                    this.showToast('Gagal memuat ' + criticalErrors.map(e => e.table).join(', ') + ': ' + criticalErrors[0].message);
+                    this.showToast('Gagal memuat ' + criticalErrors.map(e => e.table).join(', ') + ': ' + criticalErrors[0].message, 'error');
                 } else if (showFeedback) {
-                    this.showToast('Data terbaru (' + this.userRegion() + ') berhasil ditarik dari Supabase!');
+                    this.showToast('Data terbaru (' + this.userRegion() + ') berhasil ditarik dari Supabase!', 'success');
                 }
 
                 this.supabaseReady = true;
@@ -385,7 +389,7 @@ window.ACM_SupabaseSync = {
                 console.error('Supabase pull error:', err);
                 this.supabaseSyncStatus = 'Error';
                 if (showFeedback) {
-                    this.showToast('Gagal tarik data: ' + (err.message || 'Periksa tabel & RLS SQL.'));
+                    this.showToast('Gagal tarik data: ' + (err.message || 'Periksa tabel & RLS SQL.'), 'error');
                 }
                 return false;
             } finally {
@@ -402,7 +406,10 @@ window.ACM_SupabaseSync = {
     },
 
     async pullFromSupabase(showFeedback = false) {
-        return await this.pullTablesFromSupabase(this.ALL_SYNC_TABLES, showFeedback);
+        const tables = typeof this.getRequiredSyncTablesForRole === 'function'
+            ? this.getRequiredSyncTablesForRole()
+            : this.ALL_SYNC_TABLES;
+        return await this.pullTablesFromSupabase(tables, showFeedback);
     },
 
     subscribeSupabaseRealtime() {
@@ -414,14 +421,20 @@ window.ACM_SupabaseSync = {
 
             this._dirtyTables = {};
             let channel = supabaseClient.channel('acm-erp-relational-live');
+            const tablesToListen = typeof this.getRequiredSyncTablesForRole === 'function'
+                ? this.getRequiredSyncTablesForRole()
+                : this.ALL_SYNC_TABLES;
 
-            this.ALL_SYNC_TABLES.forEach((tbl) => {
+            tablesToListen.forEach((tbl) => {
                 channel = channel.on(
                     'postgres_changes',
                     { event: '*', schema: 'public', table: tbl },
                     () => {
                         if (this.isLocalPushing || !this.isLoggedIn) return;
                         this._dirtyTables[tbl] = true;
+
+                        // Jika app di background / layar HP mati, tunggu sampai pengguna kembali membuka aplikasi
+                        if (typeof document !== 'undefined' && document.hidden) return;
 
                         if (this._realtimePullTimer) clearTimeout(this._realtimePullTimer);
                         this._realtimePullTimer = setTimeout(() => {
@@ -431,7 +444,7 @@ window.ACM_SupabaseSync = {
                             if (tablesToPull.length > 0) {
                                 this.pullTablesFromSupabase(tablesToPull, false);
                             }
-                        }, 650);
+                        }, 1100);
                     }
                 );
             });
@@ -444,7 +457,7 @@ window.ACM_SupabaseSync = {
 
     openSupabaseConfigModal() {
         if (this.isLoggedIn && !this.canPerm('admin_config', 'R')) {
-            this.showToast('Akses ditolak: Hanya Super Admin yang dapat mengelola konfigurasi.');
+            this.showToast('Akses ditolak: Hanya Super Admin yang dapat mengelola konfigurasi.', 'error');
             return;
         }
         this.modalTitle = 'Koneksi & Sinkronisasi Database Supabase';
@@ -454,13 +467,13 @@ window.ACM_SupabaseSync = {
 
     async saveSupabaseConfig() {
         if (this.isLoggedIn && !this.canPerm('admin_config', 'U')) {
-            this.showToast('Akses ditolak: Anda tidak memiliki izin mengubah konfigurasi.');
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengubah konfigurasi.', 'error');
             return;
         }
         const url = (this.supaConfigForm.url || (typeof SUPABASE_URL !== 'undefined' ? SUPABASE_URL : '') || '').trim();
         const key = (this.supaConfigForm.anonKey || (typeof SUPABASE_ANON_KEY !== 'undefined' ? SUPABASE_ANON_KEY : '') || '').trim();
         if (!url || !key) {
-            this.showToast('URL dan Anon Key Supabase wajib diisi.');
+            this.showToast('URL dan Anon Key Supabase wajib diisi.', 'error');
             return;
         }
         supabaseClient = createSupabaseInstance(url, key);
@@ -473,7 +486,7 @@ window.ACM_SupabaseSync = {
 
     disconnectSupabase() {
         if (this.isLoggedIn && !this.canPerm('admin_config', 'D')) {
-            this.showToast('Akses ditolak: Hanya Super Admin yang dapat memutuskan koneksi.');
+            this.showToast('Akses ditolak: Hanya Super Admin yang dapat memutuskan koneksi.', 'error');
             return;
         }
         if (this.supabaseRealtimeChannel && supabaseClient) {
@@ -495,7 +508,7 @@ window.ACM_SupabaseSync = {
         const el = document.getElementById('supaSetupSqlPre');
         if (!el) return;
         navigator.clipboard.writeText(el.textContent || '')
-            .then(() => this.showToast('Skrip SQL berhasil disalin ke clipboard!'))
+            .then(() => this.showToast('Skrip SQL berhasil disalin ke clipboard!', 'success'))
             .catch(() => this.showToast('Silakan blok & salin manual skrip SQL di kotak.'));
     }
 };

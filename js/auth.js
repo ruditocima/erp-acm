@@ -9,7 +9,7 @@ window.ACM_Auth = {
                     window.lucide.createIcons();
                 }
             });
-        }, 40);
+        }, 80);
     },
 
     async init() {
@@ -25,6 +25,19 @@ window.ACM_Auth = {
             } else if (typeof mq.addListener === 'function') {
                 mq.addListener(onResize);
             }
+        }
+
+        // Hemat baterai & data di Android: tunda pull realtime saat tab di background, lalu tarik saat kembali aktif
+        if (typeof document !== 'undefined') {
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && this.isLoggedIn && supabaseClient && !this.isLocalPushing) {
+                    const dirty = Object.keys(this._dirtyTables || {});
+                    if (dirty.length > 0) {
+                        this._dirtyTables = {};
+                        this.pullTablesFromSupabase(dirty, false);
+                    }
+                }
+            });
         }
 
         if (typeof this.$watch === 'function') {
@@ -66,6 +79,7 @@ window.ACM_Auth = {
 
     clearSessionState() {
         this.isLoggedIn = false;
+        this.isInitialLoading = false;
         this.currentUserId = '';
         this.currentUser = '';
         this.userEmail = '';
@@ -75,6 +89,7 @@ window.ACM_Auth = {
         this.userDivisi = '';
         this.userRegionName = 'Sumatera Integrated';
         this._allProjectMetaMap = {};
+        this._dirtyTables = {};
         this.masterProject = [];
         this.projectBoqLines = [];
         this.subcontBoqLines = [];
@@ -155,12 +170,15 @@ window.ACM_Auth = {
 
             this.redirectDefaultTabByRole();
             this.isLoggedIn = true;
+            this.isInitialLoading = true;
 
             await this.pullFromSupabase(false);
+            this.isInitialLoading = false;
             this.scheduleIconRefresh();
             return true;
         } catch (err) {
             console.error('Gagal memuat role user dari Supabase:', err);
+            this.isInitialLoading = false;
             this.loginError = 'Gagal mencocokkan role dari Supabase: ' + (err.message || '');
             return false;
         }
@@ -225,10 +243,10 @@ window.ACM_Auth = {
 
             this.subscribeSupabaseRealtime();
             this.loginForm.password = '';
-            this.showToast('Login berhasil • Area: ' + this.userRegion() + ' • Role: ' + this.currentRole);
+            this.showToast('Login berhasil • Area: ' + this.userRegion() + ' • Role: ' + this.currentRole, 'success');
         } catch (err) {
             this.loginError = err.message || 'Gagal login ke sistem.';
-            this.showToast(this.loginError);
+            this.showToast(this.loginError, 'error');
         } finally {
             this._isLoggingIn = false;
             this.isLoading = false;
@@ -252,11 +270,10 @@ window.ACM_Auth = {
             this.activeModal = '';
             this.closeConfirmModal();
             this.loginForm.password = '';
-            this.showToast('Anda telah keluar dari sistem.');
+            this.showToast('Anda telah keluar dari sistem.', 'info');
         }
     },
 
-    // --- PROFIL & PENGATURAN ---
     openProfileSettingsModal() {
         this.profileForm.fullName = this.currentUser || '';
         this.profileForm.newPassword = '';
@@ -268,12 +285,12 @@ window.ACM_Auth = {
 
     async updateOwnName() {
         if (!supabaseClient || !this.currentUserId) {
-            this.showToast('Sesi Supabase tidak ditemukan.');
+            this.showToast('Sesi Supabase tidak ditemukan.', 'error');
             return;
         }
         const newName = (this.profileForm.fullName || '').trim();
         if (!newName) {
-            this.showToast('Nama tidak boleh kosong.');
+            this.showToast('Nama tidak boleh kosong.', 'error');
             return;
         }
 
@@ -291,10 +308,10 @@ window.ACM_Auth = {
             });
 
             this.currentUser = newName.toUpperCase();
-            this.showToast('Nama profil berhasil diperbarui di Supabase.');
+            this.showToast('Nama profil berhasil diperbarui di Supabase.', 'success');
         } catch (err) {
             console.error('Update nama error:', err);
-            this.showToast('Gagal mengubah nama: ' + (err.message || 'Error'));
+            this.showToast('Gagal mengubah nama: ' + (err.message || 'Error'), 'error');
         } finally {
             this.profileSaving = false;
         }
@@ -302,18 +319,18 @@ window.ACM_Auth = {
 
     async updateOwnPassword() {
         if (!supabaseClient) {
-            this.showToast('Koneksi Supabase belum aktif.');
+            this.showToast('Koneksi Supabase belum aktif.', 'error');
             return;
         }
         const pwd = this.profileForm.newPassword || '';
         const confirmPwd = this.profileForm.confirmPassword || '';
 
         if (pwd.length < 6) {
-            this.showToast('Password baru minimal 6 karakter.');
+            this.showToast('Password baru minimal 6 karakter.', 'error');
             return;
         }
         if (pwd !== confirmPwd) {
-            this.showToast('Konfirmasi password baru tidak cocok.');
+            this.showToast('Konfirmasi password baru tidak cocok.', 'error');
             return;
         }
 
@@ -324,10 +341,10 @@ window.ACM_Auth = {
 
             this.profileForm.newPassword = '';
             this.profileForm.confirmPassword = '';
-            this.showToast('Password berhasil diperbarui.');
+            this.showToast('Password berhasil diperbarui.', 'success');
         } catch (err) {
             console.error('Update password error:', err);
-            this.showToast('Gagal mengubah password: ' + (err.message || 'Error'));
+            this.showToast('Gagal mengubah password: ' + (err.message || 'Error'), 'error');
         } finally {
             this.passwordSaving = false;
         }

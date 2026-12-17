@@ -35,7 +35,6 @@ window.ACM_ModulesDocuments = {
         return 'bg-slate-800 text-slate-300 border border-slate-700';
     },
 
-    // --- SPK SUBCONT (TERPISAH PER KODE PROJECT + SUBCONT + SEGMEN/FDT) ---
     getActiveSpkForProjectSubcont(kodeProject, subcontId, segmen = '') {
         if (!kodeProject || !subcontId || !Array.isArray(this.spkDocuments)) return null;
         const targetSeg = (segmen || '').trim();
@@ -271,7 +270,7 @@ window.ACM_ModulesDocuments = {
         const isCustomNo = cleanNoSpk !== (d._autoNoSpk || '');
 
         if ((this.spkDocuments || []).some(x => x.noSpk.toLowerCase() === cleanNoSpk.toLowerCase() && x.id !== d.id)) {
-            this.showToast('Nomor SPK "' + cleanNoSpk + '" sudah digunakan dokumen lain! Gunakan tombol Auto.');
+            this.showToast('Nomor SPK "' + cleanNoSpk + '" sudah digunakan dokumen lain! Gunakan tombol Auto.', 'error');
             return;
         }
 
@@ -413,13 +412,13 @@ window.ACM_ModulesDocuments = {
                 }
                 if (!Array.isArray(this.notifications)) this.notifications = [];
                 this.notifications.unshift(notif);
-                this.showToast('SPK "' + doc.noSpk + '" diajukan untuk Approval (' + this.getSpkApproverLabel(doc) + ')!');
+                this.showToast('SPK "' + doc.noSpk + '" diajukan untuk Approval (' + this.getSpkApproverLabel(doc) + ')!', 'success');
             } else {
-                this.showToast((isNew ? 'Draft SPK "' : 'Perubahan SPK "') + doc.noSpk + '" tersimpan di Supabase.');
+                this.showToast((isNew ? 'Draft SPK "' : 'Perubahan SPK "') + doc.noSpk + '" tersimpan di Supabase.', 'success');
             }
         } catch (err) {
             console.error('saveOrSubmitSpk error:', err);
-            this.showToast('Gagal simpan SPK: ' + (err.message || err));
+            this.showToast('Gagal simpan SPK: ' + (err.message || err), 'error');
         } finally {
             this.isSavingSpk = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
@@ -431,7 +430,7 @@ window.ACM_ModulesDocuments = {
         if (this.isSavingSpk) return;
         const d = this.spkDraft;
         if (!this.canApproveSpkDoc(d)) {
-            this.showToast('Anda tidak memiliki izin atau tidak memenuhi syarat Segregation of Duties untuk menyetujui SPK ini.');
+            this.showToast('Anda tidak memiliki izin atau tidak memenuhi syarat Segregation of Duties untuk menyetujui SPK ini.', 'error');
             return;
         }
 
@@ -475,9 +474,9 @@ window.ACM_ModulesDocuments = {
                 this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
             }
             this.notifications.unshift(notif);
-            this.showToast('SPK "' + updated.noSpk + '" resmi APPROVED!');
+            this.showToast('SPK "' + updated.noSpk + '" resmi APPROVED!', 'success');
         } catch (err) {
-            this.showToast('Gagal approve SPK: ' + (err.message || err));
+            this.showToast('Gagal approve SPK: ' + (err.message || err), 'error');
         } finally {
             this.isSavingSpk = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
@@ -492,7 +491,7 @@ window.ACM_ModulesDocuments = {
     async confirmRejectDoc() {
         const reason = (this.rejectDocBox.reason || '').trim();
         if (!reason) {
-            this.showToast('Alasan penolakan / revisi wajib diisi.');
+            this.showToast('Alasan penolakan / revisi wajib diisi.', 'error');
             return;
         }
         const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -534,7 +533,7 @@ window.ACM_ModulesDocuments = {
                 this.notifications.unshift(notif);
                 this.showToast('SPK dikembalikan untuk revisi.');
             } catch (err) {
-                this.showToast('Gagal reject SPK: ' + (err.message || err));
+                this.showToast('Gagal reject SPK: ' + (err.message || err), 'error');
             } finally {
                 this.isSavingSpk = false;
                 setTimeout(() => { this.isLocalPushing = false; }, 1000);
@@ -575,7 +574,7 @@ window.ACM_ModulesDocuments = {
                 this.notifications.unshift(notif);
                 this.showToast('BA Rekon dikembalikan untuk revisi.');
             } catch (err) {
-                this.showToast('Gagal reject BA Rekon: ' + (err.message || err));
+                this.showToast('Gagal reject BA Rekon: ' + (err.message || err), 'error');
             } finally {
                 this.isSavingBaRekon = false;
                 setTimeout(() => { this.isLocalPushing = false; }, 1000);
@@ -583,23 +582,29 @@ window.ACM_ModulesDocuments = {
         }
     },
 
-    executePrintSpk() {
-        if (this.spkDraft && this.spkDraft.noSpk) {
-            document.title = this.spkDraft.noSpk.replace(/[/\\?%*:|"<>]/g, '_');
+    _runSafePrint(mode, docTitle) {
+        if (docTitle) {
+            document.title = docTitle.replace(/[/\\?%*:|"<>]/g, '_');
         }
-        this.printMode = 'spk';
+        this.printMode = mode;
+        const cleanup = () => {
+            this.printMode = '';
+            document.title = 'ACM-ERP | Integrated System';
+            window.removeEventListener('afterprint', cleanup);
+        };
+        window.addEventListener('afterprint', cleanup);
         this.$nextTick(() => {
             setTimeout(() => {
                 window.print();
-                setTimeout(() => {
-                    this.printMode = '';
-                    document.title = 'ACM-ERP | Integrated System';
-                }, 500);
-            }, 150);
+                setTimeout(cleanup, 4000);
+            }, 180);
         });
     },
 
-    // --- BA REKON SUBCONT (TERPISAH PER KODE PROJECT + SUBCONT + SEGMEN/FDT) ---
+    executePrintSpk() {
+        this._runSafePrint('spk', this.spkDraft?.noSpk || 'SPK_Subcont');
+    },
+
     getActiveBaRekonForProjectSubcont(kodeProject, subcontId, segmen = '') {
         if (!kodeProject || !subcontId || !Array.isArray(this.baRekonDocuments)) return null;
         const targetSeg = (segmen || '').trim();
@@ -883,7 +888,7 @@ window.ACM_ModulesDocuments = {
 
         const isCustomNo = cleanNo !== (d._autoNoBaRekon || '');
         if ((this.baRekonDocuments || []).some(x => x.noBaRekon.toLowerCase() === cleanNo.toLowerCase() && x.id !== d.id)) {
-            this.showToast('Nomor BA Rekon "' + cleanNo + '" sudah terdaftar! Gunakan tombol Auto.');
+            this.showToast('Nomor BA Rekon "' + cleanNo + '" sudah terdaftar! Gunakan tombol Auto.', 'error');
             return;
         }
 
@@ -1051,13 +1056,13 @@ window.ACM_ModulesDocuments = {
                 };
                 if (supabaseClient) this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
                 this.notifications.unshift(notif);
-                this.showToast('BA Rekon "' + doc.noBaRekon + '" diajukan ke ' + this.getBaRekonApproverLabel(doc));
+                this.showToast('BA Rekon "' + doc.noBaRekon + '" diajukan ke ' + this.getBaRekonApproverLabel(doc), 'success');
             } else {
-                this.showToast('Draft BA Rekon "' + doc.noBaRekon + '" tersimpan di Supabase.');
+                this.showToast('Draft BA Rekon "' + doc.noBaRekon + '" tersimpan di Supabase.', 'success');
             }
         } catch (err) {
             console.error('saveOrSubmitBaRekon error:', err);
-            this.showToast('Gagal simpan BA Rekon: ' + (err.message || err));
+            this.showToast('Gagal simpan BA Rekon: ' + (err.message || err), 'error');
         } finally {
             this.isSavingBaRekon = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
@@ -1069,7 +1074,7 @@ window.ACM_ModulesDocuments = {
         if (this.isSavingBaRekon) return;
         const d = this.rekonPdfDraft;
         if (!this.canApproveBaRekonL1(d)) {
-            this.showToast('Anda tidak berhak menyetujui Tahap 1 BA Rekon ini.');
+            this.showToast('Anda tidak berhak menyetujui Tahap 1 BA Rekon ini.', 'error');
             return;
         }
         const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -1108,9 +1113,9 @@ window.ACM_ModulesDocuments = {
             };
             if (supabaseClient) this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
             this.notifications.unshift(notif);
-            this.showToast('BA Rekon Tahap 1 disetujui! Dilanjutkan ke Accounting / BOD.');
+            this.showToast('BA Rekon Tahap 1 disetujui! Dilanjutkan ke Accounting / BOD.', 'success');
         } catch (err) {
-            this.showToast('Gagal approve L1 BA Rekon: ' + (err.message || err));
+            this.showToast('Gagal approve L1 BA Rekon: ' + (err.message || err), 'error');
         } finally {
             this.isSavingBaRekon = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
@@ -1121,7 +1126,7 @@ window.ACM_ModulesDocuments = {
         if (this.isSavingBaRekon) return;
         const d = this.rekonPdfDraft;
         if (!this.canApproveBaRekonL2(d)) {
-            this.showToast('Anda tidak berhak menyetujui Tahap Final BA Rekon ini.');
+            this.showToast('Anda tidak berhak menyetujui Tahap Final BA Rekon ini.', 'error');
             return;
         }
         const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -1160,9 +1165,9 @@ window.ACM_ModulesDocuments = {
             };
             if (supabaseClient) this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
             this.notifications.unshift(notif);
-            this.showToast('BA Rekon "' + updated.noBaRekon + '" resmi APPROVED FINAL!');
+            this.showToast('BA Rekon "' + updated.noBaRekon + '" resmi APPROVED FINAL!', 'success');
         } catch (err) {
-            this.showToast('Gagal approve final BA Rekon: ' + (err.message || err));
+            this.showToast('Gagal approve final BA Rekon: ' + (err.message || err), 'error');
         } finally {
             this.isSavingBaRekon = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
@@ -1170,19 +1175,7 @@ window.ACM_ModulesDocuments = {
     },
 
     executePrintRekon() {
-        if (this.rekonPdfDraft && this.rekonPdfDraft.noBaRekon) {
-            document.title = this.rekonPdfDraft.noBaRekon.replace(/[/\\?%*:|"<>]/g, '_');
-        }
-        this.printMode = 'rekon';
-        this.$nextTick(() => {
-            setTimeout(() => {
-                window.print();
-                setTimeout(() => {
-                    this.printMode = '';
-                    document.title = 'ACM-ERP | Integrated System';
-                }, 500);
-            }, 150);
-        });
+        this._runSafePrint('rekon', this.rekonPdfDraft?.noBaRekon || 'BA_Rekon');
     },
 
     getPendingSpkApprovals() {

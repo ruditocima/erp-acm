@@ -4,7 +4,6 @@ window.ACM_ModulesProjectMaster = {
         this.scheduleIconRefresh();
     },
 
-    // --- KLIEN & MASTER KHS ---
     openClientModal() {
         this.modalTitle = 'Tambah Klien Baru';
         this.formClient = { name: '', code: '' };
@@ -16,11 +15,11 @@ window.ACM_ModulesProjectMaster = {
         const name = (this.formClient?.name || '').trim();
         const code = (this.formClient?.code || '').trim().toUpperCase();
         if (!name || !code) {
-            this.showToast('Nama dan Kode Klien wajib diisi.');
+            this.showToast('Nama dan Kode Klien wajib diisi.', 'error');
             return;
         }
         if ((this.clients || []).some(c => c.id === 'CLI-' + code)) {
-            this.showToast('Kode Klien "' + code + '" sudah terdaftar.');
+            this.showToast('Kode Klien "' + code + '" sudah terdaftar.', 'error');
             return;
         }
 
@@ -36,9 +35,9 @@ window.ACM_ModulesProjectMaster = {
             this.selectedKhsClient = newClient.id;
             this.onClientFilterChange();
             this.activeModal = '';
-            this.showToast('Klien baru berhasil disimpan ke Supabase.');
+            this.showToast('Klien baru berhasil disimpan ke Supabase.', 'success');
         } catch (err) {
-            this.showToast('Gagal simpan klien: ' + (err.message || err));
+            this.showToast('Gagal simpan klien: ' + (err.message || err), 'error');
         } finally {
             this.isSubmitting = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
@@ -56,7 +55,7 @@ window.ACM_ModulesProjectMaster = {
         const versionName = (this.formKhsVersion?.versionName || '').trim();
         const clientId = this.formKhsVersion?.clientId || this.selectedKhsClient;
         if (!versionName || !clientId) {
-            this.showToast('Klien dan Nama Versi KHS wajib diisi.');
+            this.showToast('Klien dan Nama Versi KHS wajib diisi.', 'error');
             return;
         }
 
@@ -64,7 +63,7 @@ window.ACM_ModulesProjectMaster = {
             v => v.clientId === clientId && (v.versionName || '').trim().toLowerCase() === versionName.toLowerCase()
         );
         if (alreadyExists) {
-            this.showToast('Versi KHS "' + versionName + '" sudah ada untuk klien ini.');
+            this.showToast('Versi KHS "' + versionName + '" sudah ada untuk klien ini.', 'error');
             return;
         }
 
@@ -92,10 +91,10 @@ window.ACM_ModulesProjectMaster = {
             this.selectedKhsClient = newVer.clientId;
             this.selectedKhsVersionId = newVer.id;
             this.activeModal = '';
-            this.showToast('Versi KHS baru "' + versionName + '" berhasil disimpan.');
+            this.showToast('Versi KHS baru "' + versionName + '" berhasil disimpan.', 'success');
         } catch (err) {
             this.khsVersions = prevVersions;
-            this.showToast('Gagal simpan versi KHS: ' + (err.message || err));
+            this.showToast('Gagal simpan versi KHS: ' + (err.message || err), 'error');
         } finally {
             this.isSubmitting = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
@@ -140,7 +139,7 @@ window.ACM_ModulesProjectMaster = {
             const hargaJasa = cleanNum(this.formKhs && this.formKhs.hargaJasa);
 
             if (!designator || !namaPekerjaan) {
-                this.showToast('Designator dan Nama Pekerjaan wajib diisi.');
+                this.showToast('Designator dan Nama Pekerjaan wajib diisi.', 'error');
                 return;
             }
 
@@ -166,18 +165,17 @@ window.ACM_ModulesProjectMaster = {
 
             const versionName = this.getKhsVersionNameById(newItem.khsVersionId);
             this.activeModal = '';
-            this.showToast('Item KHS baru disimpan pada versi ' + versionName);
+            this.showToast('Item KHS baru disimpan pada versi ' + versionName, 'success');
             this.scheduleIconRefresh();
         } catch (err) {
             console.error('saveKhsItem error:', err);
-            this.showToast('Gagal menyimpan item KHS: ' + (err.message || err));
+            this.showToast('Gagal menyimpan item KHS: ' + (err.message || err), 'error');
         } finally {
             this._isSavingKhs = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     },
 
-    // --- MASTER SUBCONT & MULTI-ITEM RATE CARD ---
     openSubcontModal() {
         this.modalTitle = 'Tambah Tim Subcont Baru';
         this.formSubcont = { name: '', area: this.isRegionRestricted() ? this.getDefaultUserRegion() : '' };
@@ -189,7 +187,7 @@ window.ACM_ModulesProjectMaster = {
         const name = (this.formSubcont?.name || '').trim();
         const area = (this.formSubcont?.area || '').trim();
         if (!name) {
-            this.showToast('Nama Tim Subcont wajib diisi.');
+            this.showToast('Nama Tim Subcont wajib diisi.', 'error');
             return;
         }
         if (!supabaseClient && this.supaConfigForm?.url && this.supaConfigForm?.anonKey) {
@@ -210,13 +208,13 @@ window.ACM_ModulesProjectMaster = {
             this.subconts.push(newSub);
             this.selectedSubcontId = newSub.id;
             this.activeModal = '';
-            this.showToast('Tim Subcont baru tersimpan ke Supabase.');
+            this.showToast('Tim Subcont baru tersimpan ke Supabase.', 'success');
             this.$nextTick(() => {
                 this.selectedSubcontId = newSub.id;
                 this.scheduleIconRefresh();
             });
         } catch (err) {
-            this.showToast('Gagal simpan Subcont: ' + (err.message || err));
+            this.showToast('Gagal simpan Subcont: ' + (err.message || err), 'error');
         } finally {
             this.isSubmitting = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
@@ -225,7 +223,7 @@ window.ACM_ModulesProjectMaster = {
 
     openSubcontRateModal() {
         if (!this.selectedSubcontId) {
-            this.showToast('Pilih atau tambah Tim Subcont terlebih dahulu.');
+            this.showToast('Pilih atau tambah Tim Subcont terlebih dahulu.', 'error');
             return;
         }
         this.subcontRateFormError = '';
@@ -272,7 +270,7 @@ window.ACM_ModulesProjectMaster = {
                 designator: khs.designator,
                 namaPekerjaan: khs.namaPekerjaan,
                 satuan: khs.satuan || 'Unit',
-                hargaJasa: Number(k.hargaJasa) || 0,
+                hargaJasa: Number(khs.hargaJasa) || 0,
                 hargaSubcont: existingRate ? Number(existingRate.hargaSubcont) : ''
             });
         }
@@ -322,7 +320,7 @@ window.ACM_ModulesProjectMaster = {
         const items = Array.isArray(this.formSubcontRate?.items) ? this.formSubcontRate.items : [];
         if (items.length === 0) {
             this.subcontRateFormError = 'Pilih minimal 1 item KHS referensi terlebih dahulu.';
-            this.showToast(this.subcontRateFormError);
+            this.showToast(this.subcontRateFormError, 'error');
             return;
         }
 
@@ -331,7 +329,7 @@ window.ACM_ModulesProjectMaster = {
             const val = Number(raw.replace(',', '.'));
             if (raw === '' || !Number.isFinite(val) || val < 0) {
                 this.subcontRateFormError = 'Harga Satuan Subcont untuk "' + it.designator + '" wajib diisi (>= 0).';
-                this.showToast(this.subcontRateFormError);
+                this.showToast(this.subcontRateFormError, 'error');
                 return;
             }
         }
@@ -382,18 +380,17 @@ window.ACM_ModulesProjectMaster = {
 
             this.subcontRateFormError = '';
             this.activeModal = '';
-            this.showToast(ratesToSave.length + ' Harga satuan Subcont tersimpan ke Supabase.');
+            this.showToast(ratesToSave.length + ' Harga satuan Subcont tersimpan ke Supabase.', 'success');
             this.scheduleIconRefresh();
         } catch (err) {
             this.subcontRateFormError = 'Gagal simpan rate Subcont: ' + (err.message || err);
-            this.showToast(this.subcontRateFormError);
+            this.showToast(this.subcontRateFormError, 'error');
         } finally {
             this.isSubmitting = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     },
 
-    // --- MASTER PROJECT CRUD ---
     onFormProjectClientChange() {
         const list = typeof this.getFormProjectKhsVersions === 'function'
             ? this.getFormProjectKhsVersions()
@@ -442,17 +439,17 @@ window.ACM_ModulesProjectMaster = {
 
         if (!kode || !noPO || !region || !projectName) {
             this.projectFormError = 'Kode Project, Nomor PO, Area/Region, dan Nama Project wajib diisi.';
-            this.showToast(this.projectFormError);
+            this.showToast(this.projectFormError, 'error');
             return;
         }
         if (this.isRegionRestricted() && !this.isRegionAllowed(region)) {
             this.projectFormError = 'Area / Region harus sesuai wilayah akses Anda (' + this.getUserAllowedRegions().join(', ') + ').';
-            this.showToast(this.projectFormError);
+            this.showToast(this.projectFormError, 'error');
             return;
         }
         if ((this.masterProject || []).some(p => (p.kodeProject || '').trim().toLowerCase() === kode.toLowerCase())) {
             this.projectFormError = 'Kode Project "' + kode + '" sudah terdaftar di Master Project.';
-            this.showToast(this.projectFormError);
+            this.showToast(this.projectFormError, 'error');
             return;
         }
 
@@ -461,7 +458,7 @@ window.ACM_ModulesProjectMaster = {
         }
         if (!supabaseClient) {
             this.projectFormError = 'Koneksi Supabase belum aktif. Silakan cek pengaturan Supabase.';
-            this.showToast(this.projectFormError);
+            this.showToast(this.projectFormError, 'error');
             return;
         }
 
@@ -564,13 +561,14 @@ window.ACM_ModulesProjectMaster = {
             this.showToast(
                 notifSaved
                     ? ('Project "' + kode + '" & notifikasi ke divisi terkait tersimpan di Supabase!')
-                    : ('Project "' + kode + '" tersimpan di Supabase (notifikasi tertunda).')
+                    : ('Project "' + kode + '" tersimpan di Supabase (notifikasi tertunda).'),
+                'success'
             );
             this.scheduleIconRefresh();
         } catch (err) {
             console.error('saveNewProject error:', err);
             this.projectFormError = 'Gagal simpan ke Supabase: ' + (err.message || err);
-            this.showToast(this.projectFormError);
+            this.showToast(this.projectFormError, 'error');
         } finally {
             this.isSavingProject = false;
             this.isSyncingSupabase = false;
@@ -621,20 +619,20 @@ window.ACM_ModulesProjectMaster = {
                 this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
             } catch (err) {
                 console.error('updateProjectDirect error:', err);
-                this.showToast('Gagal menyimpan ke Supabase: ' + (err.message || 'Periksa koneksi / RLS'));
+                this.showToast('Gagal menyimpan ke Supabase: ' + (err.message || 'Periksa koneksi / RLS'), 'error');
                 return false;
             } finally {
                 this.isSyncingSupabase = false;
                 setTimeout(() => { this.isLocalPushing = false; }, 1000);
             }
         }
-        if (toastMsg) this.showToast(toastMsg);
+        if (toastMsg) this.showToast(toastMsg, 'success');
         return true;
     },
 
     async onProjectInlineClientChange(prj, newClientId) {
         if (!this.canPerm('project_list', 'U')) {
-            this.showToast('Akses ditolak: Role Anda hanya memiliki izin baca (Read-Only).');
+            this.showToast('Akses ditolak: Role Anda hanya memiliki izin baca (Read-Only).', 'error');
             return;
         }
         const prevClientId = prj.clientId;
@@ -656,7 +654,7 @@ window.ACM_ModulesProjectMaster = {
 
     async onProjectInlineKhsChange(prj, newKhsVersionId) {
         if (!this.canPerm('project_list', 'U')) {
-            this.showToast('Akses ditolak: Role Anda hanya memiliki izin baca (Read-Only).');
+            this.showToast('Akses ditolak: Role Anda hanya memiliki izin baca (Read-Only).', 'error');
             return;
         }
         const prevKhsVersionId = prj.khsVersionId;
@@ -701,12 +699,12 @@ window.ACM_ModulesProjectMaster = {
 
         if (!newCode || !newName) {
             this.projectFormError = 'Kode Project dan Nama Project tidak boleh kosong.';
-            this.showToast(this.projectFormError);
+            this.showToast(this.projectFormError, 'error');
             return;
         }
         if (this.isRegionRestricted() && !this.isRegionAllowed(newRegion)) {
             this.projectFormError = 'Anda tidak dapat memindahkan project ke luar wilayah akses Anda (' + this.getUserAllowedRegions().join(', ') + ').';
-            this.showToast(this.projectFormError);
+            this.showToast(this.projectFormError, 'error');
             return;
         }
 
@@ -718,7 +716,7 @@ window.ACM_ModulesProjectMaster = {
 
         if (newCode !== oldCode && (this.masterProject || []).some(p => p !== prj && p.kodeProject === newCode)) {
             this.projectFormError = 'Kode Project "' + newCode + '" sudah digunakan project lain!';
-            this.showToast(this.projectFormError);
+            this.showToast(this.projectFormError, 'error');
             return;
         }
 
@@ -783,7 +781,7 @@ window.ACM_ModulesProjectMaster = {
             } catch (err) {
                 console.error('saveEditProject Supabase error:', err);
                 this.projectFormError = 'Gagal update ke Supabase: ' + (err.message || err);
-                this.showToast(this.projectFormError);
+                this.showToast(this.projectFormError, 'error');
                 this.isSavingProject = false;
                 this.isSyncingSupabase = false;
                 this.isLocalPushing = false;
@@ -838,7 +836,7 @@ window.ACM_ModulesProjectMaster = {
         this.isSavingProject = false;
         this.projectFormError = '';
         this.activeModal = '';
-        this.showToast('Data Project & No PO berhasil diperbarui di Supabase!');
+        this.showToast('Data Project & No PO berhasil diperbarui di Supabase!', 'success');
         this.scheduleIconRefresh();
     },
 
@@ -865,7 +863,6 @@ window.ACM_ModulesProjectMaster = {
         this.activeModal = '';
     },
 
-    // --- IMPORT PROJECT DARI CSV ---
     async importProjectsFromCSV(event) {
         const file = event?.target?.files?.[0];
         if (!file) return;
@@ -874,7 +871,7 @@ window.ACM_ModulesProjectMaster = {
             const text = await file.text();
             const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
             if (lines.length < 2) {
-                this.showToast('File CSV kosong atau tidak memiliki baris data.');
+                this.showToast('File CSV kosong atau tidak memiliki baris data.', 'error');
                 event.target.value = '';
                 return;
             }
@@ -910,7 +907,7 @@ window.ACM_ModulesProjectMaster = {
             const idxKlien = findIdx('klien', 'client');
 
             if (idxKode === -1 || idxNama === -1) {
-                this.showToast('Header CSV minimal harus memiliki kolom "Kode Project" dan "Nama Project".');
+                this.showToast('Header CSV minimal harus memiliki kolom "Kode Project" dan "Nama Project".', 'error');
                 event.target.value = '';
                 return;
             }
@@ -959,7 +956,7 @@ window.ACM_ModulesProjectMaster = {
             if (importedRows.length === 0) {
                 this.showToast(skippedOtherRegion > 0
                     ? ('Tidak ada project sesuai area Anda (' + this.userRegion() + '). ' + skippedOtherRegion + ' baris area lain dilewati.')
-                    : 'Tidak ada baris project valid ditemukan di CSV.');
+                    : 'Tidak ada baris project valid ditemukan di CSV.', 'error');
                 event.target.value = '';
                 return;
             }
@@ -995,23 +992,23 @@ window.ACM_ModulesProjectMaster = {
                 } else {
                     this.masterProject.unshift(imp);
                 }
-            });
+});
 
             this.lastCsvImport = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' (' + importedRows.length + ' project)';
             this.showToast(
                 importedRows.length + ' Project (' + this.userRegion() + ') berhasil diimport!'
-                + (skippedOtherRegion > 0 ? (' (' + skippedOtherRegion + ' baris area lain dilewati)') : '')
+                + (skippedOtherRegion > 0 ? (' (' + skippedOtherRegion + ' baris area lain dilewati)') : ''),
+                'success'
             );
         } catch (err) {
             console.error('importProjectsFromCSV error:', err);
-            this.showToast('Gagal import CSV: ' + (err.message || err));
+            this.showToast('Gagal import CSV: ' + (err.message || err), 'error');
         } finally {
             event.target.value = '';
             this.scheduleIconRefresh();
         }
     },
 
-    // --- FILTER, SORTING & PAGINATION MASTER PROJECT ---
     getMasterProjectYears() {
         const years = new Set();
         (this.masterProject || []).forEach(p => {
@@ -1032,49 +1029,52 @@ window.ACM_ModulesProjectMaster = {
     },
 
     getFilteredMasterProjects() {
-        const list = Array.isArray(this.masterProject) ? [...this.masterProject] : [];
-        const queryName = (this.masterProjectSearchName || '').trim().toLowerCase();
-        const selMonth = this.masterProjectFilterMonth || 'ALL';
-        const selYear = this.masterProjectFilterYear || 'ALL';
-        const sortMode = this.masterProjectSortMasa || 'NONE';
+        const key = 'mprjFlt:' + (this.masterProjectSearchName || '') + ':' + (this.masterProjectFilterMonth || '') + ':' + (this.masterProjectFilterYear || '') + ':' + (this.masterProjectSortMasa || '');
+        return this._memo(key, () => {
+            const list = Array.isArray(this.masterProject) ? [...this.masterProject] : [];
+            const queryName = (this.masterProjectSearchName || '').trim().toLowerCase();
+            const selMonth = this.masterProjectFilterMonth || 'ALL';
+            const selYear = this.masterProjectFilterYear || 'ALL';
+            const sortMode = this.masterProjectSortMasa || 'NONE';
 
-        const filtered = list.filter(prj => {
-            if (!prj) return false;
-            if (this.isRegionRestricted() && !this.isRegionAllowed(prj.region)) return false;
+            const filtered = list.filter(prj => {
+                if (!prj) return false;
+                if (this.isRegionRestricted() && !this.isRegionAllowed(prj.region)) return false;
 
-            if (queryName) {
-                const nameMatch = (prj.projectName || '').toLowerCase().includes(queryName)
-                    || (prj.kodeProject || '').toLowerCase().includes(queryName)
-                    || (prj.noPO || '').toLowerCase().includes(queryName);
-                if (!nameMatch) return false;
+                if (queryName) {
+                    const nameMatch = (prj.projectName || '').toLowerCase().includes(queryName)
+                        || (prj.kodeProject || '').toLowerCase().includes(queryName)
+                        || (prj.noPO || '').toLowerCase().includes(queryName);
+                    if (!nameMatch) return false;
+                }
+
+                const masaStr = typeof prj.masa === 'string' ? prj.masa : '';
+                const parts = masaStr.split('-');
+                const prjYear = parts[0] || '';
+                const prjMonth = parts[1] || '';
+
+                if (selYear !== 'ALL' && prjYear !== selYear) return false;
+                if (selMonth !== 'ALL' && prjMonth !== selMonth) return false;
+                return true;
+            });
+
+            if (sortMode === 'ASC' || sortMode === 'DESC') {
+                filtered.sort((a, b) => {
+                    const ma = a?.masa || '';
+                    const mb = b?.masa || '';
+                    if (!ma && !mb) return 0;
+                    if (!ma) return 1;
+                    if (!mb) return -1;
+
+                    const ymA = ma.slice(0, 7);
+                    const ymB = mb.slice(0, 7);
+                    const cmp = ymA !== ymB ? ymA.localeCompare(ymB) : ma.localeCompare(mb);
+                    return sortMode === 'ASC' ? cmp : -cmp;
+                });
             }
 
-            const masaStr = typeof prj.masa === 'string' ? prj.masa : '';
-            const parts = masaStr.split('-');
-            const prjYear = parts[0] || '';
-            const prjMonth = parts[1] || '';
-
-            if (selYear !== 'ALL' && prjYear !== selYear) return false;
-            if (selMonth !== 'ALL' && prjMonth !== selMonth) return false;
-            return true;
+            return filtered;
         });
-
-        if (sortMode === 'ASC' || sortMode === 'DESC') {
-            filtered.sort((a, b) => {
-                const ma = a?.masa || '';
-                const mb = b?.masa || '';
-                if (!ma && !mb) return 0;
-                if (!ma) return 1;
-                if (!mb) return -1;
-
-                const ymA = ma.slice(0, 7);
-                const ymB = mb.slice(0, 7);
-                const cmp = ymA !== ymB ? ymA.localeCompare(ymB) : ma.localeCompare(mb);
-                return sortMode === 'ASC' ? cmp : -cmp;
-            });
-        }
-
-        return filtered;
     },
 
     getVisibleMasterProjects() {

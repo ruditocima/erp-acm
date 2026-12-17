@@ -75,7 +75,7 @@ window.ACM_ExportPdf = {
     async downloadBastBarangPdf(txOrDocNo) {
         const payload = this.buildBastDocumentPayload(txOrDocNo);
         if (!payload) {
-            this.showToast('Data dokumen BAST Barang tidak ditemukan.');
+            this.showToast('Data dokumen BAST Barang tidak ditemukan.', 'error');
             return;
         }
 
@@ -203,7 +203,6 @@ window.ACM_ExportPdf = {
                 doc.setLineWidth(0.3);
                 let cx = margin;
                 cols.forEach(c => {
-                    // Reset fill & draw color pada SETIAP sel agar sel setelah kolom 'No' tidak menjadi hitam
                     doc.setFillColor(226, 232, 240);
                     doc.setDrawColor(15, 23, 42);
                     doc.rect(cx, startY, c.w, 7, 'FD');
@@ -340,20 +339,12 @@ window.ACM_ExportPdf = {
             });
 
             doc.save(safeBase + '.pdf');
-            this.showToast('BAST PDF "' + safeBase + '.pdf" berhasil diunduh.');
+            this.showToast('BAST PDF "' + safeBase + '.pdf" berhasil diunduh.', 'success');
         } else {
-            document.title = safeBase;
             this.bastPrintData = payload;
-            this.printMode = 'bast';
-            this.$nextTick(() => {
-                setTimeout(() => {
-                    window.print();
-                    setTimeout(() => {
-                        this.printMode = '';
-                        document.title = 'ACM-ERP | Integrated System';
-                    }, 500);
-                }, 150);
-            });
+            if (typeof this._runSafePrint === 'function') {
+                this._runSafePrint('bast', safeBase);
+            }
         }
     },
 
@@ -513,21 +504,13 @@ window.ACM_ExportPdf = {
             const safeFileName = safeBaseName + '.pdf';
             doc.save(safeFileName);
             if (!isAuto) {
-                this.showToast('Kwitansi PDF "' + safeFileName + '" berhasil diunduh.');
+                this.showToast('Kwitansi PDF "' + safeFileName + '" berhasil diunduh.', 'success');
             }
         } else {
-            document.title = safeBaseName;
             this.kwitansiPrintData = { ...inv };
-            this.printMode = 'kwitansi';
-            this.$nextTick(() => {
-                setTimeout(() => {
-                    window.print();
-                    setTimeout(() => {
-                        this.printMode = '';
-                        document.title = 'ACM-ERP | Integrated System';
-                    }, 500);
-                }, 150);
-            });
+            if (typeof this._runSafePrint === 'function') {
+                this._runSafePrint('kwitansi', safeBaseName);
+            }
         }
     },
 
@@ -550,7 +533,7 @@ window.ACM_ExportPdf = {
         link.click();
         document.body.removeChild(link);
         URL.revokeObjectURL(url);
-        this.showToast('File "' + filename + '" berhasil diunduh.');
+        this.showToast('File "' + filename + '" berhasil diunduh.', 'success');
     },
 
     downloadProjectTemplateCSV() {
@@ -622,7 +605,7 @@ window.ACM_ExportPdf = {
 
     exportBoqCSV() {
         if (!this.selectedBoqProject) {
-            this.showToast('Pilih Project terlebih dahulu.');
+            this.showToast('Pilih Project terlebih dahulu.', 'error');
             return;
         }
         const headers = ['Tipe BoQ', 'Kode Project', 'Subcont', 'Titik / Segmen', 'Designator', 'Nama Pekerjaan', 'Satuan', 'Vol Awal', 'Vol Akhir', 'Harga Satuan Material', 'Harga Satuan Jasa/Subcont', 'Total Nilai Awal'];
@@ -659,7 +642,7 @@ window.ACM_ExportPdf = {
 
     exportRekonSubcontCSV() {
         if (!this.selectedRekonProject) {
-            this.showToast('Pilih Project terlebih dahulu.');
+            this.showToast('Pilih Project terlebih dahulu.', 'error');
             return;
         }
         const summary = this.getRekonSummary();
@@ -809,7 +792,7 @@ window.ACM_ExportPdf = {
 
     exportWarehouseRekapPrjCSV() {
         if (!this.whRekapPrjFilter?.kodeProject || this.whRekapPrjFilter.kodeProject === 'ALL') {
-            this.showToast('Pilih Proyek terlebih dahulu.');
+            this.showToast('Pilih Proyek terlebih dahulu.', 'error');
             return;
         }
         const canSeePrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
@@ -841,10 +824,23 @@ window.ACM_ExportPdf = {
         this.downloadCSV('ACM_Warehouse_Rekap_Per_Proyek_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
     },
 
-    showToast(msg) {
-        this.toast.message = msg;
-        this.toast.show = true;
+    showToast(msg, type = '') {
+        let resolvedType = type;
+        if (!resolvedType) {
+            const lower = String(msg || '').toLowerCase();
+            if (lower.includes('gagal') || lower.includes('ditolak') || lower.includes('error') || lower.includes('duplikat') || lower.includes('tidak mencukupi') || lower.includes('melebihi') || lower.includes('wajib')) {
+                resolvedType = 'error';
+            } else if (lower.includes('berhasil') || lower.includes('tersimpan') || lower.includes('approved') || lower.includes('lunas') || lower.includes('disetujui') || lower.includes('diperbarui')) {
+                resolvedType = 'success';
+            } else {
+                resolvedType = 'info';
+            }
+        }
+        this.toast = { show: true, message: msg, type: resolvedType };
         if (this._toastTimer) clearTimeout(this._toastTimer);
         this._toastTimer = setTimeout(() => { this.toast.show = false; }, 3500);
+        if (typeof this.scheduleIconRefresh === 'function') {
+            this.scheduleIconRefresh();
+        }
     }
 };
