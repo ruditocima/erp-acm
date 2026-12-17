@@ -882,11 +882,11 @@ window.ACM_ModulesWarehouse = {
 
     getWarehouseTxLabel(jenisTx) {
         const map = {
-            'STOK_AWAL': 'Stok Awal Gudang',
-            'MASUK': 'Barang Masuk (Inbound)',
-            'KELUAR_SUBCONT': 'BAST Keluar (Subcont)',
-            'RETURN_SUBCONT': 'Return dari Subcont',
-            'TRANSFER': 'Transfer Antar Gudang',
+            'STOK_AWAL': 'Stok Awal',
+            'MASUK': 'Masuk',
+            'KELUAR_SUBCONT': 'Keluar',
+            'RETURN_SUBCONT': 'Return',
+            'TRANSFER': 'Transfer',
             'PENYESUAIAN_KURANG': 'Penyesuaian (-)'
         };
         return map[jenisTx] || jenisTx;
@@ -1610,7 +1610,7 @@ window.ACM_ModulesWarehouse = {
         }
         if (f.jenisTx === 'KELUAR_SUBCONT' || f.jenisTx === 'RETURN_SUBCONT') {
             if (!f.kodeProject || !f.subcontId) {
-                this.warehouseFormError = 'Project dan Tim Subcont wajib dipilih untuk BAST Keluar / Return Subcont.';
+                this.warehouseFormError = 'Project dan Tim Subcont wajib dipilih untuk BAST Keluar / Return.';
                 return;
             }
         }
