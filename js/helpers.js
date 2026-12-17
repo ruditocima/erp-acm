@@ -1,5 +1,8 @@
 window.ACM_Helpers = {
-    // Micro-cache per render tick: mencegah kalkulasi berat berulang saat Alpine mengevaluasi banyak x-text/x-show sekaligus
+    invalidateMemo() {
+        this._frameMemoCache = Object.create(null);
+    },
+
     _memo(key, computeFn) {
         if (!this._frameMemoCache) {
             this._frameMemoCache = Object.create(null);
@@ -637,6 +640,10 @@ window.ACM_Helpers = {
     },
 
     async setProjectDocStatus(prj, status) {
+        if (!this.canPerm('doc_control', 'U')) {
+            this.showToast('Akses ditolak: Role Anda tidak memiliki izin mengubah status dokumen.', 'error');
+            return;
+        }
         if (!prj || !status) return;
         const existing = (this.projectDocStatus || []).find(x => x.kodeProject === prj.kodeProject);
         const ts = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -656,10 +663,11 @@ window.ACM_Helpers = {
                 this.isLocalPushing = true;
                 await this.upsertRows('project_doc_status', [this.mapDocStatusToDb(rowObj)], 'kode_project');
             }
-            this.showToast('Status dokumen ' + prj.kodeProject + ' diperbarui ke: ' + status);
+            this.invalidateMemo();
+            this.showToast('Status dokumen ' + prj.kodeProject + ' diperbarui ke: ' + status, 'success');
         } catch (err) {
             if (existing) existing.status = prevStatus;
-            this.showToast('Gagal simpan status dokumen ke Supabase: ' + (err.message || err));
+            this.showToast('Gagal simpan status dokumen ke Supabase: ' + (err.message || err), 'error');
         } finally {
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
