@@ -1014,7 +1014,7 @@ window.ACM_ExportPdf = {
             doc.text('BUKTI PENGAJUAN TAGIHAN', pageW - margin - 34, 17.2, { align: 'center' });
 
             doc.setFont('courier', 'bold');
-            doc.setFontSize(8.5);
+            doc.setFontSize(8);
             doc.setTextColor(15, 23, 42);
             doc.text('No: ' + (inv.noInvoice || '-'), pageW - margin, 25, { align: 'right' });
 
@@ -1088,12 +1088,12 @@ window.ACM_ExportPdf = {
             y += introLines.length * 4 + 3;
 
             const cols = [
-                { label: 'No', w: 10, align: 'center' },
-                { label: 'No. Tagihan / Invoice', w: 46, align: 'left' },
-                { label: 'Uraian Termin / Progress', w: 62, align: 'left' },
+                { label: 'No', w: 8, align: 'center' },
+                { label: 'No. Tagihan / Invoice', w: 64, align: 'left' },
+                { label: 'Uraian Termin / Progress', w: 43, align: 'left' },
                 { label: 'Segmen', w: 22, align: 'center' },
                 { label: 'Lampiran', w: 16, align: 'center' },
-                { label: 'Nominal (Rp)', w: 26, align: 'right' }
+                { label: 'Nominal (Rp)', w: 29, align: 'right' }
             ];
 
             let cx = margin;
@@ -1111,16 +1111,23 @@ window.ACM_ExportPdf = {
             });
             y += 7;
 
+            const invFontSize = 7.4;
+            doc.setFont('courier', 'normal');
+            doc.setFontSize(invFontSize);
+            const invLines = doc.splitTextToSize(String(inv.noInvoice || '-'), cols[1].w - 3);
+
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(7.8);
-            const invLines = doc.splitTextToSize(String(inv.noInvoice || '-'), cols[1].w - 3);
             const termLines = doc.splitTextToSize(String(inv.termin || '-'), cols[2].w - 3);
-            const rowH = Math.max(8, Math.max(invLines.length, termLines.length) * 3.8 + 3);
+            const segLines = doc.splitTextToSize(String(inv.segmen || '-'), cols[3].w - 2);
+
+            const maxLines = Math.max(invLines.length, termLines.length, segLines.length);
+            const rowH = Math.max(8, maxLines * 3.8 + 3);
             const rowVals = [
                 '1',
                 invLines,
                 termLines,
-                String(inv.segmen || '-'),
+                segLines,
                 inv.attachmentUrl ? 'Ada' : '-',
                 this.formatRupiah(inv.nominal)
             ];
@@ -1130,20 +1137,30 @@ window.ACM_ExportPdf = {
                 doc.setLineWidth(0.2);
                 doc.rect(cx, y, c.w, rowH);
                 doc.setTextColor(15, 23, 42);
-                doc.setFont((ci === 1 || ci === 5) ? 'courier' : 'helvetica', ci === 5 ? 'bold' : 'normal');
+                if (ci === 1) {
+                    doc.setFont('courier', 'normal');
+                    doc.setFontSize(invFontSize);
+                } else if (ci === 5) {
+                    doc.setFont('courier', 'bold');
+                    doc.setFontSize(7.8);
+                } else {
+                    doc.setFont('helvetica', 'normal');
+                    doc.setFontSize(7.8);
+                }
                 const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 1.5 : cx + 1.5);
                 doc.text(rowVals[ci], tx, y + 4.5, { align: c.align });
                 cx += c.w;
             });
             y += rowH;
 
+            const nomColW = cols[5].w;
             doc.setFillColor(241, 245, 249);
             doc.setDrawColor(15, 23, 42);
-            doc.rect(margin, y, contentW - 26, 7.5, 'FD');
-            doc.rect(margin + contentW - 26, y, 26, 7.5, 'FD');
+            doc.rect(margin, y, contentW - nomColW, 7.5, 'FD');
+            doc.rect(margin + contentW - nomColW, y, nomColW, 7.5, 'FD');
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(8.2);
-            doc.text('TOTAL NOMINAL TAGIHAN DIAJUKAN', margin + contentW - 28, y + 5, { align: 'right' });
+            doc.text('TOTAL NOMINAL TAGIHAN DIAJUKAN', margin + contentW - nomColW - 2, y + 5, { align: 'right' });
             doc.setFont('courier', 'bold');
             doc.text(this.formatRupiah(inv.nominal), pageW - margin - 1.5, y + 5, { align: 'right' });
             y += 10;
@@ -1205,7 +1222,7 @@ window.ACM_ExportPdf = {
             const centers = [margin + sigW * 0.5, margin + sigW * 1.5, margin + sigW * 2.5];
             const headers = [
                 ['Diajukan Oleh,', 'Project / Operasional'],
-                ['Pihak Penagih,', inv.subcontName || 'Subcont'],
+                ['Pihak Subcont,', inv.subcontName || 'Subcont'],
                 ['Diterima Oleh,', 'Finance & Accounting']
             ];
             const names = [
@@ -1805,4 +1822,3 @@ window.ACM_ExportPdf = {
         this._toastTimer = setTimeout(() => { this.toast.show = false; }, 3500);
     }
 };
-
