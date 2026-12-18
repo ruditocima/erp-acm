@@ -407,6 +407,11 @@ window.ACM_ModulesRekon = {
         const paidSpk = (matchedSpk && typeof this.getSpkPaidTotal === 'function')
             ? this.getSpkPaidTotal(this.selectedRekonProject, subId, matchedSpk.noSpk, matchedSpk.segmen || '')
             : 0;
+        const nilaiSpk = matchedSpk ? this.getSpkTotalNilai(matchedSpk) : 0;
+        const spkProgress = matchedSpk ? this.getSpkPhysicalProgress(matchedSpk) : 0;
+        const bisaTagih = typeof this.calcSubcontInvBisaTagih === 'function'
+            ? this.calcSubcontInvBisaTagih(nilaiSpk, spkProgress, paidSpk)
+            : Math.max(0, Math.round((nilaiSpk * 0.9) * (spkProgress / 100) - paidSpk));
 
         this.modalTitle = 'Ajukan Sisa Tagihan Hasil Rekon ke Accounting';
         this.formSubcontInv = {
@@ -414,9 +419,10 @@ window.ACM_ModulesRekon = {
             subcontId: subId,
             spkId: matchedSpk ? matchedSpk.id : '',
             noSpk: matchedSpk ? matchedSpk.noSpk : '',
-            nilaiSpk: matchedSpk ? this.getSpkTotalNilai(matchedSpk) : 0,
+            nilaiSpk,
             paidSpk,
-            spkProgress: matchedSpk ? this.getSpkPhysicalProgress(matchedSpk) : 0,
+            spkProgress,
+            bisaTagih,
             segmen: matchedSpk ? (matchedSpk.segmen || '').trim().toUpperCase() : seg,
             noInvoice: matchedSpk ? this.generateSubcontInvoiceNumber(this.selectedRekonProject, subId, matchedSpk.noSpk) : '',
             termin: 'Pelunasan Hasil Rekon Akhir (100%)' + (seg ? ' • ' + seg : ''),
