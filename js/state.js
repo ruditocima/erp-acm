@@ -131,7 +131,47 @@ window.ACM_State = {
     rekonMatWarehouseRef: { qtyAmbil: 0, qtyReturn: 0, sisaLapangan: 0, hargaMaster: 0, isClientSupplied: false, hasData: false },
     formRekonAdjust: { subcontId: '', segmen: '', mode: 'existing', subcontBoqLineId: '', designator: '', namaPekerjaan: '', satuan: 'Meter', volAwalRef: 0, volRekonBaru: 0, hargaSubcont: 0 },
     formRekonMat: { subcontId: '', segmen: '', kodeBarang: '', qtyAmbil: 0, qtyTerpasang: 0, qtyReturn: 0, hargaSatuan: 0, keterangan: '' },
-
+    selectedClientRekonProject: '',
+    clientRekonSearch: '',
+    formClientRekonAdjust: {
+        mode: 'existing',
+        boqLineId: '',
+        designator: '',
+        namaPekerjaan: '',
+        satuan: 'Meter',
+        isClientMaterial: false,
+        khsItemId: '',
+        searchQuery: '',
+        dropdownOpen: false,
+        volAwalRef: 0,
+        fieldRealisasiRef: 0,
+        volAkhirBaru: 0,
+        hargaMaterial: 0,
+        hargaJasa: 0,
+        alasan: ''
+    },
+    clientRekonPdfDraft: {
+        noBaRekonKlien: '',
+        kodeProject: '',
+        projectName: '',
+        noPO: '',
+        clientName: '',
+        region: '',
+        tanggal: new Date().toISOString().split('T')[0],
+        picKlien: '',
+        picAcm: '',
+        notes: '',
+        rows: [],
+        summary: {
+            nilaiKontrakAwal: 0,
+            nilaiTambah: 0,
+            nilaiKurang: 0,
+            nilaiTambahKurang: 0,
+            totalNilaiAkhirKlien: 0,
+            totalSudahDitagihDpp: 0,
+            sisaBelumDitagihDpp: 0
+        }
+    },
     // --- 3. DATA WAREHOUSE / LOGISTIK (MULTI-GUDANG PER REGIONAL) ---
     warehouses: [],
     allWarehouses: [],
