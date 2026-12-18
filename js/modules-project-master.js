@@ -818,6 +818,7 @@ window.ACM_ModulesProjectMaster = {
 
             if (this.selectedBoqProject === oldCode) this.selectedBoqProject = newCode;
             if (this.selectedRekonProject === oldCode) this.selectedRekonProject = newCode;
+            if (this.selectedClientRekonProject === oldCode) this.selectedClientRekonProject = newCode;
             if (this.selectedFinanceProject === oldCode) this.selectedFinanceProject = newCode;
             if (this.selectedDocProject === oldCode) this.selectedDocProject = newCode;
             if (this.subcontInvProjectFilter === oldCode) this.subcontInvProjectFilter = newCode;

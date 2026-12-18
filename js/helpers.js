@@ -475,7 +475,7 @@ window.ACM_Helpers = {
         this.scheduleIconRefresh();
     },
 
-    // --- PERHITUNGAN BOQ KLIEN VS MULTI-SUBCONT, SEGMEN & INTERNAL ---
+    // --- PERHITUNGAN BOQ KLIEN (REKON KLIEN) VS MULTI-SUBCONT, SEGMEN & INTERNAL ---
     getProjectBoqLines(kodeProject) {
         if (!kodeProject) return [];
         return (this.projectBoqLines || []).filter(l => l.kodeProject === kodeProject);
@@ -599,6 +599,18 @@ window.ACM_Helpers = {
             .reduce((sum, s) => sum + (Number(s.volAwal) || 0), 0);
     },
 
+    getProjectFieldRealisasiForDesignator(kodeProject, designator) {
+        if (!kodeProject || !designator) return 0;
+        const norm = String(designator).trim().toUpperCase();
+        const subVol = (this.subcontBoqLines || [])
+            .filter(s => s.kodeProject === kodeProject && String(s.designator || '').trim().toUpperCase() === norm)
+            .reduce((sum, s) => sum + (Number(s.volAkhir) || 0), 0);
+        const internalVol = (this.waspangLogs || [])
+            .filter(w => w.kodeProject === kodeProject && !w.subcontId && String(w.designator || '').trim().toUpperCase() === norm)
+            .reduce((sum, w) => sum + (Number(w.volume) || 0), 0);
+        return subVol + internalVol;
+    },
+
     getInternalBoqTarget(kodeProject, boqLine) {
         if (!boqLine) return 0;
         const allocatedSub = this.getAllocatedSubcontVolumeForDesignator(kodeProject, boqLine.designator);
@@ -606,20 +618,30 @@ window.ACM_Helpers = {
     },
 
     getInternalBoqRealisasi(kodeProject, boqLine) {
-        if (!boqLine) return 0;
-        const subRealisasi = (this.subcontBoqLines || [])
-            .filter(s => s.kodeProject === kodeProject && s.designator === boqLine.designator)
-            .reduce((sum, s) => sum + (Number(s.volAkhir) || 0), 0);
-        return Math.max(0, (Number(boqLine.volAkhir) || 0) - subRealisasi);
+        if (!kodeProject || !boqLine) return 0;
+        const norm = String(boqLine.designator || '').trim().toUpperCase();
+        return (this.waspangLogs || [])
+            .filter(w => w.kodeProject === kodeProject && !w.subcontId && String(w.designator || '').trim().toUpperCase() === norm)
+            .reduce((sum, w) => sum + (Number(w.volume) || 0), 0);
     },
 
     getProjectPhysicalProgress(kodeProject) {
         const lines = this.getProjectBoqLines(kodeProject);
         if (!lines.length) return 0;
-        const totalAwal = lines.reduce((s, l) => s + (Number(l.volAwal) || 0), 0);
-        const totalAkhir = lines.reduce((s, l) => s + (Number(l.volAkhir) || 0), 0);
+        const byDesig = new Map();
+        for (const l of lines) {
+            const d = String(l.designator || '').trim().toUpperCase();
+            byDesig.set(d, (byDesig.get(d) || 0) + (Number(l.volAwal) || 0));
+        }
+        let totalAwal = 0;
+        let totalRealisasi = 0;
+        byDesig.forEach((volAwalDesig, desig) => {
+            totalAwal += volAwalDesig;
+            const fieldVol = this.getProjectFieldRealisasiForDesignator(kodeProject, desig);
+            totalRealisasi += Math.min(volAwalDesig, fieldVol);
+        });
         if (totalAwal === 0) return 0;
-        return Math.min(100, Math.round((totalAkhir / totalAwal) * 100));
+        return Math.min(100, Math.round((totalRealisasi / totalAwal) * 100));
     },
 
     getSubcontPhysicalProgress(kodeProject, subcontId, segmen = null) {
@@ -636,6 +658,14 @@ window.ACM_Helpers = {
         return (this.clientInvoices || [])
             .filter(i => i.noPO === noPO && i.statusPembayaran === 'LUNAS')
             .reduce((s, i) => s + (Number(i.nettTerima) || 0), 0);
+    },
+
+    getProjectClientBilledDpp(noPO) {
+        if (!noPO) return 0;
+        const target = noPO.trim().toLowerCase();
+        return (this.clientInvoices || [])
+            .filter(i => (i.noPO || '').trim().toLowerCase() === target)
+            .reduce((s, i) => s + (Number(i.nilaiDpp) || 0), 0);
     },
 
     getProjectSubcontPaid(kodeProject) {

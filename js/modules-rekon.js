@@ -200,33 +200,19 @@ window.ACM_ModulesRekon = {
                 if (!line) return;
 
                 const prevLineVol = Number(line.volAkhir) || 0;
-                const prevTotalSubVol = (this.subcontBoqLines || [])
-                    .filter(s => s.kodeProject === this.selectedRekonProject && s.designator === line.designator)
-                    .reduce((sum, s) => sum + (Number(s.volAkhir) || 0), 0);
-                const mainBoq = (this.projectBoqLines || []).find(b => b.kodeProject === this.selectedRekonProject && b.designator === line.designator);
-                const prevMainVol = mainBoq ? (Number(mainBoq.volAkhir) || 0) : 0;
-                const existingInternalVol = mainBoq ? Math.max(0, prevMainVol - prevTotalSubVol) : 0;
-
                 line.volAkhir = Number(this.formRekonAdjust.volRekonBaru) || 0;
-
-                const newTotalSubVol = (this.subcontBoqLines || [])
-                    .filter(s => s.kodeProject === this.selectedRekonProject && s.designator === line.designator)
-                    .reduce((sum, s) => sum + (Number(s.volAkhir) || 0), 0);
-                if (mainBoq) mainBoq.volAkhir = newTotalSubVol + existingInternalVol;
 
                 if (supabaseClient) {
                     this.isLocalPushing = true;
                     try {
                         await this.upsertRows('subcont_boq_lines', [this.mapSubcontBoqToDb(line)], 'id');
-                        if (mainBoq) await this.upsertRows('project_boq_lines', [this.mapProjectBoqToDb(mainBoq)], 'id');
                     } catch (dbErr) {
                         line.volAkhir = prevLineVol;
-                        if (mainBoq) mainBoq.volAkhir = prevMainVol;
                         throw dbErr;
                     }
                 }
                 if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
-                this.showToast('Volume hasil rekon item ' + line.designator + ' tersimpan.');
+                this.showToast('Volume hasil rekon subcont item ' + line.designator + ' tersimpan.');
             } else {
                 if (!this.formRekonAdjust.subcontId) return;
                 const cleanSegmen = (this.formRekonAdjust.segmen || '').trim().toUpperCase();
@@ -261,7 +247,7 @@ window.ACM_ModulesRekon = {
                 if (!Array.isArray(this.subcontBoqLines)) this.subcontBoqLines = [];
                 this.subcontBoqLines.push(newExtra);
                 if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
-                this.showToast('Item pekerjaan tambah baru tersimpan.');
+                this.showToast('Item pekerjaan tambah baru subcont tersimpan.');
             }
             this.activeModal = '';
         } catch (err) {

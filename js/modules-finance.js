@@ -168,9 +168,6 @@ window.ACM_ModulesFinance = {
                     return;
                 }
 
-                const prevMainVol = Number(mainBoq.volAkhir) || 0;
-                mainBoq.volAkhir = prevMainVol + addVol;
-
                 const newLog = {
                     id: 'WSP-' + Date.now(),
                     tanggal: this.waspangForm.tanggal,
@@ -190,14 +187,7 @@ window.ACM_ModulesFinance = {
 
                 if (supabaseClient) {
                     this.isLocalPushing = true;
-                    try {
-                        await this.upsertRows('waspang_logs', [this.mapWaspangToDb(newLog)], 'id');
-                        await this.upsertRows('project_boq_lines', [this.mapProjectBoqToDb(mainBoq)], 'id');
-                    } catch (dbErr) {
-                        mainBoq.volAkhir = prevMainVol;
-                        await this.deleteRowDirect('waspang_logs', 'id', newLog.id).catch(() => {});
-                        throw dbErr;
-                    }
+                    await this.upsertRows('waspang_logs', [this.mapWaspangToDb(newLog)], 'id');
                 }
                 this.waspangLogs.unshift(newLog);
                 if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
@@ -210,7 +200,7 @@ window.ACM_ModulesFinance = {
                 return;
             }
 
-            // MODE SUBCONT
+            // MODE SUBCONT (hanya mengupdate waspang_logs & subcont_boq_lines, tidak menimpa Nilai Akhir Rekon Klien)
             const sline = this.getSelectedWaspangBoqLine();
             if (!sline) {
                 this.showToast('Item pekerjaan subcont tidak ditemukan.');
@@ -224,18 +214,7 @@ window.ACM_ModulesFinance = {
             }
 
             const prevSlineVol = Number(sline.volAkhir) || 0;
-            const mainBoq = (this.projectBoqLines || []).find(b => b.kodeProject === this.waspangForm.kodeProject && b.designator === sline.designator);
-            const prevMainVol = mainBoq ? (Number(mainBoq.volAkhir) || 0) : 0;
-
-            const prevTotalSubVol = (this.subcontBoqLines || [])
-                .filter(s => s.kodeProject === this.waspangForm.kodeProject && s.designator === sline.designator)
-                .reduce((sum, s) => sum + (Number(s.volAkhir) || 0), 0);
-            const existingInternalVol = mainBoq ? Math.max(0, prevMainVol - prevTotalSubVol) : 0;
-
             sline.volAkhir = prevSlineVol + addVol;
-            if (mainBoq) {
-                mainBoq.volAkhir = prevTotalSubVol + addVol + existingInternalVol;
-            }
 
             const subId = this.waspangForm.subcontId || sline.subcontId;
             const subName = this.getSubcontName(subId);
@@ -262,12 +241,9 @@ window.ACM_ModulesFinance = {
                 try {
                     await this.upsertRows('waspang_logs', [this.mapWaspangToDb(newLog)], 'id');
                     await this.upsertRows('subcont_boq_lines', [this.mapSubcontBoqToDb(sline)], 'id');
-                    if (mainBoq) await this.upsertRows('project_boq_lines', [this.mapProjectBoqToDb(mainBoq)], 'id');
                 } catch (dbErr) {
                     sline.volAkhir = prevSlineVol;
-                    if (mainBoq) mainBoq.volAkhir = prevMainVol;
                     await this.deleteRowDirect('waspang_logs', 'id', newLog.id).catch(() => {});
-                    await this.upsertRows('subcont_boq_lines', [this.mapSubcontBoqToDb(sline)], 'id').catch(() => {});
                     throw dbErr;
                 }
             }

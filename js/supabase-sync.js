@@ -326,6 +326,9 @@ window.ACM_SupabaseSync = {
         if (this.selectedRekonProject && !this.masterProject.some(p => p.kodeProject === this.selectedRekonProject)) {
             this.selectedRekonProject = '';
         }
+        if (this.selectedClientRekonProject && !this.masterProject.some(p => p.kodeProject === this.selectedClientRekonProject)) {
+            this.selectedClientRekonProject = '';
+        }
         if (this.selectedFinanceProject && this.selectedFinanceProject !== 'ALL' && !this.masterProject.some(p => p.kodeProject === this.selectedFinanceProject)) {
             this.selectedFinanceProject = '';
         }

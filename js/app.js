@@ -13,6 +13,7 @@ function acmErpApp() {
         window.ACM_ModulesProjectMaster || {},
         window.ACM_ModulesProjectBoq || {},
         window.ACM_ModulesRekon || {},
+        window.ACM_ModulesRekonClient || {},
         window.ACM_ModulesDocuments || {},
         window.ACM_ModulesFinance || {},
         window.ACM_ModulesWarehouse || {},

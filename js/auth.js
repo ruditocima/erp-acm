@@ -98,6 +98,7 @@ window.ACM_Auth = {
         this.notifications = [];
         this.selectedBoqProject = '';
         this.selectedRekonProject = '';
+        this.selectedClientRekonProject = '';
         this.selectedFinanceProject = '';
         this.selectedDocProject = '';
         this.subcontInvProjectFilter = '';

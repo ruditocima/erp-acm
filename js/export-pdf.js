@@ -429,6 +429,199 @@ window.ACM_ExportPdf = {
         this.showToast('BA Rekon PDF "' + safeBase + '.pdf" berhasil diunduh.');
     },
 
+    async downloadClientRekonPdf(d) {
+        if (!d) return;
+        const safeBase = String(d.noBaRekonKlien || 'BA_Rekon_Klien').replace(/[\\/?%*:|"<>]/g, '-');
+        const loaded = await this.ensureJsPdfLoaded();
+
+        if (!loaded || !window.jspdf || !window.jspdf.jsPDF) {
+            document.title = safeBase;
+            this.printMode = 'client-rekon';
+            this.$nextTick(() => {
+                setTimeout(() => {
+                    window.print();
+                    setTimeout(() => {
+                        this.printMode = '';
+                        document.title = 'ACM-ERP | Integrated System';
+                    }, 500);
+                }, 150);
+            });
+            return;
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const pageW = doc.internal.pageSize.getWidth();
+        const pageH = doc.internal.pageSize.getHeight();
+        const margin = 12;
+        const contentW = pageW - margin * 2;
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text('PT ACERO CETHA METALINDO', margin, 16);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.8);
+        doc.setTextColor(71, 85, 105);
+        doc.text('Berita Acara Rekonsiliasi Akhir Project & Pekerjaan Tambah / Kurang (Klien)', margin, 20.5);
+
+        doc.setDrawColor(15, 23, 42);
+        doc.setLineWidth(0.5);
+        doc.rect(pageW - margin - 66, 11.5, 66, 7.5);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text('BA REKON KLIEN (FINAL PROJECT)', pageW - margin - 33, 16.5, { align: 'center' });
+        doc.setFont('courier', 'bold');
+        doc.setFontSize(8);
+        doc.text('No: ' + (d.noBaRekonKlien || '-'), pageW - margin, 23, { align: 'right' });
+
+        doc.setLineWidth(0.7);
+        doc.line(margin, 26, pageW - margin, 26);
+
+        let y = 31;
+        doc.setFontSize(8);
+        doc.setTextColor(15, 23, 42);
+        doc.setFont('helvetica', 'normal');
+        doc.text('Kode Project : ' + (d.kodeProject || '-'), margin, y);
+        doc.text('Klien        : ' + (d.clientName || '-'), margin + 95, y);
+        y += 4.5;
+        doc.text('Nama Project : ' + (d.projectName || '-'), margin, y);
+        doc.text('No. PO Klien : ' + (d.noPO || '-'), margin + 95, y);
+        y += 4.5;
+        doc.text('Area / Region: ' + (d.region || '-'), margin, y);
+        doc.text('Tanggal BA   : ' + (d.tanggal || '-'), margin + 95, y);
+        y += 7;
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.2);
+        doc.text('A. RINCIAN VOLUME AKHIR KLIEN & PEKERJAAN TAMBAH / KURANG', margin, y);
+        y += 2.2;
+
+        const cols = [
+            { label: 'No', w: 8, align: 'center' },
+            { label: 'Designator & Uraian', w: 60, align: 'left' },
+            { label: 'Awal', w: 17, align: 'right' },
+            { label: '(+)', w: 14, align: 'right' },
+            { label: '(-)', w: 14, align: 'right' },
+            { label: 'Akhir', w: 17, align: 'right' },
+            { label: 'Hrg Satuan', w: 26, align: 'right' },
+            { label: 'Nilai Akhir', w: 30, align: 'right' }
+        ];
+
+        const drawHeader = (sy) => {
+            let cx = margin;
+            cols.forEach(c => {
+                doc.setFillColor(226, 232, 240);
+                doc.setDrawColor(15, 23, 42);
+                doc.setLineWidth(0.2);
+                doc.rect(cx, sy, c.w, 6, 'FD');
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(7);
+                doc.setTextColor(15, 23, 42);
+                const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 1 : cx + 1);
+                doc.text(c.label, tx, sy + 4.1, { align: c.align });
+                cx += c.w;
+            });
+            return sy + 6;
+        };
+
+        y = drawHeader(y);
+        (d.rows || []).forEach((r, idx) => {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(7);
+            const lines = doc.splitTextToSize((r.designator || '') + ' - ' + (r.namaPekerjaan || ''), cols[1].w - 2);
+            const rowH = Math.max(5.5, lines.length * 3.3 + 2);
+            if (y + rowH > pageH - 42) {
+                doc.addPage();
+                y = drawHeader(15);
+            }
+            const vals = [
+                String(idx + 1),
+                lines,
+                Number(r.volAwal || 0).toLocaleString('id-ID'),
+                r.volTambah > 0 ? '+' + Number(r.volTambah).toLocaleString('id-ID') : '0',
+                r.volKurang > 0 ? '-' + Number(r.volKurang).toLocaleString('id-ID') : '0',
+                Number(r.volAkhir || 0).toLocaleString('id-ID'),
+                this.formatRupiah(r.hargaSatuan),
+                this.formatRupiah(r.nilaiAkhir)
+            ];
+            let cx = margin;
+            cols.forEach((c, ci) => {
+                doc.setDrawColor(100, 116, 139);
+                doc.rect(cx, y, c.w, rowH);
+                doc.setFont(ci >= 2 ? 'courier' : 'helvetica', ci === 7 ? 'bold' : 'normal');
+                const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 1 : cx + 1);
+                doc.text(vals[ci], tx, y + 3.8, { align: c.align });
+                cx += c.w;
+            });
+            y += rowH;
+        });
+
+        const sum = d.summary || {};
+        y += 5;
+        if (y + 42 > pageH - 34) {
+            doc.addPage();
+            y = 16;
+        }
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.2);
+        doc.text('B. REKAPITULASI NILAI AKHIR PROJECT (KLIEN)', margin, y);
+        y += 2.5;
+
+        const summaryRows = [
+            ['1. Nilai Kontrak Awal (PO)', this.formatRupiah(sum.nilaiKontrakAwal)],
+            ['2. Pekerjaan Tambah (+)', '+' + this.formatRupiah(sum.nilaiTambah)],
+            ['3. Pekerjaan Kurang (-)', '-' + this.formatRupiah(sum.nilaiKurang)],
+            ['4. NILAI AKHIR PROJECT HASIL REKON KLIEN (Excl. PPN)', this.formatRupiah(sum.totalNilaiAkhirKlien)],
+            ['5. Sudah Ditagihkan ke Klien (DPP Invoice)', '-' + this.formatRupiah(sum.totalSudahDitagihDpp)],
+            ['6. SISA NILAI PROJECT BELUM DITAGIHKAN (DPP)', this.formatRupiah(sum.sisaBelumDitagihDpp)]
+        ];
+        summaryRows.forEach((sr, idx) => {
+            const isHi = idx === 3 || idx === 5;
+            doc.setFillColor(isHi ? 226 : 248, isHi ? 232 : 250, isHi ? 240 : 252);
+            doc.setDrawColor(15, 23, 42);
+            doc.rect(margin, y, contentW - 44, 6, isHi ? 'FD' : 'D');
+            doc.rect(margin + contentW - 44, y, 44, 6, isHi ? 'FD' : 'D');
+            doc.setFont('helvetica', isHi ? 'bold' : 'normal');
+            doc.setFontSize(7.8);
+            doc.text(sr[0], margin + 2, y + 4.2);
+            doc.setFont('courier', isHi ? 'bold' : 'normal');
+            doc.text(sr[1], pageW - margin - 2, y + 4.2, { align: 'right' });
+            y += 6;
+        });
+
+        y += 4;
+        const terb = 'Terbilang Nilai Akhir Project: ' + this.terbilangRupiah(sum.totalNilaiAkhirKlien);
+        const terbLines = doc.splitTextToSize(terb, contentW - 4);
+        doc.setFont('helvetica', 'bolditalic');
+        doc.setFontSize(7.6);
+        doc.text(terbLines, margin + 1, y);
+        y += terbLines.length * 4 + 8;
+
+        if (y + 32 > pageH - 12) {
+            doc.addPage();
+            y = 20;
+        }
+        const sigW = contentW / 2;
+        [
+            ['Disetujui Oleh Pihak Klien,', d.clientName || 'Klien', d.picKlien || '( .............................. )'],
+            ['Diajukan Oleh Pelaksana,', 'PT ACERO CETHA METALINDO', d.picAcm || '( .............................. )']
+        ].forEach((st, idx) => {
+            const sx = margin + sigW * (idx + 0.5);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8);
+            doc.text(st[0], sx, y, { align: 'center' });
+            doc.setFont('helvetica', 'bold');
+            doc.text(st[1], sx, y + 4.2, { align: 'center' });
+            doc.text(st[2], sx, y + 22, { align: 'center' });
+            doc.line(sx - 25, y + 23, sx + 25, y + 23);
+        });
+
+        doc.save(safeBase + '.pdf');
+        this.showToast('BA Rekon Klien PDF "' + safeBase + '.pdf" berhasil diunduh.');
+    },
+
     buildBastDocumentPayload(txOrDocNo) {
         let docNo = '';
         let seedTx = null;
@@ -979,7 +1172,7 @@ window.ACM_ExportPdf = {
     },
 
     exportProjectsCSV() {
-        const headers = ['Masa', 'Kode Project', 'No PO Klien', 'Klien', 'Region', 'Nama Project', 'Tim Subcont', 'Titik / Segmen', 'BoQ Klien Awal', 'BoQ Klien Akhir', 'Total BoQ Subcont Awal', 'Progress Fisik (%)', 'Cair Klien', 'Bayar Subcont Cair'];
+        const headers = ['Masa', 'Kode Project', 'No PO Klien', 'Klien', 'Region', 'Nama Project', 'Tim Subcont', 'Titik / Segmen', 'BoQ Klien Awal', 'BoQ Klien Akhir (Rekon Klien)', 'Total BoQ Subcont Awal', 'Progress Fisik (%)', 'Cair Klien', 'Bayar Subcont Cair'];
         const rows = (this.masterProject || []).map(p => [
             p.masa || '-',
             p.kodeProject,
@@ -1119,6 +1312,39 @@ window.ACM_ExportPdf = {
             ['RINGKASAN', this.selectedRekonProject, '-', '-', '-', 'TOTAL SISA HAK TAGIHAN SUBCONT', '-', '-', '-', '-', '-', '-', summary.sisaTagihanSubcont]
         ];
         this.downloadCSV('Hasil_Rekon_Subcont_' + this.selectedRekonProject + '_' + new Date().toISOString().split('T')[0] + '.csv', headers, [...jasaRows, ...matRows, ...summaryRows]);
+    },
+
+    exportClientRekonCSV() {
+        if (!this.selectedClientRekonProject) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
+        const sum = this.getClientRekonSummary();
+        const headers = ['Kategori', 'Kode Project', 'Designator', 'Uraian Pekerjaan', 'Satuan', 'Vol Awal (PO)', 'Vol Tambah (+)', 'Vol Kurang (-)', 'Vol Akhir (Rekon Klien)', 'Ref. Lapangan', 'Hrg Material', 'Hrg Jasa', 'Nilai Awal', 'Nilai Akhir Rekon Klien'];
+        const rows = this.getClientRekonRows().map(r => [
+            r.isExtraWork ? 'Kerja Tambah Baru' : 'Item Kontrak Klien',
+            r.kodeProject,
+            r.designator,
+            r.namaPekerjaan,
+            r.satuan || '',
+            r.volAwal,
+            r.volTambah,
+            r.volKurang,
+            r.volAkhir,
+            r.fieldRef,
+            r.hargaMat,
+            r.hargaJasa,
+            r.nilaiAwal,
+            r.nilaiAkhir
+        ]);
+        const summaryRows = [
+            ['RINGKASAN', this.selectedClientRekonProject, '-', 'Nilai Kontrak Awal (PO)', '-', '-', '-', '-', '-', '-', '-', '-', sum.nilaiKontrakAwal, '-'],
+            ['RINGKASAN', this.selectedClientRekonProject, '-', 'Nett Pekerjaan Tambah / Kurang', '-', '-', '-', '-', '-', '-', '-', '-', '-', sum.nilaiTambahKurang],
+            ['RINGKASAN', this.selectedClientRekonProject, '-', 'TOTAL NILAI AKHIR PROJECT (REKON KLIEN)', '-', '-', '-', '-', '-', '-', '-', '-', '-', sum.totalNilaiAkhirKlien],
+            ['RINGKASAN', this.selectedClientRekonProject, '-', 'Sudah Ditagihkan (DPP Invoice Klien)', '-', '-', '-', '-', '-', '-', '-', '-', '-', -sum.totalSudahDitagihDpp],
+            ['RINGKASAN', this.selectedClientRekonProject, '-', 'SISA NILAI BELUM DITAGIHKAN (DPP)', '-', '-', '-', '-', '-', '-', '-', '-', '-', sum.sisaBelumDitagihDpp]
+        ];
+        this.downloadCSV('Rekon_Klien_' + this.selectedClientRekonProject + '_' + new Date().toISOString().split('T')[0] + '.csv', headers, [...rows, ...summaryRows]);
     },
 
     exportClientInvoicesCSV() {
