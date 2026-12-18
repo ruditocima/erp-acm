@@ -306,6 +306,31 @@ window.ACM_ModulesFinance = {
         );
     },
 
+    resolveSpkForSubcontInvoice(inv) {
+        if (!inv) return null;
+        const spks = Array.isArray(this.spkDocuments) ? this.spkDocuments : [];
+        const noInv = (inv.noInvoice || '').trim();
+
+        const m = noInv.match(/^INV-(.+)-(\d+)$/i);
+        if (m && m[1]) {
+            const spkNoTarget = m[1].trim().toLowerCase();
+            const byNo = spks.find(d => (d.noSpk || '').trim().toLowerCase() === spkNoTarget);
+            if (byNo) return byNo;
+        }
+
+        const seg = (inv.segmen || '').trim();
+        return spks.find(d =>
+            d.kodeProject === inv.kodeProject &&
+            d.subcontId === inv.subcontId &&
+            (d.segmen || '').trim() === seg &&
+            d.status !== 'Rejected'
+        ) || spks.find(d =>
+            d.kodeProject === inv.kodeProject &&
+            d.subcontId === inv.subcontId &&
+            d.status !== 'Rejected'
+        ) || null;
+    },
+
     getSpkTotalNilai(spk) {
         if (!spk) return 0;
         const stored = Number(spk.totalNilai);
@@ -415,7 +440,7 @@ window.ACM_ModulesFinance = {
         this.formSubcontInv.bisaTagih = bisa;
         this.formSubcontInv.nominal = bisa;
     },
-    
+
     onSubcontInvProjectChange(kodeProject) {
         this.formSubcontInv.kodeProject = kodeProject || '';
         this.formSubcontInv.subcontId = '';
@@ -502,26 +527,7 @@ window.ACM_ModulesFinance = {
         this.activeModal = 'subcont-inv';
         this.scheduleIconRefresh();
     },
-    findSpkForSubcontInvoice(inv) {
-        if (!inv || !Array.isArray(this.spkDocuments)) return null;
-        const candidates = this.spkDocuments.filter(d =>
-            d.kodeProject === inv.kodeProject &&
-            d.subcontId === inv.subcontId &&
-            d.status !== 'Rejected'
-        );
-        if (!candidates.length) return null;
 
-        const noInvUpper = (inv.noInvoice || '').trim().toUpperCase();
-        const byPrefix = candidates.find(d => {
-            const spkNo = (d.noSpk || '').trim().toUpperCase();
-            return spkNo && noInvUpper.startsWith('INV-' + spkNo + '-');
-        });
-        if (byPrefix) return byPrefix;
-
-        const cleanSeg = (inv.segmen || '').trim();
-        return candidates.find(d => (d.segmen || '').trim() === cleanSeg) || candidates[0];
-    },
-    
     async saveSubcontInvoice(downloadPdfAfter = false) {
         if (this.isSubmitting) return;
         const prj = this.getProjectByCode(this.formSubcontInv.kodeProject);
@@ -547,15 +553,7 @@ window.ACM_ModulesFinance = {
             this.formSubcontInv.subcontId,
             selectedSpk.noSpk
         );
-
-        const spkMeta = {
-            noSpk: selectedSpk.noSpk || '',
-            nilaiSpk: this.getSpkTotalNilai(selectedSpk),
-            paidSpk: Number(this.formSubcontInv.paidSpk) || 0,
-            spkProgress: Number(this.formSubcontInv.spkProgress) || 0,
-            bisaTagih: Number(this.formSubcontInv.bisaTagih) || 0,
-            submittedBy: this.currentUser || 'Project / Admin'
-        };
+        const submittedAtStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 
         const newInv = {
             id: 'SINV-' + Date.now(),
@@ -574,7 +572,9 @@ window.ACM_ModulesFinance = {
             paidBy: '',
             catatanBayar: '',
             attachmentUrl: this.formSubcontInv.attachmentUrl || '',
-            attachmentName: this.formSubcontInv.attachmentName || ''
+            attachmentName: this.formSubcontInv.attachmentName || '',
+            submittedBy: this.currentUser || 'Project / Operasional',
+            submittedAt: submittedAtStr
         };
         const notif = {
             id: 'NTF-' + Date.now(),
@@ -582,7 +582,7 @@ window.ACM_ModulesFinance = {
             title: 'Tagihan Baru dari ' + subName + ' (' + this.formSubcontInv.kodeProject + (cleanSegmen ? ' • ' + cleanSegmen : '') + ')',
             nominal: newInv.nominal,
             detail: newInv.noInvoice + ' • ' + newInv.termin,
-            timestamp: new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+            timestamp: submittedAtStr,
             isRead: false,
             targetRoles: ['ACC', 'BOD', 'SUPER_ADMIN'],
             createdById: this.currentUserId || '',
@@ -600,10 +600,12 @@ window.ACM_ModulesFinance = {
             this.notifications.unshift(notif);
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
             this.activeModal = '';
-            this.showToast('Tagihan Subcont (' + newInv.noInvoice + ') diajukan & tersimpan!');
 
-            if (downloadPdfAfter && typeof this.downloadBuktiPengajuanSubcontPdf === 'function') {
-                await this.downloadBuktiPengajuanSubcontPdf(newInv, spkMeta);
+            if (downloadPdfAfter && typeof this.downloadSubcontInvSubmissionPdf === 'function') {
+                await this.downloadSubcontInvSubmissionPdf(newInv, true);
+                this.showToast('Tagihan (' + newInv.noInvoice + ') diajukan & Bukti Pengajuan PDF berhasil diunduh!');
+            } else {
+                this.showToast('Tagihan Subcont (' + newInv.noInvoice + ') diajukan & tersimpan di Supabase!');
             }
             this.scheduleIconRefresh();
         } catch (err) {

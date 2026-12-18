@@ -257,6 +257,7 @@ window.ACM_State = {
     selectedProjectPaySubcontFilter: 'ALL',
     paySubcontDraft: { id: '', noInvoice: '', subcontName: '', projectName: '', termin: '', nominal: 0, tanggalBayar: new Date().toISOString().split('T')[0], catatanBayar: '' },
     kwitansiPrintData: {},
+    subcontInvPrintData: {},
     clientInvoices: [],
 
     // Forms Modal
