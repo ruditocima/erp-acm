@@ -19,14 +19,15 @@
     <link rel="stylesheet" href="css/print.css?v=5.6">
     <style>
         @media print {
-            body.printing-client-rekon #printable-client-rekon {
+            body.printing-client-rekon #printable-client-rekon,
+            body.printing-subcont-inv #printable-subcont-inv {
                 display: block !important;
             }
         }
     </style>
 </head>
 <body class="antialiased selection:bg-cyan-500 selection:text-slate-950"
-      :class="printMode === 'spk' ? 'printing-spk' : (printMode === 'rekon' ? 'printing-rekon' : (printMode === 'client-rekon' ? 'printing-client-rekon' : (printMode === 'kwitansi' ? 'printing-kwitansi' : (printMode === 'bast' ? 'printing-bast' : ''))))"
+      :class="printMode === 'spk' ? 'printing-spk' : (printMode === 'rekon' ? 'printing-rekon' : (printMode === 'client-rekon' ? 'printing-client-rekon' : (printMode === 'kwitansi' ? 'printing-kwitansi' : (printMode === 'bast' ? 'printing-bast' : (printMode === 'subcont-inv' ? 'printing-subcont-inv' : '')))))"
       @keydown.escape.window="if (confirmDialog.show) { closeConfirmModal(); } else if (['notif-inbox','attachment-preview','project-subcont-payments','profile-settings','wh-adss-drums','wh-bast-preview','client-rekon-preview'].includes(activeModal)) { activeModal = ''; }"
       x-data="acmErpApp()">
 
@@ -64,7 +65,7 @@
                 </form>
 
                 <div class="mt-5 pt-4 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-500">
-                    <span>Divisi YOFC • V5.8</span>
+                    <span>Divisi YOFC • V5.9</span>
                     <span>PT Acero Cetha Metalindo</span>
                 </div>
             </div>
@@ -965,7 +966,7 @@
                             </div>
                         </div>
                     </template>
-
+            
                     <!-- ==================== MENU PROJECT: REKON KLIEN & PEKERJAAN TAMBAH KURANG ==================== -->
                     <template x-if="currentTab === 'prj-rekon-client'">
                         <div class="space-y-5">
@@ -1448,7 +1449,13 @@
                                             <div class="text-xs text-white" x-text="inv.projectName"></div>
                                             <div class="text-[11px] text-slate-300" x-text="'Termin: ' + inv.termin"></div>
                                             <div class="grid grid-cols-2 gap-2 bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-[11px] font-mono"><div><span class="block text-[9px] font-sans text-slate-400">Nominal Pembayaran</span><span class="font-bold text-white" x-text="formatRupiah(inv.nominal)"></span></div><div><span class="block text-[9px] font-sans text-slate-400">Tgl Cair Accounting</span><span class="font-bold" :class="inv.tanggalBayar ? 'text-emerald-400' : 'text-slate-500'" x-text="inv.tanggalBayar || 'Belum Cair'"></span></div></div>
-                                            <div x-show="inv.status === 'Paid'" class="pt-1 flex items-center justify-between gap-2"><span class="text-[10px] font-mono text-emerald-300" x-text="inv.noKwitansi || ''"></span><button type="button" @click="downloadKwitansiPdf(inv)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 shadow"><i data-lucide="file-down" class="w-3.5 h-3.5"></i> Kwitansi PDF</button></div>
+                                            <div class="pt-1 flex flex-wrap items-center justify-between gap-2">
+                                                <span class="text-[10px] font-mono text-emerald-300" x-text="inv.noKwitansi || ''"></span>
+                                                <div class="flex items-center gap-1.5 ml-auto">
+                                                    <button type="button" @click="downloadSubcontInvSubmissionPdf(inv)" class="px-2.5 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/40 text-cyan-300 border border-cyan-500/40 text-[11px] font-semibold inline-flex items-center gap-1"><i data-lucide="file-down" class="w-3.5 h-3.5"></i> Bukti PDF</button>
+                                                    <button x-show="inv.status === 'Paid'" type="button" @click="downloadKwitansiPdf(inv)" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 shadow"><i data-lucide="file-down" class="w-3.5 h-3.5"></i> Kwitansi PDF</button>
+                                                </div>
+                                            </div>
                                         </div>
                                     </template>
                                     <div x-show="getFilteredSubcontInvoicesList().length === 0" class="bg-[#0c1222] border border-dashed border-slate-700 rounded-xl p-6 text-center text-xs text-slate-400" x-text="!subcontInvProjectFilter ? 'Silakan pilih project terlebih dahulu pada filter Pilih Project... di atas.' : 'Tidak ada data invoice / pembayaran subcont sesuai filter yang dipilih.'"></div>
@@ -1458,7 +1465,7 @@
                             <template x-if="!isMobile">
                                 <div class="bg-[#0c1222] border border-slate-800 rounded-xl overflow-x-auto">
                                     <table class="w-full text-left border-collapse">
-                                        <thead><tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase bg-slate-900/70"><th class="p-3">No Tagihan Subcont</th><th class="p-3">Tgl Pengajuan</th><th class="p-3">Project</th><th class="p-3">Subcont Penagih</th><th class="p-3">Termin / Progress</th><th class="p-3 text-right">Nominal</th><th class="p-3 text-center">Tgl Dicairkan</th><th class="p-3 text-center">Lampiran BAP</th><th class="p-3 text-center">Kwitansi</th><th class="p-3 text-center">Status</th></tr></thead>
+                                        <thead><tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase bg-slate-900/70"><th class="p-3">No Tagihan Subcont</th><th class="p-3">Tgl Pengajuan</th><th class="p-3">Project</th><th class="p-3">Subcont Penagih</th><th class="p-3">Termin / Progress</th><th class="p-3 text-right">Nominal</th><th class="p-3 text-center">Tgl Dicairkan</th><th class="p-3 text-center">Lampiran BAP</th><th class="p-3 text-center">Dokumen PDF</th><th class="p-3 text-center">Status</th></tr></thead>
                                         <tbody class="divide-y divide-slate-800/60 text-xs">
                                             <template x-for="inv in getVisibleSubcontInvoicesList()" :key="inv.id">
                                                 <tr class="hover:bg-slate-800/30">
@@ -1467,7 +1474,10 @@
                                                     <td class="p-3 text-slate-300" x-text="inv.termin"></td><td class="p-3 text-right font-mono font-bold text-white" x-text="formatRupiah(inv.nominal)"></td>
                                                     <td class="p-3 text-center font-mono"><template x-if="inv.status === 'Paid' && inv.tanggalBayar"><span class="px-2.5 py-1 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold inline-flex items-center gap-1"><i data-lucide="calendar-check" class="w-3 h-3"></i><span x-text="inv.tanggalBayar"></span></span></template><span x-show="inv.status !== 'Paid' || !inv.tanggalBayar" class="text-[11px] font-sans text-slate-500 italic">Menunggu Pencairan</span></td>
                                                     <td class="p-3 text-center"><template x-if="inv.attachmentUrl"><button type="button" @click="openAttachmentPreview('Lampiran BAP / Kwitansi • ' + inv.noInvoice, inv.attachmentUrl, inv.attachmentName)" class="px-2.5 py-1 rounded bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-semibold inline-flex items-center gap-1"><i data-lucide="eye" class="w-3 h-3"></i> Lihat Bukti</button></template><span x-show="!inv.attachmentUrl" class="text-[10px] text-slate-500">-</span></td>
-                                                    <td class="p-3 text-center"><template x-if="inv.status === 'Paid'"><button type="button" @click="downloadKwitansiPdf(inv)" class="px-2.5 py-1 rounded bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/40 text-[10px] font-semibold inline-flex items-center gap-1 transition"><i data-lucide="file-down" class="w-3 h-3"></i> Kwitansi PDF</button></template><span x-show="inv.status !== 'Paid'" class="text-[10px] text-slate-500 italic">-</span></td>
+                                                    <td class="p-3 text-center space-y-1">
+                                                        <div><button type="button" @click="downloadSubcontInvSubmissionPdf(inv)" class="px-2.5 py-1 rounded bg-cyan-600/20 hover:bg-cyan-600/40 text-cyan-300 border border-cyan-500/40 text-[10px] font-semibold inline-flex items-center gap-1 transition"><i data-lucide="file-down" class="w-3 h-3"></i> Bukti Pengajuan</button></div>
+                                                        <template x-if="inv.status === 'Paid'"><div><button type="button" @click="downloadKwitansiPdf(inv)" class="px-2.5 py-1 rounded bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/40 text-[10px] font-semibold inline-flex items-center gap-1 transition"><i data-lucide="file-down" class="w-3 h-3"></i> Kwitansi PDF</button></div></template>
+                                                    </td>
                                                     <td class="p-3 text-center"><span class="px-2.5 py-1 rounded-full text-[10px] font-semibold" :class="inv.status === 'Paid' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30' : inv.status === 'Verified' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/30' : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'" x-text="inv.status === 'Paid' ? 'LUNAS' : inv.status === 'Verified' ? 'VERIFIKASI' : 'ON PROSES'"></span></td>
                                                 </tr>
                                             </template>
@@ -1609,10 +1619,10 @@
                                         <div class="p-4 border-b border-slate-800 flex items-center justify-between bg-slate-900/50"><div><h4 class="text-xs font-bold text-emerald-400 uppercase">3. Rincian Pembayaran &amp; Tagihan Subcont</h4></div><button type="button" x-show="canPerm('sisa_tagihan_subcont', 'C')" @click="openSubcontInvoiceModalForRekon()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/30 text-[11px] font-semibold">+ Ajukan Sisa Tagihan</button></div>
                                         <div class="overflow-x-auto">
                                             <table class="w-full text-left border-collapse">
-                                                <thead><tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase bg-slate-900/70"><th class="p-3">No Invoice</th><th class="p-3">Subcont &amp; Segmen</th><th class="p-3">Termin</th><th class="p-3 text-center">Tgl Cair</th><th class="p-3 text-right">Nominal</th><th class="p-3 text-center">Status</th></tr></thead>
+                                                <thead><tr class="border-b border-slate-800 text-slate-400 text-[10px] uppercase bg-slate-900/70"><th class="p-3">No Invoice</th><th class="p-3">Subcont &amp; Segmen</th><th class="p-3">Termin</th><th class="p-3 text-center">Tgl Cair</th><th class="p-3 text-right">Nominal</th><th class="p-3 text-center">Status &amp; PDF</th></tr></thead>
                                                 <tbody class="divide-y divide-slate-800/60 text-xs">
                                                     <template x-for="inv in getFilteredRekonInvoices()" :key="'rk-inv-' + inv.id">
-                                                        <tr class="hover:bg-slate-800/30"><td class="p-3 font-mono font-bold text-cyan-400" x-text="inv.noInvoice"></td><td class="p-3"><div class="font-semibold text-amber-300" x-text="inv.subcontName"></div><span x-show="inv.segmen" class="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-cyan-500/15 text-cyan-300 font-mono text-[9px] font-bold" x-text="inv.segmen"></span></td><td class="p-3 text-slate-300" x-text="inv.termin"></td><td class="p-3 text-center font-mono"><span x-show="inv.status === 'Paid' && inv.tanggalBayar" class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold" x-text="inv.tanggalBayar"></span><span x-show="inv.status !== 'Paid' || !inv.tanggalBayar" class="text-[10px] font-sans text-slate-500 italic">-</span></td><td class="p-3 text-right font-mono font-bold text-white" x-text="formatRupiah(inv.nominal)"></td><td class="p-3 text-center space-y-1"><div><span class="px-2 py-0.5 rounded text-[10px] font-bold" :class="inv.status === 'Paid' ? 'bg-emerald-500/10 text-emerald-400' : inv.status === 'Verified' ? 'bg-cyan-500/10 text-cyan-400' : 'bg-amber-500/10 text-amber-400'" x-text="inv.status === 'Paid' ? 'CAIR / PAID' : inv.status"></span></div><template x-if="inv.status === 'Paid'"><button type="button" @click="downloadKwitansiPdf(inv)" class="px-2 py-0.5 rounded bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/40 text-[9.5px] font-semibold inline-flex items-center gap-1"><i data-lucide="file-down" class="w-2.5 h-2.5"></i> Kwitansi PDF</button></template></td></tr>
+                                                        <tr class="hover:bg-slate-800/30"><td class="p-3 font-mono font-bold text-cyan-400" x-text="inv.noInvoice"></td><td class="p-3"><div class="font-semibold text-amber-300" x-text="inv.subcontName"></div><span x-show="inv.segmen" class="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-cyan-500/15 text-cyan-300 font-mono text-[9px] font-bold" x-text="inv.segmen"></span></td><td class="p-3 text-slate-300" x-text="inv.termin"></td><td class="p-3 text-center font-mono"><span x-show="inv.status === 'Paid' && inv.tanggalBayar" class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold" x-text="inv.tanggalBayar"></span><span x-show="inv.status !== 'Paid' || !inv.tanggalBayar" class="text-[10px] font-sans text-slate-500 italic">-</span></td><td class="p-3 text-right font-mono font-bold text-white" x-text="formatRupiah(inv.nominal)"></td><td class="p-3 text-center space-y-1"><div><span class="px-2 py-0.5 rounded text-[10px] font-bold" :class="inv.status === 'Paid' ? 'bg-emerald-500/10 text-emerald-400' : inv.status === 'Verified' ? 'bg-cyan-500/10 text-cyan-400' : 'bg-amber-500/10 text-amber-400'" x-text="inv.status === 'Paid' ? 'CAIR / PAID' : inv.status"></span></div><div class="flex flex-wrap items-center justify-center gap-1"><button type="button" @click="downloadSubcontInvSubmissionPdf(inv)" class="px-2 py-0.5 rounded bg-cyan-600/20 hover:bg-cyan-600/40 text-cyan-300 border border-cyan-500/40 text-[9.5px] font-semibold inline-flex items-center gap-1"><i data-lucide="file-down" class="w-2.5 h-2.5"></i> Bukti PDF</button><template x-if="inv.status === 'Paid'"><button type="button" @click="downloadKwitansiPdf(inv)" class="px-2 py-0.5 rounded bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/40 text-[9.5px] font-semibold inline-flex items-center gap-1"><i data-lucide="file-down" class="w-2.5 h-2.5"></i> Kwitansi PDF</button></template></div></td></tr>
                                                     </template>
                                                     <tr x-show="getFilteredRekonInvoices().length === 0"><td colspan="6" class="p-5 text-center text-slate-500 text-xs">Belum ada tagihan subcont pada filter ini.</td></tr>
                                                 </tbody>
@@ -1981,7 +1991,10 @@
                                             <div class="flex items-center justify-between text-xs font-mono bg-slate-950 p-2.5 rounded-lg border border-slate-800"><span class="text-slate-400 font-sans text-[11px]" x-text="inv.termin"></span><span class="font-bold text-white" x-text="formatRupiah(inv.nominal)"></span></div>
                                             <div x-show="inv.status === 'Paid' && inv.tanggalBayar" class="text-[11px] text-emerald-400 font-mono">✓ Dicairkan Accounting: <strong x-text="inv.tanggalBayar"></strong></div>
                                             <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
-                                                <div><template x-if="inv.attachmentUrl"><button type="button" @click="openAttachmentPreview('Lampiran BAP • ' + inv.noInvoice, inv.attachmentUrl, inv.attachmentName)" class="px-2.5 py-1.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 text-[10px] font-semibold inline-flex items-center gap-1"><i data-lucide="eye" class="w-3 h-3"></i> Bukti BAP</button></template></div>
+                                                <div class="flex items-center gap-1.5">
+                                                    <template x-if="inv.attachmentUrl"><button type="button" @click="openAttachmentPreview('Lampiran BAP • ' + inv.noInvoice, inv.attachmentUrl, inv.attachmentName)" class="px-2.5 py-1.5 rounded bg-indigo-500/10 text-indigo-300 border border-indigo-500/30 text-[10px] font-semibold inline-flex items-center gap-1"><i data-lucide="eye" class="w-3 h-3"></i> Bukti BAP</button></template>
+                                                    <button type="button" @click="downloadSubcontInvSubmissionPdf(inv)" class="px-2.5 py-1.5 rounded bg-cyan-600/20 text-cyan-300 border border-cyan-500/40 text-[10px] font-semibold inline-flex items-center gap-1"><i data-lucide="file-down" class="w-3 h-3"></i> Bukti Pengajuan</button>
+                                                </div>
                                                 <div class="space-x-1.5">
                                                     <button type="button" x-show="inv.status === 'Pending' && canPerm('accounting_main', 'U')" @click="processSubcontInvoice(inv, 'Verified')" :disabled="isSubmitting" class="bg-cyan-600/20 text-cyan-300 border border-cyan-500/30 px-2.5 py-1.5 rounded text-[11px] font-semibold">Verifikasi</button>
                                                     <button type="button" x-show="inv.status !== 'Paid' && canPerm('accounting_main', 'U')" @click="openPaySubcontConfirmModal(inv)" class="bg-emerald-600 text-white px-2.5 py-1.5 rounded text-[11px] font-semibold">Cairkan / Lunas</button>
@@ -2009,7 +2022,12 @@
                                                     <td class="p-3 text-center font-mono"><template x-if="inv.status === 'Paid' && inv.tanggalBayar"><div class="inline-flex items-center gap-1"><span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-bold" x-text="inv.tanggalBayar"></span><button type="button" @click="openPaySubcontConfirmModal(inv)" class="text-slate-400 hover:text-cyan-300 p-0.5" title="Edit Tanggal Pencairan"><i data-lucide="edit-2" class="w-3 h-3"></i></button></div></template><span x-show="inv.status !== 'Paid' || !inv.tanggalBayar" class="text-[10px] font-sans text-slate-500 italic">-</span></td>
                                                     <td class="p-3 text-center"><template x-if="inv.attachmentUrl"><button type="button" @click="openAttachmentPreview('Lampiran BAP / Kwitansi • ' + inv.noInvoice, inv.attachmentUrl, inv.attachmentName)" class="px-2.5 py-1 rounded bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[10px] font-semibold inline-flex items-center gap-1"><i data-lucide="eye" class="w-3 h-3"></i> Lihat Bukti</button></template><span x-show="!inv.attachmentUrl" class="text-[10px] text-slate-500">-</span></td>
                                                     <td class="p-3 text-center"><span class="px-2 py-0.5 rounded text-[10px] font-bold" :class="inv.status === 'Paid' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30' : inv.status === 'Verified' ? 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/30' : 'bg-amber-500/10 text-amber-400 border border-amber-500/30'" x-text="inv.status"></span></td>
-                                                    <td class="p-3 text-right space-x-1.5"><button type="button" x-show="inv.status === 'Pending' && canPerm('accounting_main', 'U')" @click="processSubcontInvoice(inv, 'Verified')" :disabled="isSubmitting" class="bg-cyan-600/20 hover:bg-cyan-600/40 text-cyan-300 border border-cyan-500/30 px-2.5 py-1 rounded text-[10px] font-semibold">Verifikasi</button><button type="button" x-show="inv.status !== 'Paid' && canPerm('accounting_main', 'U')" @click="openPaySubcontConfirmModal(inv)" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded text-[10px] font-semibold">Bayar (Lunas)</button><button type="button" x-show="inv.status === 'Paid'" @click="downloadKwitansiPdf(inv)" class="bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/40 px-2.5 py-1 rounded text-[10px] font-semibold inline-flex items-center gap-1"><i data-lucide="file-down" class="w-3 h-3"></i> Kwitansi PDF</button></td>
+                                                    <td class="p-3 text-right space-x-1.5 whitespace-nowrap">
+                                                        <button type="button" @click="downloadSubcontInvSubmissionPdf(inv)" class="bg-cyan-600/20 hover:bg-cyan-600/40 text-cyan-300 border border-cyan-500/40 px-2 py-1 rounded text-[10px] font-semibold inline-flex items-center gap-1"><i data-lucide="file-down" class="w-3 h-3"></i> Bukti PDF</button>
+                                                        <button type="button" x-show="inv.status === 'Pending' && canPerm('accounting_main', 'U')" @click="processSubcontInvoice(inv, 'Verified')" :disabled="isSubmitting" class="bg-cyan-600/20 hover:bg-cyan-600/40 text-cyan-300 border border-cyan-500/30 px-2.5 py-1 rounded text-[10px] font-semibold">Verifikasi</button>
+                                                        <button type="button" x-show="inv.status !== 'Paid' && canPerm('accounting_main', 'U')" @click="openPaySubcontConfirmModal(inv)" class="bg-emerald-600 hover:bg-emerald-500 text-white px-2.5 py-1 rounded text-[10px] font-semibold">Bayar (Lunas)</button>
+                                                        <button type="button" x-show="inv.status === 'Paid'" @click="downloadKwitansiPdf(inv)" class="bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/40 px-2.5 py-1 rounded text-[10px] font-semibold inline-flex items-center gap-1"><i data-lucide="file-down" class="w-3 h-3"></i> Kwitansi PDF</button>
+                                                    </td>
                                                 </tr>
                                             </template>
                                         </tbody>
@@ -2040,7 +2058,7 @@
                             </div>
                         </div>
                     </template>
-
+                    
                     <!-- ==================== MENU WAREHOUSE 1: MASTER GUDANG, BARANG & STOK ==================== -->
                     <template x-if="currentTab === 'wh-master'">
                         <div class="space-y-4">
@@ -2417,7 +2435,7 @@
                                 </div>
                                 <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Regional Gudang</label><select x-model="whRekapPrjFilter.region" @change="onWhRekapPrjRegionChange()" class="w-full bg-slate-950 border border-cyan-500/30 rounded-lg px-2.5 py-1.5 text-xs text-cyan-200 font-semibold"><option value="ALL">Semua Regional</option><template x-for="reg in getWarehouseRegions()" :key="'rk-prj-reg-' + reg"><option :value="reg" x-text="reg"></option></template></select></div>
                                 <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Gudang Asal</label><select x-model="whRekapPrjFilter.gudangId" class="w-full bg-slate-950 border border-cyan-500/30 rounded-lg px-2.5 py-1.5 text-xs text-cyan-200 font-semibold"><option value="ALL">Semua Gudang</option><template x-for="w in getWarehousesByRegion(whRekapPrjFilter.region, false)" :key="'rk-prj-gdg-' + w.id"><option :value="w.id" x-text="w.kodeGudang + ' - ' + w.namaGudang"></option></template></select></div>
-                                <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Tim Subcont</label><select x-model="whRekapPrjFilter.subcontId" class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-semibold"><option value="ALL">Semua Subcont</option><template x-for="s in subconts" :key="'rk-prj-sub-' + s.id"><option :value="s.id" x-text="s.name"></option></template></select></div>
+                                <div><label class="block text-[10px] text-amber-400 uppercase mb-1">Tim Subcont</label><select x-model="whRekapPrjFilter.subcontId" class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-semibold"><option value="ALL">Semua Subcont</option><template x-for="s in subconts" :key="'rk-prj-sub-' + s.id"><option :value="s.id" x-text="s.name"></option></template></select></div>
                                 <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Cari Material</label><input type="text" x-model="whRekapPrjFilter.search" placeholder="Kode / nama material..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500"></div>
                             </div>
 
@@ -2526,7 +2544,7 @@
             </nav>
         </div>
     </template>
-
+    
     <!-- ==================== MODALS INTERAKTIF ==================== -->
     <template x-if="activeModal !== ''">
         <div class="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md px-3 sm:px-4 print:hidden">
@@ -2813,7 +2831,7 @@
                                             <td class="p-3 text-slate-200" x-text="inv.termin"></td>
                                             <td class="p-3 text-center font-mono"><span x-show="inv.status === 'Paid' && inv.tanggalBayar" class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 font-bold" x-text="inv.tanggalBayar"></span><span x-show="inv.status !== 'Paid' || !inv.tanggalBayar" class="text-[10px] text-amber-300/80 italic">Belum Cair</span></td>
                                             <td class="p-3 text-right font-mono font-bold" :class="inv.status === 'Paid' ? 'text-emerald-400' : 'text-white'" x-text="formatRupiah(inv.nominal)"></td>
-                                            <td class="p-3 text-center space-y-1"><div><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold inline-block" :class="inv.status === 'Paid' ? 'bg-emerald-500/15 text-emerald-400' : inv.status === 'Verified' ? 'bg-cyan-500/15 text-cyan-400' : 'bg-amber-500/15 text-amber-400'" x-text="inv.status === 'Paid' ? 'Lunas' : inv.status"></span></div><div class="flex flex-wrap items-center justify-center gap-1"><template x-if="inv.status === 'Paid'"><button type="button" @click="downloadKwitansiPdf(inv)" class="px-2 py-0.5 rounded bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 text-[10px] font-semibold">Kwitansi PDF</button></template><template x-if="inv.attachmentUrl"><button type="button" @click="openAttachmentPreview('Bukti BAP • ' + inv.noInvoice, inv.attachmentUrl, inv.attachmentName)" class="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-[10px] font-semibold">BAP</button></template></div></td>
+                                            <td class="p-3 text-center space-y-1"><div><span class="px-2 py-0.5 rounded-full text-[10px] font-semibold inline-block" :class="inv.status === 'Paid' ? 'bg-emerald-500/15 text-emerald-400' : inv.status === 'Verified' ? 'bg-cyan-500/15 text-cyan-400' : 'bg-amber-500/15 text-amber-400'" x-text="inv.status === 'Paid' ? 'Lunas' : inv.status"></span></div><div class="flex flex-wrap items-center justify-center gap-1"><button type="button" @click="downloadSubcontInvSubmissionPdf(inv)" class="px-2 py-0.5 rounded bg-cyan-600/20 text-cyan-300 border border-cyan-500/40 text-[10px] font-semibold">Bukti PDF</button><template x-if="inv.status === 'Paid'"><button type="button" @click="downloadKwitansiPdf(inv)" class="px-2 py-0.5 rounded bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 text-[10px] font-semibold">Kwitansi PDF</button></template><template x-if="inv.attachmentUrl"><button type="button" @click="openAttachmentPreview('Bukti BAP • ' + inv.noInvoice, inv.attachmentUrl, inv.attachmentName)" class="px-2 py-0.5 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-[10px] font-semibold">BAP</button></template></div></td>
                                         </tr>
                                     </template>
                                     <tr x-show="getProjectPayModalInvoices().length === 0"><td colspan="6" class="p-6 text-center text-slate-500 text-xs">Belum ada riwayat tagihan subcont pada project ini.</td></tr>
@@ -3268,7 +3286,7 @@
 
                 <!-- Modal: Input Tagihan Invoice Subcont -->
                 <template x-if="activeModal === 'subcont-inv'">
-                    <form @submit.prevent="saveSubcontInvoice()" class="space-y-3">
+                    <form @submit.prevent="saveSubcontInvoice(false)" class="space-y-3">
                         <div>
                             <label class="block text-[10px] text-slate-400 uppercase mb-1">1. Pilih Project</label>
                             <div class="relative w-full" x-data="{ open: false, q: '' }" @click.outside="open = false">
@@ -3302,7 +3320,11 @@
                         <div class="grid grid-cols-2 gap-3"><div><label class="block text-[10px] text-slate-400 uppercase mb-1">No Invoice (Auto)</label><input type="text" x-model="formSubcontInv.noInvoice" readonly required class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-cyan-300 font-mono font-bold"></div><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Termin</label><input type="text" x-model="formSubcontInv.termin" required placeholder="Termin 1 (50%)" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"></div></div>
                         <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Nominal Tagihan (Rp)</label><input type="number" x-model.number="formSubcontInv.nominal" required placeholder="15000000" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-amber-400 font-mono font-bold"></div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-800"><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Upload BAP / Kwitansi</label><input type="file" accept="image/*,.pdf" @change="handleFileUpload($event, 'subcont-inv')" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-slate-300 file:mr-2 file:py-0.5 file:px-2 file:rounded file:border-0 file:text-[10px] file:bg-cyan-600/20 file:text-cyan-300"></div><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Atau Link BAP (URL)</label><input type="url" x-model="formSubcontInv.attachmentUrl" placeholder="https://drive.google.com/..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-200"></div></div>
-                        <div class="flex justify-end gap-2 pt-3"><button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button><button type="submit" :disabled="isSubmitting || !formSubcontInv.spkId" class="px-4 py-2 bg-cyan-600 disabled:opacity-50 text-white font-semibold rounded-lg text-xs"><span x-text="isSubmitting ? 'Mengajukan...' : 'Ajukan ke Accounting'"></span></button></div>
+                        <div class="flex flex-wrap justify-end gap-2 pt-3">
+                            <button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button>
+                            <button type="submit" :disabled="isSubmitting || !formSubcontInv.spkId" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white font-semibold rounded-lg text-xs"><span x-text="isSubmitting ? 'Mengajukan...' : 'Ajukan ke Accounting'"></span></button>
+                            <button type="button" @click.prevent="saveSubcontInvoice(true)" :disabled="isSubmitting || !formSubcontInv.spkId" class="px-4 py-2 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 disabled:opacity-50 text-white font-semibold rounded-lg text-xs inline-flex items-center gap-1.5"><i data-lucide="file-down" class="w-3.5 h-3.5"></i><span x-text="isSubmitting ? 'Memproses...' : 'Ajukan &amp; Bukti PDF'"></span></button>
+                        </div>
                     </form>
                 </template>
 
@@ -3407,15 +3429,28 @@ alter table public.warehouse_transactions add column if not exists gudang_id tex
         </div>
     </template>
 
+    <template x-if="printMode === 'subcont-inv'">
+        <div id="printable-subcont-inv" class="hidden text-black bg-white">
+            <div style="border:2px solid #0f172a;padding:16px;">
+                <h1 style="font-size:15px;font-weight:800;">PT ACERO CETHA METALINDO — BUKTI PENGAJUAN TAGIHAN (<span x-text="subcontInvPrintData.noInvoice"></span>)</h1>
+                <p style="font-size:11px;">Project: <strong x-text="subcontInvPrintData.kodeProject + ' - ' + subcontInvPrintData.projectName"></strong> | PO: <span x-text="subcontInvPrintData.noPO"></span></p>
+                <p style="font-size:11px;">Subcont Penagih: <strong x-text="subcontInvPrintData.subcontName"></strong> <span x-show="subcontInvPrintData.segmen" x-text="'[' + subcontInvPrintData.segmen + ']'"></span> | Ref SPK: <span x-text="subcontInvPrintData.noSpk"></span></p>
+                <p style="font-size:11px;">Termin: <span x-text="subcontInvPrintData.termin"></span> | Tgl Pengajuan: <span x-text="subcontInvPrintData.tanggal"></span></p>
+                <p style="font-size:12px;margin-top:8px;">Nominal Diajukan: <strong x-text="formatRupiah(subcontInvPrintData.nominal)"></strong> (<em x-text="subcontInvPrintData.terbilang"></em>)</p>
+                <p style="font-size:10px;margin-top:10px;">Status: <strong x-text="subcontInvPrintData.status"></strong> — Telah diajukan ke Divisi Finance &amp; Accounting melalui sistem ACM-ERP.</p>
+            </div>
+        </div>
+    </template>
+
     <!-- TOAST NOTIFICATION -->
     <div x-show="toast.show" x-transition class="fixed bottom-20 md:bottom-5 right-4 md:right-5 z-[80] bg-slate-900 border border-cyan-500/40 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 text-xs print:hidden" x-cloak>
         <i data-lucide="check-circle-2" class="w-4 h-4 text-cyan-400 shrink-0"></i>
         <span x-text="toast.message"></span>
     </div>
 
-<!-- ==================== MODULAR ALPINE.JS STATE & INTEGRATED LOGIC V5.8 ==================== -->
+<!-- ==================== MODULAR ALPINE.JS STATE & INTEGRATED LOGIC V5.9 ==================== -->
 <script src="js/config.js?v=5.6"></script>
-<script src="js/state.js?v=5.8"></script>
+<script src="js/state.js?v=5.9"></script>
 <script src="js/helpers.js?v=5.8"></script>
 <script src="js/rbac-notif.js?v=5.8"></script>
 <script src="js/auth.js?v=5.8"></script>
@@ -3426,9 +3461,9 @@ alter table public.warehouse_transactions add column if not exists gudang_id tex
 <script src="js/modules-rekon.js?v=5.8"></script>
 <script src="js/modules-rekon-client.js?v=5.8"></script>
 <script src="js/modules-documents.js?v=5.6"></script>
-<script src="js/modules-finance.js?v=5.8"></script>
+<script src="js/modules-finance.js?v=5.9"></script>
 <script src="js/modules-warehouse.js?v=5.6"></script>
-<script src="js/export-pdf.js?v=5.8"></script>
+<script src="js/export-pdf.js?v=5.9"></script>
 <script src="js/app.js?v=5.8"></script>
 </body>
 </html>
