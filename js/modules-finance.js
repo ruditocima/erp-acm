@@ -96,7 +96,27 @@ window.ACM_ModulesFinance = {
             };
         });
     },
+    filterWaspangItemsByQuery(query) {
+        const list = this.getWaspangSelectableItems();
+        const q = (query || '').trim().toLowerCase();
+        if (!q) return list;
+        return list.filter(it =>
+            (it.designator || '').toLowerCase().includes(q)
+            || (it.namaPekerjaan || '').toLowerCase().includes(q)
+            || (it.segmen || '').toLowerCase().includes(q)
+            || (it.label || '').toLowerCase().includes(q)
+        );
+    },
 
+    getWaspangSelectedItemLabel() {
+        if (!this.waspangForm?.subcontId || !this.waspangForm?.subcontBoqLineId) {
+            return '-- Pilih Item Kerja --';
+        }
+        const item = this.getWaspangSelectableItems().find(it => it.id === this.waspangForm.subcontBoqLineId);
+        if (!item) return '-- Pilih Item Kerja --';
+        const segTag = item.segmen ? ('[' + item.segmen + '] ') : '';
+        return segTag + item.designator + ' - ' + item.namaPekerjaan;
+    },
     getWaspangRemainingInfo() {
         if (!this.waspangForm?.kodeProject || !this.waspangForm?.subcontId || !this.waspangForm?.subcontBoqLineId) {
             return null;
