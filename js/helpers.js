@@ -123,7 +123,7 @@ window.ACM_Helpers = {
         return p ? (p.kodeProject + ' - ' + p.projectName) : kodeProject;
     },
 
-    // --- HELPER LIST PROJECT & SPK PER SUBCONT (SINGLE-PASS) ---
+    // --- HELPER LIST PROJECT & SPK PER SUBCONT (SINGLE-PASS, BERBOBOT NILAI) ---
     getSubcontAllocatedProjects(subcontId) {
         const sid = subcontId || this.selectedSubcontId;
         if (!sid || !Array.isArray(this.masterProject)) return [];
@@ -160,8 +160,6 @@ window.ACM_Helpers = {
             const spkLines = spkByProject.get(p.kodeProject) || [];
             let nilaiSpkAwal = 0;
             let nilaiSpkAkhir = 0;
-            let volAwalSum = 0;
-            let volAkhirSum = 0;
 
             for (const s of spkLines) {
                 const va = Number(s.volAwal) || 0;
@@ -169,11 +167,15 @@ window.ACM_Helpers = {
                 const hs = Number(s.hargaSubcont) || 0;
                 nilaiSpkAwal += va * hs;
                 nilaiSpkAkhir += vk * hs;
-                volAwalSum += va;
-                volAkhirSum += vk;
             }
 
-            const progressFisik = volAwalSum === 0 ? 0 : Math.min(100, Math.round((volAkhirSum / volAwalSum) * 100));
+            const progressFisik = this.calcWeightedProgress(
+                spkLines.map(s => ({
+                    targetVol: s.volAwal,
+                    actualVol: s.volAkhir,
+                    unitWeight: s.hargaSubcont
+                }))
+            );
             const invStat = invByProject.get(p.kodeProject) || { paid: 0, pending: 0 };
 
             result.push({
@@ -625,32 +627,134 @@ window.ACM_Helpers = {
             .reduce((sum, w) => sum + (Number(w.volume) || 0), 0);
     },
 
-    getProjectPhysicalProgress(kodeProject) {
-        const lines = this.getProjectBoqLines(kodeProject);
-        if (!lines.length) return 0;
-        const byDesig = new Map();
-        for (const l of lines) {
-            const d = String(l.designator || '').trim().toUpperCase();
-            byDesig.set(d, (byDesig.get(d) || 0) + (Number(l.volAwal) || 0));
+    // --- RUMUS PROGRES FISIK BERBOBOT NILAI KONTRAK (WEIGHTED PROGRESS) ---
+    calcWeightedProgress(entries) {
+        if (!Array.isArray(entries) || entries.length === 0) return 0;
+
+        let totalTargetVal = 0;
+        let totalActualVal = 0;
+        let totalTargetVol = 0;
+        let totalActualVol = 0;
+
+        for (const e of entries) {
+            const tv = Math.max(0, Number(e.targetVol) || 0);
+            if (tv <= 0) continue;
+            const av = Math.min(tv, Math.max(0, Number(e.actualVol) || 0));
+            const w = Math.max(0, Number(e.unitWeight) || 0);
+
+            totalTargetVol += tv;
+            totalActualVol += av;
+            totalTargetVal += tv * w;
+            totalActualVal += av * w;
         }
-        let totalAwal = 0;
-        let totalRealisasi = 0;
-        byDesig.forEach((volAwalDesig, desig) => {
-            totalAwal += volAwalDesig;
-            const fieldVol = this.getProjectFieldRealisasiForDesignator(kodeProject, desig);
-            totalRealisasi += Math.min(volAwalDesig, fieldVol);
-        });
-        if (totalAwal === 0) return 0;
-        return Math.min(100, Math.round((totalRealisasi / totalAwal) * 100));
+
+        if (totalTargetVol <= 0) return 0;
+
+        const useWeighted = totalTargetVal > 0;
+        const num = useWeighted ? totalActualVal : totalActualVol;
+        const den = useWeighted ? totalTargetVal : totalTargetVol;
+        if (den <= 0) return 0;
+        if (num >= den - 0.0001) return 100;
+
+        const pct = Math.round((num / den) * 100);
+        return Math.min(99, Math.max(0, pct));
+    },
+
+    getProjectPhysicalProgressDetail(kodeProject) {
+        if (!kodeProject) {
+            return { percent: 0, totalNilaiAwal: 0, totalNilaiRealisasi: 0, completedItems: 0, totalItems: 0, source: 'EMPTY' };
+        }
+
+        const lines = this.getProjectBoqLines(kodeProject);
+        const byDesig = new Map();
+
+        for (const l of lines) {
+            const va = Math.max(0, Number(l.volAwal) || 0);
+            if (va <= 0) continue;
+            const desig = String(l.designator || '').trim().toUpperCase();
+            const unitPrice = (l.isClientMaterial ? 0 : (Number(l.hargaMaterial) || 0)) + (Number(l.hargaJasa) || 0);
+
+            const cur = byDesig.get(desig) || { volAwal: 0, nilaiAwal: 0 };
+            cur.volAwal += va;
+            cur.nilaiAwal += va * unitPrice;
+            byDesig.set(desig, cur);
+        }
+
+        if (byDesig.size > 0) {
+            const entries = [];
+            let totalNilaiAwal = 0;
+            let totalNilaiRealisasi = 0;
+            let completedItems = 0;
+
+            byDesig.forEach((info, desig) => {
+                const fieldVol = this.getProjectFieldRealisasiForDesignator(kodeProject, desig);
+                const effVol = Math.min(info.volAwal, Math.max(0, fieldVol));
+                const avgUnitPrice = info.volAwal > 0 ? (info.nilaiAwal / info.volAwal) : 0;
+
+                totalNilaiAwal += info.nilaiAwal;
+                totalNilaiRealisasi += effVol * avgUnitPrice;
+                if (effVol >= info.volAwal - 0.0001) completedItems += 1;
+
+                entries.push({
+                    targetVol: info.volAwal,
+                    actualVol: effVol,
+                    unitWeight: avgUnitPrice
+                });
+            });
+
+            return {
+                percent: this.calcWeightedProgress(entries),
+                totalNilaiAwal,
+                totalNilaiRealisasi,
+                completedItems,
+                totalItems: byDesig.size,
+                source: 'BOQ_KLIEN'
+            };
+        }
+
+        // Fallback jika BoQ Utama Klien belum diisi tetapi SPK Subcont sudah berjalan
+        const subLines = (this.subcontBoqLines || []).filter(s => s.kodeProject === kodeProject && (Number(s.volAwal) || 0) > 0);
+        if (subLines.length > 0) {
+            let totalNilaiAwal = 0;
+            let totalNilaiRealisasi = 0;
+            let completedItems = 0;
+            const entries = subLines.map(s => {
+                const va = Math.max(0, Number(s.volAwal) || 0);
+                const vk = Math.min(va, Math.max(0, Number(s.volAkhir) || 0));
+                const hs = Math.max(0, Number(s.hargaSubcont) || 0);
+                totalNilaiAwal += va * hs;
+                totalNilaiRealisasi += vk * hs;
+                if (vk >= va - 0.0001) completedItems += 1;
+                return { targetVol: va, actualVol: vk, unitWeight: hs };
+            });
+
+            return {
+                percent: this.calcWeightedProgress(entries),
+                totalNilaiAwal,
+                totalNilaiRealisasi,
+                completedItems,
+                totalItems: subLines.length,
+                source: 'SPK_SUBCONT'
+            };
+        }
+
+        return { percent: 0, totalNilaiAwal: 0, totalNilaiRealisasi: 0, completedItems: 0, totalItems: 0, source: 'EMPTY' };
+    },
+
+    getProjectPhysicalProgress(kodeProject) {
+        return this.getProjectPhysicalProgressDetail(kodeProject).percent;
     },
 
     getSubcontPhysicalProgress(kodeProject, subcontId, segmen = null) {
         const lines = this.getSubcontBoqLines(kodeProject, subcontId, segmen);
         if (!lines.length) return 0;
-        const totalAwal = lines.reduce((s, l) => s + (Number(l.volAwal) || 0), 0);
-        const totalAkhir = lines.reduce((s, l) => s + (Number(l.volAkhir) || 0), 0);
-        if (totalAwal === 0) return 0;
-        return Math.min(100, Math.round((totalAkhir / totalAwal) * 100));
+        return this.calcWeightedProgress(
+            lines.map(l => ({
+                targetVol: l.volAwal,
+                actualVol: l.volAkhir,
+                unitWeight: l.hargaSubcont
+            }))
+        );
     },
 
     getProjectClientPaid(noPO) {
