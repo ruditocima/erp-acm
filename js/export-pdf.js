@@ -199,11 +199,13 @@ window.ACM_ExportPdf = {
         const headers = [
             ['Dibuat Oleh,', 'Creator / Operasional'],
             ['Disetujui Oleh,', 'PT ACERO CETHA METALINDO'],
-            ['Pihak Kedua,', d.subcontName || 'Subcont']
+            ['Pihak Kedua,', d.subcontName || 'Subcont/Pelaksana']
         ];
         const names = [
             d.createdBy || this.currentUser || 'Project',
             d.approvedBy || '( Menunggu Approval )',
+            '( .................................... )'
+            d.subcontName,
             '( .................................... )'
         ];
         centers.forEach((sx, si) => {
@@ -1222,7 +1224,7 @@ window.ACM_ExportPdf = {
             const centers = [margin + sigW * 0.5, margin + sigW * 1.5, margin + sigW * 2.5];
             const headers = [
                 ['Diajukan Oleh,', 'Project / Operasional'],
-                ['Pihak Subcont,', inv.subcontName || 'Subcont'],
+                ['Pihak Subcont,', 'Pelaksana'],
                 ['Diterima Oleh,', 'Finance & Accounting']
             ];
             const names = [
