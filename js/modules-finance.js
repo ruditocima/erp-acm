@@ -354,23 +354,16 @@ window.ACM_ModulesFinance = {
         if (spkItems.length > 0) {
             const liveById = new Map(liveLines.map(l => [l.id, l]));
             const liveByDesig = new Map(liveLines.map(l => [l.designator, l]));
-            let totalAwal = 0;
-            let totalAkhir = 0;
-            for (const it of spkItems) {
-                const va = Number(it.volAwal) || 0;
+            const entries = spkItems.map(it => {
                 const live = liveById.get(it.id) || liveByDesig.get(it.designator);
+                const va = Number(it.volAwal) || 0;
                 const vk = live ? (Number(live.volAkhir) || 0) : (Number(it.volAkhir) || 0);
-                totalAwal += va;
-                totalAkhir += vk;
-            }
-            if (totalAwal === 0) return 0;
-            return Math.min(100, Math.round((totalAkhir / totalAwal) * 100));
+                const hs = Number(it.hargaSubcont) || (live ? Number(live.hargaSubcont) : 0) || 0;
+                return { targetVol: va, actualVol: vk, unitWeight: hs };
+            });
+            return this.calcWeightedProgress(entries);
         }
-        if (!liveLines.length) return 0;
-        const totalAwal = liveLines.reduce((s, l) => s + (Number(l.volAwal) || 0), 0);
-        const totalAkhir = liveLines.reduce((s, l) => s + (Number(l.volAkhir) || 0), 0);
-        if (totalAwal === 0) return 0;
-        return Math.min(100, Math.round((totalAkhir / totalAwal) * 100));
+        return this.getSubcontPhysicalProgress(spk.kodeProject, spk.subcontId, seg);
     },
 
     generateSubcontInvoiceNumber(kodeProject, subcontId, noSpk) {
