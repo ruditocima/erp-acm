@@ -134,7 +134,7 @@ window.ACM_Auth = {
             const profile = await this.fetchUserProfileFromSupabase(authUser);
 
             if (profile && profile.is_active === false) {
-                this.loginError = 'Akun Anda dinonaktifkan. Hubungi Admin.';
+                this.loginError = 'Akun Anda dinonaktifkan. Hubungi Super Admin.';
                 await supabaseClient.auth.signOut();
                 this.clearSessionState();
                 return false;
@@ -143,7 +143,7 @@ window.ACM_Auth = {
             const matchedRole = (profile?.role || authUser.user_metadata?.role || '').trim();
 
             if (!matchedRole) {
-                this.loginError = 'Role pengguna tidak ditemukan.';
+                this.loginError = 'Role pengguna tidak ditemukan di database Supabase.';
                 await supabaseClient.auth.signOut();
                 this.clearSessionState();
                 return false;
@@ -166,8 +166,8 @@ window.ACM_Auth = {
             this.scheduleIconRefresh();
             return true;
         } catch (err) {
-            console.error('Gagal memuat role user dari Server:', err);
-            this.loginError = 'Gagal mencocokkan role dari Server: ' + (err.message || '');
+            console.error('Gagal memuat role user dari Supabase:', err);
+            this.loginError = 'Gagal mencocokkan role dari Supabase: ' + (err.message || '');
             return false;
         } finally {
             this._isHydratingAuth = false;
@@ -200,7 +200,7 @@ window.ACM_Auth = {
     async login() {
         this.loginError = '';
         if (!supabaseClient) {
-            this.loginError = 'Koneksi belum aktif.';
+            this.loginError = 'Koneksi Supabase belum aktif. Silakan atur URL & Anon Key Supabase.';
             this.openSupabaseConfigModal();
             return;
         }
@@ -233,7 +233,7 @@ window.ACM_Auth = {
 
             this.subscribeSupabaseRealtime();
             this.loginForm.password = '';
-            this.showToast('Login berhasil • Area: ' + this.userRegion()');
+            this.showToast('Login berhasil • Area: ' + this.userRegion() + ' • Role: ' + this.currentRole);
         } catch (err) {
             this.loginError = err.message || 'Gagal login ke sistem.';
             this.showToast(this.loginError);
@@ -260,7 +260,7 @@ window.ACM_Auth = {
             this.activeModal = '';
             this.closeConfirmModal();
             this.loginForm.password = '';
-            this.showToast('Anda telah Logout.');
+            this.showToast('Anda telah keluar dari sistem.');
         }
     },
 
@@ -276,7 +276,7 @@ window.ACM_Auth = {
 
     async updateOwnName() {
         if (!supabaseClient || !this.currentUserId) {
-            this.showToast('Sesi Server tidak ditemukan.');
+            this.showToast('Sesi Supabase tidak ditemukan.');
             return;
         }
         const newName = (this.profileForm.fullName || '').trim();
@@ -299,7 +299,7 @@ window.ACM_Auth = {
             });
 
             this.currentUser = newName.toUpperCase();
-            this.showToast('Nama profil berhasil diperbarui di Server.');
+            this.showToast('Nama profil berhasil diperbarui di Supabase.');
         } catch (err) {
             console.error('Update nama error:', err);
             this.showToast('Gagal mengubah nama: ' + (err.message || 'Error'));
@@ -310,7 +310,7 @@ window.ACM_Auth = {
 
     async updateOwnPassword() {
         if (!supabaseClient) {
-            this.showToast('Koneksi belum aktif.');
+            this.showToast('Koneksi Supabase belum aktif.');
             return;
         }
         const pwd = this.profileForm.newPassword || '';
