@@ -1141,6 +1141,252 @@ window.ACM_ExportPdf = {
         }
     },
 
+    async downloadBuktiPengajuanSubcontPdf(inv, extraMeta = null) {
+        if (!inv) return;
+        const safeBase = 'Bukti_Pengajuan_' + String(inv.noInvoice || inv.id || 'Tagihan_Subcont').replace(/[\\/?%*:|"<>]/g, '-');
+        const prj = this.getProjectByCode(inv.kodeProject);
+        const spk = (!extraMeta && typeof this.findSpkForSubcontInvoice === 'function')
+            ? this.findSpkForSubcontInvoice(inv)
+            : null;
+
+        const noSpk = extraMeta?.noSpk || spk?.noSpk || '-';
+        const nilaiSpk = extraMeta?.nilaiSpk ?? (spk ? this.getSpkTotalNilai(spk) : 0);
+        const spkProgress = extraMeta?.spkProgress ?? (spk ? this.getSpkPhysicalProgress(spk) : 0);
+        const paidSpk = extraMeta?.paidSpk ?? (
+            typeof this.getSpkPaidTotal === 'function'
+                ? this.getSpkPaidTotal(inv.kodeProject, inv.subcontId, noSpk !== '-' ? noSpk : '', inv.segmen || '')
+                : 0
+        );
+        const bisaTagih = extraMeta?.bisaTagih ?? (
+            typeof this.calcSubcontInvBisaTagih === 'function'
+                ? this.calcSubcontInvBisaTagih(nilaiSpk, spkProgress, paidSpk)
+                : 0
+        );
+        const submittedBy = extraMeta?.submittedBy || this.currentUser || 'Tim Project / Subcont';
+        const attachmentLabel = inv.attachmentName
+            ? inv.attachmentName
+            : (inv.attachmentUrl ? 'Tautan Dokumen Terlampir' : 'Tidak ada lampiran');
+
+        const loaded = await this.ensureJsPdfLoaded();
+        if (!loaded || !window.jspdf || !window.jspdf.jsPDF) {
+            document.title = safeBase;
+            this.kwitansiPrintData = {
+                ...inv,
+                noSpk,
+                nilaiSpk,
+                spkProgress,
+                paidSpk,
+                bisaTagih,
+                submittedBy,
+                noPO: prj?.noPO || '-',
+                region: prj?.region || '-'
+            };
+            this.printMode = 'subcont-inv-bukti';
+            this.$nextTick(() => {
+                setTimeout(() => {
+                    window.print();
+                    setTimeout(() => {
+                        this.printMode = '';
+                        document.title = 'ACM-ERP | Integrated System';
+                    }, 500);
+                }, 150);
+            });
+            return;
+        }
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const pageW = doc.internal.pageSize.getWidth();
+        const margin = 14;
+        const contentW = pageW - margin * 2;
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(13);
+        doc.setTextColor(15, 23, 42);
+        doc.text('PT ACERO CETHA METALINDO', margin, 17);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(71, 85, 105);
+        doc.text('Telecommunication Infrastructure, FTTH Rollout & Engineering Services', margin, 21.5);
+        doc.text('Sistem Pengajuan Tagihan Subcont ke Divisi Finance & Accounting', margin, 25.5);
+
+        doc.setFillColor(240, 249, 255);
+        doc.setDrawColor(14, 116, 144);
+        doc.setLineWidth(0.5);
+        doc.rect(pageW - margin - 72, 11.5, 72, 8.5, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.8);
+        doc.setTextColor(14, 116, 144);
+        doc.text('BUKTI PENGAJUAN TAGIHAN', pageW - margin - 36, 17, { align: 'center' });
+
+        doc.setFont('courier', 'bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text('No: ' + (inv.noInvoice || '-'), pageW - margin, 24.5, { align: 'right' });
+
+        doc.setDrawColor(15, 23, 42);
+        doc.setLineWidth(0.7);
+        doc.line(margin, 29, pageW - margin, 29);
+
+        let y = 33;
+        const isPaid = inv.status === 'Paid';
+        const isVerified = inv.status === 'Verified';
+        const statusBanner = isPaid
+            ? 'STATUS: SUDAH DICAIRKAN / LUNAS (Tgl: ' + (inv.tanggalBayar || '-') + ')'
+            : isVerified
+            ? 'STATUS: TELAH DIVERIFIKASI ACCOUNTING (MENUNGGU PENCAIRAN)'
+            : 'STATUS: TELAH DIAJUKAN KE ACCOUNTING (MENUNGGU VERIFIKASI)';
+
+        if (isPaid) {
+            doc.setFillColor(236, 253, 245);
+            doc.setDrawColor(4, 120, 87);
+            doc.setTextColor(4, 120, 87);
+        } else if (isVerified) {
+            doc.setFillColor(236, 254, 255);
+            doc.setDrawColor(14, 116, 144);
+            doc.setTextColor(14, 116, 144);
+        } else {
+            doc.setFillColor(254, 243, 199);
+            doc.setDrawColor(180, 83, 9);
+            doc.setTextColor(146, 64, 14);
+        }
+        doc.setLineWidth(0.35);
+        doc.rect(margin, y, contentW, 7, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.text(statusBanner, pageW / 2, y + 4.7, { align: 'center' });
+        y += 12;
+
+        doc.setFontSize(8.5);
+        const drawMeta = (x, rowY, label, val, maxW = 60) => {
+            doc.setFont('helvetica', 'normal');
+            doc.setTextColor(71, 85, 105);
+            doc.text(label, x, rowY);
+            doc.text(':', x + 25, rowY);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(15, 23, 42);
+            const lines = doc.splitTextToSize(String(val || '-'), maxW);
+            doc.text(lines, x + 27.5, rowY);
+            return Math.max(5.5, lines.length * 4 + 1.4);
+        };
+
+        let yL = y;
+        yL += drawMeta(margin, yL, 'Kode Project', inv.kodeProject || '-', 60);
+        yL += drawMeta(margin, yL, 'Nama Project', inv.projectName || '-', 60);
+        yL += drawMeta(margin, yL, 'No. PO Klien', prj?.noPO || '-', 60);
+        yL += drawMeta(margin, yL, 'Area / Region', prj?.region || '-', 60);
+
+        let yR = y;
+        yR += drawMeta(margin + 93, yR, 'Subcont Penagih', inv.subcontName || '-', 60);
+        if (inv.segmen) yR += drawMeta(margin + 93, yR, 'Segmen / Paket', inv.segmen, 60);
+        yR += drawMeta(margin + 93, yR, 'Referensi SPK', noSpk, 60);
+        yR += drawMeta(margin + 93, yR, 'Tgl Pengajuan', inv.tanggal || '-', 60);
+
+        y = Math.max(yL, yR) + 5;
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8.8);
+        doc.setTextColor(15, 23, 42);
+        doc.text('RINCIAN PENGAJUAN TAGIHAN SUBCONT', margin, y);
+        y += 3;
+
+        const col1W = 94;
+        const col2W = contentW - col1W;
+
+        const detailRows = [
+            ['Nomor Tagihan / Invoice (Auto)', inv.noInvoice || '-', false],
+            ['Termin / Uraian Pengajuan', inv.termin || '-', false],
+            ['Referensi Nomor SPK', noSpk, false],
+            ['Nilai Kontrak SPK', nilaiSpk > 0 ? this.formatRupiah(nilaiSpk) : '-', false],
+            ['Progress Fisik SPK Saat Pengajuan', spkProgress + '%', false],
+            ['Total Sudah Cair (Paid)', this.formatRupiah(paidSpk), false],
+            ['Batas Bisa Tagih (90% x SPK x Progress - Paid)', nilaiSpk > 0 ? this.formatRupiah(bisaTagih) : '-', false],
+            ['Lampiran BAP / Dokumen Pendukung', attachmentLabel, false],
+            ['NOMINAL TAGIHAN YANG DIAJUKAN', this.formatRupiah(inv.nominal), true]
+        ];
+
+        detailRows.forEach(([label, val, isTotal]) => {
+            doc.setFont('helvetica', isTotal ? 'bold' : 'normal');
+            doc.setFontSize(isTotal ? 9 : 8.2);
+            const valLines = doc.splitTextToSize(String(val || '-'), col2W - 5);
+            const rowH = Math.max(isTotal ? 8.5 : 6.8, valLines.length * 4 + 3);
+
+            doc.setFillColor(isTotal ? 236 : 255, isTotal ? 253 : 255, isTotal ? 245 : 255);
+            doc.setDrawColor(isTotal ? 15 : 148, isTotal ? 23 : 163, isTotal ? 42 : 184);
+            doc.setLineWidth(isTotal ? 0.4 : 0.2);
+            doc.rect(margin, y, col1W, rowH, isTotal ? 'FD' : 'D');
+            doc.rect(margin + col1W, y, col2W, rowH, isTotal ? 'FD' : 'D');
+
+            doc.setTextColor(isTotal ? 4 : 51, isTotal ? 120 : 65, isTotal ? 87 : 85);
+            doc.text(label, margin + 2.5, y + (isTotal ? 5.5 : 4.6));
+
+            const isMoneyOrCode = String(val).startsWith('Rp') || String(val).startsWith('SPK') || String(val).startsWith('INV');
+            doc.setFont(isMoneyOrCode ? 'courier' : 'helvetica', 'bold');
+            doc.setTextColor(isTotal ? 4 : 15, isTotal ? 120 : 23, isTotal ? 87 : 42);
+            doc.text(valLines, pageW - margin - 2.5, y + (isTotal ? 5.5 : 4.6), { align: 'right' });
+
+            y += rowH;
+        });
+
+        y += 5;
+
+        const terbilangStr = this.terbilangRupiah(inv.nominal);
+        const terbText = 'Terbilang: ' + terbilangStr.charAt(0).toUpperCase() + terbilangStr.slice(1);
+        const terbLines = doc.splitTextToSize(terbText, contentW - 6);
+        const terbH = Math.max(8, terbLines.length * 4.2 + 3.5);
+        doc.setFillColor(248, 250, 252);
+        doc.setDrawColor(148, 163, 184);
+        doc.setLineWidth(0.25);
+        doc.rect(margin, y, contentW, terbH, 'FD');
+        doc.setFont('helvetica', 'bolditalic');
+        doc.setFontSize(8.2);
+        doc.setTextColor(15, 23, 42);
+        doc.text(terbLines, margin + 3, y + 5.2);
+        y += terbH + 6;
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.setTextColor(71, 85, 105);
+        const note = 'Dokumen ini merupakan tanda bukti resmi bahwa pengajuan tagihan subcont di atas telah tercatat dalam sistem ACM-ERP dan diteruskan ke antrian verifikasi Divisi Finance & Accounting.';
+        const noteLines = doc.splitTextToSize(note, contentW);
+        doc.text(noteLines, margin, y);
+        y += noteLines.length * 4 + 10;
+
+        const sigW = contentW / 3;
+        const sigCols = [
+            ['Diajukan Oleh,', 'Pihak Subcont / Penginput', submittedBy],
+            ['Diketahui Oleh,', 'Project Manager', '( .................................... )'],
+            ['Diterima Oleh,', 'Finance & Accounting', isPaid ? (inv.paidBy || 'Finance & Accounting') : '( Dalam Antrian Proses )']
+        ];
+        sigCols.forEach((sc, idx) => {
+            const sx = margin + sigW * (idx + 0.5);
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8);
+            doc.setTextColor(15, 23, 42);
+            doc.text(sc[0], sx, y, { align: 'center' });
+            doc.setFont('helvetica', 'bold');
+            doc.text(sc[1], sx, y + 4.5, { align: 'center' });
+
+            if (idx === 2) {
+                doc.setDrawColor(14, 116, 144);
+                doc.setTextColor(14, 116, 144);
+                doc.setFontSize(6.8);
+                doc.rect(sx - 17, y + 10, 34, 5.5);
+                doc.text(isPaid ? 'PAID / VERIFIED' : 'TERCATAT DI ERP', sx, y + 13.7, { align: 'center' });
+            }
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8);
+            doc.setTextColor(15, 23, 42);
+            doc.text(sc[2], sx, y + 24, { align: 'center' });
+            doc.setDrawColor(100, 116, 139);
+            doc.line(sx - 23, y + 25, sx + 23, y + 25);
+        });
+
+        doc.save(safeBase + '.pdf');
+        this.showToast('Bukti Pengajuan PDF "' + safeBase + '.pdf" berhasil diunduh.');
+    },
+
     downloadCSV(filename, headers, rows) {
         const escapeCell = (val) => {
             const str = (val === null || val === undefined) ? '' : String(val);
