@@ -385,6 +385,24 @@ window.ACM_ModulesFinance = {
         return candidate;
     },
 
+    calcSubcontInvBisaTagih(nilaiSpk, spkProgress, paidSpk) {
+        const nilai = Number(nilaiSpk) || 0;
+        const prog = Number(spkProgress) || 0;
+        const paid = Number(paidSpk) || 0;
+        const bruto90 = (nilai * 0.9) * (prog / 100);
+        return Math.max(0, Math.round(bruto90 - paid));
+    },
+    applySubcontInvBisaTagih() {
+        if (!this.formSubcontInv?.spkId) return;
+        const bisa = this.calcSubcontInvBisaTagih(
+            this.formSubcontInv.nilaiSpk,
+            this.formSubcontInv.spkProgress,
+            this.formSubcontInv.paidSpk
+        );
+        this.formSubcontInv.bisaTagih = bisa;
+        this.formSubcontInv.nominal = bisa;
+    },
+    
     onSubcontInvProjectChange(kodeProject) {
         this.formSubcontInv.kodeProject = kodeProject || '';
         this.formSubcontInv.subcontId = '';
@@ -393,6 +411,7 @@ window.ACM_ModulesFinance = {
         this.formSubcontInv.nilaiSpk = 0;
         this.formSubcontInv.paidSpk = 0;
         this.formSubcontInv.spkProgress = 0;
+        this.formSubcontInv.bisaTagih = 0;
         this.formSubcontInv.segmen = '';
         this.formSubcontInv.noInvoice = '';
     },
@@ -408,6 +427,7 @@ window.ACM_ModulesFinance = {
             this.formSubcontInv.nilaiSpk = 0;
             this.formSubcontInv.paidSpk = 0;
             this.formSubcontInv.spkProgress = 0;
+            this.formSubcontInv.bisaTagih = 0;
             this.formSubcontInv.segmen = '';
             this.formSubcontInv.noInvoice = '';
         }
@@ -421,6 +441,7 @@ window.ACM_ModulesFinance = {
             this.formSubcontInv.nilaiSpk = 0;
             this.formSubcontInv.paidSpk = 0;
             this.formSubcontInv.spkProgress = 0;
+            this.formSubcontInv.bisaTagih = 0;
             this.formSubcontInv.segmen = '';
             this.formSubcontInv.noInvoice = '';
             return;
@@ -434,6 +455,11 @@ window.ACM_ModulesFinance = {
             spk.segmen || ''
         );
         this.formSubcontInv.spkProgress = this.getSpkPhysicalProgress(spk);
+        this.formSubcontInv.bisaTagih = this.calcSubcontInvBisaTagih(
+            this.formSubcontInv.nilaiSpk,
+            this.formSubcontInv.spkProgress,
+            this.formSubcontInv.paidSpk
+        );
         this.formSubcontInv.segmen = (spk.segmen || '').trim().toUpperCase();
         this.formSubcontInv.noInvoice = this.generateSubcontInvoiceNumber(
             this.formSubcontInv.kodeProject,
@@ -452,6 +478,7 @@ window.ACM_ModulesFinance = {
             nilaiSpk: 0,
             paidSpk: 0,
             spkProgress: 0,
+            bisaTagih: 0,
             segmen: '',
             noInvoice: '',
             termin: '',
