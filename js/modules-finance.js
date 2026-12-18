@@ -502,8 +502,27 @@ window.ACM_ModulesFinance = {
         this.activeModal = 'subcont-inv';
         this.scheduleIconRefresh();
     },
+    findSpkForSubcontInvoice(inv) {
+        if (!inv || !Array.isArray(this.spkDocuments)) return null;
+        const candidates = this.spkDocuments.filter(d =>
+            d.kodeProject === inv.kodeProject &&
+            d.subcontId === inv.subcontId &&
+            d.status !== 'Rejected'
+        );
+        if (!candidates.length) return null;
 
-    async saveSubcontInvoice() {
+        const noInvUpper = (inv.noInvoice || '').trim().toUpperCase();
+        const byPrefix = candidates.find(d => {
+            const spkNo = (d.noSpk || '').trim().toUpperCase();
+            return spkNo && noInvUpper.startsWith('INV-' + spkNo + '-');
+        });
+        if (byPrefix) return byPrefix;
+
+        const cleanSeg = (inv.segmen || '').trim();
+        return candidates.find(d => (d.segmen || '').trim() === cleanSeg) || candidates[0];
+    },
+    
+    async saveSubcontInvoice(downloadPdfAfter = false) {
         if (this.isSubmitting) return;
         const prj = this.getProjectByCode(this.formSubcontInv.kodeProject);
         if (!this.formSubcontInv.kodeProject || !prj) {
@@ -528,6 +547,15 @@ window.ACM_ModulesFinance = {
             this.formSubcontInv.subcontId,
             selectedSpk.noSpk
         );
+
+        const spkMeta = {
+            noSpk: selectedSpk.noSpk || '',
+            nilaiSpk: this.getSpkTotalNilai(selectedSpk),
+            paidSpk: Number(this.formSubcontInv.paidSpk) || 0,
+            spkProgress: Number(this.formSubcontInv.spkProgress) || 0,
+            bisaTagih: Number(this.formSubcontInv.bisaTagih) || 0,
+            submittedBy: this.currentUser || 'Project / Admin'
+        };
 
         const newInv = {
             id: 'SINV-' + Date.now(),
@@ -572,7 +600,11 @@ window.ACM_ModulesFinance = {
             this.notifications.unshift(notif);
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
             this.activeModal = '';
-            this.showToast('Tagihan Subcont (' + newInv.noInvoice + ') diajukan & tersimpan di Supabase!');
+            this.showToast('Tagihan Subcont (' + newInv.noInvoice + ') diajukan & tersimpan!');
+
+            if (downloadPdfAfter && typeof this.downloadBuktiPengajuanSubcontPdf === 'function') {
+                await this.downloadBuktiPengajuanSubcontPdf(newInv, spkMeta);
+            }
             this.scheduleIconRefresh();
         } catch (err) {
             this.showToast('Gagal simpan tagihan subcont: ' + (err.message || err));
