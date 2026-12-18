@@ -97,7 +97,9 @@ window.ACM_RbacNotif = {
             warehouse_mutasi:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CRU', SM: 'CRU', WH: 'CRUD' },
             warehouse_bast_approve:{ SUPER_ADMIN: 'CRUD', PM: 'CRU' },
             warehouse_rekap:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'CRUD' },
-            warehouse_price:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'CRU' }
+            warehouse_price:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'CRU' },
+            rekon_client:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SM: 'CRU', SPV: 'R' },
+            pekerjaan_tk_client:   { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SM: 'CRU' }
         };
     },
 
@@ -140,7 +142,8 @@ window.ACM_RbacNotif = {
             'wh-master': 'warehouse_master',
             'wh-mutasi': 'warehouse_mutasi',
             'wh-rekap-tx': 'warehouse_rekap',
-            'wh-rekap-prj': 'warehouse_rekap'
+            'wh-rekap-prj': 'warehouse_rekap',
+            'prj-rekon-client': ['rekon_client', 'pekerjaan_tk_client']
         };
         const req = tabPermMap[tab];
         if (!req) return false;
@@ -162,6 +165,10 @@ window.ACM_RbacNotif = {
         if (mod === 'doccontrol') return this.canPerm('doc_control', 'R');
         if (mod === 'warehouse') return ['warehouse_master', 'warehouse_mutasi', 'warehouse_rekap'].some(k => this.canPerm(k, 'R'));
         if (mod === 'admin') return this.canPerm('admin_config', 'R');
+        if (mod === 'project') {
+            return ['khs', 'project_list', 'project_finance', 'rekon_client', 'pekerjaan_tk_client', 'subcont_data', 'subcont_boq_spk', 'subcont_inv_input', 'ba_rekon', 'pekerjaan_tk', 'rekon_material', 'sisa_tagihan_subcont']
+                .some(k => this.canPerm(k, 'R'));
+        };
         return false;
     },
 
@@ -399,7 +406,8 @@ window.ACM_RbacNotif = {
             'wh-master': 'Warehouse • Gudang & Stok',
             'wh-mutasi': 'Warehouse • Mutasi & BAST',
             'wh-rekap-tx': 'Warehouse • Rekap Transaksi',
-            'wh-rekap-prj': 'Warehouse • Rekap per Proyek'
+            'wh-rekap-prj': 'Warehouse • Rekap per Proyek',
+            'prj-rekon-client': 'Rekon Klien & Pekerjaan Tambah Kurang'
         };
         return map[this.currentTab] || 'ACM-ERP';
     }
