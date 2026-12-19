@@ -6,7 +6,8 @@
     <meta name="theme-color" content="#0B111E">
     <title>ACM-ERP | Integrated System</title>
     <!-- Favicon SVG Monogram ACM (Dark Squircle) -->
-    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://w3.org' viewBox='0 0 120 120'%3E%3Crect x='4' y='4' width='112' height='112' rx='26' fill='%230F172A' stroke='%2338BDF8' stroke-opacity='0.45' stroke-width='3'/%3E%3Cpath d='M20 92L56.5 24.5C58 21.8 62 21.8 63.5 24.5L74 44H62.5L60 39L32 92H20Z' fill='%230EA5E9'/%3E%3Cpath d='M72.5 48.5H59C46.5 48.5 38 57.5 38 70.25C38 83 46.5 92 59 92H81.5L75.5 81.5H59.5C52.5 81.5 48.5 76.8 48.5 70.25C48.5 63.7 52.5 59 59.5 59H69.5L72.5 48.5Z' fill='%2310B981'/%3E%3Cpath d='M52.5 67L59.5 55.5C61 53 64.5 53 66 55.5L71.5 64.5L78 53.5C79.5 51 83.2 51 84.7 53.5L101 92H89L81.2 72.5L74.5 82.5C73 84.7 69.8 84.7 68.3 82.5L62.5 73L59.5 77.5L52.5 67Z' fill='%23F97316'/%3E%3C/svg%3E">
+    <link rel="icon" type="image/svg+xml" href="./assets/img/logo-acm.svg?v=2">
+    <link rel="alternate icon" type="image/png" href="./assets/img/icon-512.png?v=2">
     <!-- PWA Manifest & Mobile Web App Config (Android & iOS) -->
     <link rel="manifest" href="manifest.json">
     <meta name="mobile-web-app-capable" content="yes">
@@ -166,7 +167,7 @@
                                         <i data-lucide="wallet" class="w-3.5 h-3.5"></i> Keuangan Project
                                     </a>
                                     <a x-show="canAccessTab('prj-rekon-client')" href="#" @click.prevent="switchTab('prj-rekon-client')" :class="currentTab === 'prj-rekon-client' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-transparent font-medium transition">
-                                        <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i> Rekon Klien &amp; (+/-)
+                                        <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i> Rekon Klien
                                     </a>
 
                                     <div x-show="canAccessModule('subcont_group')" class="space-y-0.5">
@@ -772,7 +773,6 @@
                             <div class="flex flex-wrap items-center justify-between gap-3">
                                 <div>
                                     <h3 class="text-sm font-bold text-white">Master Project &amp; Tim Subcont Pelaksana</h3>
-                                    <p class="text-[11px] text-slate-400 mt-0.5">Sumber Data: <span class="text-cyan-400 font-semibold">Supabase Cloud &amp; CSV</span> • <span x-text="lastCsvImport ? 'Terakhir Import: ' + lastCsvImport : 'Siap import file .csv'"></span></p>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2">
                                     <input type="file" id="csvProjectInput" accept=".csv" @change="importProjectsFromCSV($event)" class="hidden">
