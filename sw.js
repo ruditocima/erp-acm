@@ -1,4 +1,4 @@
-const CACHE_NAME = 'acm-erp-v6.1';
+const CACHE_NAME = 'acm-erp-v6.2';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -34,13 +34,14 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// 3. Fetch: Network-First untuk API/Supabase, Cache-First untuk aset statis
+// 3. Fetch: Network-First untuk dokumen, JS, dan manifest.json; Cache-First untuk aset statis
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Abaikan request non-GET dan semua panggilan API/Realtime ke Supabase
+  // Abaikan skema non-HTTP(S) (data:, blob:, chrome-extension:) dan request API Supabase
   if (
+    !url.protocol.startsWith('http') ||
     request.method !== 'GET' ||
     url.hostname.includes('supabase.co') ||
     url.hostname.includes('supabase.in')
@@ -48,8 +49,13 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Strategi Network-First untuk dokumen HTML & file JS modul agar selalu mendapat versi terbaru
-  if (request.mode === 'navigate' || url.pathname.endsWith('.js') || url.pathname.endsWith('.html')) {
+  // Strategi Network-First untuk HTML, JS, dan manifest.json agar pembaruan langsung aktif
+  if (
+    request.mode === 'navigate' ||
+    url.pathname.endsWith('.js') ||
+    url.pathname.endsWith('.html') ||
+    url.pathname.endsWith('manifest.json')
+  ) {
     event.respondWith(
       fetch(request)
         .then((response) => {
@@ -64,7 +70,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Strategi Cache-First untuk gambar, CSS, dan font agar loading cepat
+  // Strategi Cache-First untuk CSS, gambar, dan font
   event.respondWith(
     caches.match(request).then((cachedResponse) => {
       if (cachedResponse) {
