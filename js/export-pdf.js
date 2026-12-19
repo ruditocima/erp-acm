@@ -905,7 +905,7 @@ window.ACM_ExportPdf = {
 
             const pmApproverName = payload.status === 'Approved'
                 ? (payload.approvedBy || 'Project Manager')
-                : '( Menunggu Approval PM )';
+                : '(Menunggu Approval)';
 
             const sigHeaders = [
                 ['Diserahkan Oleh,', 'Admin Gudang / Logistik'],
@@ -931,7 +931,7 @@ window.ACM_ExportPdf = {
                     doc.setTextColor(4, 120, 87);
                     doc.setFontSize(7);
                     doc.rect(sx - 14, y + 11, 28, 6, 'D');
-                    doc.text('APPROVED BY PM', sx, y + 15, { align: 'center' });
+                    doc.text('APPROVED', sx, y + 15, { align: 'center' });
                 }
 
                 doc.setFont('helvetica', 'bold');
