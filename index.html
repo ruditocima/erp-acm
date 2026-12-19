@@ -3517,5 +3517,16 @@ alter table public.warehouse_transactions add column if not exists gudang_id tex
 <script src="js/modules-warehouse.js?v=5.6"></script>
 <script src="js/export-pdf.js?v=5.9"></script>
 <script src="js/app.js?v=5.8"></script>
+<!-- Registrasi Service Worker PWA ACM-ERP -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then((reg) => console.log('ACM-ERP Service Worker aktif:', reg.scope))
+                    .catch((err) => console.warn('Gagal mendaftarkan Service Worker:', err));
+            });
+        }
+    </script>
 </body>
 </html>
+
