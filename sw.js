@@ -1,10 +1,8 @@
-const CACHE_NAME = 'acm-erp-v5.9';
+const CACHE_NAME = 'acm-erp-v6.0';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './manifest.json',
-  './assets/img/icon-512.png',
-  './assets/img/logo-acm.svg',
   './css/theme.css',
   './css/print.css',
   './js/tailwind-config.js'
