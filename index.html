@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <meta name="theme-color" content="#0B111E">
     <title>ACM-ERP | Integrated System</title>
+    <!-- Preconnect CDN & Fonts -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <!-- Favicon SVG Monogram ACM (Langsung dari kode, bebas error 404) -->
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120'%3E%3Crect x='4' y='4' width='112' height='112' rx='26' fill='%230F172A' stroke='%2338BDF8' stroke-opacity='0.45' stroke-width='3'/%3E%3Cpath d='M20 92L56.5 24.5C58 21.8 62 21.8 63.5 24.5L74 44H62.5L60 39L32 92H20Z' fill='%230EA5E9'/%3E%3Cpath d='M72.5 48.5H59C46.5 48.5 38 57.5 38 70.25C38 83 46.5 92 59 92H81.5L75.5 81.5H59.5C52.5 81.5 48.5 76.8 48.5 70.25C48.5 63.7 52.5 59 59.5 59H69.5L72.5 48.5Z' fill='%2310B981'/%3E%3Cpath d='M52.5 67L59.5 55.5C61 53 64.5 53 66 55.5L71.5 64.5L78 53.5C79.5 51 83.2 51 84.7 53.5L101 92H89L81.2 72.5L74.5 82.5C73 84.7 69.8 84.7 68.3 82.5L62.5 73L59.5 77.5L52.5 67Z' fill='%23F97316'/%3E%3C/svg%3E">
     <!-- PWA Manifest & Mobile Web App Config -->
@@ -15,16 +19,12 @@
     <meta name="apple-mobile-web-app-title" content="ACM-ERP">
     <!-- Tailwind CSS & Config -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="js/tailwind-config.js?v=5.6"></script>
-    <!-- External Libraries (jsPDF di-lazy-load saat cetak PDF) -->
-    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
-    <script src="https://unpkg.com/lucide@0.454.0"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+    <script src="js/tailwind-config.js?v=6.0"></script>
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <!-- Custom Modular Styles -->
-    <link rel="stylesheet" href="css/theme.css?v=5.6">
-    <link rel="stylesheet" href="css/print.css?v=5.6">
+    <link rel="stylesheet" href="css/theme.css?v=6.0">
+    <link rel="stylesheet" href="css/print.css?v=6.0">
     <style>
         @media print {
             body.printing-client-rekon #printable-client-rekon,
@@ -104,7 +104,7 @@
                 </form>
 
                 <div class="mt-5 pt-4 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-500">
-                    <span>Divisi YOFC • V5.9</span>
+                    <span>Divisi YOFC • V6.0</span>
                     <span>PT Acero Cetha Metalindo</span>
                 </div>
             </div>
@@ -145,7 +145,6 @@
                         <a href="#" @click.prevent="switchTab('dashboard')" :class="currentTab === 'dashboard' ? 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border border-transparent font-medium transition">
                             <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Dashboard Utama
                         </a>
-
 
                         <!-- MENU UTAMA 1: PROJECT -->
                         <template x-if="canAccessModule('project')">
@@ -582,7 +581,7 @@
                                     <div class="text-sm font-bold text-white mt-0.5" x-text="getActiveKhsVersionName()"></div>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto">
-                                    <input type="text" x-model="khsSearch" @input="khsDisplayLimit = 50" placeholder="Cari designator / nama pekerjaan..." class="flex-1 sm:flex-initial bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 sm:min-w-[220px] focus:outline-none">
+                                    <input type="text" x-model.debounce.200ms="khsSearch" @input="khsDisplayLimit = 50" placeholder="Cari designator / nama pekerjaan..." class="flex-1 sm:flex-initial bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 sm:min-w-[220px] focus:outline-none">
                                     <span class="text-xs text-slate-300" x-text="getFilteredKhsItems().length + ' Item'"></span>
                                 </div>
                             </div>
@@ -664,7 +663,7 @@
                                     <button type="button" @click="subcontSubTab = 'projects'; scheduleIconRefresh()" :class="subcontSubTab === 'projects' ? 'bg-amber-600 text-white shadow' : 'text-slate-400 hover:text-slate-200'" class="px-3.5 py-1.5 rounded-md text-xs font-semibold transition flex items-center gap-1.5"><i data-lucide="folder-kanban" class="w-3.5 h-3.5"></i><span>List Project &amp; SPK</span><span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono" :class="subcontSubTab === 'projects' ? 'bg-white/20 text-white' : 'bg-amber-500/15 text-amber-300'" x-text="getSubcontAllocatedProjects(selectedSubcontId).length"></span></button>
                                 </div>
                                 <div class="flex flex-wrap items-center gap-2 px-2">
-                                    <input x-show="subcontSubTab === 'rates'" type="text" x-model="subcontRateSearch" placeholder="Cari designator / pekerjaan..." class="bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none">
+                                    <input x-show="subcontSubTab === 'rates'" type="text" x-model.debounce.200ms="subcontRateSearch" placeholder="Cari designator / pekerjaan..." class="bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none">
                                     <div class="text-[11px] text-slate-400">Subcont Aktif: <strong class="text-amber-300" x-text="getSubcontName(selectedSubcontId)"></strong></div>
                                 </div>
                             </div>
@@ -784,7 +783,7 @@
                             <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-end">
                                 <div class="lg:col-span-2">
                                     <label class="block text-[10px] text-slate-400 uppercase mb-1">Cari Nama / Kode Project / PO</label>
-                                    <input type="text" x-model="masterProjectSearchName" @input="masterProjectDisplayLimit = 30" placeholder="Ketik nama, kode project, atau No PO..." class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none">
+                                    <input type="text" x-model.debounce.200ms="masterProjectSearchName" @input="masterProjectDisplayLimit = 30" placeholder="Ketik nama, kode project, atau No PO..." class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none">
                                 </div>
                                 <div>
                                     <label class="block text-[10px] text-slate-400 uppercase mb-1">Bulan (Masa)</label>
@@ -1016,7 +1015,7 @@
                             </div>
                         </div>
                     </template>
-            
+
                     <!-- ==================== MENU PROJECT: REKON KLIEN & PEKERJAAN TAMBAH KURANG ==================== -->
                     <template x-if="currentTab === 'prj-rekon-client'">
                         <div class="space-y-5">
@@ -1100,7 +1099,7 @@
 
                                 <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
                                     <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
-                                        <input type="text" x-model="clientRekonSearch" placeholder="Cari designator / uraian pekerjaan..." class="w-full sm:w-72 bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none">
+                                        <input type="text" x-model.debounce.200ms="clientRekonSearch" placeholder="Cari designator / uraian pekerjaan..." class="w-full sm:w-72 bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none">
                                         <span class="text-[10px] text-slate-400 italic">Nilai Akhir Project murni berasal dari kolom <strong class="text-emerald-300">Vol Akhir (Rekon Klien)</strong>.</span>
                                     </div>
                                     <div class="flex flex-wrap items-center gap-2" x-show="canPerm('rekon_client', 'U')">
@@ -1974,7 +1973,7 @@
                             <div class="flex flex-wrap items-center justify-between gap-3">
                                 <div><h3 class="text-sm font-bold text-white">Input Invoice &amp; Rekap Cash Bank</h3></div>
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <input type="text" x-model="clientInvSearch" @input="clientInvDisplayLimit = 50" placeholder="Cari PO, No Invoice, lokasi, status..." class="bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 min-w-[200px] focus:outline-none">
+                                    <input type="text" x-model.debounce.200ms="clientInvSearch" @input="clientInvDisplayLimit = 50" placeholder="Cari PO, No Invoice, lokasi, status..." class="bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 min-w-[200px] focus:outline-none">
                                     <button type="button" @click="exportClientInvoicesCSV()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV</button>
                                     <button type="button" x-show="canPerm('accounting_main', 'C')" @click="openClientInvoiceModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-4 py-2 rounded-lg shadow-lg shadow-emerald-600/20 flex items-center gap-1.5"><i data-lucide="plus" class="w-4 h-4"></i> Input Invoice Klien</button>
                                 </div>
@@ -2027,7 +2026,7 @@
                             <div class="flex flex-wrap items-center justify-between gap-2">
                                 <div><h3 class="text-sm font-bold text-white">Proses Verifikasi &amp; Pencairan Tagihan Subcont</h3></div>
                                 <div class="flex flex-wrap items-center gap-2">
-                                    <input type="text" x-model="subcontPaySearch" @input="subcontPayDisplayLimit = 50" placeholder="Cari No Tagihan, project, subcont..." class="bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 min-w-[200px] focus:outline-none">
+                                    <input type="text" x-model.debounce.200ms="subcontPaySearch" @input="subcontPayDisplayLimit = 50" placeholder="Cari No Tagihan, project, subcont..." class="bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 min-w-[200px] focus:outline-none">
                                     <button type="button" @click="exportSubcontInvoicesCSV()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-emerald-500/30 text-xs font-semibold px-3.5 py-2 rounded-lg flex items-center gap-1.5"><i data-lucide="download" class="w-3.5 h-3.5"></i> Export CSV</button>
                                 </div>
                             </div>
@@ -2161,7 +2160,7 @@
                             </div>
 
                             <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 items-center">
-                                <div><input type="text" x-model="warehouseSearch" @input="whMasterDisplayLimit = 50" placeholder="Cari kode / nama material..." class="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"></div>
+                                <div><input type="text" x-model.debounce.200ms="warehouseSearch" @input="whMasterDisplayLimit = 50" placeholder="Cari kode / nama material..." class="w-full bg-slate-950 border border-slate-700 focus:border-purple-500 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"></div>
                                 <div><select x-model="warehouseRegionFilter" @change="onWarehouseRegionFilterChange()" class="w-full bg-slate-950 border border-cyan-500/30 rounded-lg px-3 py-2 text-xs text-cyan-200 font-semibold"><option value="ALL">Semua Regional</option><template x-for="reg in getWarehouseRegions()" :key="'wh-reg-' + reg"><option :value="reg" x-text="'Regional: ' + reg"></option></template></select></div>
                                 <div><select x-model="warehouseGudangFilter" @change="whMasterDisplayLimit = 50" class="w-full bg-slate-950 border border-cyan-500/30 rounded-lg px-3 py-2 text-xs text-cyan-200 font-semibold"><option value="ALL">Semua Gudang</option><template x-for="w in getWarehousesByRegion(warehouseRegionFilter, false)" :key="'wh-gdg-' + w.id"><option :value="w.id" x-text="w.kodeGudang + ' - ' + w.namaGudang + ' (' + w.region + ')'"></option></template></select></div>
                                 <div><select x-model="warehouseCategoryFilter" @change="whMasterDisplayLimit = 50" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-purple-200 font-semibold"><option value="ALL">Semua Kategori</option><option value="ACM">Material ACM</option><option value="CLIENT">Material Klien</option><template x-for="cat in getWarehouseCategories()" :key="'wh-cat-' + cat"><option :value="cat" x-text="cat"></option></template></select></div>
@@ -2384,7 +2383,7 @@
                                 <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Jenis Transaksi</label><select x-model="whRekapTxFilter.jenisTx" @change="whRekapTxDisplayLimit = 50" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-purple-200 font-semibold"><option value="ALL">Semua Jenis</option><option value="MASUK">Masuk</option><option value="TRANSFER">Transfer</option><option value="KELUAR_SUBCONT">Keluar</option><option value="RETURN_SUBCONT">Return</option><option value="STOK_AWAL">Stok Awal</option><option value="PENYESUAIAN_KURANG">Penyesuaian (-)</option></select></div>
                                 <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Dari Tanggal</label><input type="date" x-model="whRekapTxFilter.dateFrom" @change="whRekapTxDisplayLimit = 50" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono"></div>
                                 <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Sampai Tanggal</label><input type="date" x-model="whRekapTxFilter.dateTo" @change="whRekapTxDisplayLimit = 50" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono"></div>
-                                <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Cari Dokumen</label><input type="text" x-model="whRekapTxFilter.search" @input="whRekapTxDisplayLimit = 50" placeholder="No dok, barang, Drum01..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500"></div>
+                                <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Cari Dokumen</label><input type="text" x-model.debounce.200ms="whRekapTxFilter.search" @input="whRekapTxDisplayLimit = 50" placeholder="No dok, barang, Drum01..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500"></div>
                             </div>
 
                             <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
@@ -2486,7 +2485,7 @@
                                 <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Regional Gudang</label><select x-model="whRekapPrjFilter.region" @change="onWhRekapPrjRegionChange()" class="w-full bg-slate-950 border border-cyan-500/30 rounded-lg px-2.5 py-1.5 text-xs text-cyan-200 font-semibold"><option value="ALL">Semua Regional</option><template x-for="reg in getWarehouseRegions()" :key="'rk-prj-reg-' + reg"><option :value="reg" x-text="reg"></option></template></select></div>
                                 <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Gudang Asal</label><select x-model="whRekapPrjFilter.gudangId" class="w-full bg-slate-950 border border-cyan-500/30 rounded-lg px-2.5 py-1.5 text-xs text-cyan-200 font-semibold"><option value="ALL">Semua Gudang</option><template x-for="w in getWarehousesByRegion(whRekapPrjFilter.region, false)" :key="'rk-prj-gdg-' + w.id"><option :value="w.id" x-text="w.kodeGudang + ' - ' + w.namaGudang"></option></template></select></div>
                                 <div><label class="block text-[10px] text-amber-400 uppercase mb-1">Tim Subcont</label><select x-model="whRekapPrjFilter.subcontId" class="w-full bg-slate-950 border border-amber-500/30 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-semibold"><option value="ALL">Semua Subcont</option><template x-for="s in subconts" :key="'rk-prj-sub-' + s.id"><option :value="s.id" x-text="s.name"></option></template></select></div>
-                                <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Cari Material</label><input type="text" x-model="whRekapPrjFilter.search" placeholder="Kode / nama material..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500"></div>
+                                <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Cari Material</label><input type="text" x-model.debounce.200ms="whRekapPrjFilter.search" placeholder="Kode / nama material..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white placeholder-slate-500"></div>
                             </div>
 
                             <div x-show="!whRekapPrjFilter.kodeProject || whRekapPrjFilter.kodeProject === 'ALL'" class="bg-[#0c1222] border border-dashed border-slate-700 rounded-xl p-8 text-center text-xs text-slate-400">
@@ -2595,6 +2594,9 @@
         </div>
     </template>
     
+    Berikut **bagian akhir utuh `index.html`** mulai dari `<!-- ==================== MODALS INTERAKTIF ==================== -->` hingga `</html>` (ganti mulai baris komentar tersebut ke bagian paling bawah file `index.html` Anda):
+
+```html
     <!-- ==================== MODALS INTERAKTIF ==================== -->
     <template x-if="activeModal !== ''">
         <div class="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md px-3 sm:px-4 print:hidden">
@@ -3498,25 +3500,28 @@ alter table public.warehouse_transactions add column if not exists gudang_id tex
         <span x-text="toast.message"></span>
     </div>
 
-<!-- ==================== MODULAR ALPINE.JS STATE & INTEGRATED LOGIC V5.9 ==================== -->
-<script src="js/config.js?v=5.6"></script>
-<script src="js/state.js?v=5.9"></script>
-<script src="js/helpers.js?v=5.8"></script>
-<script src="js/rbac-notif.js?v=5.8"></script>
-<script src="js/auth.js?v=5.8"></script>
-<script src="js/supabase-mappers.js?v=5.6"></script>
-<script src="js/supabase-sync.js?v=5.8"></script>
-<script src="js/modules-project-master.js?v=5.8"></script>
-<script src="js/modules-project-boq.js?v=5.6"></script>
-<script src="js/modules-rekon.js?v=5.8"></script>
-<script src="js/modules-rekon-client.js?v=5.8"></script>
-<script src="js/modules-documents.js?v=5.6"></script>
-<script src="js/modules-finance.js?v=5.9"></script>
-<script src="js/modules-warehouse.js?v=5.6"></script>
-<script src="js/export-pdf.js?v=5.9"></script>
-<script src="js/app.js?v=5.8"></script>
+<!-- ==================== MODULAR ALPINE.JS STATE & INTEGRATED LOGIC V6.0 ==================== -->
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
+<script defer src="js/config.js?v=6.0"></script>
+<script defer src="js/state.js?v=6.0"></script>
+<script defer src="js/helpers.js?v=6.0"></script>
+<script defer src="js/rbac-notif.js?v=6.0"></script>
+<script defer src="js/auth.js?v=6.0"></script>
+<script defer src="js/supabase-mappers.js?v=6.0"></script>
+<script defer src="js/supabase-sync.js?v=6.0"></script>
+<script defer src="js/modules-project-master.js?v=6.0"></script>
+<script defer src="js/modules-project-boq.js?v=6.0"></script>
+<script defer src="js/modules-rekon.js?v=6.0"></script>
+<script defer src="js/modules-rekon-client.js?v=6.0"></script>
+<script defer src="js/modules-documents.js?v=6.0"></script>
+<script defer src="js/modules-finance.js?v=6.0"></script>
+<script defer src="js/modules-warehouse.js?v=6.0"></script>
+<script defer src="js/export-pdf.js?v=6.0"></script>
+<script defer src="js/app.js?v=6.0"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
 <!-- Registrasi Service Worker PWA ACM-ERP -->
-    <script>
+<script>
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
             navigator.serviceWorker.register('./sw.js')
@@ -3526,4 +3531,3 @@ alter table public.warehouse_transactions add column if not exists gudang_id tex
 </script>
 </body>
 </html>
-
