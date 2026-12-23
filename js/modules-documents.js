@@ -252,6 +252,10 @@ window.ACM_ModulesDocuments = {
     },
 
     async saveOrSubmitSpk(targetStatus = 'Draft') {
+        if (!this.canCreateOrEditSpk()) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin membuat atau mengubah SPK.');
+            return;
+        }
         if (this.isSavingSpk) return;
         const d = this.spkDraft;
         if (!d || !d.kodeProject || !d.subcontId) return;
@@ -270,7 +274,7 @@ window.ACM_ModulesDocuments = {
         const isNew = !d.id;
         const isCustomNo = cleanNoSpk !== (d._autoNoSpk || '');
 
-        if ((this.spkDocuments || []).some(x => x.noSpk.toLowerCase() === cleanNoSpk.toLowerCase() && x.id !== d.id)) {
+        if ((this.spkDocuments || []).some(x => (x.noSpk || '').toLowerCase() === cleanNoSpk.toLowerCase() && x.id !== d.id)) {
             this.showToast('Nomor SPK "' + cleanNoSpk + '" sudah digunakan dokumen lain! Gunakan tombol Auto.');
             return;
         }
@@ -501,6 +505,10 @@ window.ACM_ModulesDocuments = {
         const rejecterJabatan = (this.userJabatan || '').trim() || this.currentRole || '';
 
         if (this.rejectDocBox.type === 'SPK') {
+            if (!this.canApproveSpkDoc(this.spkDraft)) {
+                this.showToast('Akses ditolak: Anda tidak berhak menolak SPK ini.');
+                return;
+            }
             if (this.isSavingSpk) return;
             const d = this.spkDraft;
             const updated = {
@@ -543,6 +551,10 @@ window.ACM_ModulesDocuments = {
                 setTimeout(() => { this.isLocalPushing = false; }, 1000);
             }
         } else if (this.rejectDocBox.type === 'BA_REKON') {
+            if (!this.canApproveBaRekonL1(this.rekonPdfDraft) && !this.canApproveBaRekonL2(this.rekonPdfDraft)) {
+                this.showToast('Akses ditolak: Anda tidak berhak menolak BA Rekon ini.');
+                return;
+            }
             if (this.isSavingBaRekon) return;
             const d = this.rekonPdfDraft;
             const updated = {
@@ -587,24 +599,31 @@ window.ACM_ModulesDocuments = {
         }
     },
 
+    _runSafePrint(mode, docTitle) {
+        if (docTitle) {
+            document.title = docTitle.replace(/[/\\?%*:|"<>]/g, '_');
+        }
+        this.printMode = mode;
+        const cleanup = () => {
+            this.printMode = '';
+            document.title = 'ACM-ERP | Integrated System';
+            window.removeEventListener('afterprint', cleanup);
+        };
+        window.addEventListener('afterprint', cleanup);
+        this.$nextTick(() => {
+            setTimeout(() => {
+                window.print();
+                setTimeout(cleanup, 4000);
+            }, 180);
+        });
+    },
+
     async executePrintSpk() {
         if (typeof this.downloadSpkPdf === 'function') {
             await this.downloadSpkPdf(this.spkDraft);
             return;
         }
-        if (this.spkDraft && this.spkDraft.noSpk) {
-            document.title = this.spkDraft.noSpk.replace(/[/\\?%*:|"<>]/g, '_');
-        }
-        this.printMode = 'spk';
-        this.$nextTick(() => {
-            setTimeout(() => {
-                window.print();
-                setTimeout(() => {
-                    this.printMode = '';
-                    document.title = 'ACM-ERP | Integrated System';
-                }, 500);
-            }, 150);
-        });
+        this._runSafePrint('spk', this.spkDraft?.noSpk || 'SPK_Subcont');
     },
 
     // --- BA REKON SUBCONT (TERPISAH PER KODE PROJECT + SUBCONT + SEGMEN/FDT) ---
@@ -878,6 +897,10 @@ window.ACM_ModulesDocuments = {
     },
 
     async saveOrSubmitBaRekon(targetMode = 'Draft') {
+        if (!this.canCreateOrEditBaRekon()) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin membuat atau mengubah BA Rekon.');
+            return;
+        }
         if (this.isSavingBaRekon) return;
         const d = this.rekonPdfDraft;
         if (!d || !d.kodeProject || !d.subcontId) return;
@@ -890,7 +913,7 @@ window.ACM_ModulesDocuments = {
         }
 
         const isCustomNo = cleanNo !== (d._autoNoBaRekon || '');
-        if ((this.baRekonDocuments || []).some(x => x.noBaRekon.toLowerCase() === cleanNo.toLowerCase() && x.id !== d.id)) {
+        if ((this.baRekonDocuments || []).some(x => (x.noBaRekon || '').toLowerCase() === cleanNo.toLowerCase() && x.id !== d.id)) {
             this.showToast('Nomor BA Rekon "' + cleanNo + '" sudah terdaftar! Gunakan tombol Auto.');
             return;
         }
@@ -1185,19 +1208,7 @@ window.ACM_ModulesDocuments = {
             await this.downloadBaRekonPdf(this.rekonPdfDraft);
             return;
         }
-        if (this.rekonPdfDraft && this.rekonPdfDraft.noBaRekon) {
-            document.title = this.rekonPdfDraft.noBaRekon.replace(/[/\\?%*:|"<>]/g, '_');
-        }
-        this.printMode = 'rekon';
-        this.$nextTick(() => {
-            setTimeout(() => {
-                window.print();
-                setTimeout(() => {
-                    this.printMode = '';
-                    document.title = 'ACM-ERP | Integrated System';
-                }, 500);
-            }, 150);
-        });
+        this._runSafePrint('rekon', this.rekonPdfDraft?.noBaRekon || 'BA_Rekon');
     },
 
     getPendingSpkApprovals() {

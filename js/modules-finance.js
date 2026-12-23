@@ -96,6 +96,7 @@ window.ACM_ModulesFinance = {
             };
         });
     },
+
     filterWaspangItemsByQuery(query) {
         const list = this.getWaspangSelectableItems();
         const q = (query || '').trim().toLowerCase();
@@ -117,6 +118,7 @@ window.ACM_ModulesFinance = {
         const segTag = item.segmen ? ('[' + item.segmen + '] ') : '';
         return segTag + item.designator + ' - ' + item.namaPekerjaan;
     },
+
     getWaspangRemainingInfo() {
         if (!this.waspangForm?.kodeProject || !this.waspangForm?.subcontId || !this.waspangForm?.subcontBoqLineId) {
             return null;
@@ -145,6 +147,10 @@ window.ACM_ModulesFinance = {
     },
 
     async submitWaspangDaily() {
+        if (!this.canPerm('waspang_update', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin input laporan Waspang.');
+            return;
+        }
         if (this.isSubmitting) return;
         if (!this.waspangForm.kodeProject) {
             this.showToast('Pilih Project terlebih dahulu.');
@@ -430,6 +436,7 @@ window.ACM_ModulesFinance = {
         const bruto90 = (nilai * 0.9) * (prog / 100);
         return Math.max(0, Math.round(bruto90 - paid));
     },
+
     applySubcontInvBisaTagih() {
         if (!this.formSubcontInv?.spkId) return;
         const bisa = this.calcSubcontInvBisaTagih(
@@ -529,6 +536,10 @@ window.ACM_ModulesFinance = {
     },
 
     async saveSubcontInvoice(downloadPdfAfter = false) {
+        if (!this.canPerm('subcont_inv_input', 'C') && !this.canPerm('sisa_tagihan_subcont', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengajukan tagihan subcont.');
+            return;
+        }
         if (this.isSubmitting) return;
         const prj = this.getProjectByCode(this.formSubcontInv.kodeProject);
         if (!this.formSubcontInv.kodeProject || !prj) {
@@ -693,6 +704,10 @@ window.ACM_ModulesFinance = {
     },
 
     async confirmPaySubcontInvoice() {
+        if (!this.canPerm('accounting_main', 'U')) {
+            this.showToast('Akses ditolak: Hanya Accounting / Admin yang dapat mencairkan pembayaran.');
+            return;
+        }
         if (this.isSubmitting) return;
         const inv = (this.subcontInvoices || []).find(x => x.id === this.paySubcontDraft.id);
         if (!inv) return;
@@ -704,6 +719,10 @@ window.ACM_ModulesFinance = {
     },
 
     async processSubcontInvoice(inv, newStatus, customPayDate, autoDownloadPdf = false) {
+        if (!this.canPerm('accounting_main', 'U')) {
+            this.showToast('Akses ditolak: Hanya Accounting / Admin yang dapat memproses tagihan.');
+            return;
+        }
         if (this.isSubmitting) return;
         const prevStatus = inv.status;
         const prevTanggal = inv.tanggalBayar;
@@ -783,7 +802,8 @@ window.ACM_ModulesFinance = {
 
     getProjectsByRegion(area) {
         if (!area) return [];
-        return (this.masterProject || []).filter(p => (p.region || '').trim() === area.trim());
+        const target = area.trim().toLowerCase();
+        return (this.masterProject || []).filter(p => (p.region || '').trim().toLowerCase() === target);
     },
 
     onClientInvAreaChange() {
@@ -798,8 +818,9 @@ window.ACM_ModulesFinance = {
     },
 
     onClientInvLokasiChange() {
+        const areaTarget = (this.formClientInv.area || '').trim().toLowerCase();
         const matched = (this.masterProject || []).find(
-            p => (p.region || '').trim() === (this.formClientInv.area || '').trim() &&
+            p => (p.region || '').trim().toLowerCase() === areaTarget &&
                  p.projectName === this.formClientInv.lokasiPekerjaan
         ) || (this.masterProject || []).find(p => p.projectName === this.formClientInv.lokasiPekerjaan);
         this.formClientInv.noPO = matched ? (matched.noPO || '') : '';
@@ -844,6 +865,10 @@ window.ACM_ModulesFinance = {
     },
 
     async saveClientInvoice() {
+        if (!this.canPerm('accounting_main', 'C')) {
+            this.showToast('Akses ditolak: Hanya Accounting / Admin yang dapat menginput invoice klien.');
+            return;
+        }
         if (this.isSubmitting) return;
         const dpp = Number(this.formClientInv.nilaiDpp) || 0;
         const { pph175, ppn11, nettTerima } = this.calcClientInvoiceTaxes(dpp);
@@ -875,6 +900,10 @@ window.ACM_ModulesFinance = {
     },
 
     async markClientInvoicePaid(inv) {
+        if (!this.canPerm('accounting_main', 'U')) {
+            this.showToast('Akses ditolak: Hanya Accounting / Admin yang dapat mengubah status lunas invoice klien.');
+            return;
+        }
         if (this.isSubmitting) return;
         const prevStatus = inv.statusPembayaran;
         const prevCb = inv.tglCb;

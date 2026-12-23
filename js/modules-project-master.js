@@ -12,6 +12,10 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async saveClient() {
+        if (!this.canPerm('khs', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menambah klien.');
+            return;
+        }
         if (this.isSubmitting) return;
         const name = (this.formClient?.name || '').trim();
         const code = (this.formClient?.code || '').trim().toUpperCase();
@@ -35,6 +39,7 @@ window.ACM_ModulesProjectMaster = {
             this.clients.push(newClient);
             this.selectedKhsClient = newClient.id;
             this.onClientFilterChange();
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
             this.activeModal = '';
             this.showToast('Klien baru berhasil disimpan ke Supabase.');
         } catch (err) {
@@ -52,6 +57,10 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async saveKhsVersion() {
+        if (!this.canPerm('khs', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menambah versi KHS.');
+            return;
+        }
         if (this.isSubmitting) return;
         const versionName = (this.formKhsVersion?.versionName || '').trim();
         const clientId = this.formKhsVersion?.clientId || this.selectedKhsClient;
@@ -91,6 +100,7 @@ window.ACM_ModulesProjectMaster = {
             this.khsVersions = nextVersions;
             this.selectedKhsClient = newVer.clientId;
             this.selectedKhsVersionId = newVer.id;
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
             this.activeModal = '';
             this.showToast('Versi KHS baru "' + versionName + '" berhasil disimpan.');
         } catch (err) {
@@ -118,6 +128,10 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async saveKhsItem() {
+        if (!this.canPerm('khs', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menambah item KHS.');
+            return;
+        }
         if (this._isSavingKhs) return;
         this._isSavingKhs = true;
 
@@ -163,6 +177,7 @@ window.ACM_ModulesProjectMaster = {
 
             if (!Array.isArray(this.khsItems)) this.khsItems = [];
             this.khsItems.push(newItem);
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
 
             const versionName = this.getKhsVersionNameById(newItem.khsVersionId);
             this.activeModal = '';
@@ -185,6 +200,10 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async saveSubcont() {
+        if (!this.canPerm('subcont_data', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menambah data subcont.');
+            return;
+        }
         if (this.isSubmitting) return;
         const name = (this.formSubcont?.name || '').trim();
         const area = (this.formSubcont?.area || '').trim();
@@ -209,6 +228,7 @@ window.ACM_ModulesProjectMaster = {
             }
             this.subconts.push(newSub);
             this.selectedSubcontId = newSub.id;
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
             this.activeModal = '';
             this.showToast('Tim Subcont baru tersimpan ke Supabase.');
             this.$nextTick(() => {
@@ -316,6 +336,10 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async saveSubcontRate() {
+        if (!this.canPerm('subcont_data', 'C') && !this.canPerm('subcont_data', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengatur harga subcont.');
+            return;
+        }
         if (this.isSubmitting) return;
         this.subcontRateFormError = '';
 
@@ -380,6 +404,7 @@ window.ACM_ModulesProjectMaster = {
                 else this.subcontRates.push(rate);
             });
 
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
             this.subcontRateFormError = '';
             this.activeModal = '';
             this.showToast(ratesToSave.length + ' Harga satuan Subcont tersimpan ke Supabase.');
@@ -432,6 +457,10 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async saveNewProject() {
+        if (!this.canPerm('project_create', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menambah project.');
+            return;
+        }
         if (this.isSavingProject) return;
         this.projectFormError = '';
 
@@ -516,6 +545,7 @@ window.ACM_ModulesProjectMaster = {
             if (!Array.isArray(this.masterProject)) this.masterProject = [];
             this.masterProject.unshift(payload);
             this.selectedBoqProject = kode;
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
 
             const subNames = payload.subcontIds.map(id => this.getSubcontName(id)).join(', ') || 'Belum ditentukan';
             const notif = {
@@ -628,6 +658,7 @@ window.ACM_ModulesProjectMaster = {
                 setTimeout(() => { this.isLocalPushing = false; }, 1000);
             }
         }
+        if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
         if (toastMsg) this.showToast(toastMsg);
         return true;
     },
@@ -687,6 +718,10 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async saveEditProject() {
+        if (!this.canPerm('project_list', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengubah project.');
+            return;
+        }
         if (this.isSavingProject) return;
         this.projectFormError = '';
 
@@ -723,10 +758,11 @@ window.ACM_ModulesProjectMaster = {
         }
 
         this.isSavingProject = true;
-        if (supabaseClient) {
-            this.isLocalPushing = true;
-            this.isSyncingSupabase = true;
-            try {
+        try {
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                this.isSyncingSupabase = true;
+
                 const dbUpdate = {
                     masa: newMasa || null,
                     kode_project: newCode,
@@ -780,68 +816,64 @@ window.ACM_ModulesProjectMaster = {
                 }
 
                 this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
-            } catch (err) {
-                console.error('saveEditProject Supabase error:', err);
-                this.projectFormError = 'Gagal update ke Supabase: ' + (err.message || err);
-                this.showToast(this.projectFormError);
-                this.isSavingProject = false;
-                this.isSyncingSupabase = false;
-                this.isLocalPushing = false;
-                return;
-            } finally {
-                this.isSyncingSupabase = false;
-                setTimeout(() => { this.isLocalPushing = false; }, 1000);
             }
+
+            prj.masa = newMasa;
+            prj.kodeProject = newCode;
+            prj.noPO = newPO;
+            prj.region = newRegion;
+            prj.projectName = newName;
+
+            if (!this._allProjectMetaMap) this._allProjectMetaMap = {};
+            if (newCode !== oldCode) delete this._allProjectMetaMap[oldCode];
+            this._allProjectMetaMap[newCode] = { region: newRegion, noPO: newPO };
+
+            if (newCode !== oldCode) {
+                (this.projectBoqLines || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+                (this.subcontBoqLines || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+                (this.adendumLogs || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+                (this.rekonMaterials || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+                (this.warehouseTransactions || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+                (this.spkDocuments || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
+                (this.baRekonDocuments || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
+                (this.waspangLogs || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
+                (this.subcontInvoices || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
+                (this.projectDocStatus || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+
+                if (this.selectedBoqProject === oldCode) this.selectedBoqProject = newCode;
+                if (this.selectedRekonProject === oldCode) this.selectedRekonProject = newCode;
+                if (this.selectedClientRekonProject === oldCode) this.selectedClientRekonProject = newCode;
+                if (this.selectedFinanceProject === oldCode) this.selectedFinanceProject = newCode;
+                if (this.selectedDocProject === oldCode) this.selectedDocProject = newCode;
+                if (this.subcontInvProjectFilter === oldCode) this.subcontInvProjectFilter = newCode;
+                if (this.expandedSubcontSpkProject === oldCode) this.expandedSubcontSpkProject = newCode;
+                if (this.waspangForm && this.waspangForm.kodeProject === oldCode) this.waspangForm.kodeProject = newCode;
+            }
+
+            if (oldPO && newPO !== oldPO) {
+                (this.clientInvoices || []).forEach(inv => {
+                    if (inv.noPO === oldPO) {
+                        inv.noPO = newPO;
+                        inv.lokasiPekerjaan = newName;
+                        inv.area = newRegion;
+                    }
+                });
+            }
+
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.projectFormError = '';
+            this.activeModal = '';
+            this.showToast('Data Project & No PO berhasil diperbarui di Supabase!');
+            this.scheduleIconRefresh();
+        } catch (err) {
+            console.error('saveEditProject Supabase error:', err);
+            this.projectFormError = 'Gagal update ke Supabase: ' + (err.message || err);
+            this.showToast(this.projectFormError);
+        } finally {
+            this.isSavingProject = false;
+            this.isSyncingSupabase = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
-
-        prj.masa = newMasa;
-        prj.kodeProject = newCode;
-        prj.noPO = newPO;
-        prj.region = newRegion;
-        prj.projectName = newName;
-
-        if (!this._allProjectMetaMap) this._allProjectMetaMap = {};
-        if (newCode !== oldCode) delete this._allProjectMetaMap[oldCode];
-        this._allProjectMetaMap[newCode] = { region: newRegion, noPO: newPO };
-
-        if (newCode !== oldCode) {
-            (this.projectBoqLines || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
-            (this.subcontBoqLines || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
-            (this.adendumLogs || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
-            (this.rekonMaterials || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
-            (this.warehouseTransactions || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
-            (this.spkDocuments || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
-            (this.baRekonDocuments || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
-            (this.waspangLogs || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
-            (this.subcontInvoices || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
-            (this.projectDocStatus || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
-
-            if (this.selectedBoqProject === oldCode) this.selectedBoqProject = newCode;
-            if (this.selectedRekonProject === oldCode) this.selectedRekonProject = newCode;
-            if (this.selectedClientRekonProject === oldCode) this.selectedClientRekonProject = newCode;
-            if (this.selectedFinanceProject === oldCode) this.selectedFinanceProject = newCode;
-            if (this.selectedDocProject === oldCode) this.selectedDocProject = newCode;
-            if (this.subcontInvProjectFilter === oldCode) this.subcontInvProjectFilter = newCode;
-            if (this.expandedSubcontSpkProject === oldCode) this.expandedSubcontSpkProject = newCode;
-            if (this.waspangForm && this.waspangForm.kodeProject === oldCode) this.waspangForm.kodeProject = newCode;
-        }
-
-        if (oldPO && newPO !== oldPO) {
-            (this.clientInvoices || []).forEach(inv => {
-                if (inv.noPO === oldPO) {
-                    inv.noPO = newPO;
-                    inv.lokasiPekerjaan = newName;
-                    inv.area = newRegion;
-                }
-            });
-        }
-
-        if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
-        this.isSavingProject = false;
-        this.projectFormError = '';
-        this.activeModal = '';
-        this.showToast('Data Project & No PO berhasil diperbarui di Supabase!');
-        this.scheduleIconRefresh();
     },
 
     openManageProjectSubconts(prj) {
@@ -855,6 +887,10 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async saveManageProjectSubconts() {
+        if (!this.canPerm('project_list', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengelola subcont project.');
+            return;
+        }
         const prj = this.getProjectByCode(this.manageSubcontProject.kodeProject);
         if (!prj) return;
         const prevIds = [...(prj.subcontIds || [])];
@@ -869,6 +905,11 @@ window.ACM_ModulesProjectMaster = {
 
     // --- IMPORT PROJECT DARI CSV ---
     async importProjectsFromCSV(event) {
+        if (!this.canPerm('project_import', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin import CSV project.');
+            if (event?.target) event.target.value = '';
+            return;
+        }
         const file = event?.target?.files?.[0];
         if (!file) return;
 
@@ -999,6 +1040,7 @@ window.ACM_ModulesProjectMaster = {
                 }
             });
 
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
             this.lastCsvImport = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' (' + importedRows.length + ' project)';
             this.showToast(
                 importedRows.length + ' Project (' + this.userRegion() + ') berhasil diimport!'

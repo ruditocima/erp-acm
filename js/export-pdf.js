@@ -1,14 +1,22 @@
+window._acmJsPdfPromise = null;
+
 window.ACM_ExportPdf = {
     async ensureJsPdfLoaded() {
         if (window.jspdf && window.jspdf.jsPDF) return true;
-        return await new Promise((resolve) => {
+        if (window._acmJsPdfPromise) return await window._acmJsPdfPromise;
+
+        window._acmJsPdfPromise = new Promise((resolve) => {
             const script = document.createElement('script');
             script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
             script.async = true;
             script.onload = () => resolve(Boolean(window.jspdf && window.jspdf.jsPDF));
-            script.onerror = () => resolve(false);
+            script.onerror = () => {
+                window._acmJsPdfPromise = null;
+                resolve(false);
+            };
             document.head.appendChild(script);
         });
+        return await window._acmJsPdfPromise;
     },
 
     async downloadSpkPdf(d) {
@@ -1822,3 +1830,4 @@ window.ACM_ExportPdf = {
         this._toastTimer = setTimeout(() => { this.toast.show = false; }, 3500);
     }
 };
+

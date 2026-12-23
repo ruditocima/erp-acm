@@ -153,7 +153,7 @@ window.ACM_RbacNotif = {
 
     canAccessModule(mod) {
         if (mod === 'project') {
-            return ['khs', 'project_list', 'project_finance', 'subcont_data', 'subcont_boq_spk', 'subcont_inv_input', 'ba_rekon', 'pekerjaan_tk', 'rekon_material', 'sisa_tagihan_subcont']
+            return ['khs', 'project_list', 'project_finance', 'rekon_client', 'pekerjaan_tk_client', 'subcont_data', 'subcont_boq_spk', 'subcont_inv_input', 'ba_rekon', 'pekerjaan_tk', 'rekon_material', 'sisa_tagihan_subcont']
                 .some(k => this.canPerm(k, 'R'));
         }
         if (mod === 'subcont_group') {
@@ -165,10 +165,6 @@ window.ACM_RbacNotif = {
         if (mod === 'doccontrol') return this.canPerm('doc_control', 'R');
         if (mod === 'warehouse') return ['warehouse_master', 'warehouse_mutasi', 'warehouse_rekap'].some(k => this.canPerm(k, 'R'));
         if (mod === 'admin') return this.canPerm('admin_config', 'R');
-        if (mod === 'project') {
-            return ['khs', 'project_list', 'project_finance', 'rekon_client', 'pekerjaan_tk_client', 'subcont_data', 'subcont_boq_spk', 'subcont_inv_input', 'ba_rekon', 'pekerjaan_tk', 'rekon_material', 'sisa_tagihan_subcont']
-                .some(k => this.canPerm(k, 'R'));
-        };
         return false;
     },
 

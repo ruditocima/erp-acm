@@ -1,9 +1,7 @@
+
 function acmErpApp() {
     return Object.assign(
-        {
-            isSavingProject: false,
-            projectFormError: ''
-        },
+        {},
         window.ACM_State || {},
         window.ACM_Helpers || {},
         window.ACM_RbacNotif || {},

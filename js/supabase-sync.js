@@ -10,6 +10,64 @@ window.ACM_SupabaseSync = {
         'client_invoices', 'notifications'
     ],
 
+    TABLE_SYNC_META: {
+        clients:                { prop: 'clients', pkDb: 'id', pkApp: 'id', mapper: 'mapClientFromDb', scope: 'global' },
+        khs_versions:           { prop: 'khsVersions', pkDb: 'id', pkApp: 'id', mapper: 'mapKhsVersionFromDb', scope: 'global' },
+        khs_items:              { prop: 'khsItems', pkDb: 'id', pkApp: 'id', mapper: 'mapKhsItemFromDb', scope: 'global' },
+        subconts:               { prop: 'subconts', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontFromDb', scope: 'subcont' },
+        subcont_rates:          { prop: 'subcontRates', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontRateFromDb', scope: 'subcont_rate' },
+        master_projects:        { prop: 'masterProject', pkDb: 'id', pkApp: 'id', altPkDb: 'kode_project', altPkApp: 'kodeProject', mapper: 'mapProjectFromDb', scope: 'project_master', prepend: true },
+        project_doc_status:     { prop: 'projectDocStatus', pkDb: 'kode_project', pkApp: 'kodeProject', mapper: 'mapDocStatusFromDb', scope: 'project' },
+        project_boq_lines:      { prop: 'projectBoqLines', pkDb: 'id', pkApp: 'id', mapper: 'mapProjectBoqFromDb', scope: 'project' },
+        subcont_boq_lines:      { prop: 'subcontBoqLines', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontBoqFromDb', scope: 'project' },
+        adendum_logs:           { prop: 'adendumLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapAdendumFromDb', scope: 'project', prepend: true },
+        waspang_logs:           { prop: 'waspangLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapWaspangFromDb', scope: 'project', prepend: true },
+        warehouses:             { prop: 'warehouses', pkDb: 'id', pkApp: 'id', mapper: 'mapWarehouseFromDb', scope: 'warehouse' },
+        master_barang:          { prop: 'masterBarang', pkDb: 'kode_barang', pkApp: 'kodeBarang', mapper: 'mapBarangFromDb', scope: 'global' },
+        warehouse_transactions: { prop: 'warehouseTransactions', pkDb: 'id', pkApp: 'id', mapper: 'mapWarehouseTxFromDb', scope: 'warehouse_tx', prepend: true },
+        spk_documents:          { prop: 'spkDocuments', pkDb: 'id', pkApp: 'id', mapper: 'mapSpkDocFromDb', scope: 'project', prepend: true },
+        ba_rekon_documents:     { prop: 'baRekonDocuments', pkDb: 'id', pkApp: 'id', mapper: 'mapBaRekonDocFromDb', scope: 'project', prepend: true },
+        rekon_materials:        { prop: 'rekonMaterials', pkDb: 'id', pkApp: 'id', mapper: 'mapRekonMaterialFromDb', scope: 'project' },
+        subcont_invoices:       { prop: 'subcontInvoices', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontInvFromDb', scope: 'project', prepend: true },
+        client_invoices:        { prop: 'clientInvoices', pkDb: 'id', pkApp: 'id', mapper: 'mapClientInvFromDb', scope: 'client_inv', prepend: true },
+        notifications:          { prop: 'notifications', pkDb: 'id', pkApp: 'id', mapper: 'mapNotificationFromDb', scope: 'global', prepend: true }
+    },
+
+    getRequiredSyncTablesForRole() {
+        const roleKey = typeof this.getNormalizedRoleKey === 'function' ? this.getNormalizedRoleKey() : '';
+        if (!roleKey || ['SUPER_ADMIN', 'BOD', 'PM', 'ACC', 'SM'].includes(roleKey)) {
+            return [...this.ALL_SYNC_TABLES];
+        }
+        if (roleKey === 'MITRA') {
+            return ['clients', 'subconts', 'master_projects', 'project_boq_lines', 'subcont_boq_lines', 'waspang_logs', 'notifications'];
+        }
+        if (roleKey === 'SPV') {
+            return [
+                'clients', 'subconts', 'master_projects', 'project_doc_status',
+                'project_boq_lines', 'subcont_boq_lines', 'waspang_logs',
+                'warehouses', 'master_barang', 'warehouse_transactions',
+                'spk_documents', 'ba_rekon_documents', 'rekon_materials', 'notifications'
+            ];
+        }
+        if (roleKey === 'WH') {
+            return [
+                'clients', 'subconts', 'master_projects', 'project_doc_status',
+                'subcont_boq_lines', 'warehouses', 'master_barang',
+                'warehouse_transactions', 'spk_documents', 'ba_rekon_documents',
+                'rekon_materials', 'notifications'
+            ];
+        }
+        if (roleKey === 'DC') {
+            return [
+                'clients', 'khs_versions', 'subconts', 'master_projects',
+                'project_doc_status', 'project_boq_lines', 'subcont_boq_lines',
+                'adendum_logs', 'warehouses', 'spk_documents',
+                'ba_rekon_documents', 'subcont_invoices', 'client_invoices', 'notifications'
+            ];
+        }
+        return [...this.ALL_SYNC_TABLES];
+    },
+
     async fetchTableRows(tableName) {
         const pageSize = 1000;
         let allRows = [];
@@ -185,7 +243,7 @@ window.ACM_SupabaseSync = {
         }
 
         const allowedProjectCodes = new Set((this.masterProject || []).map(p => p.kodeProject).filter(Boolean));
-        const allowedPoSet = new Set((this.masterProject || []).map(p => (p.noPO || '').trim()).filter(Boolean));
+        const allowedPoSet = new Set((this.masterProject || []).map(p => (p.noPO || '').trim().toLowerCase()).filter(Boolean));
 
         if (resMap.subconts) {
             const allSubconts = resMap.subconts.map(this.mapSubcontFromDb);
@@ -282,7 +340,7 @@ window.ACM_SupabaseSync = {
         if (resMap.client_invoices) {
             const list = resMap.client_invoices.map(this.mapClientInvFromDb);
             this.clientInvoices = restricted
-                ? list.filter(inv => this.isRegionAllowed(inv.area) || (inv.noPO && allowedPoSet.has(inv.noPO.trim())))
+                ? list.filter(inv => this.isRegionAllowed(inv.area) || (inv.noPO && allowedPoSet.has(inv.noPO.trim().toLowerCase())))
                 : list;
         }
         if (resMap.notifications) {
@@ -293,6 +351,105 @@ window.ACM_SupabaseSync = {
         }
 
         this.reconcileActiveSelections();
+    },
+
+    applyRealtimePayload(tbl, payload) {
+        try {
+            if (!payload || !this.isLoggedIn) return false;
+            const meta = this.TABLE_SYNC_META[tbl];
+            if (!meta || typeof this[meta.mapper] !== 'function') return false;
+
+            const evt = payload.eventType;
+            const restricted = typeof this.isRegionRestricted === 'function' ? this.isRegionRestricted() : false;
+
+            // Jika subcont/khs_versions berubah pada mode region terbatas, fallback tarik tabel terkait agar filter tetap akurat
+            if (restricted && (meta.scope === 'subcont' || meta.scope === 'subcont_rate')) {
+                return false;
+            }
+
+            if (evt === 'DELETE') {
+                const oldRow = payload.old || {};
+                const pkVal = oldRow[meta.pkDb];
+                if (!pkVal) return false;
+
+                if (tbl === 'master_projects') {
+                    const target = (this.masterProject || []).find(x => x[meta.pkApp] === pkVal);
+                    if (target && this._allProjectMetaMap) delete this._allProjectMetaMap[target.kodeProject];
+                    this.masterProject = (this.masterProject || []).filter(x => x[meta.pkApp] !== pkVal);
+                } else if (tbl === 'warehouses') {
+                    this.allWarehouses = (this.allWarehouses || []).filter(x => x.id !== pkVal);
+                    this.warehouses = (this.warehouses || []).filter(x => x.id !== pkVal);
+                } else {
+                    const arr = this[meta.prop];
+                    if (Array.isArray(arr)) {
+                        this[meta.prop] = arr.filter(x => x[meta.pkApp] !== pkVal);
+                    }
+                }
+            } else if (evt === 'INSERT' || evt === 'UPDATE') {
+                if (!payload.new) return false;
+                const mapped = this[meta.mapper](payload.new);
+                const pkVal = mapped[meta.pkApp] || (meta.altPkApp ? mapped[meta.altPkApp] : '');
+                if (!pkVal) return false;
+
+                let allowed = true;
+                if (restricted) {
+                    if (meta.scope === 'project_master') {
+                        if (!this._allProjectMetaMap) this._allProjectMetaMap = {};
+                        if (mapped.kodeProject) {
+                            this._allProjectMetaMap[mapped.kodeProject] = { region: mapped.region || '', noPO: mapped.noPO || '' };
+                        }
+                        allowed = this.isRegionAllowed(mapped.region);
+                    } else if (meta.scope === 'project') {
+                        allowed = (this.masterProject || []).some(p => p.kodeProject === mapped.kodeProject);
+                    } else if (meta.scope === 'warehouse_tx') {
+                        const allowedPrj = mapped.kodeProject && (this.masterProject || []).some(p => p.kodeProject === mapped.kodeProject);
+                        const allowedGdg = mapped.gudangId && (this.warehouses || []).some(w => w.id === mapped.gudangId);
+                        const allowedTgt = mapped.targetGudangId && (this.warehouses || []).some(w => w.id === mapped.targetGudangId);
+                        allowed = (!mapped.kodeProject && !mapped.gudangId && !mapped.targetGudangId) || allowedPrj || allowedGdg || allowedTgt;
+                    } else if (meta.scope === 'client_inv') {
+                        const targetPo = (mapped.noPO || '').trim().toLowerCase();
+                        const poMatched = targetPo && (this.masterProject || []).some(p => (p.noPO || '').trim().toLowerCase() === targetPo);
+                        allowed = this.isRegionAllowed(mapped.area) || poMatched;
+                    }
+                } else if (meta.scope === 'project_master' && mapped.kodeProject) {
+                    if (!this._allProjectMetaMap) this._allProjectMetaMap = {};
+                    this._allProjectMetaMap[mapped.kodeProject] = { region: mapped.region || '', noPO: mapped.noPO || '' };
+                }
+
+                if (tbl === 'warehouses') {
+                    if (!Array.isArray(this.allWarehouses)) this.allWarehouses = [];
+                    const allIdx = this.allWarehouses.findIndex(x => x.id === pkVal);
+                    if (allIdx !== -1) this.allWarehouses[allIdx] = mapped;
+                    else this.allWarehouses.push(mapped);
+                    allowed = !restricted || this.isRegionAllowed(mapped.region);
+                }
+
+                if (!Array.isArray(this[meta.prop])) this[meta.prop] = [];
+                const arr = this[meta.prop];
+                const idx = arr.findIndex(x => x[meta.pkApp] === pkVal || (meta.altPkApp && mapped[meta.altPkApp] && x[meta.altPkApp] === mapped[meta.altPkApp]));
+
+                if (!allowed) {
+                    if (idx !== -1) arr.splice(idx, 1);
+                } else if (idx !== -1) {
+                    arr[idx] = mapped;
+                } else if (meta.prepend) {
+                    arr.unshift(mapped);
+                } else {
+                    arr.push(mapped);
+                }
+            } else {
+                return false;
+            }
+
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.reconcileActiveSelections();
+            this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+            this.scheduleIconRefresh();
+            return true;
+        } catch (err) {
+            console.warn('[Realtime Patch Fallback]', tbl, err);
+            return false;
+        }
     },
 
     reconcileActiveSelections() {
@@ -353,7 +510,7 @@ window.ACM_SupabaseSync = {
             try { await window._acmActivePullPromise; } catch (_) {}
         }
 
-        const isFullPull = tableNames.length >= this.ALL_SYNC_TABLES.length;
+        const isFullPull = tableNames.length >= this.getRequiredSyncTablesForRole().length;
         const runPull = async () => {
             this.isSyncingSupabase = true;
             this.supabaseSyncStatus = 'Syncing';
@@ -429,7 +586,7 @@ window.ACM_SupabaseSync = {
     },
 
     async pullFromSupabase(showFeedback = false) {
-        return await this.pullTablesFromSupabase(this.ALL_SYNC_TABLES, showFeedback);
+        return await this.pullTablesFromSupabase(this.getRequiredSyncTablesForRole(), showFeedback);
     },
 
     subscribeSupabaseRealtime() {
@@ -440,16 +597,19 @@ window.ACM_SupabaseSync = {
             }
 
             this._dirtyTables = {};
+            const activeTables = this.getRequiredSyncTablesForRole();
             let channel = supabaseClient.channel('acm-erp-relational-live');
 
-            this.ALL_SYNC_TABLES.forEach((tbl) => {
+            activeTables.forEach((tbl) => {
                 channel = channel.on(
                     'postgres_changes',
                     { event: '*', schema: 'public', table: tbl },
-                    () => {
+                    (payload) => {
                         if (this.isLocalPushing || !this.isLoggedIn) return;
-                        this._dirtyTables[tbl] = true;
+                        const patched = this.applyRealtimePayload(tbl, payload);
+                        if (patched) return;
 
+                        this._dirtyTables[tbl] = true;
                         if (this._realtimePullTimer) clearTimeout(this._realtimePullTimer);
                         this._realtimePullTimer = setTimeout(() => {
                             if (this.isLocalPushing || !this.isLoggedIn) return;
