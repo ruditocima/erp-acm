@@ -290,7 +290,9 @@ window.ACM_SupabaseSync = {
             this.adendumLogs = restricted ? list.filter(a => allowedProjectCodes.has(a.kodeProject)) : list;
         }
         if (resMap.waspang_logs) {
-            const list = resMap.waspang_logs.map(this.mapWaspangFromDb);
+            const list = resMap.waspang_logs
+                .map(this.mapWaspangFromDb)
+                .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
             this.waspangLogs = restricted ? list.filter(w => allowedProjectCodes.has(w.kodeProject)) : list;
         }
         if (resMap.warehouses) {
@@ -334,7 +336,9 @@ window.ACM_SupabaseSync = {
             this.rekonMaterials = restricted ? list.filter(m => allowedProjectCodes.has(m.kodeProject)) : list;
         }
         if (resMap.subcont_invoices) {
-            const list = resMap.subcont_invoices.map(this.mapSubcontInvFromDb);
+            const list = resMap.subcont_invoices
+                .map(this.mapSubcontInvFromDb)
+                .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
             this.subcontInvoices = restricted ? list.filter(i => allowedProjectCodes.has(i.kodeProject)) : list;
         }
         if (resMap.client_invoices) {
