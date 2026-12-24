@@ -821,7 +821,13 @@
                 i => (i.noPO || '').trim().toLowerCase() === target && i.statusPembayaran === 'LUNAS'
             );
             if (!lunas.length) return 'Belum Cair';
-            const last = lunas[lunas.length - 1];
+            const sorted = [...lunas].sort((a, b) => {
+                const da = (a.tglCb || a.tglInvoice || '').trim();
+                const db = (b.tglCb || b.tglInvoice || '').trim();
+                if (da !== db) return db.localeCompare(da);
+                return String(b.id || '').localeCompare(String(a.id || ''));
+            });
+            const last = sorted[0];
             return last.termInv + (last.tglCb ? ' • ' + last.tglCb : '');
         },
 
