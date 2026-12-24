@@ -348,8 +348,13 @@ window.ACM_ModulesRekon = {
         const designator = (this.formRekonAdjust.designator || '').trim();
         const namaPekerjaan = (this.formRekonAdjust.namaPekerjaan || '').trim();
         const volRekonBaru = cleanNum(this.formRekonAdjust.volRekonBaru);
+        const hargaSubcont = cleanNum(this.formRekonAdjust.hargaSubcont);
         if (!designator || !namaPekerjaan || volRekonBaru <= 0) {
             this.showToast('Designator, Uraian Pekerjaan, dan Volume Kerja Tambah (> 0) wajib diisi.');
+            return;
+        }
+        if (hargaSubcont < 0) {
+            this.showToast('Harga Satuan Subcont tidak boleh negatif.');
             return;
         }
 
@@ -374,7 +379,7 @@ window.ACM_ModulesRekon = {
                 designator,
                 namaPekerjaan,
                 satuan: (this.formRekonAdjust.satuan || 'Meter').trim(),
-                hargaSubcont: cleanNum(this.formRekonAdjust.hargaSubcont),
+                hargaSubcont,
                 volAwal: 0,
                 volAkhir: volRekonBaru,
                 isExtraWork: true
