@@ -809,6 +809,82 @@ window.ACM_ModulesFinance = {
         return (this.masterProject || []).filter(p => (p.region || '').trim().toLowerCase() === target);
     },
 
+    getFilteredClientInvProjects(query) {
+        const q = (query || '').trim().toLowerCase();
+        const area = (this.formClientInv?.area || '').trim();
+        let list = Array.isArray(this.masterProject) ? this.masterProject : [];
+
+        if (!q && area) {
+            list = this.getProjectsByRegion(area);
+        } else if (q) {
+            const areaLower = area.toLowerCase();
+            list = list.filter(p =>
+                (p.projectName || '').toLowerCase().includes(q)
+                || (p.kodeProject || '').toLowerCase().includes(q)
+                || (p.noPO || '').toLowerCase().includes(q)
+                || (p.region || '').toLowerCase().includes(q)
+            );
+            if (areaLower) {
+                list = [...list].sort((a, b) => {
+                    const aMatch = (a.region || '').trim().toLowerCase() === areaLower ? 0 : 1;
+                    const bMatch = (b.region || '').trim().toLowerCase() === areaLower ? 0 : 1;
+                    return aMatch - bMatch;
+                });
+            }
+        }
+        return list;
+    },
+
+    selectClientInvProject(prj) {
+        if (!prj) return;
+        this.formClientInv.area = prj.region || '';
+        this.formClientInv.lokasiPekerjaan = prj.projectName || '';
+        this.formClientInv.noPO = prj.noPO || '';
+    },
+
+    getLastProcessedClientInvInfo() {
+        const targetPO = (this.formClientInv?.noPO || '').trim().toLowerCase();
+        const targetLok = (this.formClientInv?.lokasiPekerjaan || '').trim().toLowerCase();
+        if (!targetPO && !targetLok) return null;
+
+        const list = (this.clientInvoices || []).filter(inv => {
+            if (!inv) return false;
+            const status = (inv.statusPembayaran || '').trim().toUpperCase();
+            if (!status || status === 'BELUM DITAGIHKAN') return false;
+
+            const invPo = (inv.noPO || '').trim().toLowerCase();
+            const invLok = (inv.lokasiPekerjaan || '').trim().toLowerCase();
+            if (targetPO && invPo) return invPo === targetPO;
+            if (targetLok && invLok) return invLok === targetLok;
+            return false;
+        });
+
+        if (list.length === 0) return null;
+
+        const getTermWeight = (term) => {
+            const t = (term || '').trim().toLowerCase();
+            if (t.includes('final')) return 100;
+            if (t.includes('100%')) return 90;
+            if (t.includes('iv') || t.includes('4')) return 40;
+            if (t.includes('iii') || t.includes('3')) return 30;
+            if (t.includes('ii') || t.includes('2')) return 20;
+            if (t.includes('i') || t.includes('1')) return 10;
+            return 0;
+        };
+
+        const sorted = [...list].sort((a, b) => {
+            const da = (a.tglInvoice || a.tglCb || '').trim();
+            const db = (b.tglInvoice || b.tglCb || '').trim();
+            if (da !== db) return db.localeCompare(da);
+            const wa = getTermWeight(a.termInv);
+            const wb = getTermWeight(b.termInv);
+            if (wa !== wb) return wb - wa;
+            return String(b.id || '').localeCompare(String(a.id || ''));
+        });
+
+        return sorted[0];
+    },
+
     onClientInvAreaChange() {
         const projects = this.getProjectsByRegion(this.formClientInv.area);
         if (projects.length > 0) {
@@ -865,6 +941,7 @@ window.ACM_ModulesFinance = {
             tglCb: ''
         };
         this.activeModal = 'client-inv';
+        this.scheduleIconRefresh();
     },
 
     async saveClientInvoice() {
@@ -873,6 +950,10 @@ window.ACM_ModulesFinance = {
             return;
         }
         if (this.isSubmitting) return;
+        if (!this.formClientInv.lokasiPekerjaan || !this.formClientInv.noPO) {
+            this.showToast('Pilih Lokasi Pekerjaan / Project terlebih dahulu.');
+            return;
+        }
         const dpp = Number(this.formClientInv.nilaiDpp) || 0;
         const { pph175, ppn11, nettTerima } = this.calcClientInvoiceTaxes(dpp);
         const newInv = {
