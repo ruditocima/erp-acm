@@ -69,6 +69,7 @@ window.ACM_Auth = {
     },
 
     clearSessionState() {
+        if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
         this.isLoggedIn = false;
         this.currentUserId = '';
         this.currentUser = '';
@@ -78,7 +79,12 @@ window.ACM_Auth = {
         this.userJabatan = '';
         this.userDivisi = '';
         this.userRegionName = 'Sumatera Integrated';
+        this.missingExtensionTables = [];
         this._allProjectMetaMap = {};
+        this.clients = [];
+        this.khsVersions = [];
+        this.khsItems = [];
+        this.masterBarang = [];
         this.masterProject = [];
         this.projectBoqLines = [];
         this.subcontBoqLines = [];
@@ -96,12 +102,34 @@ window.ACM_Auth = {
         this.clientInvoices = [];
         this.projectDocStatus = [];
         this.notifications = [];
+        this.selectedKhsClient = '';
+        this.selectedKhsVersionId = '';
+        this.khsSearch = '';
+        this.selectedSubcontId = '';
+        this.subcontRateSearch = '';
         this.selectedBoqProject = '';
+        this.selectedBoqSubcontFilter = 'ALL';
+        this.selectedBoqSegmenFilter = 'ALL';
         this.selectedRekonProject = '';
+        this.selectedRekonSubcont = 'ALL';
+        this.selectedRekonSegmen = 'ALL';
         this.selectedClientRekonProject = '';
+        this.clientRekonSearch = '';
         this.selectedFinanceProject = '';
         this.selectedDocProject = '';
         this.subcontInvProjectFilter = '';
+        this.whRekapPrjFilter = { kodeProject: '', region: 'ALL', gudangId: 'ALL', subcontId: 'ALL', search: '' };
+        this.waspangForm = {
+            tanggal: new Date().toISOString().split('T')[0],
+            kodeProject: '',
+            subcontId: '',
+            subcontBoqLineId: '',
+            segmen: '',
+            volume: '',
+            keterangan: '',
+            attachmentUrl: '',
+            attachmentName: ''
+        };
     },
 
     async fetchUserProfileFromSupabase(authUser) {
