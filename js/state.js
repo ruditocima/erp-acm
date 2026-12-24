@@ -267,6 +267,7 @@ window.ACM_State = {
     selectedProjectPayModal: { kodeProject: '', projectName: '', noPO: '', subcontIds: [] },
     selectedProjectPaySubcontFilter: 'ALL',
     paySubcontDraft: { id: '', noInvoice: '', subcontName: '', projectName: '', termin: '', nominal: 0, tanggalBayar: new Date().toISOString().split('T')[0], catatanBayar: '' },
+    payClientInvDraft: { id: '', area: '', noPO: '', lokasiPekerjaan: '', termInv: '', noInvoice: '', noFakturPajak: '', nilaiDpp: 0, nettTerima: 0, tglCb: new Date().toISOString().split('T')[0] },
     kwitansiPrintData: {},
     subcontInvPrintData: {},
     clientInvoices: [],
