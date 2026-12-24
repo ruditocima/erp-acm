@@ -275,6 +275,10 @@ window.ACM_ModulesRekon = {
     },
 
     async saveRekonAdjust() {
+        if (!this.canPerm('pekerjaan_tk', 'C') && !this.canPerm('pekerjaan_tk', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengubah hasil rekon jasa.');
+            return;
+        }
         if (this.isSubmitting) return;
         const cleanNum = (v) => {
             const n = Number(String(v ?? '').replace(',', '.'));
@@ -545,6 +549,10 @@ window.ACM_ModulesRekon = {
     },
 
     async saveRekonMaterial() {
+        if (!this.canPerm('rekon_material', 'C') && !this.canPerm('rekon_material', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menyimpan rekon material.');
+            return;
+        }
         if (this.isSubmitting) return;
         if (!this.formRekonMat.subcontId) {
             this.showToast('Pilih Tim Subcont terlebih dahulu.');
@@ -624,6 +632,10 @@ window.ACM_ModulesRekon = {
     },
 
     async removeRekonMaterial(id) {
+        if (!this.canPerm('rekon_material', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus rekon material.');
+            return;
+        }
         try {
             if (supabaseClient) {
                 this.isLocalPushing = true;
