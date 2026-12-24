@@ -397,31 +397,38 @@ window.ACM_ModulesFinance = {
         return this.getSubcontPhysicalProgress(spk.kodeProject, spk.subcontId, seg);
     },
 
-    generateSubcontInvoiceNumber(kodeProject, subcontId, noSpk) {
+    generateSubcontInvoiceNumber(kodeProject, subcontId, noSpk, extraList = null) {
         const cleanSpk = (noSpk || '').trim();
         if (!cleanSpk) return '';
         const prefix = 'INV-' + cleanSpk + '-';
         const prefixLower = prefix.toLowerCase();
         let maxSeq = 0;
+        const existingSet = new Set();
 
-        (this.subcontInvoices || []).forEach(inv => {
-            if (kodeProject && inv.kodeProject !== kodeProject) return;
-            if (subcontId && inv.subcontId !== subcontId) return;
-            const noInv = (inv.noInvoice || '').trim();
-            if (noInv.toLowerCase().startsWith(prefixLower)) {
-                const tail = noInv.slice(prefix.length);
-                if (/^\d+$/.test(tail)) {
-                    const seq = parseInt(tail, 10);
-                    if (!isNaN(seq) && seq > maxSeq) {
-                        maxSeq = seq;
+        const inspect = (list) => {
+            (list || []).forEach(inv => {
+                const noInv = (inv.noInvoice || '').trim();
+                if (!noInv) return;
+                existingSet.add(noInv.toLowerCase());
+                if (kodeProject && inv.kodeProject !== kodeProject) return;
+                if (subcontId && inv.subcontId !== subcontId) return;
+                if (noInv.toLowerCase().startsWith(prefixLower)) {
+                    const tail = noInv.slice(prefix.length);
+                    if (/^\d+$/.test(tail)) {
+                        const seq = parseInt(tail, 10);
+                        if (!isNaN(seq) && seq > maxSeq) {
+                            maxSeq = seq;
+                        }
                     }
                 }
-            }
-        });
+            });
+        };
+
+        inspect(this.subcontInvoices);
+        inspect(extraList);
 
         let nextSeq = maxSeq + 1;
         let candidate = prefix + nextSeq;
-        const existingSet = new Set((this.subcontInvoices || []).map(i => (i.noInvoice || '').trim().toLowerCase()));
         while (existingSet.has(candidate.toLowerCase())) {
             nextSeq += 1;
             candidate = prefix + nextSeq;
@@ -557,54 +564,115 @@ window.ACM_ModulesFinance = {
             return;
         }
 
+        const termin = (this.formSubcontInv.termin || '').trim();
+        if (!termin) {
+            this.showToast('Termin / keterangan tagihan wajib diisi.');
+            return;
+        }
+        const nominal = Number(String(this.formSubcontInv.nominal ?? '').replace(',', '.')) || 0;
+        if (!Number.isFinite(nominal) || nominal <= 0) {
+            this.showToast('Nominal tagihan harus lebih besar dari 0.');
+            return;
+        }
+
         const subName = this.getSubcontName(this.formSubcontInv.subcontId);
         const cleanSegmen = (selectedSpk.segmen || this.formSubcontInv.segmen || '').trim().toUpperCase();
-        const autoNoInvoice = this.generateSubcontInvoiceNumber(
-            this.formSubcontInv.kodeProject,
-            this.formSubcontInv.subcontId,
-            selectedSpk.noSpk
-        );
         const submittedAtStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-
-        const newInv = {
-            id: 'SINV-' + Date.now(),
-            noInvoice: autoNoInvoice,
-            tanggal: new Date().toISOString().split('T')[0],
-            kodeProject: this.formSubcontInv.kodeProject,
-            projectName: prj.projectName || this.formSubcontInv.kodeProject,
-            subcontId: this.formSubcontInv.subcontId,
-            subcontName: subName,
-            segmen: cleanSegmen,
-            termin: (this.formSubcontInv.termin || '').trim(),
-            nominal: Number(this.formSubcontInv.nominal) || 0,
-            status: 'Pending',
-            tanggalBayar: '',
-            noKwitansi: '',
-            paidBy: '',
-            catatanBayar: '',
-            attachmentUrl: this.formSubcontInv.attachmentUrl || '',
-            attachmentName: this.formSubcontInv.attachmentName || '',
-            submittedBy: this.currentUser || 'Project / Operasional',
-            submittedAt: submittedAtStr
-        };
-        const notif = {
-            id: 'NTF-' + Date.now(),
-            type: 'SUBCONT_INV',
-            title: 'Tagihan Baru dari ' + subName + ' (' + this.formSubcontInv.kodeProject + (cleanSegmen ? ' • ' + cleanSegmen : '') + ')',
-            nominal: newInv.nominal,
-            detail: newInv.noInvoice + ' • ' + newInv.termin,
-            timestamp: submittedAtStr,
-            isRead: false,
-            targetRoles: ['ACC', 'BOD', 'SUPER_ADMIN'],
-            createdById: this.currentUserId || '',
-            readBy: []
-        };
 
         this.isSubmitting = true;
         try {
+            let remoteInvoices = null;
+            if (supabaseClient) {
+                const { data: freshInvs, error: freshErr } = await supabaseClient
+                    .from('subcont_invoices')
+                    .select('id, no_invoice, kode_project, subcont_id')
+                    .eq('kode_project', this.formSubcontInv.kodeProject)
+                    .limit(1000);
+                if (!freshErr && Array.isArray(freshInvs)) {
+                    remoteInvoices = freshInvs.map(r => ({
+                        id: r.id,
+                        noInvoice: r.no_invoice || '',
+                        kodeProject: r.kode_project || '',
+                        subcontId: r.subcont_id || ''
+                    }));
+                }
+            }
+
+            const autoNoInvoice = this.generateSubcontInvoiceNumber(
+                this.formSubcontInv.kodeProject,
+                this.formSubcontInv.subcontId,
+                selectedSpk.noSpk,
+                remoteInvoices
+            );
+
+            const newInv = {
+                id: 'SINV-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+                noInvoice: autoNoInvoice,
+                tanggal: new Date().toISOString().split('T')[0],
+                kodeProject: this.formSubcontInv.kodeProject,
+                projectName: prj.projectName || this.formSubcontInv.kodeProject,
+                subcontId: this.formSubcontInv.subcontId,
+                subcontName: subName,
+                segmen: cleanSegmen,
+                termin,
+                nominal,
+                status: 'Pending',
+                tanggalBayar: '',
+                noKwitansi: '',
+                paidBy: '',
+                catatanBayar: '',
+                attachmentUrl: this.formSubcontInv.attachmentUrl || '',
+                attachmentName: this.formSubcontInv.attachmentName || '',
+                submittedBy: this.currentUser || 'Project / Operasional',
+                submittedAt: submittedAtStr
+            };
+            const notif = {
+                id: 'NTF-' + Date.now(),
+                type: 'SUBCONT_INV',
+                title: 'Tagihan Baru dari ' + subName + ' (' + this.formSubcontInv.kodeProject + (cleanSegmen ? ' • ' + cleanSegmen : '') + ')',
+                nominal: newInv.nominal,
+                detail: newInv.noInvoice + ' • ' + newInv.termin,
+                timestamp: submittedAtStr,
+                isRead: false,
+                targetRoles: ['ACC', 'BOD', 'SUPER_ADMIN'],
+                createdById: this.currentUserId || '',
+                readBy: []
+            };
+
             if (supabaseClient) {
                 this.isLocalPushing = true;
-                await this.upsertRows('subcont_invoices', [this.mapSubcontInvToDb(newInv)], 'id');
+                let attempts = 0;
+                while (attempts < 4) {
+                    attempts++;
+                    try {
+                        await this.upsertRows('subcont_invoices', [this.mapSubcontInvToDb(newInv)], 'id');
+                        break;
+                    } catch (upsertErr) {
+                        const msg = String(upsertErr?.message || upsertErr || '');
+                        if (msg.includes('23505') || msg.toLowerCase().includes('duplicate')) {
+                            const { data: latest } = await supabaseClient
+                                .from('subcont_invoices')
+                                .select('id, no_invoice, kode_project, subcont_id')
+                                .eq('kode_project', newInv.kodeProject)
+                                .limit(1000);
+                            const mappedLatest = (latest || []).map(r => ({
+                                id: r.id,
+                                noInvoice: r.no_invoice || '',
+                                kodeProject: r.kode_project || '',
+                                subcontId: r.subcont_id || ''
+                            }));
+                            newInv.noInvoice = this.generateSubcontInvoiceNumber(
+                                newInv.kodeProject,
+                                newInv.subcontId,
+                                selectedSpk.noSpk,
+                                mappedLatest
+                            );
+                            notif.detail = newInv.noInvoice + ' • ' + newInv.termin;
+                            continue;
+                        }
+                        throw upsertErr;
+                    }
+                }
                 await this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
             }
             this.subcontInvoices.unshift(newInv);
@@ -714,22 +782,33 @@ window.ACM_ModulesFinance = {
         if (this.isSubmitting) return;
         const inv = (this.subcontInvoices || []).find(x => x.id === this.paySubcontDraft.id);
         if (!inv) return;
-        inv.tanggalBayar = this.paySubcontDraft.tanggalBayar || new Date().toISOString().split('T')[0];
+
+        const prevCatatan = inv.catatanBayar;
+        const prevPaidBy = inv.paidBy;
+        const payDate = (this.paySubcontDraft.tanggalBayar || '').trim() || new Date().toISOString().split('T')[0];
+
         inv.catatanBayar = (this.paySubcontDraft.catatanBayar || '').trim();
         inv.paidBy = this.currentUser || inv.paidBy || 'Finance & Accounting';
-        await this.processSubcontInvoice(inv, 'Paid', inv.tanggalBayar, true);
-        this.activeModal = '';
+
+        const ok = await this.processSubcontInvoice(inv, 'Paid', payDate, true);
+        if (ok) {
+            this.activeModal = '';
+        } else {
+            inv.catatanBayar = prevCatatan;
+            inv.paidBy = prevPaidBy;
+        }
     },
 
     async processSubcontInvoice(inv, newStatus, customPayDate, autoDownloadPdf = false) {
         if (!this.canPerm('accounting_main', 'U')) {
             this.showToast('Akses ditolak: Hanya Accounting / Admin yang dapat memproses tagihan.');
-            return;
+            return false;
         }
-        if (this.isSubmitting) return;
+        if (this.isSubmitting) return false;
         const prevStatus = inv.status;
         const prevTanggal = inv.tanggalBayar;
         const prevKwitansi = inv.noKwitansi;
+        const prevPaidBy = inv.paidBy;
 
         this.isSubmitting = true;
         try {
@@ -783,11 +862,14 @@ window.ACM_ModulesFinance = {
             this.showToast(newStatus === 'Paid'
                 ? ('Tagihan ' + inv.noInvoice + ' LUNAS (' + inv.noKwitansi + ') & tersimpan di Supabase!')
                 : ('Status tagihan ' + inv.noInvoice + ' diperbarui menjadi ' + newStatus));
+            return true;
         } catch (err) {
             inv.status = prevStatus;
             inv.tanggalBayar = prevTanggal;
             inv.noKwitansi = prevKwitansi;
+            inv.paidBy = prevPaidBy;
             this.showToast('Gagal update tagihan di Supabase: ' + (err.message || err));
+            return false;
         } finally {
             this.isSubmitting = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
