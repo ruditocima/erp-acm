@@ -1,4 +1,4 @@
-const CACHE_NAME = 'acm-erp-v6.3';
+const CACHE_NAME = 'acm-erp-v6.4';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -25,19 +25,24 @@ const STATIC_ASSETS = [
 ];
 
 const CACHEABLE_CDN_HOSTS = [
+  'cdn.tailwindcss.com',
   'cdn.jsdelivr.net',
   'cdnjs.cloudflare.com',
   'fonts.googleapis.com',
   'fonts.gstatic.com'
 ];
 
-// 1. Install: Simpan aset statis utama ke dalam cache
+// 1. Install: Simpan aset statis secara individual agar 1 file gagal tidak membatalkan seluruh cache
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS).catch((err) => {
-        console.warn('Sebagian aset gagal di-cache saat install:', err);
-      });
+      return Promise.allSettled(
+        STATIC_ASSETS.map((asset) =>
+          cache.add(asset).catch((err) => {
+            console.warn('Aset gagal di-cache saat install:', asset, err);
+          })
+        )
+      );
     })
   );
   self.skipWaiting();
@@ -57,7 +62,7 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
-// 3. Fetch: Network-First untuk dokumen/JS lokal, Cache-First (ignoreSearch) untuk CSS, font, dan CDN library
+// 3. Fetch: Network-First untuk HTML/JS/manifest, Stale-While-Revalidate untuk CSS/aset lokal, Cache-First untuk CDN
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
@@ -89,15 +94,35 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match(request, { ignoreSearch: true }))
+        .catch(() => caches.match(request, { ignoreSearch: !url.search }))
     );
     return;
   }
 
-  // Cache-First untuk CSS, gambar, font, dan library CDN statis
-  if (isSameOrigin || isTrustedCdn) {
+  // Stale-While-Revalidate untuk CSS/aset lokal agar query ?v= tetap akurat & ringan di mobile
+  if (isSameOrigin) {
     event.respondWith(
-      caches.match(request, { ignoreSearch: isSameOrigin }).then((cachedResponse) => {
+      caches.match(request, { ignoreSearch: !url.search }).then((cachedResponse) => {
+        const fetchPromise = fetch(request)
+          .then((networkResponse) => {
+            if (networkResponse && networkResponse.status === 200) {
+              const responseClone = networkResponse.clone();
+              caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
+            }
+            return networkResponse;
+          })
+          .catch(() => cachedResponse);
+
+        return cachedResponse || fetchPromise;
+      })
+    );
+    return;
+  }
+
+  // Cache-First untuk library CDN statis & Google Fonts
+  if (isTrustedCdn) {
+    event.respondWith(
+      caches.match(request).then((cachedResponse) => {
         if (cachedResponse) {
           return cachedResponse;
         }
@@ -109,7 +134,7 @@ self.addEventListener('fetch', (event) => {
             }
             return networkResponse;
           })
-          .catch(() => caches.match(request, { ignoreSearch: true }));
+          .catch(() => caches.match(request));
       })
     );
   }
