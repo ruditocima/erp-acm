@@ -642,6 +642,12 @@ window.ACM_ModulesProjectBoq = {
                 this.showToast(this.boqFormError);
                 return;
             }
+            const hs = Number(String(it.hargaSubcont ?? '').replace(',', '.'));
+            if (!Number.isFinite(hs) || hs < 0) {
+                this.boqFormError = 'Harga satuan subcont untuk designator "' + it.designator + '" tidak boleh negatif.';
+                this.showToast(this.boqFormError);
+                return;
+            }
         }
 
         if (!supabaseClient && this.supaConfigForm?.url && this.supaConfigForm?.anonKey) {
@@ -675,7 +681,7 @@ window.ACM_ModulesProjectBoq = {
             designator: it.designator,
             namaPekerjaan: it.namaPekerjaan,
             satuan: it.satuan || 'Unit',
-            hargaSubcont: Number(it.hargaSubcont) || 0,
+            hargaSubcont: Number(String(it.hargaSubcont ?? '').replace(',', '.')) || 0,
             volAwal: Number(String(it.volAwal ?? '').replace(',', '.')) || 0,
             volAkhir: 0
         }));
