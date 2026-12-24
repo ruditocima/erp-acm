@@ -348,6 +348,10 @@ window.ACM_ModulesProjectBoq = {
     },
 
     async saveBoqFromKhs() {
+        if (!this.canPerm('subcont_boq_spk', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menambah item BoQ.');
+            return;
+        }
         if (this.isSavingBoq) return;
         this.boqFormError = '';
 
@@ -451,6 +455,10 @@ window.ACM_ModulesProjectBoq = {
     },
 
     async saveBoqAdendum() {
+        if (!this.canPerm('subcont_boq_spk', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin merevisi/adendum BoQ.');
+            return;
+        }
         if (this.isSubmitting) return;
         const line = (this.projectBoqLines || []).find(l => l.id === this.formAdendum.id);
         if (!line) return;
@@ -604,6 +612,10 @@ window.ACM_ModulesProjectBoq = {
     },
 
     async saveSubcontBoqAllocation() {
+        if (!this.canPerm('subcont_boq_spk', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengalokasikan SPK Subcont.');
+            return;
+        }
         if (this.isSavingBoq) return;
         this.boqFormError = '';
 
@@ -717,6 +729,10 @@ window.ACM_ModulesProjectBoq = {
     },
 
     async removeSubcontBoqLine(id) {
+        if (!this.canPerm('subcont_boq_spk', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus item SPK Subcont.');
+            return;
+        }
         const target = (this.subcontBoqLines || []).find(x => x.id === id);
         try {
             if (supabaseClient) {
