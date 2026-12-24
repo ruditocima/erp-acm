@@ -643,7 +643,7 @@ window.ACM_ModulesWarehouse = {
         }
 
         const pendingRows = (this.warehouseTransactions || []).filter(
-            tx => tx && (tx.noDokumen || '').trim() === cleanDocNo && tx.status === 'Pending Approval'
+            tx => tx && (((tx.noDokumen || '').trim() === cleanDocNo) || (!(tx.noDokumen || '').trim() && tx.id === cleanDocNo)) && tx.status === 'Pending Approval'
         );
         if (pendingRows.length === 0) {
             this.showToast('Tidak ada baris BAST berstatus Pending Approval untuk "' + cleanDocNo + '".');
@@ -802,7 +802,7 @@ window.ACM_ModulesWarehouse = {
         }
 
         const pendingRows = (this.warehouseTransactions || []).filter(
-            tx => tx && (tx.noDokumen || '').trim() === cleanDocNo && tx.status === 'Pending Approval'
+            tx => tx && (((tx.noDokumen || '').trim() === cleanDocNo) || (!(tx.noDokumen || '').trim() && tx.id === cleanDocNo)) && tx.status === 'Pending Approval'
         );
         if (pendingRows.length === 0) {
             this.showToast('Tidak ada baris BAST berstatus Pending Approval untuk ditolak.');
@@ -867,7 +867,6 @@ window.ACM_ModulesWarehouse = {
             this.scheduleIconRefresh();
         }
     },
-
     getWarehouseSubcontMaterialStats(kodeProject, subcontId, kodeBarang) {
         if (!kodeProject || !subcontId || !kodeBarang) {
             return { qtyAmbil: 0, qtyReturn: 0, sisaLapangan: 0 };
@@ -1193,7 +1192,12 @@ window.ACM_ModulesWarehouse = {
         const jenis = (this.formBarang.jenis || 'Material ACM').trim();
         const sat = (this.formBarang.sat || 'Unit').trim();
         const isClientSupplied = jenis === 'Material Klien' || Boolean(this.formBarang.isClientSupplied);
-        const stokAwal = Number(this.formBarang.stokAwal) || 0;
+        const rawStokAwal = Number(String(this.formBarang.stokAwal ?? '').replace(',', '.'));
+        if (!this.formBarang.isEdit && (!Number.isFinite(rawStokAwal) || rawStokAwal < 0)) {
+            this.warehouseFormError = 'Saldo Stok Awal tidak boleh bernilai minus.';
+            return;
+        }
+        const stokAwal = Number.isFinite(rawStokAwal) ? rawStokAwal : 0;
         const gudangId = this.formBarang.gudangId || this.warehouses?.[0]?.id || '';
 
         const existingItem = (this.masterBarang || []).find(b => b.kodeBarang.toUpperCase() === kode);
