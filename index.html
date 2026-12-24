@@ -1986,7 +1986,7 @@
                                             <div class="text-xs text-slate-200" x-text="inv.lokasiPekerjaan"></div>
                                             <div class="text-[10px] text-indigo-300 font-semibold" x-text="inv.termInv + (inv.tglInvoice ? ' • Tgl: ' + inv.tglInvoice : '')"></div>
                                             <div class="grid grid-cols-2 gap-2 p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-mono"><div><span class="block text-[9px] font-sans text-slate-400">Nilai DPP</span><span class="text-slate-200" x-text="formatRupiah(inv.nilaiDpp)"></span></div><div><span class="block text-[9px] font-sans text-slate-400">Nett Cash &amp; Bank</span><span class="text-emerald-400 font-bold" x-text="formatRupiah(inv.nettTerima)"></span></div></div>
-                                            <div class="flex items-center justify-between pt-1"><span class="text-[10px] text-slate-400 font-mono" x-text="inv.tglCb ? 'Tgl CB: ' + inv.tglCb : 'Belum Cair'"></span><button type="button" x-show="inv.statusPembayaran !== 'LUNAS' && canPerm('accounting_main', 'U')" @click="markClientInvoicePaid(inv)" :disabled="isSubmitting" class="bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/30 px-3 py-1.5 rounded-lg text-[11px] font-semibold">Set Cair / LUNAS</button></div>
+                                            <div class="flex items-center justify-between pt-1"><span class="text-[10px] text-slate-400 font-mono" x-text="inv.tglCb ? 'Tgl CB: ' + inv.tglCb : 'Belum Cair'"></span><button type="button" x-show="inv.statusPembayaran !== 'LUNAS' && canPerm('accounting_main', 'U')" @click="openClientInvPayConfirmModal(inv)" :disabled="isSubmitting" class="bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/30 px-3 py-1.5 rounded-lg text-[11px] font-semibold">Set Cair / LUNAS</button></div>
                                         </div>
                                     </template>
                                 </div>
@@ -2001,7 +2001,7 @@
                                                 <tr class="hover:bg-slate-800/30">
                                                     <td class="p-2.5 text-slate-400" x-text="idx + 1"></td><td class="p-2.5 font-sans font-semibold text-white" x-text="inv.area"></td><td class="p-2.5 text-cyan-400" x-text="inv.noPO"></td><td class="p-2.5 font-sans text-slate-200" x-text="inv.lokasiPekerjaan"></td><td class="p-2.5 font-sans text-indigo-300" x-text="inv.termInv"></td><td class="p-2.5 text-white" x-text="inv.noInvoice || '-'"></td><td class="p-2.5 text-slate-300" x-text="inv.tglInvoice || '-'"></td><td class="p-2.5 text-slate-400" x-text="inv.noFakturPajak || '-'"></td><td class="p-2.5 text-right text-slate-200" x-text="formatRupiah(inv.nilaiDpp)"></td><td class="p-2.5 text-right text-rose-400" x-text="formatRupiah(inv.pph175)"></td><td class="p-2.5 text-right text-cyan-400" x-text="formatRupiah(inv.ppn11)"></td><td class="p-2.5 text-right font-bold text-emerald-400" x-text="formatRupiah(inv.nettTerima)"></td><td class="p-2.5 text-slate-300" x-text="inv.tglCb || '-'"></td>
                                                     <td class="p-2.5 text-center font-sans"><span class="px-2 py-0.5 rounded text-[10px] font-bold" :class="inv.statusPembayaran === 'LUNAS' ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/30' : inv.statusPembayaran === 'OUTSTANDING' ? 'bg-amber-500/10 text-amber-400 border border-amber-500/30' : 'bg-slate-800 text-slate-400'" x-text="inv.statusPembayaran"></span></td>
-                                                    <td class="p-2.5 text-right font-sans"><button type="button" x-show="inv.statusPembayaran !== 'LUNAS' && canPerm('accounting_main', 'U')" @click="markClientInvoicePaid(inv)" :disabled="isSubmitting" class="bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/30 px-2 py-1 rounded text-[10px] font-semibold">Set LUNAS</button></td>
+                                                    <td class="p-2.5 text-right font-sans"><button type="button" x-show="inv.statusPembayaran !== 'LUNAS' && canPerm('accounting_main', 'U')" @click="openClientInvPayConfirmModal(inv)" :disabled="isSubmitting" class="bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 border border-emerald-500/30 px-2 py-1 rounded text-[10px] font-semibold">Set LUNAS</button></td>
                                                 </tr>
                                             </template>
                                         </tbody>
@@ -2106,7 +2106,6 @@
                             </div>
                         </div>
                     </template>
-                    
                     <!-- ==================== MENU WAREHOUSE 1: MASTER GUDANG, BARANG & STOK ==================== -->
                     <template x-if="currentTab === 'wh-master'">
                         <div class="space-y-4">
@@ -2591,7 +2590,7 @@
             </nav>
         </div>
     </template>
-    
+   
     <!-- ==================== MODALS INTERAKTIF ==================== -->
     <template x-if="activeModal !== ''">
         <div class="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md px-3 sm:px-4 print:hidden">
@@ -2895,6 +2894,38 @@
                         <div><label class="block text-[10px] text-emerald-400 font-bold uppercase mb-1">Tanggal Pencairan / Transfer</label><input type="date" x-model="paySubcontDraft.tanggalBayar" required class="w-full bg-slate-950 border border-emerald-500/40 rounded-lg px-3 py-2 text-xs text-white font-mono"></div>
                         <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Catatan / Referensi Bank</label><input type="text" x-model="paySubcontDraft.catatanBayar" placeholder="Contoh: Transfer Mandiri Ref #882910" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"></div>
                         <div class="flex justify-end gap-2 pt-2"><button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button><button type="submit" :disabled="isSubmitting" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold rounded-lg text-xs inline-flex items-center gap-1.5"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i><span x-text="isSubmitting ? 'Memproses...' : 'Bayar &amp; Download Kwitansi PDF'"></span></button></div>
+                    </form>
+                </template>
+
+                <!-- MODAL: KONFIRMASI PELUNASAN INVOICE KLIEN (TGL CB) -->
+                <template x-if="activeModal === 'pay-client-inv-confirm'">
+                    <form @submit.prevent="confirmPayClientInvoice()" class="space-y-3">
+                        <div class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="font-mono font-bold text-cyan-400 text-xs" x-text="payClientInvDraft.noInvoice || ('PO: ' + (payClientInvDraft.noPO || '-'))"></span>
+                                <span class="text-xs font-bold text-indigo-300" x-text="payClientInvDraft.area || '-'"></span>
+                            </div>
+                            <div class="text-xs text-white font-medium" x-text="payClientInvDraft.lokasiPekerjaan || '-'"></div>
+                            <div class="text-[11px] text-slate-400 flex flex-wrap items-center gap-2">
+                                <span x-text="'Term: ' + (payClientInvDraft.termInv || '-')"></span>
+                                <span x-show="payClientInvDraft.noPO" class="font-mono" x-text="'• PO: ' + payClientInvDraft.noPO"></span>
+                            </div>
+                            <div class="pt-1.5 border-t border-slate-800 flex items-center justify-between text-xs">
+                                <span class="text-[10px] text-slate-400 uppercase">Nett Cash &amp; Bank (CB):</span>
+                                <span class="font-mono font-bold text-emerald-400 text-sm" x-text="formatRupiah(payClientInvDraft.nettTerima)"></span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] text-emerald-400 font-bold uppercase mb-1">Tanggal Cash Bank (Tgl CB / Cair)</label>
+                            <input type="date" x-model="payClientInvDraft.tglCb" required class="w-full bg-slate-950 border border-emerald-500/40 rounded-lg px-3 py-2 text-xs text-white font-mono focus:outline-none focus:border-emerald-400">
+                        </div>
+                        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                            <button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs">Batal</button>
+                            <button type="submit" :disabled="isSubmitting" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold rounded-lg text-xs inline-flex items-center gap-1.5">
+                                <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+                                <span x-text="isSubmitting ? 'Menyimpan...' : 'Simpan &amp; Set LUNAS'"></span>
+                            </button>
+                        </div>
                     </form>
                 </template>
 
@@ -3314,13 +3345,12 @@
                                         <div class="relative flex items-center">
                                             <input type="text"
                                                    x-model="formRekonAdjust.searchQuery"
-                                                   :disabled="!formRekonAdjust.subcontId"
                                                    @focus="formRekonAdjust.dropdownOpen = true"
                                                    @input="formRekonAdjust.dropdownOpen = true"
                                                    @keydown.enter.prevent="const res = getFilteredSpkLinesForRekonAdjust(); if (res.length) { toggleSpkLineInRekonAdjust(res[0]); }"
                                                    @keydown.escape.stop="formRekonAdjust.dropdownOpen = false"
                                                    placeholder="Ketik segmen, designator, atau uraian pekerjaan SPK..."
-                                                   class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-lg pl-3 pr-28 py-2 text-xs text-white placeholder-slate-500 focus:outline-none disabled:opacity-40">
+                                                   class="w-full bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-lg pl-3 pr-28 py-2 text-xs text-white placeholder-slate-500 focus:outline-none">
                                             <button type="button" x-show="formRekonAdjust.searchQuery" @click="formRekonAdjust.searchQuery = ''" class="absolute right-20 text-slate-400 hover:text-white text-[11px] font-bold px-1">✕</button>
                                             <button type="button" :disabled="!formRekonAdjust.subcontId" @click="formRekonAdjust.dropdownOpen = !formRekonAdjust.dropdownOpen" class="absolute right-1.5 px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-cyan-300 font-semibold disabled:opacity-40">
                                                 <span x-text="formRekonAdjust.dropdownOpen ? 'Tutup' : 'Daftar SPK'"></span>
@@ -3779,7 +3809,6 @@
                 <!-- Modal: Input Invoice Klien -->
                 <template x-if="activeModal === 'client-inv'">
                     <form @submit.prevent="saveClientInvoice()" class="space-y-2.5">
-                        <!-- Baris 1: Area (1 kol) + Lokasi Pekerjaan bisa diketik (2 kol) -->
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div>
                                 <label class="block text-[10px] text-slate-400 uppercase mb-1">Area</label>
@@ -3834,7 +3863,6 @@
                             </div>
                         </div>
 
-                        <!-- Baris 2: No PO | Inv Sebelum | Term Inv (3 kol) -->
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div>
                                 <label class="block text-[10px] text-slate-400 uppercase mb-1">No PO (Otomatis)</label>
@@ -3868,7 +3896,6 @@
                             </div>
                         </div>
 
-                        <!-- Baris 3: No Invoice | Tgl Inv | No Faktur Pajak (3 kol) -->
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div>
                                 <label class="block text-[10px] text-slate-400 uppercase mb-1">No Invoice</label>
@@ -3884,7 +3911,6 @@
                             </div>
                         </div>
 
-                        <!-- Baris 4: Nilai DPP | Status | Tgl CB (3 kol) -->
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div>
                                 <label class="block text-[10px] text-slate-400 uppercase mb-1">Nilai DPP (Rp)</label>
@@ -3904,7 +3930,6 @@
                             </div>
                         </div>
 
-                        <!-- Baris 5: Ringkasan Pajak (3 kol) -->
                         <div class="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono">
                             <div><span class="block text-[9px] text-slate-400">PPh 1.75%</span><span class="text-rose-400" x-text="formatRupiah(calcClientInvoiceTaxes(formClientInv.nilaiDpp).pph175)"></span></div>
                             <div><span class="block text-[9px] text-slate-400">PPN 11%</span><span class="text-cyan-400" x-text="formatRupiah(calcClientInvoiceTaxes(formClientInv.nilaiDpp).ppn11)"></span></div>
@@ -4008,6 +4033,11 @@ alter table public.warehouse_transactions add column if not exists gudang_id tex
         </div>
     </template>
 
+    <template x-if="printMode === 'subcont-inv'">
+        <div id="printable-subcont-inv" class="hidden text-black bg-white">
+            <div style="border:2px solid #0f172a;padding:16px;">
+                <h1 style="font-size:15px;font-weight:800;">PT ACERO CETHA METALINDO — BUKTI PENGAJUAN TAGIHAN (<span x-text="subcontInvPrintData.noInvoice"></span>)</h1>
+                <p style="font-size:11px;">Project: <strong x-text="subcontInv
     <template x-if="printMode === 'subcont-inv'">
         <div id="printable-subcont-inv" class="hidden text-black bg-white">
             <div style="border:2px solid #0f172a;padding:16px;">
