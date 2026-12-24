@@ -319,7 +319,7 @@ window.ACM_ModulesProjectMaster = {
                 designator: k.designator,
                 namaPekerjaan: k.namaPekerjaan,
                 satuan: k.satuan || 'Unit',
-                hargaJasa: Number(k.hargaJasa) || 0,
+                hargaJasa: Number(khs.hargaJasa) || 0,
                 hargaSubcont: existingRate ? Number(existingRate.hargaSubcont) : ''
             });
             existingIds.add(k.id);
@@ -479,7 +479,10 @@ window.ACM_ModulesProjectMaster = {
             this.showToast(this.projectFormError);
             return;
         }
-        if ((this.masterProject || []).some(p => (p.kodeProject || '').trim().toLowerCase() === kode.toLowerCase())) {
+
+        const duplicateInLocal = (this.masterProject || []).some(p => (p.kodeProject || '').trim().toLowerCase() === kode.toLowerCase());
+        const duplicateInGlobal = this._allProjectMetaMap && Object.keys(this._allProjectMetaMap).some(k => k.trim().toLowerCase() === kode.toLowerCase());
+        if (duplicateInLocal || duplicateInGlobal) {
             this.projectFormError = 'Kode Project "' + kode + '" sudah terdaftar di Master Project.';
             this.showToast(this.projectFormError);
             return;
@@ -801,18 +804,21 @@ window.ACM_ModulesProjectMaster = {
                         { table: 'project_doc_status', payload: { kode_project: newCode } }
                     ];
                     await Promise.all(
-                        childUpdates.map(u =>
-                            supabaseClient.from(u.table).update(u.payload).eq('kode_project', oldCode).catch(() => null)
-                        )
+                        childUpdates.map(async (u) => {
+                            try {
+                                await supabaseClient.from(u.table).update(u.payload).eq('kode_project', oldCode);
+                            } catch (_) {}
+                        })
                     );
                 }
 
                 if (oldPO && newPO !== oldPO) {
-                    await supabaseClient
-                        .from('client_invoices')
-                        .update({ no_po: newPO, lokasi_pekerjaan: newName, area: newRegion })
-                        .eq('no_po', oldPO)
-                        .catch(() => null);
+                    try {
+                        await supabaseClient
+                            .from('client_invoices')
+                            .update({ no_po: newPO, lokasi_pekerjaan: newName, area: newRegion })
+                            .eq('no_po', oldPO);
+                    } catch (_) {}
                 }
 
                 this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
@@ -942,6 +948,20 @@ window.ACM_ModulesProjectMaster = {
                 return cols;
             };
 
+            const normalizeCsvDate = (raw) => {
+                const val = (raw || '').trim();
+                if (/^\d{4}-\d{2}-\d{2}$/.test(val)) return val;
+                const mSlashYmd = val.match(/^(\d{4})\/(\d{1,2})\/(\d{1,2})$/);
+                if (mSlashYmd) {
+                    return `${mSlashYmd[1]}-${mSlashYmd[2].padStart(2, '0')}-${mSlashYmd[3].padStart(2, '0')}`;
+                }
+                const mDmy = val.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+                if (mDmy) {
+                    return `${mDmy[3]}-${mDmy[2].padStart(2, '0')}-${mDmy[1].padStart(2, '0')}`;
+                }
+                return '';
+            };
+
             const headers = parseCsvLine(lines[0]).map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
             const findIdx = (...names) => headers.findIndex(h => names.some(n => h.includes(n)));
 
@@ -985,7 +1005,8 @@ window.ACM_ModulesProjectMaster = {
                     if (foundCli) clientId = foundCli.id;
                 }
 
-                const masaVal = (idxMasa !== -1 && /^\d{4}-\d{2}-\d{2}$/.test(cols[idxMasa])) ? cols[idxMasa] : '';
+                const existingPrj = (this.masterProject || []).find(p => p.kodeProject === kode);
+                const masaVal = idxMasa !== -1 ? normalizeCsvDate(cols[idxMasa]) : '';
                 importedRows.push({
                     masa: masaVal,
                     kodeProject: kode,
@@ -994,8 +1015,8 @@ window.ACM_ModulesProjectMaster = {
                     khsVersionId: (this.khsVersions || []).find(v => v.clientId === clientId && v.isDefault)?.id || defVers,
                     region: rowRegion,
                     projectName: nama,
-                    subcontIds: [],
-                    segments: []
+                    subcontIds: existingPrj?.subcontIds?.length ? [...existingPrj.subcontIds] : [],
+                    segments: existingPrj?.segments?.length ? [...existingPrj.segments] : []
                 });
             }
 
