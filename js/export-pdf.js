@@ -19,23 +19,36 @@ window.ACM_ExportPdf = {
         return await window._acmJsPdfPromise;
     },
 
+    _fallbackPrint(mode, docTitle) {
+        if (typeof this._runSafePrint === 'function') {
+            this._runSafePrint(mode, docTitle);
+            return;
+        }
+        if (docTitle) {
+            document.title = String(docTitle).replace(/[/\\?%*:|"<>]/g, '_');
+        }
+        this.printMode = mode;
+        const cleanup = () => {
+            this.printMode = '';
+            document.title = 'ACM-ERP | Integrated System';
+            window.removeEventListener('afterprint', cleanup);
+        };
+        window.addEventListener('afterprint', cleanup);
+        this.$nextTick(() => {
+            setTimeout(() => {
+                window.print();
+                setTimeout(cleanup, 4000);
+            }, 150);
+        });
+    },
+
     async downloadSpkPdf(d) {
         if (!d) return;
         const safeBase = String(d.noSpk || 'SPK_Subcont').replace(/[\\/?%*:|"<>]/g, '-');
         const loaded = await this.ensureJsPdfLoaded();
 
         if (!loaded || !window.jspdf || !window.jspdf.jsPDF) {
-            document.title = safeBase;
-            this.printMode = 'spk';
-            this.$nextTick(() => {
-                setTimeout(() => {
-                    window.print();
-                    setTimeout(() => {
-                        this.printMode = '';
-                        document.title = 'ACM-ERP | Integrated System';
-                    }, 500);
-                }, 150);
-            });
+            this._fallbackPrint('spk', safeBase);
             return;
         }
 
@@ -245,17 +258,7 @@ window.ACM_ExportPdf = {
         const loaded = await this.ensureJsPdfLoaded();
 
         if (!loaded || !window.jspdf || !window.jspdf.jsPDF) {
-            document.title = safeBase;
-            this.printMode = 'rekon';
-            this.$nextTick(() => {
-                setTimeout(() => {
-                    window.print();
-                    setTimeout(() => {
-                        this.printMode = '';
-                        document.title = 'ACM-ERP | Integrated System';
-                    }, 500);
-                }, 150);
-            });
+            this._fallbackPrint('rekon', safeBase);
             return;
         }
 
@@ -443,17 +446,7 @@ window.ACM_ExportPdf = {
         const loaded = await this.ensureJsPdfLoaded();
 
         if (!loaded || !window.jspdf || !window.jspdf.jsPDF) {
-            document.title = safeBase;
-            this.printMode = 'client-rekon';
-            this.$nextTick(() => {
-                setTimeout(() => {
-                    window.print();
-                    setTimeout(() => {
-                        this.printMode = '';
-                        document.title = 'ACM-ERP | Integrated System';
-                    }, 500);
-                }, 150);
-            });
+            this._fallbackPrint('client-rekon', safeBase);
             return;
         }
 
@@ -629,7 +622,7 @@ window.ACM_ExportPdf = {
         doc.save(safeBase + '.pdf');
         this.showToast('BA Rekon Klien PDF "' + safeBase + '.pdf" berhasil diunduh.');
     },
-
+    
     buildBastDocumentPayload(txOrDocNo) {
         let docNo = '';
         let seedTx = null;
@@ -645,6 +638,9 @@ window.ACM_ExportPdf = {
             items = (this.warehouseTransactions || [])
                 .filter(t => t && (t.noDokumen || '').trim() === docNo)
                 .sort((a, b) => (a.id || '').localeCompare(b.id || ''));
+            if (items.length === 0) {
+                items = (this.warehouseTransactions || []).filter(t => t && t.id === docNo);
+            }
         }
         if (items.length === 0 && seedTx) {
             items = [seedTx];
@@ -960,18 +956,8 @@ window.ACM_ExportPdf = {
             doc.save(safeBase + '.pdf');
             this.showToast('BAST PDF "' + safeBase + '.pdf" berhasil diunduh.');
         } else {
-            document.title = safeBase;
             this.bastPrintData = payload;
-            this.printMode = 'bast';
-            this.$nextTick(() => {
-                setTimeout(() => {
-                    window.print();
-                    setTimeout(() => {
-                        this.printMode = '';
-                        document.title = 'ACM-ERP | Integrated System';
-                    }, 500);
-                }, 150);
-            });
+            this._fallbackPrint('bast', safeBase);
         }
     },
 
@@ -1280,7 +1266,6 @@ window.ACM_ExportPdf = {
                 this.showToast('Bukti Pengajuan PDF "' + safeBase + '.pdf" berhasil diunduh.');
             }
         } else {
-            document.title = safeBase;
             this.subcontInvPrintData = {
                 ...inv,
                 noPO: prj?.noPO || '-',
@@ -1288,19 +1273,10 @@ window.ACM_ExportPdf = {
                 noSpk: noSpkDisplay,
                 terbilang: this.terbilangRupiah(inv.nominal)
             };
-            this.printMode = 'subcont-inv';
-            this.$nextTick(() => {
-                setTimeout(() => {
-                    window.print();
-                    setTimeout(() => {
-                        this.printMode = '';
-                        document.title = 'ACM-ERP | Integrated System';
-                    }, 500);
-                }, 150);
-            });
+            this._fallbackPrint('subcont-inv', safeBase);
         }
     },
-
+    
     async downloadKwitansiPdf(inv, isAuto = false, shouldSave = true) {
         if (!inv) return;
         const hadNoKwitansi = Boolean(inv.noKwitansi);
@@ -1460,18 +1436,8 @@ window.ACM_ExportPdf = {
                 this.showToast('Kwitansi PDF "' + safeFileName + '" berhasil diunduh.');
             }
         } else {
-            document.title = safeBaseName;
             this.kwitansiPrintData = { ...inv };
-            this.printMode = 'kwitansi';
-            this.$nextTick(() => {
-                setTimeout(() => {
-                    window.print();
-                    setTimeout(() => {
-                        this.printMode = '';
-                        document.title = 'ACM-ERP | Integrated System';
-                    }, 500);
-                }, 150);
-            });
+            this._fallbackPrint('kwitansi', safeBaseName);
         }
     },
 
@@ -1830,4 +1796,3 @@ window.ACM_ExportPdf = {
         this._toastTimer = setTimeout(() => { this.toast.show = false; }, 3500);
     }
 };
-
