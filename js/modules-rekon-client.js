@@ -173,7 +173,7 @@ window.ACM_ModulesRekonClient = {
                 list = byCli;
             }
         }
-        const q = (this.formClientRekonAdjust?.searchQuery || '').trim().toLowerCase();
+        const q = (this.formClientRekonAdjust?.extraSearchQuery || '').trim().toLowerCase();
         if (!q) return list;
         return list.filter(k =>
             (k.designator || '').toLowerCase().includes(q)
@@ -182,101 +182,203 @@ window.ACM_ModulesRekonClient = {
         );
     },
 
+    // --- MULTI-SELECT SEARCHABLE UNTUK ITEM BOQ KLIEN (MODE EXISTING) ---
+    getFilteredBoqLinesForClientRekonModal() {
+        const list = (this.projectBoqLines || []).filter(
+            l => l && l.kodeProject === this.selectedClientRekonProject
+        );
+        const q = (this.formClientRekonAdjust?.searchQuery || '').trim().toLowerCase();
+        if (!q) return list;
+        return list.filter(l =>
+            (l.designator || '').toLowerCase().includes(q)
+            || (l.namaPekerjaan || '').toLowerCase().includes(q)
+            || (l.satuan || '').toLowerCase().includes(q)
+        );
+    },
+
+    isBoqLineSelectedInClientRekonModal(boqLineId) {
+        return Array.isArray(this.formClientRekonAdjust?.items)
+            && this.formClientRekonAdjust.items.some(it => it.boqLineId === boqLineId);
+    },
+
+    buildClientRekonExistingItemDraft(line) {
+        const fieldRef = typeof this.getProjectFieldRealisasiForDesignator === 'function'
+            ? this.getProjectFieldRealisasiForDesignator(this.selectedClientRekonProject, line.designator)
+            : 0;
+        return {
+            boqLineId: line.id,
+            designator: line.designator,
+            namaPekerjaan: line.namaPekerjaan,
+            satuan: line.satuan || 'Meter',
+            isClientMaterial: Boolean(line.isClientMaterial),
+            volAwalRef: Number(line.volAwal) || 0,
+            fieldRealisasiRef: fieldRef,
+            volAkhirBaru: Number(line.volAkhir) || 0,
+            hargaMaterial: line.isClientMaterial ? 0 : (Number(line.hargaMaterial) || 0),
+            hargaJasa: Number(line.hargaJasa) || 0
+        };
+    },
+
+    toggleBoqLineInClientRekonModal(line) {
+        if (!line || !this.formClientRekonAdjust) return;
+        if (!Array.isArray(this.formClientRekonAdjust.items)) this.formClientRekonAdjust.items = [];
+        const idx = this.formClientRekonAdjust.items.findIndex(it => it.boqLineId === line.id);
+        if (idx !== -1) {
+            this.formClientRekonAdjust.items.splice(idx, 1);
+        } else {
+            this.formClientRekonAdjust.items.push(this.buildClientRekonExistingItemDraft(line));
+        }
+        this.scheduleIconRefresh();
+    },
+
+    selectAllFilteredBoqForClientRekon() {
+        const filtered = this.getFilteredBoqLinesForClientRekonModal();
+        if (!filtered.length) return;
+        if (!Array.isArray(this.formClientRekonAdjust.items)) this.formClientRekonAdjust.items = [];
+        const existingIds = new Set(this.formClientRekonAdjust.items.map(it => it.boqLineId));
+        let added = 0;
+        filtered.forEach(line => {
+            if (existingIds.has(line.id)) return;
+            this.formClientRekonAdjust.items.push(this.buildClientRekonExistingItemDraft(line));
+            existingIds.add(line.id);
+            added++;
+        });
+        if (added > 0) this.showToast(added + ' item BoQ Klien ditambahkan ke daftar.');
+        this.scheduleIconRefresh();
+    },
+
+    removeBoqLineFromClientRekonModal(boqLineId) {
+        if (!Array.isArray(this.formClientRekonAdjust?.items)) return;
+        this.formClientRekonAdjust.items = this.formClientRekonAdjust.items.filter(it => it.boqLineId !== boqLineId);
+    },
+
+    applyFieldRefToAllClientRekonItems() {
+        if (!Array.isArray(this.formClientRekonAdjust?.items)) return;
+        this.formClientRekonAdjust.items.forEach(it => {
+            it.volAkhirBaru = it.fieldRealisasiRef;
+        });
+        this.showToast('Seluruh volume akhir disalin dari Referensi Lapangan.');
+    },
+
+    // --- MULTI-SELECT SEARCHABLE UNTUK MASTER KHS / KERJA TAMBAH BARU (MODE NEW-EXTRA) ---
+    isKhsSelectedInClientRekonExtraModal(khsId) {
+        return Array.isArray(this.formClientRekonAdjust?.extraItems)
+            && this.formClientRekonAdjust.extraItems.some(it => it.khsItemId === khsId);
+    },
+
+    toggleKhsInClientRekonExtraModal(khs) {
+        if (!khs || !this.formClientRekonAdjust) return;
+        if (!Array.isArray(this.formClientRekonAdjust.extraItems)) this.formClientRekonAdjust.extraItems = [];
+        const idx = this.formClientRekonAdjust.extraItems.findIndex(it => it.khsItemId === khs.id);
+        if (idx !== -1) {
+            this.formClientRekonAdjust.extraItems.splice(idx, 1);
+        } else {
+            this.formClientRekonAdjust.extraItems.push({
+                rowKey: 'KHS-' + khs.id,
+                khsItemId: khs.id,
+                designator: khs.designator,
+                namaPekerjaan: khs.namaPekerjaan,
+                satuan: khs.satuan || 'Meter',
+                isClientMaterial: Boolean(khs.isClientMaterial),
+                volAkhirBaru: '',
+                hargaMaterial: khs.isClientMaterial ? 0 : (Number(khs.hargaMaterial) || 0),
+                hargaJasa: Number(khs.hargaJasa) || 0
+            });
+        }
+        this.scheduleIconRefresh();
+    },
+
+    selectAllFilteredKhsForClientRekonExtra() {
+        const filtered = this.getAvailableKhsForClientRekon();
+        if (!filtered.length) return;
+        if (!Array.isArray(this.formClientRekonAdjust.extraItems)) this.formClientRekonAdjust.extraItems = [];
+        const existingIds = new Set(this.formClientRekonAdjust.extraItems.map(it => it.khsItemId).filter(Boolean));
+        let added = 0;
+        filtered.forEach(khs => {
+            if (existingIds.has(khs.id)) return;
+            this.formClientRekonAdjust.extraItems.push({
+                rowKey: 'KHS-' + khs.id,
+                khsItemId: khs.id,
+                designator: khs.designator,
+                namaPekerjaan: khs.namaPekerjaan,
+                satuan: khs.satuan || 'Meter',
+                isClientMaterial: Boolean(khs.isClientMaterial),
+                volAkhirBaru: '',
+                hargaMaterial: khs.isClientMaterial ? 0 : (Number(khs.hargaMaterial) || 0),
+                hargaJasa: Number(khs.hargaJasa) || 0
+            });
+            existingIds.add(khs.id);
+            added++;
+        });
+        if (added > 0) this.showToast(added + ' item KHS ditambahkan ke daftar Kerja Tambah.');
+        this.scheduleIconRefresh();
+    },
+
+    addManualExtraItemToClientRekon() {
+        if (!this.formClientRekonAdjust) return;
+        if (!Array.isArray(this.formClientRekonAdjust.extraItems)) this.formClientRekonAdjust.extraItems = [];
+        this.formClientRekonAdjust.extraItems.push({
+            rowKey: 'MAN-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+            khsItemId: '',
+            designator: '',
+            namaPekerjaan: '',
+            satuan: 'Meter',
+            isClientMaterial: false,
+            volAkhirBaru: '',
+            hargaMaterial: 0,
+            hargaJasa: 0
+        });
+        this.scheduleIconRefresh();
+    },
+
+    removeExtraItemFromClientRekonModal(rowKey) {
+        if (!Array.isArray(this.formClientRekonAdjust?.extraItems)) return;
+        this.formClientRekonAdjust.extraItems = this.formClientRekonAdjust.extraItems.filter(it => it.rowKey !== rowKey);
+    },
+
+    onClientRekonAdjustModeChange() {
+        if (!this.formClientRekonAdjust) return;
+        this.formClientRekonAdjust.dropdownOpen = false;
+        this.formClientRekonAdjust.extraDropdownOpen = false;
+        this.formClientRekonAdjust.searchQuery = '';
+        this.formClientRekonAdjust.extraSearchQuery = '';
+        this.modalTitle = this.formClientRekonAdjust.mode === 'new-extra'
+            ? 'Tambah Item Pekerjaan Tambah Baru (Rekon Klien)'
+            : 'Pekerjaan Tambah / Kurang (Rekon Klien)';
+        this.scheduleIconRefresh();
+    },
+
     openClientRekonAdjustModal(mode = 'existing', row = null) {
         if (!this.selectedClientRekonProject) {
             this.showToast('Pilih Project terlebih dahulu.');
             return;
         }
-        if (mode === 'existing' && row) {
+        const safeMode = mode === 'new-extra' ? 'new-extra' : 'existing';
+        const initialItems = [];
+        if (safeMode === 'existing' && row) {
+            initialItems.push(this.buildClientRekonExistingItemDraft(row));
+        }
+
+        if (safeMode === 'existing' && row) {
             this.modalTitle = 'Update Volume Rekon Klien • ' + row.designator;
-            this.formClientRekonAdjust = {
-                mode: 'existing',
-                boqLineId: row.id,
-                designator: row.designator,
-                namaPekerjaan: row.namaPekerjaan,
-                satuan: row.satuan || 'Meter',
-                isClientMaterial: Boolean(row.isClientMaterial),
-                khsItemId: '',
-                searchQuery: '',
-                dropdownOpen: false,
-                volAwalRef: Number(row.volAwal) || 0,
-                fieldRealisasiRef: Number(row.fieldRef) || 0,
-                volAkhirBaru: Number(row.volAkhir) || 0,
-                hargaMaterial: row.isClientMaterial ? 0 : (Number(row.hargaMaterial) || 0),
-                hargaJasa: Number(row.hargaJasa) || 0,
-                alasan: ''
-            };
-        } else if (mode === 'new-extra') {
+        } else if (safeMode === 'new-extra') {
             this.modalTitle = 'Tambah Item Pekerjaan Tambah Baru (Rekon Klien)';
-            this.formClientRekonAdjust = {
-                mode: 'new-extra',
-                boqLineId: '',
-                designator: '',
-                namaPekerjaan: '',
-                satuan: 'Meter',
-                isClientMaterial: false,
-                khsItemId: '',
-                searchQuery: '',
-                dropdownOpen: false,
-                volAwalRef: 0,
-                fieldRealisasiRef: 0,
-                volAkhirBaru: 0,
-                hargaMaterial: 0,
-                hargaJasa: 0,
-                alasan: ''
-            };
         } else {
             this.modalTitle = 'Pekerjaan Tambah / Kurang (Rekon Klien)';
-            this.formClientRekonAdjust = {
-                mode: 'existing',
-                boqLineId: '',
-                designator: '',
-                namaPekerjaan: '',
-                satuan: 'Meter',
-                isClientMaterial: false,
-                khsItemId: '',
-                searchQuery: '',
-                dropdownOpen: false,
-                volAwalRef: 0,
-                fieldRealisasiRef: 0,
-                volAkhirBaru: 0,
-                hargaMaterial: 0,
-                hargaJasa: 0,
-                alasan: ''
-            };
         }
+
+        this.formClientRekonAdjust = {
+            mode: safeMode,
+            searchQuery: '',
+            dropdownOpen: false,
+            items: initialItems,
+            extraSearchQuery: '',
+            extraDropdownOpen: false,
+            extraItems: [],
+            alasan: ''
+        };
         this.activeModal = 'client-rekon-adjust';
         this.scheduleIconRefresh();
-    },
-
-    onSelectExistingBoqForClientRekon() {
-        const line = (this.projectBoqLines || []).find(
-            x => x.id === this.formClientRekonAdjust.boqLineId && x.kodeProject === this.selectedClientRekonProject
-        );
-        if (!line) return;
-        this.formClientRekonAdjust.designator = line.designator;
-        this.formClientRekonAdjust.namaPekerjaan = line.namaPekerjaan;
-        this.formClientRekonAdjust.satuan = line.satuan || 'Meter';
-        this.formClientRekonAdjust.isClientMaterial = Boolean(line.isClientMaterial);
-        this.formClientRekonAdjust.volAwalRef = Number(line.volAwal) || 0;
-        this.formClientRekonAdjust.fieldRealisasiRef = typeof this.getProjectFieldRealisasiForDesignator === 'function'
-            ? this.getProjectFieldRealisasiForDesignator(this.selectedClientRekonProject, line.designator)
-            : 0;
-        this.formClientRekonAdjust.volAkhirBaru = Number(line.volAkhir) || 0;
-        this.formClientRekonAdjust.hargaMaterial = line.isClientMaterial ? 0 : (Number(line.hargaMaterial) || 0);
-        this.formClientRekonAdjust.hargaJasa = Number(line.hargaJasa) || 0;
-    },
-
-    selectKhsItemForClientRekon(khs) {
-        if (!khs) return;
-        this.formClientRekonAdjust.khsItemId = khs.id;
-        this.formClientRekonAdjust.designator = khs.designator;
-        this.formClientRekonAdjust.namaPekerjaan = khs.namaPekerjaan;
-        this.formClientRekonAdjust.satuan = khs.satuan || 'Meter';
-        this.formClientRekonAdjust.isClientMaterial = Boolean(khs.isClientMaterial);
-        this.formClientRekonAdjust.hargaMaterial = khs.isClientMaterial ? 0 : (Number(khs.hargaMaterial) || 0);
-        this.formClientRekonAdjust.hargaJasa = Number(khs.hargaJasa) || 0;
-        this.formClientRekonAdjust.dropdownOpen = false;
     },
 
     async saveClientRekonAdjust() {
@@ -290,29 +392,49 @@ window.ACM_ModulesRekonClient = {
             const n = Number(String(v ?? '').replace(',', '.'));
             return Number.isFinite(n) ? n : 0;
         };
+        const alasanClean = (f.alasan || '').trim();
+        const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
 
-        this.isSubmitting = true;
-        try {
-            if (f.mode === 'existing') {
-                const line = (this.projectBoqLines || []).find(x => x.id === f.boqLineId);
-                if (!line) {
-                    this.showToast('Pilih item BoQ Klien terlebih dahulu.');
+        if (f.mode === 'existing') {
+            const items = Array.isArray(f.items) ? f.items : [];
+            if (items.length === 0) {
+                this.showToast('Pilih minimal 1 item BoQ Klien terlebih dahulu.');
+                return;
+            }
+
+            const prevSnapshots = [];
+            const updatedLines = [];
+            const newLogs = [];
+            const baseTs = Date.now();
+
+            for (let i = 0; i < items.length; i++) {
+                const it = items[i];
+                const line = (this.projectBoqLines || []).find(x => x.id === it.boqLineId);
+                if (!line) continue;
+
+                const rawVol = String(it.volAkhirBaru ?? '').trim();
+                const parsedVol = cleanNum(rawVol);
+                if (rawVol === '' || parsedVol < 0) {
+                    this.showToast('Volume Akhir Rekon Klien untuk "' + it.designator + '" tidak valid (>= 0).');
                     return;
                 }
+
                 const prevVolAkhir = Number(line.volAkhir) || 0;
                 const prevMat = Number(line.hargaMaterial) || 0;
                 const prevJasa = Number(line.hargaJasa) || 0;
-                const nextVolAkhir = Math.max(0, cleanNum(f.volAkhirBaru));
-                const nextMat = line.isClientMaterial ? 0 : Math.max(0, cleanNum(f.hargaMaterial));
-                const nextJasa = Math.max(0, cleanNum(f.hargaJasa));
+                const nextVolAkhir = Math.max(0, parsedVol);
+                const nextMat = line.isClientMaterial ? 0 : Math.max(0, cleanNum(it.hargaMaterial));
+                const nextJasa = Math.max(0, cleanNum(it.hargaJasa));
+
+                prevSnapshots.push({ line, volAkhir: prevVolAkhir, hargaMaterial: prevMat, hargaJasa: prevJasa });
 
                 line.volAkhir = nextVolAkhir;
                 line.hargaMaterial = nextMat;
                 line.hargaJasa = nextJasa;
+                updatedLines.push(line);
 
-                const alasanClean = (f.alasan || '').trim();
-                const logEntry = {
-                    id: 'REV-' + Date.now(),
+                newLogs.push({
+                    id: 'REV-' + baseTs + '-' + i,
                     kodeProject: line.kodeProject,
                     designator: line.designator,
                     oldVolAwal: Number(line.volAwal) || 0,
@@ -322,95 +444,134 @@ window.ACM_ModulesRekonClient = {
                     oldHargaJasa: prevJasa,
                     newHargaJasa: nextJasa,
                     alasan: '[REKON KLIEN] Vol Akhir: ' + prevVolAkhir + ' → ' + nextVolAkhir + (alasanClean ? (' • ' + alasanClean) : ''),
-                    timestamp: new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+                    timestamp: nowStr,
                     user: this.currentUser || 'Project'
-                };
+                });
+            }
 
+            if (updatedLines.length === 0) {
+                this.showToast('Item BoQ Klien tidak ditemukan.');
+                return;
+            }
+
+            this.isSubmitting = true;
+            try {
                 if (supabaseClient) {
                     this.isLocalPushing = true;
                     try {
-                        await this.upsertRows('project_boq_lines', [this.mapProjectBoqToDb(line)], 'id');
-                        await this.upsertRows('adendum_logs', [this.mapAdendumToDb(logEntry)], 'id').catch(() => {});
+                        await this.upsertRows('project_boq_lines', updatedLines.map(l => this.mapProjectBoqToDb(l)), 'id');
+                        await this.upsertRows('adendum_logs', newLogs.map(lg => this.mapAdendumToDb(lg)), 'id').catch(() => {});
                     } catch (dbErr) {
-                        line.volAkhir = prevVolAkhir;
-                        line.hargaMaterial = prevMat;
-                        line.hargaJasa = prevJasa;
+                        prevSnapshots.forEach(s => {
+                            s.line.volAkhir = s.volAkhir;
+                            s.line.hargaMaterial = s.hargaMaterial;
+                            s.line.hargaJasa = s.hargaJasa;
+                        });
                         throw dbErr;
                     }
                 }
                 if (!Array.isArray(this.adendumLogs)) this.adendumLogs = [];
-                this.adendumLogs.unshift(logEntry);
-                this.showToast('Volume Rekon Klien "' + line.designator + '" diperbarui menjadi ' + nextVolAkhir + '.');
-            } else {
-                const designator = (f.designator || '').trim();
-                const namaPekerjaan = (f.namaPekerjaan || '').trim();
-                const volAkhirBaru = cleanNum(f.volAkhirBaru);
-                if (!designator || !namaPekerjaan || volAkhirBaru <= 0) {
-                    this.showToast('Designator, Uraian Pekerjaan, dan Volume Kerja Tambah (> 0) wajib diisi.');
-                    return;
+                for (let i = newLogs.length - 1; i >= 0; i--) {
+                    this.adendumLogs.unshift(newLogs[i]);
                 }
-                const isClientMat = Boolean(f.isClientMaterial);
-                const hargaMaterial = isClientMat ? 0 : Math.max(0, cleanNum(f.hargaMaterial));
-                const hargaJasa = Math.max(0, cleanNum(f.hargaJasa));
+                if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+                this.activeModal = '';
+                this.showToast(updatedLines.length + ' item Rekon Klien berhasil diperbarui.');
+                this.scheduleIconRefresh();
+            } catch (err) {
+                this.showToast('Gagal simpan Rekon Klien: ' + (err.message || err));
+            } finally {
+                this.isSubmitting = false;
+                setTimeout(() => { this.isLocalPushing = false; }, 1000);
+            }
+            return;
+        }
 
-                let newLine = {
-                    id: 'BOQ-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
-                    kodeProject: this.selectedClientRekonProject,
-                    designator,
-                    namaPekerjaan,
-                    satuan: (f.satuan || 'Meter').trim(),
-                    isClientMaterial: isClientMat,
-                    hargaMaterial,
-                    hargaJasa,
-                    volAwal: 0,
-                    volAkhir: volAkhirBaru
-                };
+        // MODE: new-extra (multi-item kerja tambah baru)
+        const extraItems = Array.isArray(f.extraItems) ? f.extraItems : [];
+        if (extraItems.length === 0) {
+            this.showToast('Pilih minimal 1 item dari Master KHS atau klik "+ Tambah Baris Manual".');
+            return;
+        }
 
-                const alasanClean = (f.alasan || '').trim();
-                const logEntry = {
-                    id: 'REV-' + Date.now(),
-                    kodeProject: this.selectedClientRekonProject,
-                    designator,
-                    oldVolAwal: 0,
-                    newVolAwal: 0,
-                    oldHargaMaterial: 0,
-                    newHargaMaterial: hargaMaterial,
-                    oldHargaJasa: 0,
-                    newHargaJasa: hargaJasa,
-                    alasan: '[REKON KLIEN - KERJA TAMBAH BARU] Vol Akhir: ' + volAkhirBaru + (alasanClean ? (' • ' + alasanClean) : ''),
-                    timestamp: new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
-                    user: this.currentUser || 'Project'
-                };
+        const baseTs = Date.now();
+        let newLines = [];
+        const newLogs = [];
 
-                if (supabaseClient) {
-                    this.isLocalPushing = true;
-                    let saved;
-                    try {
-                        saved = await this.upsertRows('project_boq_lines', [this.mapProjectBoqToDb(newLine)], 'id');
-                    } catch (firstErr) {
-                        const msg = String(firstErr?.message || firstErr || '').toLowerCase();
-                        if (msg.includes('uuid') || msg.includes('22p02')) {
-                            newLine.id = this.generateUuidFallback();
-                            saved = await this.upsertRows('project_boq_lines', [this.mapProjectBoqToDb(newLine)], 'id');
-                        } else {
-                            throw firstErr;
-                        }
+        for (let i = 0; i < extraItems.length; i++) {
+            const it = extraItems[i];
+            const designator = (it.designator || '').trim();
+            const namaPekerjaan = (it.namaPekerjaan || '').trim();
+            const volAkhirBaru = cleanNum(it.volAkhirBaru);
+            if (!designator || !namaPekerjaan || volAkhirBaru <= 0) {
+                this.showToast('Baris ke-' + (i + 1) + ': Designator, Uraian Pekerjaan, dan Volume Tambah (> 0) wajib diisi.');
+                return;
+            }
+            const isClientMat = Boolean(it.isClientMaterial);
+            const hargaMaterial = isClientMat ? 0 : Math.max(0, cleanNum(it.hargaMaterial));
+            const hargaJasa = Math.max(0, cleanNum(it.hargaJasa));
+
+            newLines.push({
+                id: 'BOQ-' + baseTs + '-' + i + '-' + Math.random().toString(36).slice(2, 5),
+                kodeProject: this.selectedClientRekonProject,
+                designator,
+                namaPekerjaan,
+                satuan: (it.satuan || 'Meter').trim(),
+                isClientMaterial: isClientMat,
+                hargaMaterial,
+                hargaJasa,
+                volAwal: 0,
+                volAkhir: volAkhirBaru
+            });
+
+            newLogs.push({
+                id: 'REV-' + baseTs + '-' + i,
+                kodeProject: this.selectedClientRekonProject,
+                designator,
+                oldVolAwal: 0,
+                newVolAwal: 0,
+                oldHargaMaterial: 0,
+                newHargaMaterial: hargaMaterial,
+                oldHargaJasa: 0,
+                newHargaJasa: hargaJasa,
+                alasan: '[REKON KLIEN - KERJA TAMBAH BARU] Vol Akhir: ' + volAkhirBaru + (alasanClean ? (' • ' + alasanClean) : ''),
+                timestamp: nowStr,
+                user: this.currentUser || 'Project'
+            });
+        }
+
+        this.isSubmitting = true;
+        try {
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                let saved;
+                try {
+                    saved = await this.upsertRows('project_boq_lines', newLines.map(l => this.mapProjectBoqToDb(l)), 'id');
+                } catch (firstErr) {
+                    const msg = String(firstErr?.message || firstErr || '').toLowerCase();
+                    if (msg.includes('uuid') || msg.includes('22p02')) {
+                        newLines = newLines.map(l => ({ ...l, id: this.generateUuidFallback() }));
+                        saved = await this.upsertRows('project_boq_lines', newLines.map(l => this.mapProjectBoqToDb(l)), 'id');
+                    } else {
+                        throw firstErr;
                     }
-                    if (Array.isArray(saved) && saved[0]) {
-                        newLine = this.mapProjectBoqFromDb(saved[0]);
-                    }
-                    await this.upsertRows('adendum_logs', [this.mapAdendumToDb(logEntry)], 'id').catch(() => {});
                 }
+                if (Array.isArray(saved) && saved.length > 0) {
+                    newLines = saved.map(r => this.mapProjectBoqFromDb(r));
+                }
+                await this.upsertRows('adendum_logs', newLogs.map(lg => this.mapAdendumToDb(lg)), 'id').catch(() => {});
+            }
 
-                if (!Array.isArray(this.projectBoqLines)) this.projectBoqLines = [];
-                this.projectBoqLines.push(newLine);
-                if (!Array.isArray(this.adendumLogs)) this.adendumLogs = [];
-                this.adendumLogs.unshift(logEntry);
-                this.showToast('Item Pekerjaan Tambah Baru Klien "' + designator + '" berhasil disimpan.');
+            if (!Array.isArray(this.projectBoqLines)) this.projectBoqLines = [];
+            this.projectBoqLines.push(...newLines);
+            if (!Array.isArray(this.adendumLogs)) this.adendumLogs = [];
+            for (let i = newLogs.length - 1; i >= 0; i--) {
+                this.adendumLogs.unshift(newLogs[i]);
             }
 
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
             this.activeModal = '';
+            this.showToast(newLines.length + ' Item Pekerjaan Tambah Baru Klien berhasil disimpan.');
             this.scheduleIconRefresh();
         } catch (err) {
             this.showToast('Gagal simpan Rekon Klien: ' + (err.message || err));
