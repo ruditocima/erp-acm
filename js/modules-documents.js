@@ -321,7 +321,10 @@ window.ACM_ModulesDocuments = {
 
                 const { data: freshRows, error: freshErr } = await supabaseClient
                     .from('spk_documents')
-                    .select('id, no_spk, seq_period, seq_number, kode_project, subcont_id, segmen, status');
+                    .select('id, no_spk, seq_period, seq_number, kode_project, subcont_id, segmen, status')
+                    .order('seq_period', { ascending: false })
+                    .order('seq_number', { ascending: false })
+                    .limit(1000);
 
                 if (freshErr) {
                     throw new Error('Tabel spk_documents belum siap di Supabase: ' + freshErr.message);
@@ -369,7 +372,10 @@ window.ACM_ModulesDocuments = {
                     if (error.code === '23505' && !isCustomNo) {
                         const { data: latestDocs } = await supabaseClient
                             .from('spk_documents')
-                            .select('id, no_spk, seq_period, seq_number');
+                            .select('id, no_spk, seq_period, seq_number')
+                            .order('seq_period', { ascending: false })
+                            .order('seq_number', { ascending: false })
+                            .limit(1000);
                         const gen = this.generateNextSpkNumber(doc.subcontId, doc.tanggal, latestDocs || [], doc.segmen);
                         doc.seqPeriod = gen.seqPeriod;
                         doc.seqNumber = gen.seqNumber;
@@ -460,8 +466,11 @@ window.ACM_ModulesDocuments = {
                 this.isLocalPushing = true;
                 await this.upsertRows('spk_documents', [this.mapSpkDocToDb(updated)], 'id');
             }
-            const idx = (this.spkDocuments || []).findIndex(x => x.id === updated.id);
+            if (!Array.isArray(this.spkDocuments)) this.spkDocuments = [];
+            const idx = this.spkDocuments.findIndex(x => x.id === updated.id);
             if (idx !== -1) this.spkDocuments[idx] = updated;
+            else this.spkDocuments.unshift(updated);
+
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
             this.spkDraft = { ...updated, _autoNoSpk: updated.noSpk };
 
@@ -523,8 +532,11 @@ window.ACM_ModulesDocuments = {
                     this.isLocalPushing = true;
                     await this.upsertRows('spk_documents', [this.mapSpkDocToDb(updated)], 'id');
                 }
-                const idx = (this.spkDocuments || []).findIndex(x => x.id === updated.id);
+                if (!Array.isArray(this.spkDocuments)) this.spkDocuments = [];
+                const idx = this.spkDocuments.findIndex(x => x.id === updated.id);
                 if (idx !== -1) this.spkDocuments[idx] = updated;
+                else this.spkDocuments.unshift(updated);
+
                 if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
                 this.spkDraft = { ...updated, _autoNoSpk: updated.noSpk };
                 this.rejectDocBox = { show: false, type: '', reason: '' };
@@ -569,8 +581,11 @@ window.ACM_ModulesDocuments = {
                     this.isLocalPushing = true;
                     await this.upsertRows('ba_rekon_documents', [this.mapBaRekonDocToDb(updated)], 'id');
                 }
-                const idx = (this.baRekonDocuments || []).findIndex(x => x.id === updated.id);
+                if (!Array.isArray(this.baRekonDocuments)) this.baRekonDocuments = [];
+                const idx = this.baRekonDocuments.findIndex(x => x.id === updated.id);
                 if (idx !== -1) this.baRekonDocuments[idx] = updated;
+                else this.baRekonDocuments.unshift(updated);
+
                 if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
                 this.rekonPdfDraft = { ...updated, _autoNoBaRekon: updated.noBaRekon };
                 this.rejectDocBox = { show: false, type: '', reason: '' };
@@ -990,7 +1005,10 @@ window.ACM_ModulesDocuments = {
 
                 const { data: freshRows, error: freshErr } = await supabaseClient
                     .from('ba_rekon_documents')
-                    .select('id, no_ba_rekon, seq_period, seq_number, kode_project, subcont_id, segmen, status');
+                    .select('id, no_ba_rekon, seq_period, seq_number, kode_project, subcont_id, segmen, status')
+                    .order('seq_period', { ascending: false })
+                    .order('seq_number', { ascending: false })
+                    .limit(1000);
 
                 if (freshErr) {
                     throw new Error('Tabel ba_rekon_documents belum siap di Supabase: ' + freshErr.message);
@@ -1038,7 +1056,10 @@ window.ACM_ModulesDocuments = {
                     if (error.code === '23505' && !isCustomNo) {
                         const { data: latestDocs } = await supabaseClient
                             .from('ba_rekon_documents')
-                            .select('id, no_ba_rekon, seq_period, seq_number');
+                            .select('id, no_ba_rekon, seq_period, seq_number')
+                            .order('seq_period', { ascending: false })
+                            .order('seq_number', { ascending: false })
+                            .limit(1000);
                         const gen = this.generateNextBaRekonNumber(doc.subcontId, '', doc.tanggal, latestDocs || [], doc.segmen);
                         doc.seqPeriod = gen.seqPeriod;
                         doc.seqNumber = gen.seqNumber;
@@ -1122,8 +1143,11 @@ window.ACM_ModulesDocuments = {
                 this.isLocalPushing = true;
                 await this.upsertRows('ba_rekon_documents', [this.mapBaRekonDocToDb(updated)], 'id');
             }
-            const idx = (this.baRekonDocuments || []).findIndex(x => x.id === updated.id);
+            if (!Array.isArray(this.baRekonDocuments)) this.baRekonDocuments = [];
+            const idx = this.baRekonDocuments.findIndex(x => x.id === updated.id);
             if (idx !== -1) this.baRekonDocuments[idx] = updated;
+            else this.baRekonDocuments.unshift(updated);
+
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
             this.rekonPdfDraft = { ...updated, _autoNoBaRekon: updated.noBaRekon };
 
@@ -1175,8 +1199,11 @@ window.ACM_ModulesDocuments = {
                 this.isLocalPushing = true;
                 await this.upsertRows('ba_rekon_documents', [this.mapBaRekonDocToDb(updated)], 'id');
             }
-            const idx = (this.baRekonDocuments || []).findIndex(x => x.id === updated.id);
+            if (!Array.isArray(this.baRekonDocuments)) this.baRekonDocuments = [];
+            const idx = this.baRekonDocuments.findIndex(x => x.id === updated.id);
             if (idx !== -1) this.baRekonDocuments[idx] = updated;
+            else this.baRekonDocuments.unshift(updated);
+
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
             this.rekonPdfDraft = { ...updated, _autoNoBaRekon: updated.noBaRekon };
 
