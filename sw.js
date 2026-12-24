@@ -32,6 +32,12 @@ const CACHEABLE_CDN_HOSTS = [
   'fonts.gstatic.com'
 ];
 
+async function matchCacheWithFallback(request) {
+  const exact = await caches.match(request);
+  if (exact) return exact;
+  return caches.match(request, { ignoreSearch: true });
+}
+
 // 1. Install: Simpan aset statis secara individual agar 1 file gagal tidak membatalkan seluruh cache
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -94,7 +100,7 @@ self.addEventListener('fetch', (event) => {
           }
           return response;
         })
-        .catch(() => caches.match(request, { ignoreSearch: !url.search }))
+        .catch(() => matchCacheWithFallback(request))
     );
     return;
   }
@@ -102,7 +108,7 @@ self.addEventListener('fetch', (event) => {
   // Stale-While-Revalidate untuk CSS/aset lokal agar query ?v= tetap akurat & ringan di mobile
   if (isSameOrigin) {
     event.respondWith(
-      caches.match(request, { ignoreSearch: !url.search }).then((cachedResponse) => {
+      matchCacheWithFallback(request).then((cachedResponse) => {
         const fetchPromise = fetch(request)
           .then((networkResponse) => {
             if (networkResponse && networkResponse.status === 200) {
