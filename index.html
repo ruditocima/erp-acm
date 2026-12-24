@@ -2736,6 +2736,7 @@
                         </div>
                     </div>
                 </template>
+                
                 <!-- MODAL WAREHOUSE: MUTASI, TRANSFER & BAST -->
                 <template x-if="activeModal === 'wh-tx'">
                     <form novalidate @submit.prevent="saveWarehouseTx(false)" class="space-y-3.5">
@@ -3583,7 +3584,6 @@
                         </div>
                     </form>
                 </template>
-
                 <!-- Modal: Tambah Klien -->
                 <template x-if="activeModal === 'client'">
                     <form @submit.prevent="saveClient()" class="space-y-3">
@@ -4033,11 +4033,6 @@ alter table public.warehouse_transactions add column if not exists gudang_id tex
         </div>
     </template>
 
-    <template x-if="printMode === 'subcont-inv'">
-        <div id="printable-subcont-inv" class="hidden text-black bg-white">
-            <div style="border:2px solid #0f172a;padding:16px;">
-                <h1 style="font-size:15px;font-weight:800;">PT ACERO CETHA METALINDO — BUKTI PENGAJUAN TAGIHAN (<span x-text="subcontInvPrintData.noInvoice"></span>)</h1>
-                <p style="font-size:11px;">Project: <strong x-text="subcontInv
     <template x-if="printMode === 'subcont-inv'">
         <div id="printable-subcont-inv" class="hidden text-black bg-white">
             <div style="border:2px solid #0f172a;padding:16px;">
