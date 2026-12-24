@@ -2596,7 +2596,7 @@
     <template x-if="activeModal !== ''">
         <div class="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md px-3 sm:px-4 print:hidden">
             <div class="w-full bg-[#0c1222] border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-2xl transition-all"
-                 :class="(activeModal === 'spk-preview' || activeModal === 'rekon-preview' || activeModal === 'client-rekon-preview' || activeModal === 'project-subcont-payments' || activeModal === 'wh-bast-preview') ? 'max-w-4xl max-h-[92dvh] flex flex-col' : (activeModal === 'boq-khs' || activeModal === 'boq-subcont' || activeModal === 'subcont-rate' || activeModal === 'wh-tx' || activeModal === 'wh-adss-drums' || activeModal === 'client-rekon-adjust' || activeModal === 'rekon-adjust' || activeModal === 'rekon-material') ? 'max-w-3xl max-h-[92dvh] overflow-y-auto' : 'max-w-lg max-h-[92dvh] overflow-y-auto'">
+                 :class="(activeModal === 'spk-preview' || activeModal === 'rekon-preview' || activeModal === 'client-rekon-preview' || activeModal === 'project-subcont-payments' || activeModal === 'wh-bast-preview') ? 'max-w-4xl max-h-[92dvh] flex flex-col' : (activeModal === 'boq-khs' || activeModal === 'boq-subcont' || activeModal === 'subcont-rate' || activeModal === 'wh-tx' || activeModal === 'wh-adss-drums' || activeModal === 'client-rekon-adjust' || activeModal === 'rekon-adjust' || activeModal === 'rekon-material' || activeModal === 'client-inv') ? 'max-w-3xl max-h-[92dvh] overflow-y-auto' : 'max-w-lg max-h-[92dvh] overflow-y-auto'">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4 shrink-0">
                     <h3 class="text-xs sm:text-sm font-bold text-white pr-2 truncate" x-text="modalTitle"></h3>
                     <button type="button" @click="activeModal = ''" class="text-slate-400 hover:text-white p-1"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -3778,8 +3778,9 @@
 
                 <!-- Modal: Input Invoice Klien -->
                 <template x-if="activeModal === 'client-inv'">
-                    <form @submit.prevent="saveClientInvoice()" class="space-y-3">
-                        <div class="grid grid-cols-2 gap-3">
+                    <form @submit.prevent="saveClientInvoice()" class="space-y-2.5">
+                        <!-- Baris 1: Area (1 kol) + Lokasi Pekerjaan bisa diketik (2 kol) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div>
                                 <label class="block text-[10px] text-slate-400 uppercase mb-1">Area</label>
                                 <select x-model="formClientInv.area"
@@ -3792,62 +3793,65 @@
                                     </template>
                                 </select>
                             </div>
-                            <div>
-                                <label class="block text-[10px] text-slate-400 uppercase mb-1">No PO (Otomatis)</label>
-                                <input type="text" x-model="formClientInv.noPO" readonly required class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-cyan-400 font-mono">
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-[10px] text-slate-400 uppercase mb-1">Lokasi Pekerjaan</label>
-                            <div class="relative w-full" x-data="{ open: false, q: '' }" @click.outside="open = false">
-                                <div class="relative flex items-center">
-                                    <input type="text"
-                                           x-ref="lokSearchInput"
-                                           x-model="q"
-                                           x-init="q = formClientInv.lokasiPekerjaan || ''"
-                                           x-effect="if (!open && (formClientInv.lokasiPekerjaan || '') !== q) { q = formClientInv.lokasiPekerjaan || ''; }"
-                                           @focus="open = true; $el.select();"
-                                           @input="open = true"
-                                           @keydown.escape.stop="open = false; q = formClientInv.lokasiPekerjaan || ''"
-                                           @keydown.enter.prevent="const res = getFilteredClientInvProjects(q); if (res.length) { selectClientInvProject(res[0]); q = res[0].projectName || ''; open = false; }"
-                                           placeholder="Ketik nama lokasi pekerjaan, kode project, atau No PO..."
-                                           class="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-lg pl-3 pr-14 py-2 text-xs text-white placeholder-slate-500 focus:outline-none">
-                                    <button type="button" x-show="q" @click="q = ''; formClientInv.lokasiPekerjaan = ''; formClientInv.noPO = ''; open = true; $nextTick(() => $refs.lokSearchInput.focus())" class="absolute right-8 text-slate-400 hover:text-white text-[11px] font-bold px-1" title="Hapus pilihan">✕</button>
-                                    <button type="button" @click="open = !open; if (open) { $nextTick(() => $refs.lokSearchInput.focus()); }" class="absolute right-2 text-slate-400 hover:text-emerald-300 p-1">
-                                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform" :class="open ? 'rotate-180 text-emerald-400' : ''"></i>
-                                    </button>
-                                </div>
-                                <div x-show="open" x-transition.opacity.duration.100ms class="absolute left-0 right-0 mt-1.5 z-50 bg-[#0c1222] border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
-                                    <div class="max-h-52 overflow-y-auto divide-y divide-slate-800/40">
-                                        <template x-for="prj in getFilteredClientInvProjects(q)" :key="'cinv-prj-' + prj.kodeProject">
-                                            <button type="button"
-                                                    @click="selectClientInvProject(prj); q = prj.projectName || ''; open = false"
-                                                    class="w-full text-left px-3 py-2 text-xs hover:bg-emerald-500/15 transition flex flex-col gap-0.5"
-                                                    :class="formClientInv.lokasiPekerjaan === prj.projectName && formClientInv.noPO === prj.noPO ? 'bg-emerald-500/10 text-emerald-300 font-semibold' : 'text-slate-200'">
-                                                <div class="flex items-center justify-between gap-2">
-                                                    <span class="font-mono font-bold text-cyan-400 text-[11px]" x-text="prj.kodeProject + (prj.noPO ? (' • ' + prj.noPO) : '')"></span>
-                                                    <span class="text-[10px] text-slate-400 font-mono" x-text="prj.region || '-'"></span>
-                                                </div>
-                                                <span class="truncate text-[11px]" x-text="prj.projectName"></span>
-                                            </button>
-                                        </template>
-                                        <div x-show="getFilteredClientInvProjects(q).length === 0" class="px-3 py-4 text-center text-[11px] text-slate-500">Lokasi pekerjaan tidak ditemukan.</div>
+                            <div class="sm:col-span-2">
+                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Lokasi Pekerjaan</label>
+                                <div class="relative w-full" x-data="{ open: false, q: '' }" @click.outside="open = false">
+                                    <div class="relative flex items-center">
+                                        <input type="text"
+                                               x-ref="lokSearchInput"
+                                               x-model="q"
+                                               x-init="q = formClientInv.lokasiPekerjaan || ''"
+                                               x-effect="if (!open && (formClientInv.lokasiPekerjaan || '') !== q) { q = formClientInv.lokasiPekerjaan || ''; }"
+                                               @focus="open = true; $el.select();"
+                                               @input="open = true"
+                                               @keydown.escape.stop="open = false; q = formClientInv.lokasiPekerjaan || ''"
+                                               @keydown.enter.prevent="const res = getFilteredClientInvProjects(q); if (res.length) { selectClientInvProject(res[0]); q = res[0].projectName || ''; open = false; }"
+                                               placeholder="Ketik nama lokasi pekerjaan, kode project, atau No PO..."
+                                               class="w-full bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-lg pl-3 pr-14 py-2 text-xs text-white placeholder-slate-500 focus:outline-none">
+                                        <button type="button" x-show="q" @click="q = ''; formClientInv.lokasiPekerjaan = ''; formClientInv.noPO = ''; open = true; $nextTick(() => $refs.lokSearchInput.focus())" class="absolute right-8 text-slate-400 hover:text-white text-[11px] font-bold px-1" title="Hapus pilihan">✕</button>
+                                        <button type="button" @click="open = !open; if (open) { $nextTick(() => $refs.lokSearchInput.focus()); }" class="absolute right-2 text-slate-400 hover:text-emerald-300 p-1">
+                                            <i data-lucide="chevron-down" class="w-3.5 h-3.5 transition-transform" :class="open ? 'rotate-180 text-emerald-400' : ''"></i>
+                                        </button>
+                                    </div>
+                                    <div x-show="open" x-transition.opacity.duration.100ms class="absolute left-0 right-0 mt-1.5 z-50 bg-[#0c1222] border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
+                                        <div class="max-h-52 overflow-y-auto divide-y divide-slate-800/40">
+                                            <template x-for="prj in getFilteredClientInvProjects(q)" :key="'cinv-prj-' + prj.kodeProject">
+                                                <button type="button"
+                                                        @click="selectClientInvProject(prj); q = prj.projectName || ''; open = false"
+                                                        class="w-full text-left px-3 py-2 text-xs hover:bg-emerald-500/15 transition flex flex-col gap-0.5"
+                                                        :class="formClientInv.lokasiPekerjaan === prj.projectName && formClientInv.noPO === prj.noPO ? 'bg-emerald-500/10 text-emerald-300 font-semibold' : 'text-slate-200'">
+                                                    <div class="flex items-center justify-between gap-2">
+                                                        <span class="font-mono font-bold text-cyan-400 text-[11px]" x-text="prj.kodeProject + (prj.noPO ? (' • ' + prj.noPO) : '')"></span>
+                                                        <span class="text-[10px] text-slate-400 font-mono" x-text="prj.region || '-'"></span>
+                                                    </div>
+                                                    <span class="truncate text-[11px]" x-text="prj.projectName"></span>
+                                                </button>
+                                            </template>
+                                            <div x-show="getFilteredClientInvProjects(q).length === 0" class="px-3 py-4 text-center text-[11px] text-slate-500">Lokasi pekerjaan tidak ditemukan.</div>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-3">
+                        <!-- Baris 2: No PO | Inv Sebelum | Term Inv (3 kol) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                             <div>
-                                <label class="block text-[10px] text-amber-400 font-bold uppercase mb-1">Inv Sebelum</label>
+                                <label class="block text-[10px] text-slate-400 uppercase mb-1">No PO (Otomatis)</label>
+                                <input type="text" x-model="formClientInv.noPO" readonly required class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-cyan-400 font-mono">
+                            </div>
+                            <div>
+                                <div class="flex items-center justify-between gap-1 mb-1">
+                                    <label class="block text-[10px] text-amber-400 font-bold uppercase">Inv Sebelum</label>
+                                    <span x-show="getLastProcessedClientInvInfo()" class="text-[9px] font-mono text-slate-400 truncate max-w-[110px]"
+                                          x-text="getLastProcessedClientInvInfo()?.statusPembayaran || ''"></span>
+                                </div>
                                 <input type="text"
                                        :value="getLastProcessedClientInvInfo()?.termInv || 'Belum ada'"
+                                       :title="getLastProcessedClientInvInfo() ? ((getLastProcessedClientInvInfo().termInv || '') + ' • ' + (getLastProcessedClientInvInfo().statusPembayaran || '') + (getLastProcessedClientInvInfo().noInvoice ? (' • ' + getLastProcessedClientInvInfo().noInvoice) : '') + (getLastProcessedClientInvInfo().tglInvoice ? (' (' + getLastProcessedClientInvInfo().tglInvoice + ')') : '')) : 'Belum ada invoice diproses'"
                                        readonly
                                        class="w-full bg-slate-900 border border-amber-500/30 rounded-lg px-3 py-2 text-xs font-semibold"
                                        :class="getLastProcessedClientInvInfo() ? 'text-amber-300' : 'text-slate-500 italic'">
-                                <span x-show="getLastProcessedClientInvInfo()" class="block text-[9.5px] text-slate-400 font-mono mt-1 truncate"
-                                      x-text="(getLastProcessedClientInvInfo()?.statusPembayaran || '') + (getLastProcessedClientInvInfo()?.noInvoice ? (' • ' + getLastProcessedClientInvInfo().noInvoice) : '') + (getLastProcessedClientInvInfo()?.tglInvoice ? (' (' + getLastProcessedClientInvInfo().tglInvoice + ')') : '')"></span>
                             </div>
                             <div>
                                 <label class="block text-[10px] text-slate-400 uppercase mb-1">Term Inv</label>
@@ -3864,14 +3868,55 @@
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-2 gap-3">
-                            <div><label class="block text-[10px] text-slate-400 uppercase mb-1">No Invoice</label><input type="text" x-model="formClientInv.noInvoice" placeholder="INV/ACM/099" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono"></div>
-                            <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Tgl Inv</label><input type="date" x-model="formClientInv.tglInvoice" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"></div>
+                        <!-- Baris 3: No Invoice | Tgl Inv | No Faktur Pajak (3 kol) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div>
+                                <label class="block text-[10px] text-slate-400 uppercase mb-1">No Invoice</label>
+                                <input type="text" x-model="formClientInv.noInvoice" placeholder="INV/ACM/099" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Tgl Inv</label>
+                                <input type="date" x-model="formClientInv.tglInvoice" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 uppercase mb-1">No Faktur Pajak</label>
+                                <input type="text" x-model="formClientInv.noFakturPajak" :required="(Number(formClientInv.nilaiDpp) || 0) >= 0 && formClientInv.statusPembayaran !== 'BELUM DITAGIHKAN'" placeholder="010.008-26.00000123" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
+                            </div>
                         </div>
-                        <div class="grid grid-cols-2 gap-3"><div><label class="block text-[10px] text-slate-400 uppercase mb-1">No Faktur Pajak</label><input type="text" x-model="formClientInv.noFakturPajak" :required="(Number(formClientInv.nilaiDpp) || 0) >= 0 && formClientInv.statusPembayaran !== 'BELUM DITAGIHKAN'" placeholder="010.008-26.00000123" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono"></div><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Nilai DPP (Rp)</label><input type="number" step="any" x-model.number="formClientInv.nilaiDpp" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono font-bold" :class="(Number(formClientInv.nilaiDpp) || 0) < 0 ? 'text-rose-400' : 'text-emerald-400'"></div></div>
-                        <div class="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono"><div><span class="block text-[9px] text-slate-400">PPh 1.75%</span><span class="text-rose-400" x-text="formatRupiah(calcClientInvoiceTaxes(formClientInv.nilaiDpp).pph175)"></span></div><div><span class="block text-[9px] text-slate-400">PPN 11%</span><span class="text-cyan-400" x-text="formatRupiah(calcClientInvoiceTaxes(formClientInv.nilaiDpp).ppn11)"></span></div><div><span class="block text-[9px] text-slate-400">Nett CB</span><span class="text-emerald-400 font-bold" x-text="formatRupiah(calcClientInvoiceTaxes(formClientInv.nilaiDpp).nettTerima)"></span></div></div>
-                        <div class="grid grid-cols-2 gap-3"><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Status</label><select x-model="formClientInv.statusPembayaran" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"><option value="OUTSTANDING">OUTSTANDING</option><option value="LUNAS">LUNAS</option><option value="BELUM DITAGIHKAN">BELUM DITAGIHKAN</option></select></div><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Tgl CB (Jika Lunas)</label><input type="date" x-model="formClientInv.tglCb" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"></div></div>
-                        <div class="flex justify-end gap-2 pt-3"><button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button><button type="submit" :disabled="isSubmitting" class="px-4 py-2 bg-emerald-600 disabled:opacity-50 text-white font-semibold rounded-lg text-xs"><span x-text="isSubmitting ? 'Menyimpan...' : 'Simpan Rekap Invoice'"></span></button></div>
+
+                        <!-- Baris 4: Nilai DPP | Status | Tgl CB (3 kol) -->
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <div>
+                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Nilai DPP (Rp)</label>
+                                <input type="number" step="any" x-model.number="formClientInv.nilaiDpp" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono font-bold" :class="(Number(formClientInv.nilaiDpp) || 0) < 0 ? 'text-rose-400' : 'text-emerald-400'">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Status</label>
+                                <select x-model="formClientInv.statusPembayaran" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                                    <option value="OUTSTANDING">OUTSTANDING</option>
+                                    <option value="LUNAS">LUNAS</option>
+                                    <option value="BELUM DITAGIHKAN">BELUM DITAGIHKAN</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[10px] text-slate-400 uppercase mb-1">Tgl CB (Jika Lunas)</label>
+                                <input type="date" x-model="formClientInv.tglCb" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                            </div>
+                        </div>
+
+                        <!-- Baris 5: Ringkasan Pajak (3 kol) -->
+                        <div class="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono">
+                            <div><span class="block text-[9px] text-slate-400">PPh 1.75%</span><span class="text-rose-400" x-text="formatRupiah(calcClientInvoiceTaxes(formClientInv.nilaiDpp).pph175)"></span></div>
+                            <div><span class="block text-[9px] text-slate-400">PPN 11%</span><span class="text-cyan-400" x-text="formatRupiah(calcClientInvoiceTaxes(formClientInv.nilaiDpp).ppn11)"></span></div>
+                            <div><span class="block text-[9px] text-slate-400">Nett CB</span><span class="text-emerald-400 font-bold" x-text="formatRupiah(calcClientInvoiceTaxes(formClientInv.nilaiDpp).nettTerima)"></span></div>
+                        </div>
+
+                        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                            <button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button>
+                            <button type="submit" :disabled="isSubmitting" class="px-4 py-2 bg-emerald-600 disabled:opacity-50 text-white font-semibold rounded-lg text-xs">
+                                <span x-text="isSubmitting ? 'Menyimpan...' : 'Simpan Rekap Invoice'"></span>
+                            </button>
+                        </div>
                     </form>
                 </template>
 
