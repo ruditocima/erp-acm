@@ -983,17 +983,61 @@ window.ACM_ModulesFinance = {
         }
     },
 
-    async markClientInvoicePaid(inv) {
+    openClientInvPayConfirmModal(inv) {
+        if (!this.canPerm('accounting_main', 'U')) {
+            this.showToast('Akses ditolak: Hanya Accounting / Admin yang dapat mengubah status lunas invoice klien.');
+            return;
+        }
+        if (!inv) return;
+        this.modalTitle = 'Konfirmasi Pelunasan Invoice Klien (Tgl CB)';
+        this.payClientInvDraft = {
+            id: inv.id,
+            area: inv.area || '',
+            noPO: inv.noPO || '',
+            lokasiPekerjaan: inv.lokasiPekerjaan || '',
+            termInv: inv.termInv || '',
+            noInvoice: inv.noInvoice || '',
+            noFakturPajak: inv.noFakturPajak || '',
+            nilaiDpp: Number(inv.nilaiDpp) || 0,
+            nettTerima: Number(inv.nettTerima) || 0,
+            tglCb: inv.tglCb || new Date().toISOString().split('T')[0]
+        };
+        this.activeModal = 'pay-client-inv-confirm';
+        this.scheduleIconRefresh();
+    },
+
+    async confirmPayClientInvoice() {
         if (!this.canPerm('accounting_main', 'U')) {
             this.showToast('Akses ditolak: Hanya Accounting / Admin yang dapat mengubah status lunas invoice klien.');
             return;
         }
         if (this.isSubmitting) return;
+        const inv = (this.clientInvoices || []).find(x => x.id === this.payClientInvDraft.id);
+        if (!inv) return;
+
+        const tglCb = (this.payClientInvDraft.tglCb || '').trim();
+        if (!tglCb) {
+            this.showToast('Tanggal CB wajib diisi.');
+            return;
+        }
+
+        const ok = await this.markClientInvoicePaid(inv, tglCb);
+        if (ok) {
+            this.activeModal = '';
+        }
+    },
+
+    async markClientInvoicePaid(inv, customCbDate = '') {
+        if (!this.canPerm('accounting_main', 'U')) {
+            this.showToast('Akses ditolak: Hanya Accounting / Admin yang dapat mengubah status lunas invoice klien.');
+            return false;
+        }
+        if (this.isSubmitting) return false;
         const prevStatus = inv.statusPembayaran;
         const prevCb = inv.tglCb;
 
         inv.statusPembayaran = 'LUNAS';
-        inv.tglCb = new Date().toISOString().split('T')[0];
+        inv.tglCb = (customCbDate || '').trim() || new Date().toISOString().split('T')[0];
         const notif = {
             id: 'NTF-' + Date.now(),
             type: 'CLIENT_PAID',
@@ -1016,11 +1060,13 @@ window.ACM_ModulesFinance = {
             }
             this.notifications.unshift(notif);
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
-            this.showToast('Invoice ' + (inv.noInvoice || inv.noPO) + ' ditandai LUNAS & tersimpan!');
+            this.showToast('Invoice ' + (inv.noInvoice || inv.noPO) + ' ditandai LUNAS (Tgl CB: ' + inv.tglCb + ') & tersimpan!');
+            return true;
         } catch (err) {
             inv.statusPembayaran = prevStatus;
             inv.tglCb = prevCb;
             this.showToast('Gagal update invoice klien: ' + (err.message || err));
+            return false;
         } finally {
             this.isSubmitting = false;
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
