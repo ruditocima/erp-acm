@@ -170,11 +170,18 @@ window.ACM_ModulesWarehouse = {
         });
 
         return Object.values(drumMap)
-            .map(d => ({
-                ...d,
-                stokTersedia: d.masuk + d.returnQty + d.transferIn - d.keluar - d.transferOut,
-                globalStock: d.globalMasuk + d.globalReturn - d.globalKeluar
-            }))
+            .map(d => {
+                const scopedNet = d.masuk + d.returnQty + d.transferIn - d.keluar - d.transferOut;
+                const globalNet = d.globalMasuk + d.globalReturn - d.globalKeluar;
+                const effectiveGlobal = (typeof this.isRegionRestricted === 'function' && this.isRegionRestricted())
+                    ? Math.max(globalNet, scopedNet)
+                    : globalNet;
+                return {
+                    ...d,
+                    stokTersedia: scopedNet,
+                    globalStock: effectiveGlobal
+                };
+            })
             .sort((a, b) => {
                 const na = this.parseDrumNumber(a.drumId);
                 const nb = this.parseDrumNumber(b.drumId);
@@ -663,14 +670,14 @@ window.ACM_ModulesWarehouse = {
                 }
             } else if (r.jenisTx === 'RETURN_SUBCONT' && r.kodeProject && r.subcontId) {
                 const subStats = this.getWarehouseSubcontMaterialStats(r.kodeProject, r.subcontId, r.kodeBarang);
-                if (subStats.qtyAmbil > 0 && qty > subStats.sisaLapangan) {
+                if (subStats.qtyAmbil > 0 && qty > subStats.sisaLapangan + 1e-6) {
                     this.showToast('Gagal Approve: Qty Return "' + r.kodeBarang + '" melebihi sisa material yang diambil Subcont (' + subStats.sisaLapangan + ' ' + r.satuan + ').');
                     return;
                 }
             } else if ((r.jenisTx === 'MASUK' || r.jenisTx === 'STOK_AWAL') && r.drumId && this.isAdssCableCode(r.kodeBarang)) {
                 const drumInfo = this.getBarangDrumStats(r.kodeBarang, 'ALL', 'ALL', false)
                     .find(d => d.drumId.toUpperCase() === r.drumId.toUpperCase());
-                if (drumInfo && drumInfo.globalStock > 0) {
+                if (drumInfo && drumInfo.globalStock > 1e-6) {
                     this.showToast('Gagal Approve: Drum "' + r.drumId + '" pada "' + r.kodeBarang + '" sudah memiliki stok aktif (' + drumInfo.globalStock + ' ' + r.satuan + ').');
                     return;
                 }
@@ -679,7 +686,7 @@ window.ACM_ModulesWarehouse = {
 
         for (const need of Object.values(outboundNeedBySku)) {
             const avail = this.getBarangStockStats(need.kodeBarang, need.gudangId).stokTersedia;
-            if (need.qty > avail) {
+            if (need.qty > avail + 1e-6) {
                 this.showToast(
                     'Gagal Approve: Stok Approved "' + need.kodeBarang + '" di ' + this.getWarehouseLabelShort(need.gudangId)
                     + ' tidak mencukupi (Butuh: ' + need.qty + ', Tersedia: ' + avail + ' ' + need.satuan + ').'
@@ -692,7 +699,7 @@ window.ACM_ModulesWarehouse = {
             const dInfo = this.getBarangDrumStats(dNeed.kodeBarang, dNeed.gudangId, 'ALL', false)
                 .find(d => d.drumId.toUpperCase() === dNeed.drumId.toUpperCase());
             const dAvail = dInfo ? dInfo.stokTersedia : 0;
-            if (dNeed.qty > dAvail) {
+            if (dNeed.qty > dAvail + 1e-6) {
                 this.showToast(
                     'Gagal Approve: Stok Drum "' + dNeed.drumId + '" (' + dNeed.kodeBarang + ') tidak mencukupi (Butuh: ' + dNeed.qty + ', Tersedia: ' + dAvail + ' ' + dNeed.satuan + ').'
                 );
@@ -1040,6 +1047,10 @@ window.ACM_ModulesWarehouse = {
     },
 
     async saveGudang() {
+        if (!this.canPerm('warehouse_master', this.formGudang.isEdit ? 'U' : 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengelola data gudang.');
+            return;
+        }
         if (this.isSavingWarehouse) return;
         this.warehouseFormError = '';
 
@@ -1098,6 +1109,10 @@ window.ACM_ModulesWarehouse = {
     },
 
     async deleteGudang(id) {
+        if (!this.canPerm('warehouse_master', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus gudang.');
+            return;
+        }
         const used = (this.warehouseTransactions || []).some(tx => tx.gudangId === id || tx.targetGudangId === id);
         if (used) {
             this.showToast('Tidak dapat menghapus gudang karena sudah memiliki riwayat transaksi.');
@@ -1165,6 +1180,10 @@ window.ACM_ModulesWarehouse = {
     },
 
     async saveBarang() {
+        if (!this.canPerm('warehouse_master', this.formBarang.isEdit ? 'U' : 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengelola master barang.');
+            return;
+        }
         if (this.isSavingWarehouse) return;
         this.warehouseFormError = '';
 
@@ -1320,6 +1339,10 @@ window.ACM_ModulesWarehouse = {
     },
 
     async deleteBarang(kodeBarang) {
+        if (!this.canPerm('warehouse_master', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus barang.');
+            return;
+        }
         const usedInTx = (this.warehouseTransactions || []).some(tx => tx.kodeBarang === kodeBarang);
         const usedInRekon = (this.rekonMaterials || []).some(rm => rm.kodeBarang === kodeBarang);
         if (usedInTx || usedInRekon) {
@@ -1638,6 +1661,10 @@ window.ACM_ModulesWarehouse = {
     },
 
     async saveWarehouseTx(downloadPdfAfter = false) {
+        if (!this.canPerm('warehouse_mutasi', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mencatat mutasi gudang.');
+            return;
+        }
         if (this.isSavingWarehouse) return;
         this.warehouseFormError = '';
 
@@ -1681,7 +1708,7 @@ window.ACM_ModulesWarehouse = {
 
             if (f.jenisTx === 'TRANSFER' || f.jenisTx === 'KELUAR_SUBCONT' || f.jenisTx === 'PENYESUAIAN_KURANG') {
                 const stats = this.getBarangStockStats(it.kodeBarang, f.gudangId || 'ALL');
-                if (qty > stats.stokTersedia) {
+                if (qty > stats.stokTersedia + 1e-6) {
                     const scopeLabel = f.gudangId ? ('di ' + this.getWarehouseLabelShort(f.gudangId) + ' ') : '';
                     this.warehouseFormError = 'Stok Approved "' + it.kodeBarang + '" ' + scopeLabel + 'tidak mencukupi! Tersedia: ' + stats.stokTersedia + ' ' + it.satuan;
                     return;
@@ -1690,7 +1717,7 @@ window.ACM_ModulesWarehouse = {
 
             if (f.jenisTx === 'RETURN_SUBCONT') {
                 const subStats = this.getWarehouseSubcontMaterialStats(f.kodeProject, f.subcontId, it.kodeBarang);
-                if (subStats.qtyAmbil > 0 && qty > subStats.sisaLapangan) {
+                if (subStats.qtyAmbil > 0 && qty > subStats.sisaLapangan + 1e-6) {
                     this.warehouseFormError = 'Qty Return "' + it.kodeBarang + '" (' + qty + ') melebihi sisa material yang diambil Subcont (' + subStats.sisaLapangan + ' ' + it.satuan + ').';
                     return;
                 }
@@ -1715,7 +1742,7 @@ window.ACM_ModulesWarehouse = {
                             this.warehouseFormError = 'Setiap baris ID Drum dan Qty pada "' + it.kodeBarang + '" wajib diisi (> 0).';
                             return;
                         }
-                        if (dQty > this.getAdssDrumCapacity()) {
+                        if (dQty > this.getAdssDrumCapacity() + 1e-6) {
                             this.warehouseFormError = 'Kapasitas 1 Drum kabel ADSS maksimal ' + this.getAdssDrumCapacity() + ' meter (' + cleanDrum + ' = ' + dQty + ').';
                             return;
                         }
@@ -1725,7 +1752,7 @@ window.ACM_ModulesWarehouse = {
                             return;
                         }
                         seenIds.add(upperDrum);
-                        if ((existingDrumMap[upperDrum] || 0) > 0) {
+                        if ((existingDrumMap[upperDrum] || 0) > 1e-6) {
                             this.warehouseFormError = 'Drum "' + cleanDrum + '" sudah memiliki stok / antrian masuk ' + existingDrumMap[upperDrum] + ' ' + it.satuan + '. Buat ID Drum baru.';
                             return;
                         }
@@ -1746,7 +1773,7 @@ window.ACM_ModulesWarehouse = {
                     let sumPick = 0;
                     for (const pk of picks) {
                         const tq = Number(String(pk.takeQty ?? '').replace(',', '.')) || 0;
-                        if (tq > pk.available) {
+                        if (tq > pk.available + 1e-6) {
                             this.warehouseFormError = 'Qty ambil Drum "' + pk.drumId + '" (' + tq + ') melebihi sisa stok drum (' + pk.available + ' ' + it.satuan + ').';
                             return;
                         }
@@ -1796,11 +1823,34 @@ window.ACM_ModulesWarehouse = {
         try {
             let remoteDocRows = null;
             if (supabaseClient) {
+                const prefixMap = {
+                    'STOK_AWAL': 'WH-INIT-',
+                    'MASUK': 'WH-IN-',
+                    'KELUAR_SUBCONT': 'BAST-OUT-',
+                    'RETURN_SUBCONT': 'BAST-RET-',
+                    'TRANSFER': 'WH-TRF-',
+                    'PENYESUAIAN_KURANG': 'WH-ADJ-'
+                };
+                const dStr = (tanggal || new Date().toISOString().split('T')[0]).replace(/-/g, '');
+                const yymm = dStr.length >= 6 ? dStr.slice(2, 6) : '';
+                const docPrefix = (prefixMap[f.jenisTx] || 'WH-TX-') + yymm;
                 const { data, error } = await supabaseClient
                     .from('warehouse_transactions')
-                    .select('no_dokumen');
+                    .select('no_dokumen')
+                    .ilike('no_dokumen', docPrefix + '%')
+                    .limit(1000);
                 if (!error && Array.isArray(data)) {
                     remoteDocRows = data;
+                }
+                if (isCustomDocNo && cleanDocNo) {
+                    const { data: customData, error: customErr } = await supabaseClient
+                        .from('warehouse_transactions')
+                        .select('no_dokumen')
+                        .ilike('no_dokumen', cleanDocNo)
+                        .limit(5);
+                    if (!customErr && Array.isArray(customData) && customData.length > 0) {
+                        remoteDocRows = [...(remoteDocRows || []), ...customData];
+                    }
                 }
             }
 
@@ -1903,6 +1953,10 @@ window.ACM_ModulesWarehouse = {
     },
 
     async deleteWarehouseTx(id) {
+        if (!this.canPerm('warehouse_mutasi', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus mutasi gudang.');
+            return;
+        }
         try {
             if (supabaseClient) {
                 this.isLocalPushing = true;
