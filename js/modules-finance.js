@@ -185,9 +185,9 @@ window.ACM_ModulesFinance = {
                 const realisasiInternal = this.getInternalBoqRealisasi(this.waspangForm.kodeProject, mainBoq);
                 const maxRemaining = Math.max(0, targetInternal - realisasiInternal);
 
-                if (addVol > maxRemaining) {
+                if (addVol > maxRemaining + 1e-6) {
                     this.showToast(
-                        maxRemaining <= 0
+                        maxRemaining <= 1e-6
                             ? 'Sisa target internal untuk item ini sudah 0 (terpenuhi atau sudah dialokasikan ke SPK Subcont).'
                             : 'Validasi Ditolak: Volume (' + addVol + ') melebihi sisa target internal (' + maxRemaining + ').'
                     );
@@ -234,13 +234,13 @@ window.ACM_ModulesFinance = {
             }
 
             const maxRemaining = Math.max(0, (Number(sline.volAwal) || 0) - (Number(sline.volAkhir) || 0));
-            if (addVol > maxRemaining) {
+            if (addVol > maxRemaining + 1e-6) {
                 this.showToast('Validasi Ditolak: Volume (' + addVol + ') melebihi sisa target SPK subcont (' + maxRemaining + ').');
                 return;
             }
 
             const prevSlineVol = Number(sline.volAkhir) || 0;
-            sline.volAkhir = prevSlineVol + addVol;
+            sline.volAkhir = Math.min(Number(sline.volAwal) || (prevSlineVol + addVol), Math.round((prevSlineVol + addVol) * 10000) / 10000);
 
             const subId = this.waspangForm.subcontId || sline.subcontId;
             const subName = this.getSubcontName(subId);
@@ -694,7 +694,10 @@ window.ACM_ModulesFinance = {
             try {
                 const { data, error } = await supabaseClient
                     .from('subcont_invoices')
-                    .select('id, no_kwitansi');
+                    .select('id, no_kwitansi')
+                    .neq('no_kwitansi', '')
+                    .order('no_kwitansi', { ascending: false })
+                    .limit(1000);
                 if (!error && Array.isArray(data)) {
                     remoteRows = data;
                 }
