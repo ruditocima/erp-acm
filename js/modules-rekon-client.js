@@ -582,6 +582,10 @@ window.ACM_ModulesRekonClient = {
     },
 
     async removeClientRekonExtraLine(line) {
+        if (!this.canPerm('rekon_client', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus item kerja tambah klien.');
+            return;
+        }
         if (!line || (Number(line.volAwal) || 0) > 0) {
             this.showToast('Hanya item Pekerjaan Tambah Baru (Vol Awal = 0) yang dapat dihapus dari Rekon Klien.');
             return;
@@ -602,6 +606,10 @@ window.ACM_ModulesRekonClient = {
     },
 
     async syncAllClientRekonLines(sourceMode = 'vol_awal') {
+        if (!this.canPerm('rekon_client', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menyinkronkan Rekon Klien.');
+            return;
+        }
         if (!this.selectedClientRekonProject || this.isSubmitting) return;
         const lines = (this.projectBoqLines || []).filter(l => l && l.kodeProject === this.selectedClientRekonProject);
         if (!lines.length) {
