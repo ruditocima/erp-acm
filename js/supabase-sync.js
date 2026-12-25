@@ -37,7 +37,42 @@ window.ACM_SupabaseSync = {
 
     getRequiredSyncTablesForRole() {
         const roleKey = typeof this.getNormalizedRoleKey === 'function' ? this.getNormalizedRoleKey() : '';
-        if (!roleKey || ['SUPER_ADMIN', 'BOD', 'PM', 'ACC', 'SM'].includes(roleKey)) {
+        if (roleKey === 'SUPER_ADMIN') {
+            return [...this.ALL_SYNC_TABLES];
+        }
+
+        if (Array.isArray(this.userAllowedMenus)) {
+            const set = new Set(['clients', 'subconts', 'master_projects', 'notifications']);
+            const tabTablesMap = {
+                'dashboard': ['spk_documents', 'ba_rekon_documents', 'warehouse_transactions', 'warehouses', 'project_boq_lines', 'subcont_boq_lines', 'subcont_invoices', 'client_invoices', 'project_doc_status'],
+                'prj-khs': ['khs_versions', 'khs_items'],
+                'prj-list': ['khs_versions', 'project_doc_status', 'project_permit_logs', 'project_snd_logs', 'project_boq_lines', 'subcont_boq_lines', 'spk_documents', 'client_invoices'],
+                'prj-permit': ['project_permit_logs'],
+                'prj-snd': ['project_snd_logs'],
+                'prj-keuangan': ['project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'subcont_invoices', 'client_invoices'],
+                'prj-rekon-client': ['khs_versions', 'khs_items', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'client_invoices'],
+                'prj-subcont': ['subcont_rates', 'subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
+                'prj-boq': ['khs_versions', 'khs_items', 'subcont_rates', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'spk_documents'],
+                'prj-subcont-inv': ['subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
+                'prj-rekon': ['subcont_boq_lines', 'ba_rekon_documents', 'rekon_materials', 'subcont_invoices', 'master_barang', 'warehouse_transactions'],
+                'waspang-daily': ['project_boq_lines', 'subcont_boq_lines', 'waspang_logs'],
+                'acc-notif': ['khs_versions', 'khs_items', 'subcont_rates', 'project_boq_lines', 'subcont_boq_lines', 'spk_documents', 'ba_rekon_documents', 'subcont_invoices', 'client_invoices'],
+                'acc-client-inv': ['client_invoices'],
+                'acc-subcont-pay': ['subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
+                'acc-rekap-bulanan': ['client_invoices', 'subcont_invoices'],
+                'doccontrol': ['project_doc_status', 'client_invoices'],
+                'wh-master': ['warehouses', 'master_barang', 'warehouse_transactions'],
+                'wh-mutasi': ['warehouses', 'master_barang', 'warehouse_transactions', 'rekon_materials', 'subcont_boq_lines'],
+                'wh-rekap-tx': ['warehouses', 'master_barang', 'warehouse_transactions'],
+                'wh-rekap-prj': ['warehouses', 'master_barang', 'warehouse_transactions', 'rekon_materials']
+            };
+            this.userAllowedMenus.forEach(tab => {
+                (tabTablesMap[tab] || []).forEach(tbl => set.add(tbl));
+            });
+            return this.ALL_SYNC_TABLES.filter(tbl => set.has(tbl));
+        }
+
+        if (!roleKey || ['BOD', 'PM', 'ACC', 'SM'].includes(roleKey)) {
             return [...this.ALL_SYNC_TABLES];
         }
         if (roleKey === 'MITRA') {
@@ -728,6 +763,34 @@ window.ACM_SupabaseSync = {
                     }
                 );
             });
+
+            channel = channel.on(
+                'postgres_changes',
+                { event: '*', schema: 'public', table: 'user_profiles' },
+                (payload) => {
+                    if (!this.isLoggedIn) return;
+                    const row = payload.new;
+                    if (row && row.id === this.currentUserId) {
+                        if (row.is_active === false) {
+                            this.logout();
+                            return;
+                        }
+                        if (row.role) this.currentRole = row.role.trim();
+                        if (typeof this.parseUserAllowedMenusField === 'function') {
+                            this.userAllowedMenus = this.parseUserAllowedMenusField(row.allowed_menus);
+                        }
+                        if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+                        if (!this.canAccessTab(this.currentTab)) {
+                            this.redirectDefaultTabByRole();
+                        }
+                        this.pullFromSupabase(false);
+                        this.scheduleIconRefresh();
+                    }
+                    if (this.getNormalizedRoleKey() === 'SUPER_ADMIN' && this.currentTab === 'admin-users' && !this.usersSavingId) {
+                        this.loadUsersList(false);
+                    }
+                }
+            );
 
             this.supabaseRealtimeChannel = channel.subscribe();
         } catch (err) {

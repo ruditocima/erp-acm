@@ -48,8 +48,8 @@ window.ACM_RbacNotif = {
         return true;
     },
 
-    getNormalizedRoleKey() {
-        const r = (this.currentRole || '').trim();
+    getRoleKeyFromName(roleName) {
+        const r = (roleName || '').trim();
         const map = {
             'Super Admin': 'SUPER_ADMIN',
             'BOD': 'BOD',
@@ -68,9 +68,14 @@ window.ACM_RbacNotif = {
         return map[r] || '';
     },
 
+    getNormalizedRoleKey() {
+        return this.getRoleKeyFromName(this.currentRole);
+    },
+
     getRbacMatrix() {
         return {
             admin_config:          { SUPER_ADMIN: 'CRUD' },
+            admin_users:           { SUPER_ADMIN: 'CRUD' },
             dashboard:             { SUPER_ADMIN: 'R', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R', MITRA: 'R' },
             khs:                   { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R' },
             project_list:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R' },
@@ -105,28 +110,48 @@ window.ACM_RbacNotif = {
         };
     },
 
-    canPerm(permKey, action = 'R') {
-        const roleKey = this.getNormalizedRoleKey();
-        if (!roleKey) return false;
-        const allowed = this.getRbacMatrix()[permKey]?.[roleKey] || '';
-        return allowed.includes(String(action).toUpperCase());
+    getAllMenuDefinitions() {
+        return [
+            { tab: 'dashboard', label: 'Dashboard', group: 'Umum' },
+            { tab: 'prj-khs', label: 'Master KHS & Klien', group: 'Project' },
+            { tab: 'prj-list', label: 'Master Project', group: 'Project' },
+            { tab: 'prj-permit', label: 'Update Permit', group: 'Project' },
+            { tab: 'prj-snd', label: 'Update SND', group: 'Project' },
+            { tab: 'prj-keuangan', label: 'Keuangan Project', group: 'Project' },
+            { tab: 'prj-rekon-client', label: 'Rekon Klien', group: 'Project' },
+            { tab: 'prj-subcont', label: 'Data Subcont', group: 'Subcont' },
+            { tab: 'prj-boq', label: 'BoQ | SPK Subcont', group: 'Subcont' },
+            { tab: 'prj-subcont-inv', label: 'Invoice Subcont', group: 'Subcont' },
+            { tab: 'prj-rekon', label: 'Rekon Subcont', group: 'Subcont' },
+            { tab: 'waspang-daily', label: 'Update Waspang', group: 'Waspang' },
+            { tab: 'acc-notif', label: 'Notif & Antrian', group: 'Accounting' },
+            { tab: 'acc-client-inv', label: 'Invoice Klien & CB', group: 'Accounting' },
+            { tab: 'acc-subcont-pay', label: 'Bayar Subcont', group: 'Accounting' },
+            { tab: 'acc-rekap-bulanan', label: 'Rekap Bulanan', group: 'Accounting' },
+            { tab: 'doccontrol', label: 'Status Dokumen', group: 'Doc Control' },
+            { tab: 'wh-master', label: 'Gudang & Stok', group: 'Warehouse' },
+            { tab: 'wh-mutasi', label: 'Mutasi & BAST', group: 'Warehouse' },
+            { tab: 'wh-rekap-tx', label: 'Rekap Transaksi', group: 'Warehouse' },
+            { tab: 'wh-rekap-prj', label: 'Rekap per Proyek', group: 'Warehouse' }
+        ];
     },
 
-    canApproveWarehouseBast(docOrTx = null) {
-        if (docOrTx && docOrTx.status && docOrTx.status !== 'Pending Approval') return false;
-        return this.canPerm('warehouse_bast_approve', 'U');
+    getMenuGroupsForUi() {
+        const defs = this.getAllMenuDefinitions();
+        const groups = [];
+        const map = {};
+        defs.forEach(d => {
+            if (!map[d.group]) {
+                map[d.group] = { group: d.group, items: [] };
+                groups.push(map[d.group]);
+            }
+            map[d.group].items.push(d);
+        });
+        return groups;
     },
 
-    canViewWarehousePrice() {
-        return this.canPerm('warehouse_price', 'R');
-    },
-
-    canEditWarehousePrice() {
-        return this.canPerm('warehouse_price', 'C') || this.canPerm('warehouse_price', 'U');
-    },
-
-    canAccessTab(tab) {
-        const tabPermMap = {
+    getTabPermMap() {
+        return {
             'dashboard': 'dashboard',
             'prj-khs': 'khs',
             'prj-list': 'project_list',
@@ -147,45 +172,150 @@ window.ACM_RbacNotif = {
             'wh-mutasi': 'warehouse_mutasi',
             'wh-rekap-tx': 'warehouse_rekap',
             'wh-rekap-prj': 'warehouse_rekap',
-            'prj-rekon-client': ['rekon_client', 'pekerjaan_tk_client']
+            'prj-rekon-client': ['rekon_client', 'pekerjaan_tk_client'],
+            'admin-users': 'admin_users'
         };
-        const req = tabPermMap[tab];
+    },
+
+    getPermKeyTabOwners() {
+        return {
+            dashboard: ['dashboard'],
+            khs: ['prj-khs'],
+            project_list: ['prj-list'],
+            project_create: ['prj-list'],
+            project_import: ['prj-list'],
+            project_export: ['prj-list', 'prj-keuangan'],
+            project_finance: ['prj-keuangan'],
+            permit_update: ['prj-permit'],
+            snd_update: ['prj-snd'],
+            rekon_client: ['prj-rekon-client'],
+            pekerjaan_tk_client: ['prj-rekon-client'],
+            subcont_data: ['prj-subcont'],
+            subcont_boq_spk: ['prj-boq'],
+            spk_create: ['prj-boq'],
+            subcont_inv_input: ['prj-subcont-inv'],
+            ba_rekon: ['prj-rekon'],
+            ba_rekon_create: ['prj-rekon'],
+            pekerjaan_tk: ['prj-rekon'],
+            rekon_material: ['prj-rekon'],
+            sisa_tagihan_subcont: ['prj-rekon'],
+            waspang_update: ['waspang-daily'],
+            accounting_main: ['acc-notif', 'acc-client-inv', 'acc-subcont-pay', 'acc-rekap-bulanan'],
+            doc_control: ['doccontrol'],
+            warehouse_master: ['wh-master'],
+            warehouse_mutasi: ['wh-mutasi'],
+            warehouse_rekap: ['wh-rekap-tx', 'wh-rekap-prj']
+        };
+    },
+
+    getDefaultMenusForRole(roleName) {
+        const roleKey = this.getRoleKeyFromName(roleName);
+        if (!roleKey) return [];
+        const matrix = this.getRbacMatrix();
+        const tabMap = this.getTabPermMap();
+        return this.getAllMenuDefinitions()
+            .filter(m => {
+                const req = tabMap[m.tab];
+                if (!req) return false;
+                if (Array.isArray(req)) {
+                    return req.some(k => (matrix[k]?.[roleKey] || '').includes('R'));
+                }
+                return (matrix[req]?.[roleKey] || '').includes('R');
+            })
+            .map(m => m.tab);
+    },
+
+    canPerm(permKey, action = 'R') {
+        const roleKey = this.getNormalizedRoleKey();
+        if (!roleKey) return false;
+        const act = String(action).toUpperCase();
+        const basePerm = this.getRbacMatrix()[permKey]?.[roleKey] || '';
+
+        if (permKey === 'admin_config' || permKey === 'admin_users') {
+            return roleKey === 'SUPER_ADMIN' && basePerm.includes(act);
+        }
+
+        if (!Array.isArray(this.userAllowedMenus)) {
+            return basePerm.includes(act);
+        }
+
+        const owners = this.getPermKeyTabOwners()[permKey];
+        if (!owners) {
+            return basePerm.includes(act);
+        }
+
+        const hasTabAccess = owners.some(tab => this.userAllowedMenus.includes(tab));
+        if (!hasTabAccess) return false;
+
+        if (basePerm) return basePerm.includes(act);
+        return 'CRU'.includes(act);
+    },
+
+    canApproveWarehouseBast(docOrTx = null) {
+        if (docOrTx && docOrTx.status && docOrTx.status !== 'Pending Approval') return false;
+        return this.canPerm('warehouse_bast_approve', 'U');
+    },
+
+    canViewWarehousePrice() {
+        return this.canPerm('warehouse_price', 'R');
+    },
+
+    canEditWarehousePrice() {
+        return this.canPerm('warehouse_price', 'C') || this.canPerm('warehouse_price', 'U');
+    },
+
+    canAccessTab(tab) {
+        if (tab === 'admin-users') {
+            return this.getNormalizedRoleKey() === 'SUPER_ADMIN';
+        }
+        if (Array.isArray(this.userAllowedMenus)) {
+            return this.userAllowedMenus.includes(tab);
+        }
+        const req = this.getTabPermMap()[tab];
         if (!req) return false;
         if (Array.isArray(req)) return req.some(k => this.canPerm(k, 'R'));
         return this.canPerm(req, 'R');
     },
 
     canAccessModule(mod) {
-        if (mod === 'project') {
-            return ['khs', 'project_list', 'project_finance', 'permit_update', 'snd_update', 'rekon_client', 'pekerjaan_tk_client', 'subcont_data', 'subcont_boq_spk', 'subcont_inv_input', 'ba_rekon', 'pekerjaan_tk', 'rekon_material', 'sisa_tagihan_subcont']
-                .some(k => this.canPerm(k, 'R'));
-        }
-        if (mod === 'subcont_group') {
-            return ['subcont_data', 'subcont_boq_spk', 'subcont_inv_input', 'ba_rekon', 'pekerjaan_tk', 'rekon_material', 'sisa_tagihan_subcont']
-                .some(k => this.canPerm(k, 'R'));
-        }
-        if (mod === 'waspang') return this.canPerm('waspang_update', 'R');
-        if (mod === 'accounting') return this.canPerm('accounting_main', 'R');
-        if (mod === 'doccontrol') return this.canPerm('doc_control', 'R');
-        if (mod === 'warehouse') return ['warehouse_master', 'warehouse_mutasi', 'warehouse_rekap'].some(k => this.canPerm(k, 'R'));
+        if (mod === 'admin_users') return this.getNormalizedRoleKey() === 'SUPER_ADMIN';
         if (mod === 'admin') return this.canPerm('admin_config', 'R');
-        return false;
+
+        const moduleTabs = {
+            project: ['prj-khs', 'prj-list', 'prj-permit', 'prj-snd', 'prj-keuangan', 'prj-rekon-client', 'prj-subcont', 'prj-boq', 'prj-subcont-inv', 'prj-rekon'],
+            subcont_group: ['prj-subcont', 'prj-boq', 'prj-subcont-inv', 'prj-rekon'],
+            waspang: ['waspang-daily'],
+            accounting: ['acc-notif', 'acc-client-inv', 'acc-subcont-pay', 'acc-rekap-bulanan'],
+            doccontrol: ['doccontrol'],
+            warehouse: ['wh-master', 'wh-mutasi', 'wh-rekap-tx', 'wh-rekap-prj']
+        };
+        const tabs = moduleTabs[mod];
+        if (!tabs) return false;
+        return tabs.some(t => this.canAccessTab(t));
     },
 
     redirectDefaultTabByRole() {
         const roleKey = this.getNormalizedRoleKey();
-        if (roleKey === 'PM' || roleKey === 'SM') this.currentTab = 'prj-list';
-        else if (roleKey === 'ACC') this.currentTab = 'acc-notif';
-        else if (roleKey === 'SPV' || roleKey === 'MITRA') this.currentTab = 'waspang-daily';
-        else if (roleKey === 'DC') this.currentTab = 'doccontrol';
-        else if (roleKey === 'WH') this.currentTab = 'wh-master';
-        else this.currentTab = 'dashboard';
+        let preferred = 'dashboard';
+        if (roleKey === 'PM' || roleKey === 'SM') preferred = 'prj-list';
+        else if (roleKey === 'ACC') preferred = 'acc-notif';
+        else if (roleKey === 'SPV' || roleKey === 'MITRA') preferred = 'waspang-daily';
+        else if (roleKey === 'DC') preferred = 'doccontrol';
+        else if (roleKey === 'WH') preferred = 'wh-master';
+
+        if (this.canAccessTab(preferred)) {
+            this.currentTab = preferred;
+            return;
+        }
+        const firstAllowed = this.getAllMenuDefinitions().find(m => this.canAccessTab(m.tab));
+        this.currentTab = firstAllowed ? firstAllowed.tab : (roleKey === 'SUPER_ADMIN' ? 'admin-users' : 'dashboard');
     },
 
     getMobileBottomNavItems() {
-        const items = [
-            { tab: 'dashboard', label: 'Beranda', icon: 'layout-dashboard', show: true }
-        ];
+        const items = [];
+        if (this.canAccessTab('dashboard')) {
+            items.push({ tab: 'dashboard', label: 'Beranda', icon: 'layout-dashboard', show: true });
+        }
         if (this.canAccessTab('prj-list')) {
             items.push({ tab: 'prj-list', label: 'Project', icon: 'folder-kanban', show: true });
         }
@@ -200,13 +330,15 @@ window.ACM_RbacNotif = {
             items.push({ tab: 'doccontrol', label: 'Dokumen', icon: 'folder-check', show: true });
         } else if (this.canAccessTab('prj-boq')) {
             items.push({ tab: 'prj-boq', label: 'BoQ/SPK', icon: 'calculator', show: true });
+        } else if (this.getNormalizedRoleKey() === 'SUPER_ADMIN') {
+            items.push({ tab: 'admin-users', label: 'User', icon: 'users', show: true });
         }
         return items.slice(0, 4);
     },
 
     switchTab(tab) {
         if (!this.canAccessTab(tab)) {
-            this.showToast('Akses ditolak: Role "' + this.currentRole + '" tidak memiliki izin membuka menu ini.');
+            this.showToast('Akses ditolak: Akun Anda (' + this.currentRole + ') tidak memiliki izin membuka menu ini.');
             return;
         }
         this.currentTab = tab;
@@ -214,7 +346,202 @@ window.ACM_RbacNotif = {
         if (this.isSubcontGroupActive()) {
             this.subcontMenuOpen = true;
         }
+        if (tab === 'admin-users' && (!Array.isArray(this.usersList) || this.usersList.length === 0)) {
+            this.loadUsersList(false);
+        }
         this.scheduleIconRefresh();
+    },
+
+    // --- MANAJEMEN USER & CHECKLIST MENU (KHUSUS SUPER ADMIN) ---
+    parseUserAllowedMenusField(rawVal) {
+        if (Array.isArray(rawVal)) return rawVal.filter(Boolean);
+        if (typeof rawVal === 'string' && rawVal.trim()) {
+            try {
+                const arr = JSON.parse(rawVal);
+                if (Array.isArray(arr)) return arr.filter(Boolean);
+            } catch (_) {}
+        }
+        return null;
+    },
+
+    buildUserRowObj(r) {
+        const parsed = this.parseUserAllowedMenusField(r.allowed_menus);
+        const hasCustom = Array.isArray(parsed);
+        const effective = hasCustom ? [...parsed] : this.getDefaultMenusForRole(r.role);
+        return {
+            id: r.id,
+            nama: r.nama || '-',
+            email: r.email || '-',
+            jabatan: r.jabatan || '',
+            role: r.role || '-',
+            divisi: r.divisi || '',
+            region: r.region || '-',
+            isActive: r.is_active !== false,
+            hasCustomMenus: hasCustom,
+            allowedMenus: effective,
+            _isCustomSaved: hasCustom,
+            _savedKey: JSON.stringify(hasCustom ? [...effective].sort() : null)
+        };
+    },
+
+    async loadUsersList(showFeedback = false) {
+        if (this.getNormalizedRoleKey() !== 'SUPER_ADMIN') return;
+        if (!supabaseClient) return;
+        this.usersLoading = true;
+        try {
+            const { data, error } = await supabaseClient
+                .from('user_profiles')
+                .select('*')
+                .order('nama', { ascending: true });
+            if (error) throw error;
+            this.usersList = (Array.isArray(data) ? data : []).map(r => this.buildUserRowObj(r));
+            if (showFeedback) {
+                this.showToast('Daftar user (' + this.usersList.length + ' akun) berhasil dimuat.');
+            }
+        } catch (err) {
+            console.error('loadUsersList error:', err);
+            if (showFeedback) {
+                this.showToast('Gagal memuat daftar user: ' + (err.message || err));
+            }
+        } finally {
+            this.usersLoading = false;
+            this.scheduleIconRefresh();
+        }
+    },
+
+    getUserRolesForFilter() {
+        const set = new Set();
+        (this.usersList || []).forEach(u => {
+            if (u && u.role && u.role !== '-') set.add(u.role);
+        });
+        return Array.from(set).sort();
+    },
+
+    getFilteredUsersList() {
+        const list = Array.isArray(this.usersList) ? this.usersList : [];
+        const q = (this.userSearch || '').trim().toLowerCase();
+        const rf = this.userRoleFilter || 'ALL';
+        return list.filter(u => {
+            if (!u) return false;
+            if (rf !== 'ALL' && u.role !== rf) return false;
+            if (q) {
+                return (u.nama || '').toLowerCase().includes(q)
+                    || (u.email || '').toLowerCase().includes(q)
+                    || (u.role || '').toLowerCase().includes(q)
+                    || (u.jabatan || '').toLowerCase().includes(q)
+                    || (u.divisi || '').toLowerCase().includes(q)
+                    || (u.region || '').toLowerCase().includes(q);
+            }
+            return true;
+        });
+    },
+
+    isUserMenuChecked(u, tab) {
+        return Array.isArray(u?.allowedMenus) && u.allowedMenus.includes(tab);
+    },
+
+    isUserMenuDirty(u) {
+        if (!u) return false;
+        const curKey = JSON.stringify(u.hasCustomMenus ? [...(u.allowedMenus || [])].sort() : null);
+        return curKey !== u._savedKey;
+    },
+
+    getDirtyUsersCount() {
+        return (this.usersList || []).filter(u => this.isUserMenuDirty(u)).length;
+    },
+
+    toggleUserMenuCheckbox(u, tab) {
+        if (!u || this.getNormalizedRoleKey() !== 'SUPER_ADMIN') return;
+        if (!Array.isArray(u.allowedMenus)) u.allowedMenus = [];
+        const idx = u.allowedMenus.indexOf(tab);
+        if (idx !== -1) {
+            u.allowedMenus.splice(idx, 1);
+        } else {
+            u.allowedMenus.push(tab);
+        }
+        u.hasCustomMenus = true;
+    },
+
+    selectAllMenusForUser(u) {
+        if (!u || this.getNormalizedRoleKey() !== 'SUPER_ADMIN') return;
+        u.allowedMenus = this.getAllMenuDefinitions().map(m => m.tab);
+        u.hasCustomMenus = true;
+    },
+
+    clearAllMenusForUser(u) {
+        if (!u || this.getNormalizedRoleKey() !== 'SUPER_ADMIN') return;
+        u.allowedMenus = [];
+        u.hasCustomMenus = true;
+    },
+
+    resetUserMenusToDefault(u) {
+        if (!u || this.getNormalizedRoleKey() !== 'SUPER_ADMIN') return;
+        u.allowedMenus = this.getDefaultMenusForRole(u.role);
+        u.hasCustomMenus = false;
+    },
+
+    async saveUserMenuPermissions(u, silent = false) {
+        if (this.getNormalizedRoleKey() !== 'SUPER_ADMIN') {
+            this.showToast('Akses ditolak: Hanya Super Admin yang dapat mengatur akses menu user.');
+            return false;
+        }
+        if (!u || !supabaseClient) return false;
+        const payloadMenus = u.hasCustomMenus ? [...(u.allowedMenus || [])] : null;
+        this.usersSavingId = u.id;
+        try {
+            const { error } = await supabaseClient
+                .from('user_profiles')
+                .update({
+                    allowed_menus: payloadMenus,
+                    updated_at: new Date().toISOString()
+                })
+                .eq('id', u.id);
+
+            if (error) {
+                const msg = String(error.message || '');
+                if (msg.includes('allowed_menus') || msg.includes('schema cache')) {
+                    throw new Error('Kolom allowed_menus belum dibuat di Supabase. Jalankan file supabase-migration-v7.sql di SQL Editor.');
+                }
+                throw error;
+            }
+
+            u._isCustomSaved = u.hasCustomMenus;
+            u._savedKey = JSON.stringify(payloadMenus ? [...payloadMenus].sort() : null);
+
+            if (u.id === this.currentUserId) {
+                this.userAllowedMenus = payloadMenus ? [...payloadMenus] : null;
+                if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            }
+
+            if (!silent) {
+                this.showToast('Akses menu untuk "' + u.nama + '" berhasil disimpan!');
+            }
+            return true;
+        } catch (err) {
+            console.error('saveUserMenuPermissions error:', err);
+            this.showToast('Gagal simpan akses user: ' + (err.message || err));
+            return false;
+        } finally {
+            this.usersSavingId = '';
+        }
+    },
+
+    async saveAllDirtyUserMenus() {
+        if (this.getNormalizedRoleKey() !== 'SUPER_ADMIN') return;
+        const dirtyUsers = (this.usersList || []).filter(u => this.isUserMenuDirty(u));
+        if (dirtyUsers.length === 0) {
+            this.showToast('Tidak ada perubahan akses user yang perlu disimpan.');
+            return;
+        }
+        let okCount = 0;
+        for (const u of dirtyUsers) {
+            const ok = await this.saveUserMenuPermissions(u, true);
+            if (ok) okCount++;
+            else break;
+        }
+        if (okCount === dirtyUsers.length) {
+            this.showToast(okCount + ' perubahan akses menu user berhasil disimpan!');
+        }
     },
 
     getNotificationTargetRoles(n) {
@@ -409,7 +736,8 @@ window.ACM_RbacNotif = {
             'wh-mutasi': 'Warehouse • Mutasi & BAST',
             'wh-rekap-tx': 'Warehouse • Rekap Transaksi',
             'wh-rekap-prj': 'Warehouse • Rekap per Proyek',
-            'prj-rekon-client': 'Rekon Klien & Pekerjaan Tambah Kurang'
+            'prj-rekon-client': 'Rekon Klien & Pekerjaan Tambah Kurang',
+            'admin-users': 'Manajemen User & Akses Menu'
         };
         return map[this.currentTab] || 'ACM-ERP';
     }

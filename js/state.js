@@ -41,6 +41,12 @@ window.ACM_State = {
     userJabatan: '',
     userDivisi: '',
     userRegionName: 'Sumatera Integrated',
+    userAllowedMenus: null,
+    usersList: [],
+    usersLoading: false,
+    usersSavingId: '',
+    userSearch: '',
+    userRoleFilter: 'ALL',
     profileSaving: false,
     passwordSaving: false,
     profileForm: {

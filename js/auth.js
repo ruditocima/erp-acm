@@ -79,6 +79,12 @@ window.ACM_Auth = {
         this.userJabatan = '';
         this.userDivisi = '';
         this.userRegionName = 'Sumatera Integrated';
+        this.userAllowedMenus = null;
+        this.usersList = [];
+        this.usersLoading = false;
+        this.usersSavingId = '';
+        this.userSearch = '';
+        this.userRoleFilter = 'ALL';
         this.missingExtensionTables = [];
         this._allProjectMetaMap = {};
         this.clients = [];
@@ -159,14 +165,14 @@ window.ACM_Auth = {
 
         let { data, error } = await supabaseClient
             .from('user_profiles')
-            .select('id, nama, email, jabatan, role, divisi, region, is_active')
+            .select('*')
             .eq('id', authUser.id)
             .maybeSingle();
 
         if (!data && authUser.email) {
             const byEmail = await supabaseClient
                 .from('user_profiles')
-                .select('id, nama, email, jabatan, role, divisi, region, is_active')
+                .select('*')
                 .ilike('email', authUser.email)
                 .limit(1)
                 .maybeSingle();
@@ -208,12 +214,18 @@ window.ACM_Auth = {
             this.userJabatan = profile?.jabatan || '';
             this.userDivisi = profile?.divisi || '';
             this.userRegionName = (profile?.region || authUser.user_metadata?.region || '').trim() || 'Sumatera Integrated';
+            this.userAllowedMenus = typeof this.parseUserAllowedMenusField === 'function'
+                ? this.parseUserAllowedMenusField(profile?.allowed_menus)
+                : (Array.isArray(profile?.allowed_menus) ? [...profile.allowed_menus] : null);
             this.loginError = '';
 
             this.redirectDefaultTabByRole();
             this.isLoggedIn = true;
 
             await this.pullFromSupabase(false);
+            if (this.getNormalizedRoleKey() === 'SUPER_ADMIN' && typeof this.loadUsersList === 'function') {
+                this.loadUsersList(false).catch(() => {});
+            }
             this.scheduleIconRefresh();
             return true;
         } catch (err) {
