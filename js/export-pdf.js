@@ -948,14 +948,35 @@ window.ACM_ExportPdf = {
             doc.text(closingLines, margin, y);
             y += closingLines.length * 4 + 8;
 
-            if (y + 38 > pageH - 12) {
+            if (y + 42 > pageH - 12) {
                 doc.addPage();
                 y = 20;
             }
 
+            const formatBastTimestamp = (raw, fallbackDate = '') => {
+                const str = String(raw || '').trim();
+                if (str) {
+                    if (/^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}/.test(str)) {
+                        const dt = new Date(str);
+                        if (!isNaN(dt.getTime())) {
+                            const dd = String(dt.getDate()).padStart(2, '0');
+                            const mm = String(dt.getMonth() + 1).padStart(2, '0');
+                            const yyyy = dt.getFullYear();
+                            const hh = String(dt.getHours()).padStart(2, '0');
+                            const mi = String(dt.getMinutes()).padStart(2, '0');
+                            return `${dd}/${mm}/${yyyy}, ${hh}.${mi}`;
+                        }
+                    }
+                    return str;
+                }
+                return fallbackDate ? String(fallbackDate).trim() : '';
+            };
+
             const sigW = contentW / 3;
             const sigCenters = [margin + sigW * 0.5, margin + sigW * 1.5, margin + sigW * 2.5];
             const isInboundOrReturn = payload.jenisTx === 'MASUK' || payload.jenisTx === 'RETURN_SUBCONT';
+            const submitterIdx = isInboundOrReturn ? 2 : 0;
+
             const giverRole = payload.jenisTx === 'RETURN_SUBCONT'
                 ? (payload.subcontName || 'Subcont / Pelaksana')
                 : 'Supplier / Pengirim';
@@ -992,6 +1013,16 @@ window.ACM_ExportPdf = {
                     '( ........................................ )'
                 ];
 
+            const submitTs = formatBastTimestamp(payload.createdAt, payload.tanggal !== '-' ? payload.tanggal : '');
+            const approveTs = payload.status === 'Approved' ? formatBastTimestamp(payload.approvedAt) : '';
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8.2);
+            const wrappedSigNames = sigNames.map(n => doc.splitTextToSize(String(n || '-'), sigW - 4));
+            const maxSigNameLines = Math.max(...wrappedSigNames.map(l => l.length));
+            const lineY = y + 26 + (maxSigNameLines - 1) * 3.8;
+            const tsY = lineY + 4;
+
             sigCenters.forEach((sx, si) => {
                 doc.setFont('helvetica', 'normal');
                 doc.setFontSize(8.2);
@@ -1000,9 +1031,17 @@ window.ACM_ExportPdf = {
                 doc.setFont('helvetica', 'bold');
                 doc.text(doc.splitTextToSize(sigHeaders[si][1], sigW - 4), sx, y + 4.5, { align: 'center' });
 
-                if (si === 1 && payload.status === 'Approved') {
+                if (si === submitterIdx) {
+                    doc.setDrawColor(14, 116, 144);
+                    doc.setTextColor(14, 116, 144);
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(7);
+                    doc.rect(sx - 14, y + 11, 28, 6, 'D');
+                    doc.text('SUBMIT', sx, y + 15, { align: 'center' });
+                } else if (si === 1 && payload.status === 'Approved') {
                     doc.setDrawColor(4, 120, 87);
                     doc.setTextColor(4, 120, 87);
+                    doc.setFont('helvetica', 'bold');
                     doc.setFontSize(7);
                     doc.rect(sx - 14, y + 11, 28, 6, 'D');
                     doc.text('APPROVED', sx, y + 15, { align: 'center' });
@@ -1011,15 +1050,18 @@ window.ACM_ExportPdf = {
                 doc.setFont('helvetica', 'bold');
                 doc.setFontSize(8.2);
                 doc.setTextColor(15, 23, 42);
-                doc.text(doc.splitTextToSize(sigNames[si], sigW - 4), sx, y + 25, { align: 'center' });
+                doc.text(wrappedSigNames[si], sx, y + 25, { align: 'center' });
                 doc.setDrawColor(100, 116, 139);
-                doc.line(sx - 23, y + 26, sx + 23, y + 26);
+                doc.line(sx - 23, lineY, sx + 23, lineY);
 
-                if (si === 1 && payload.status === 'Approved' && payload.approvedAt) {
+                const tsText = si === submitterIdx
+                    ? submitTs
+                    : (si === 1 && payload.status === 'Approved' ? approveTs : '');
+                if (tsText) {
                     doc.setFont('helvetica', 'normal');
                     doc.setFontSize(6.8);
                     doc.setTextColor(71, 85, 105);
-                    doc.text(payload.approvedAt, sx, y + 30, { align: 'center' });
+                    doc.text(tsText, sx, tsY, { align: 'center' });
                 }
             });
 
