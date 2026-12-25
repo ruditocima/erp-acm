@@ -420,10 +420,10 @@ window.ACM_ExportPdf = {
         }
         const sigW = contentW / 4;
         const sigTitles = [
-            ['Opname / Pembuat,', 'Waspang / Logistik', d.createdBy || d.waspangName || '( ............ )'],
-            ['Approval L1,', 'Project Manager', d.approvedL1By || '( Menunggu PM )'],
-            ['Approval Final,', 'Accounting / BOD', d.approvedL2By || '( Menunggu Final )'],
-            ['Pihak Kedua,', d.subcontName || 'Subcont', '( ............ )']
+            ['Opname / Pembuat,', 'PIC Area / Warehouse', d.createdBy || d.waspangName || '( ............ )'],
+            ['Disetujui Oleh,', 'Project Manager', d.approvedL1By || '( Menunggu PM )'],
+            ['Diketahui Oleh,', 'Accounting / BOD', d.approvedL2By || '( Menunggu Final )'],
+            ['Pihak Kedua,', d.subcontName || 'Subcont', '( ...................... )']
         ];
         sigTitles.forEach((st, idx) => {
             const sx = margin + sigW * (idx + 0.5);
