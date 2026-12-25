@@ -92,8 +92,8 @@ window.ACM_SupabaseMappers = {
             project_name: p.projectName,
             subcont_ids: Array.isArray(p.subcontIds) ? p.subcontIds : [],
             segments: Array.isArray(p.segments) ? p.segments : [],
-            status_permit: (p.statusPermit || '').trim() || 'BELUM MULAI',
-            status_snd: (p.statusSnd || '').trim() || 'BELUM MULAI'
+            status_permit: (p.statusPermit || '').trim() || '01.TIDAK PERLU PERMIT',
+            status_snd: (p.statusSnd || '').trim() || '01.BELUM MULAI'
         };
         if (includeId && p.id) row.id = p.id;
         return row;
