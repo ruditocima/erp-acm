@@ -111,22 +111,31 @@ window.ACM_State = {
 
     // --- PERMIT & SND ---
     permitStatusOptions: [
-        'BELUM MULAI',
-        'SURVEY PERIZINAN',
-        'PENGAJUAN PERMIT',
-        'PROSES VERIFIKASI / REKOM',
-        'REVISI / KENDALA',
-        'PERMIT APPROVED / TERBIT',
-        'TIDAK PERLU PERMIT'
+        '01. TIDAK PERLU PERMIT',
+        '02. BA OPEN',
+        '03. PROSES VERIFIKASI',
+        '04. VALSAL',
+        '05. PENGAJUAN DONASI',
+        '06. RENEGO DONASI',
+        '07. SKOM',
+        '08. CHECKLIST DOKUMEN',
+        '09. PERMIT APPROVE',
+        '10. DOCUMENT KIRIM',
+        '11. BA CLOSED'
     ],
     sndStatusOptions: [
-        'BELUM MULAI',
-        'SURVEY LAPANGAN',
-        'DRAFTING / DESIGN',
-        'REVIEW KLIEN',
-        'REVISI DESIGN',
-        'SND APPROVED / FINAL',
-        'AS-BUILT DRAWING (ABD)'
+        '01.BELUM MULAI',
+        '02.SURVEY LAPANGAN',
+        '03.SND KASAR',
+        '04.PRE APD',
+        '05.REVIEW DESIGN',
+        '06.REVISI DESIGN',
+        '07.SND APPROVE (APD)',
+        '08.IMPLEMENTASI',
+        '09.DOC RFS',
+        '10.PRE ABD',
+        '11.AS-BUILT DRAWING',
+        '12.CLOSED'
     ],
     permitLogs: [],
     sndLogs: [],
@@ -136,7 +145,7 @@ window.ACM_State = {
     permitForm: {
         tanggal: new Date().toISOString().split('T')[0],
         kodeProject: '',
-        status: 'SURVEY PERIZINAN',
+        status: '01.TIDAK PERLU PERMIT',
         keterangan: '',
         attachmentUrl: '',
         attachmentName: ''
@@ -147,12 +156,11 @@ window.ACM_State = {
     sndForm: {
         tanggal: new Date().toISOString().split('T')[0],
         kodeProject: '',
-        status: 'SURVEY LAPANGAN',
+        status: '01.BELUM MULAI',
         keterangan: '',
         attachmentUrl: '',
         attachmentName: ''
     },
-
     spkDraft: {
         id: '', kodeProject: '', projectName: '', noPO: '', region: '', subcontId: '', subcontName: '', subcontArea: '', segmen: '',
         noSpk: '', seqPeriod: '', seqNumber: 1, tanggal: new Date().toISOString().split('T')[0], durasiKerja: '30 Hari Kalender',
