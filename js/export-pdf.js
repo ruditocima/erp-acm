@@ -955,6 +955,10 @@ window.ACM_ExportPdf = {
 
             const sigW = contentW / 3;
             const sigCenters = [margin + sigW * 0.5, margin + sigW * 1.5, margin + sigW * 2.5];
+            const isInboundOrReturn = payload.jenisTx === 'MASUK' || payload.jenisTx === 'RETURN_SUBCONT';
+            const giverRole = payload.jenisTx === 'RETURN_SUBCONT'
+                ? (payload.subcontName || 'Subcont / Pelaksana')
+                : 'Supplier / Pengirim';
             const receiverRole = payload.jenisTx === 'KELUAR_SUBCONT'
                 ? (payload.subcontName || 'Other Subcont')
                 : payload.jenisTx === 'TRANSFER'
@@ -965,16 +969,28 @@ window.ACM_ExportPdf = {
                 ? (payload.approvedBy || 'Project Manager')
                 : '(Menunggu Approval)';
 
-            const sigHeaders = [
-                ['Diserahkan Oleh,', 'Adm Gudang / PIC Area'],
-                ['Mengetahui / Menyetujui,', 'Project Manager'],
-                ['Diterima Oleh,', receiverRole]
-            ];
-            const sigNames = [
-                payload.createdBy || 'Warehouse / Logistik',
-                pmApproverName,
-                '( ........................................ )'
-            ];
+            const sigHeaders = isInboundOrReturn
+                ? [
+                    ['Diserahkan Oleh,', giverRole],
+                    ['Mengetahui / Menyetujui,', 'Project Manager'],
+                    ['Diterima Oleh,', 'Adm Gudang / PIC Area']
+                ]
+                : [
+                    ['Diserahkan Oleh,', 'Adm Gudang / PIC Area'],
+                    ['Mengetahui / Menyetujui,', 'Project Manager'],
+                    ['Diterima Oleh,', receiverRole]
+                ];
+            const sigNames = isInboundOrReturn
+                ? [
+                    '( ........................................ )',
+                    pmApproverName,
+                    payload.createdBy || 'Warehouse / Logistik'
+                ]
+                : [
+                    payload.createdBy || 'Warehouse / Logistik',
+                    pmApproverName,
+                    '( ........................................ )'
+                ];
 
             sigCenters.forEach((sx, si) => {
                 doc.setFont('helvetica', 'normal');
@@ -982,7 +998,7 @@ window.ACM_ExportPdf = {
                 doc.setTextColor(15, 23, 42);
                 doc.text(sigHeaders[si][0], sx, y, { align: 'center' });
                 doc.setFont('helvetica', 'bold');
-                doc.text(sigHeaders[si][1], sx, y + 4.5, { align: 'center' });
+                doc.text(doc.splitTextToSize(sigHeaders[si][1], sigW - 4), sx, y + 4.5, { align: 'center' });
 
                 if (si === 1 && payload.status === 'Approved') {
                     doc.setDrawColor(4, 120, 87);
@@ -995,7 +1011,7 @@ window.ACM_ExportPdf = {
                 doc.setFont('helvetica', 'bold');
                 doc.setFontSize(8.2);
                 doc.setTextColor(15, 23, 42);
-                doc.text(sigNames[si], sx, y + 25, { align: 'center' });
+                doc.text(doc.splitTextToSize(sigNames[si], sigW - 4), sx, y + 25, { align: 'center' });
                 doc.setDrawColor(100, 116, 139);
                 doc.line(sx - 23, y + 26, sx + 23, y + 26);
 
