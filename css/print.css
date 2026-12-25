@@ -1,55 +1,42 @@
-/* Print Styles: Eksklusif per Mode (SPK vs REKON vs KWITANSI vs BAST) */
+/* Print Styles: Eksklusif per Mode (SPK, REKON, CLIENT-REKON, KWITANSI, BAST, SUBCONT-INV) */
 @media print {
     @page { margin: 10mm 12mm; size: A4 portrait; }
     body { background: white !important; color: black !important; font-size: 11px !important; }
     .print\:hidden, aside, header, nav, .no-print, .modal-overlay { display: none !important; }
 
-    body.printing-spk #printable-spk {
+    #printable-spk,
+    #printable-rekon,
+    #printable-client-rekon,
+    #printable-kwitansi,
+    #printable-bast,
+    #printable-subcont-inv {
+        display: none !important;
+    }
+
+    body.printing-spk #printable-spk,
+    body.printing-rekon #printable-rekon,
+    body.printing-client-rekon #printable-client-rekon,
+    body.printing-kwitansi #printable-kwitansi,
+    body.printing-bast #printable-bast,
+    body.printing-subcont-inv #printable-subcont-inv {
         display: block !important;
         position: static !important;
         width: 100% !important;
         visibility: visible !important;
         padding: 2mm !important;
     }
-    body.printing-spk #printable-rekon,
-    body.printing-spk #printable-kwitansi,
-    body.printing-spk #printable-bast { display: none !important; }
 
-    body.printing-rekon #printable-rekon {
-        display: block !important;
-        position: static !important;
-        width: 100% !important;
-        visibility: visible !important;
-        padding: 2mm !important;
-    }
-    body.printing-rekon #printable-spk,
-    body.printing-rekon #printable-kwitansi,
-    body.printing-rekon #printable-bast { display: none !important; }
-
-    body.printing-kwitansi #printable-kwitansi {
-        display: block !important;
-        position: static !important;
-        width: 100% !important;
-        visibility: visible !important;
+    body.printing-kwitansi #printable-kwitansi,
+    body.printing-subcont-inv #printable-subcont-inv {
         padding: 4mm !important;
     }
-    body.printing-kwitansi #printable-spk,
-    body.printing-kwitansi #printable-rekon,
-    body.printing-kwitansi #printable-bast { display: none !important; }
-
-    body.printing-bast #printable-bast {
-        display: block !important;
-        position: static !important;
-        width: 100% !important;
-        visibility: visible !important;
-        padding: 2mm !important;
-    }
-    body.printing-bast #printable-spk,
-    body.printing-bast #printable-rekon,
-    body.printing-bast #printable-kwitansi { display: none !important; }
 
     #printable-spk *,
     #printable-rekon *,
+    #printable-client-rekon *,
     #printable-kwitansi *,
-    #printable-bast * { visibility: visible !important; }
+    #printable-bast *,
+    #printable-subcont-inv * {
+        visibility: visible !important;
+    }
 }
