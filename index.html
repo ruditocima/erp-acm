@@ -567,23 +567,17 @@
                                                 <tbody class="divide-y divide-slate-800/60 text-xs">
                                                     <template x-for="row in getSubcontAllocatedProjects(selectedSubcontId)" :key="'subprj-' + row.project.kodeProject">
                                                         <tr class="hover:bg-slate-800/30 align-top">
-                                                            <td class="p-3 align-top" style="vertical-align: top; white-space: normal;">
-    <div style="display: block; min-width: 140px; margin-bottom: 4px;">
-        <input type="date" :disabled="!canPerm('project_list', 'U')" x-model="prj.masa" @change="updateProjectDirect(prj, 'Masa ' + prj.kodeProject + ' diperbarui di Supabase')" class="block w-full bg-slate-950 border border-slate-700 hover:border-cyan-500/50 rounded px-2 py-1 text-[11px] text-cyan-200 font-mono focus:outline-none focus:border-cyan-500" style="display: block; width: 100%;">
-    </div>
-    <div style="display: block; min-width: 140px;">
-        <select :disabled="!canPerm('project_list', 'U')"
-                :value="prj.tipe || ''"
-                x-effect="$nextTick(() => { $el.value = normalizeProjectTipe(prj.tipe); })"
-                @change="onProjectInlineTipeChange(prj, $event.target.value)"
-                class="block w-full bg-slate-950 border border-amber-500/30 hover:border-amber-400 rounded px-2 py-1 text-[10px] text-amber-300 font-semibold focus:outline-none focus:border-amber-500 cursor-pointer disabled:opacity-60"
-                style="display: block; width: 100%;">
-            <option value="">-- Pilih Tipe --</option>
-            <template x-for="t in getProjectTipeOptions()" :key="'tbl-t-' + prj.kodeProject + '-' + t"><option :value="t" x-text="t"></option></template>
-            <template x-if="prj.tipe && !getProjectTipeOptions().some(o => o.toUpperCase() === (prj.tipe || '').trim().toUpperCase())"><option :value="prj.tipe" x-text="prj.tipe"></option></template>
-        </select>
-    </div>
-</td>
+                                                            <td class="p-3"><div class="font-mono font-bold text-cyan-400" x-text="row.project.kodeProject"></div><div class="text-[10px] text-slate-400 font-mono mt-0.5" x-text="'PO: ' + (row.project.noPO || '-')"></div><span class="inline-block mt-1 px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300" x-text="row.project.region || '-'"></span></td>
+                                                            <td class="p-3">
+                                                                <div class="font-semibold text-white" x-text="row.project.projectName"></div>
+                                                                <div class="text-[10px] text-indigo-400 mt-0.5" x-text="getClientName(row.project.clientId)"></div>
+                                                                <div x-show="expandedSubcontSpkProject === row.project.kodeProject" class="mt-3 rounded-lg border border-slate-800 bg-slate-950 overflow-hidden">
+                                                                    <table class="w-full text-left border-collapse text-[11px]">
+                                                                        <thead><tr class="border-b border-slate-800 text-slate-400 text-[9px] uppercase bg-slate-900"><th class="p-2">Segmen</th><th class="p-2">Designator &amp; Uraian</th><th class="p-2 text-center">Target</th><th class="p-2 text-center">Realisasi</th><th class="p-2 text-right">Harga Satuan</th><th class="p-2 text-right">Total Awal</th></tr></thead>
+                                                                        <tbody class="divide-y divide-slate-800/60"><template x-for="it in row.spkLines" :key="'dt-spk-' + it.id"><tr><td class="p-2 font-mono"><span x-show="it.segmen" class="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 text-[9px] font-bold" x-text="it.segmen"></span><span x-show="!it.segmen" class="text-slate-500 text-[10px]">-</span></td><td class="p-2"><span class="font-mono font-bold text-indigo-300" x-text="it.designator"></span><div class="text-slate-200 text-[10px]" x-text="it.namaPekerjaan"></div></td><td class="p-2 text-center font-mono text-slate-300" x-text="it.volAwal + ' ' + (it.satuan || '')"></td><td class="p-2 text-center font-mono text-amber-300 font-bold" x-text="it.volAkhir + ' ' + (it.satuan || '')"></td><td class="p-2 text-right font-mono text-slate-300" x-text="formatRupiah(it.hargaSubcont)"></td><td class="p-2 text-right font-mono font-bold text-amber-400" x-text="formatRupiah((Number(it.volAwal)||0) * (Number(it.hargaSubcont)||0))"></td></tr></template></tbody>
+                                                                    </table>
+                                                                </div>
+                                                            </td>
                                                             <td class="p-3 text-center"><button type="button" @click="toggleSubcontSpkExpand(row.project.kodeProject)" class="px-2.5 py-1 rounded-lg border text-[10px] font-semibold inline-flex items-center gap-1 transition" :class="expandedSubcontSpkProject === row.project.kodeProject ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' : 'bg-slate-900 hover:bg-slate-800 text-slate-300 border-slate-700'"><span x-text="row.itemCount + ' Item'"></span><i data-lucide="chevron-down" class="w-3 h-3 transition-transform" :class="expandedSubcontSpkProject === row.project.kodeProject ? 'rotate-180' : ''"></i></button></td>
                                                             <td class="p-3 text-right font-mono font-bold text-amber-300" x-text="formatRupiah(row.nilaiSpkAwal)"></td>
                                                             <td class="p-3 text-right font-mono font-bold text-cyan-300" x-text="formatRupiah(row.nilaiSpkAkhir)"></td>
@@ -716,31 +710,29 @@
                                             <template x-for="prj in getVisibleMasterProjects()" :key="'mprj-' + (prj.id || prj.kodeProject)">
                                                 <tr class="hover:bg-slate-800/30 align-top">
                                                     <td class="p-3">
-            <div class="space-y-1 min-w-[130px]">
-                <input type="date" :disabled="!canPerm('project_list', 'U')" x-model="prj.masa" @change="updateProjectDirect(prj, 'Masa ' + prj.kodeProject + ' diperbarui di Supabase')" class="w-full bg-slate-950 border border-slate-700 hover:border-cyan-500/50 rounded px-2 py-1 text-[11px] text-cyan-200 font-mono focus:outline-none focus:border-cyan-500">
-                <select :disabled="!canPerm('project_list', 'U')"
-                        :value="prj.tipe || ''"
-                        x-effect="$nextTick(() => { $el.value = normalizeProjectTipe(prj.tipe); })"
-                        @change="onProjectInlineTipeChange(prj, $event.target.value)"
-                        class="w-full bg-slate-950 border border-amber-500/30 hover:border-amber-400 rounded px-2 py-1 text-[10px] text-amber-300 font-semibold focus:outline-none focus:border-amber-500 cursor-pointer disabled:opacity-60">
-                    <option value="">-- Pilih Tipe --</option>
-                    <template x-for="t in getProjectTipeOptions()" :key="'tbl-t-' + prj.kodeProject + '-' + t"><option :value="t" x-text="t"></option></template>
-                    <template x-if="prj.tipe && !getProjectTipeOptions().some(o => o.toUpperCase() === (prj.tipe || '').trim().toUpperCase())"><option :value="prj.tipe" x-text="prj.tipe"></option></template>
-                </select>
-            </div>
-        </td>
+                                                        <div class="flex flex-col gap-1.5 w-[150px] min-w-[150px]">
+                                                            <input type="date" :disabled="!canPerm('project_list', 'U')" x-model="prj.masa" @change="updateProjectDirect(prj, 'Masa ' + prj.kodeProject + ' diperbarui di Supabase')" class="block w-full bg-slate-950 border border-slate-700 hover:border-cyan-500/50 rounded px-2 py-1 text-[11px] text-cyan-200 font-mono focus:outline-none focus:border-cyan-500">
+                                                            <select :disabled="!canPerm('project_list', 'U')"
+                                                                    :value="prj.tipe || ''"
+                                                                    x-effect="$nextTick(() => { $el.value = normalizeProjectTipe(prj.tipe); })"
+                                                                    @change="onProjectInlineTipeChange(prj, $event.target.value)"
+                                                                    class="block w-full bg-slate-950 border border-amber-500/30 hover:border-amber-400 rounded px-2 py-1 text-[10px] text-amber-300 font-semibold focus:outline-none focus:border-amber-500 cursor-pointer disabled:opacity-60">
+                                                                <option value="">-- Pilih Tipe --</option>
+                                                                <template x-for="t in getProjectTipeOptions()" :key="'tbl-t-' + prj.kodeProject + '-' + t"><option :value="t" x-text="t"></option></template>
+                                                                <template x-if="prj.tipe && !getProjectTipeOptions().some(o => o.toUpperCase() === (prj.tipe || '').trim().toUpperCase())"><option :value="prj.tipe" x-text="prj.tipe"></option></template>
+                                                            </select>
+                                                        </div>
+                                                    </td>
                                                     <td class="p-3"><div class="font-mono font-bold text-cyan-400" x-text="prj.kodeProject"></div><div class="text-[10px] text-slate-400 font-mono mt-0.5" x-text="'PO: ' + (prj.noPO || '-')"></div></td>
                                                     <td class="p-3">
-                                                        <div class="space-y-1.5 min-w-[165px]">
-                                                            <select :disabled="!canPerm('project_list', 'U')" :value="prj.clientId || ''" x-effect="$nextTick(() => { $el.value = prj.clientId || ''; })" @change="onProjectInlineClientChange(prj, $event.target.value)" class="w-full bg-slate-950 border border-slate-700 hover:border-indigo-500/50 rounded px-2 py-1 text-[11px] text-indigo-300 font-semibold focus:outline-none"><option value="" :selected="!prj.clientId">-- Pilih Klien --</option><template x-for="c in clients" :key="'tbl-c-' + prj.kodeProject + '-' + c.id"><option :value="c.id" :selected="c.id === prj.clientId" x-text="c.name"></option></template></select>
-                                                        </div>
-                                                        <div class="space-y-1.5 min-w-[165px] mt-1">
-                                                            <select :disabled="!canPerm('project_list', 'U')" :value="prj.khsVersionId || ''" x-effect="$nextTick(() => { $el.value = prj.khsVersionId || ''; })" @change="onProjectInlineKhsChange(prj, $event.target.value)" class="w-full bg-slate-950 border border-amber-500/30 hover:border-amber-400 rounded px-2 py-1 text-[10px] text-amber-300 font-mono focus:outline-none"><option value="" :selected="!prj.khsVersionId">-- Pilih Versi KHS --</option><template x-for="v in getProjectKhsVersionsForProject(prj)" :key="'tbl-v-' + prj.kodeProject + '-' + v.id"><option :value="v.id" :selected="v.id === prj.khsVersionId" x-text="v.versionName"></option></template></select>
+                                                        <div class="flex flex-col gap-1.5 min-w-[170px] w-[170px]">
+                                                            <select :disabled="!canPerm('project_list', 'U')" :value="prj.clientId || ''" x-effect="$nextTick(() => { $el.value = prj.clientId || ''; })" @change="onProjectInlineClientChange(prj, $event.target.value)" class="block w-full bg-slate-950 border border-slate-700 hover:border-indigo-500/50 rounded px-2 py-1 text-[11px] text-indigo-300 font-semibold focus:outline-none"><option value="" :selected="!prj.clientId">-- Pilih Klien --</option><template x-for="c in clients" :key="'tbl-c-' + prj.kodeProject + '-' + c.id"><option :value="c.id" :selected="c.id === prj.clientId" x-text="c.name"></option></template></select>
+                                                            <select :disabled="!canPerm('project_list', 'U')" :value="prj.khsVersionId || ''" x-effect="$nextTick(() => { $el.value = prj.khsVersionId || ''; })" @change="onProjectInlineKhsChange(prj, $event.target.value)" class="block w-full bg-slate-950 border border-amber-500/30 hover:border-amber-400 rounded px-2 py-1 text-[10px] text-amber-300 font-mono focus:outline-none"><option value="" :selected="!prj.khsVersionId">-- Pilih Versi KHS --</option><template x-for="v in getProjectKhsVersionsForProject(prj)" :key="'tbl-v-' + prj.kodeProject + '-' + v.id"><option :value="v.id" :selected="v.id === prj.khsVersionId" x-text="v.versionName"></option></template></select>
                                                         </div>
                                                     </td>
                                                     <td class="p-3 whitespace-normal w-[200px] min-w-[200px] max-w-[200px]"><div class="font-normal text-[11px] text-cyan-50" x-text="prj.projectName"></div><span class="inline-block mt-1 px-2 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300" x-text="prj.region"></span></td>
                                                     <td class="p-3">
-                                                        <div class="space-y-1.5">
+                                                        <div class="flex flex-col gap-1.5 min-w-[210px]">
                                                             <template x-if="getProjectSpkGroups(prj.kodeProject).length === 0"><div class="text-[11px] text-slate-500 italic">Belum ada subcont</div></template>
                                                             <template x-for="grp in getProjectSpkGroups(prj.kodeProject)" :key="'mprj-s-' + prj.kodeProject + '-' + grp.key">
                                                                 <div class="flex items-center justify-between gap-2 bg-slate-950/90 border border-slate-800 px-2.5 py-1 rounded-lg">
@@ -748,18 +740,18 @@
                                                                     <div class="flex items-center gap-1.5"><span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/10 text-amber-300 border border-amber-500/20 font-mono" x-text="getSubcontPhysicalProgress(prj.kodeProject, grp.subcontId, grp.segmen) + '%'"></span><button type="button" x-show="canPerm('subcont_boq_spk', 'R')" @click="openSpkPreviewModal(prj.kodeProject, grp.subcontId, false, grp.segmen)" title="Export / Approval SPK Subcont" class="px-2 py-0.5 rounded bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-[10px] font-semibold inline-flex items-center gap-1"><i data-lucide="file-text" class="w-3 h-3"></i> SPK</button></div>
                                                                 </div>
                                                             </template>
-                                                            <button type="button" x-show="canPerm('project_list', 'U')" @click="openManageProjectSubconts(prj)" class="text-[10px] text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1 pt-0.5"><i data-lucide="user-plus" class="w-3 h-3"></i> + Kelola Subcont Project</button>
+                                                            <button type="button" x-show="canPerm('project_list', 'U')" @click="openManageProjectSubconts(prj)" class="text-[10px] text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1 pt-0.5 self-start"><i data-lucide="user-plus" class="w-3 h-3"></i> + Kelola Subcont Project</button>
                                                         </div>
                                                     </td>
                                                     <!-- Kolom Permit & SND Read-Only (Hanya menampilkan hasil update dari menu Permit & SND) -->
                                                     <td class="p-3 text-center">
-                                                        <div class="space-y-1 select-none" title="Hanya dapat diubah melalui menu Update Permit &amp; Update SND">
+                                                        <div class="flex flex-col gap-1 min-w-[115px] select-none" title="Hanya dapat diubah melalui menu Update Permit &amp; Update SND">
                                                             <span class="block w-full px-2 py-0.5 rounded text-[9.5px] font-semibold cursor-default" :class="getPermitStatusBadgeClass(getProjectStatusPermit(prj))" x-text="'P: ' + getProjectStatusPermit(prj)"></span>
                                                             <span class="block w-full px-2 py-0.5 rounded text-[9.5px] font-semibold cursor-default" :class="getSndStatusBadgeClass(getProjectStatusSnd(prj))" x-text="'S: ' + getProjectStatusSnd(prj)"></span>
                                                         </div>
                                                     </td>
                                                     <td class="p-3 text-center">
-                                                        <div class="space-y-1">
+                                                        <div class="flex flex-col gap-1 min-w-[115px]">
                                                             <span class="block w-full px-2 py-0.5 rounded text-[9.5px] font-mono font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/20" x-text="'Inv: ' + getProjectStatusInv(prj)"></span>
                                                             <span class="block w-full px-2 py-0.5 rounded text-[9.5px] font-semibold bg-sky-500/10 text-sky-300 border border-sky-500/20" x-text="'Doc: ' + getProjectStatusDoc(prj.kodeProject)"></span>
                                                         </div>
@@ -2341,4 +2333,4 @@ alter table public.warehouse_transactions add column if not exists gudang_id tex
     }
 </script>
 </body>
-</html>
+</html>                    
