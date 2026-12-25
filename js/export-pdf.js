@@ -738,8 +738,8 @@ window.ACM_ExportPdf = {
                 doc.setFontSize(7.8);
                 doc.setTextColor(120, 53, 15);
                 const bannerText = payload.status === 'Rejected'
-                    ? 'DOKUMEN DITOLAK PROJECT MANAGER (REJECTED) — STOK TIDAK BERUBAH'
-                    : 'STATUS: MENUNGGU APPROVAL PROJECT MANAGER — STOK BELUM TERUPDATE';
+                    ? 'DOKUMEN DITOLAK — STOK TIDAK BERUBAH'
+                    : 'STATUS: MENUNGGU APPROVAL — STOK BELUM TERUPDATE';
                 doc.text(bannerText, pageW / 2, yOffset + 4.3, { align: 'center' });
                 yOffset += 8.5;
             }
