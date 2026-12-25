@@ -916,7 +916,7 @@ window.ACM_ExportPdf = {
             const sigHeaders = [
                 ['Diserahkan Oleh,', 'Adm Gudang / PIC Area'],
                 ['Mengetahui / Menyetujui,', 'Project Manager'],
-                ['Diterima Oleh,', 'Subcont Pelaksan', receiverRole]
+                ['Diterima Oleh,', receiverRole]
             ];
             const sigNames = [
                 payload.createdBy || 'Warehouse / Logistik',
