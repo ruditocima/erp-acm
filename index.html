@@ -19,20 +19,12 @@
     <meta name="apple-mobile-web-app-title" content="ACM-ERP">
     <!-- Tailwind CSS & Config -->
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="js/tailwind-config.js?v=6.6"></script>
+    <script src="js/tailwind-config.js?v=6.7"></script>
     <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
     <!-- Custom Modular Styles -->
-    <link rel="stylesheet" href="css/theme.css?v=6.6">
-    <link rel="stylesheet" href="css/print.css?v=6.6">
-    <style>
-        @media print {
-            body.printing-client-rekon #printable-client-rekon,
-            body.printing-subcont-inv #printable-subcont-inv {
-                display: block !important;
-            }
-        }
-    </style>
+    <link rel="stylesheet" href="css/theme.css?v=6.7">
+    <link rel="stylesheet" href="css/print.css?v=6.7">
 </head>
 <body class="antialiased selection:bg-cyan-500 selection:text-slate-950"
       :class="printMode === 'spk' ? 'printing-spk' : (printMode === 'rekon' ? 'printing-rekon' : (printMode === 'client-rekon' ? 'printing-client-rekon' : (printMode === 'kwitansi' ? 'printing-kwitansi' : (printMode === 'bast' ? 'printing-bast' : (printMode === 'subcont-inv' ? 'printing-subcont-inv' : '')))))"
@@ -87,7 +79,7 @@
                 </form>
 
                 <div class="mt-5 pt-4 border-t border-slate-800/80 flex items-center justify-between text-[10px] text-slate-500">
-                    <span>Divisi YOFC • V6.6</span>
+                    <span>Divisi YOFC • V6.7</span>
                     <span>PT Acero Cetha Metalindo</span>
                 </div>
             </div>
@@ -687,8 +679,8 @@
                                             </div>
                                             <!-- Permit & SND bersifat Read-Only (Hanya hasil update dari Menu Permit & SND) -->
                                             <div class="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[10px]">
-                                                <div class="flex items-center gap-1"><span class="text-slate-500 font-semibold uppercase">Permit:</span><span class="px-1.5 py-0.2 rounded font-semibold select-none" :class="(prj.statusPermit || '').includes('APPROVED') || (prj.statusPermit || '').includes('TERBIT') || (prj.statusPermit || '').includes('TIDAK PERLU') ? 'bg-emerald-500/10 text-emerald-300' : (prj.statusPermit || '').includes('REVISI') || (prj.statusPermit || '').includes('KENDALA') ? 'bg-rose-500/10 text-rose-300' : 'bg-amber-500/10 text-amber-300'" x-text="prj.statusPermit || 'BELUM MULAI'"></span></div>
-                                                <div class="flex items-center gap-1"><span class="text-slate-500 font-semibold uppercase">SND:</span><span class="px-1.5 py-0.2 rounded font-semibold select-none" :class="(prj.statusSnd || '').includes('APPROVED') || (prj.statusSnd || '').includes('FINAL') || (prj.statusSnd || '').includes('AS-BUILT') ? 'bg-emerald-500/10 text-emerald-300' : (prj.statusSnd || '').includes('REVISI') ? 'bg-rose-500/10 text-rose-300' : 'bg-indigo-500/10 text-indigo-300'" x-text="prj.statusSnd || 'BELUM MULAI'"></span></div>
+                                                <div class="flex items-center gap-1"><span class="text-slate-500 font-semibold uppercase">Permit:</span><span class="px-1.5 py-0.2 rounded font-semibold select-none" :class="getPermitStatusBadgeClass(getProjectStatusPermit(prj))" x-text="getProjectStatusPermit(prj)"></span></div>
+                                                <div class="flex items-center gap-1"><span class="text-slate-500 font-semibold uppercase">SND:</span><span class="px-1.5 py-0.2 rounded font-semibold select-none" :class="getSndStatusBadgeClass(getProjectStatusSnd(prj))" x-text="getProjectStatusSnd(prj)"></span></div>
                                                 <div class="flex items-center gap-1"><span class="text-slate-500 font-semibold uppercase">Inv:</span><span class="font-mono text-emerald-300 font-semibold" x-text="getProjectStatusInv(prj)"></span></div>
                                                 <div class="flex items-center gap-1"><span class="text-slate-500 font-semibold uppercase">Doc:</span><span class="font-semibold text-sky-300" x-text="getProjectStatusDoc(prj.kodeProject)"></span></div>
                                             </div>
@@ -754,8 +746,8 @@
                                                     <!-- Kolom Permit & SND Read-Only (Hanya menampilkan hasil update dari menu Permit & SND) -->
                                                     <td class="p-3 text-center">
                                                         <div class="space-y-1 select-none" title="Hanya dapat diubah melalui menu Update Permit &amp; Update SND">
-                                                            <span class="block w-full px-2 py-0.5 rounded text-[9.5px] font-semibold border cursor-default" :class="(prj.statusPermit || '').includes('APPROVED') || (prj.statusPermit || '').includes('TERBIT') || (prj.statusPermit || '').includes('TIDAK PERLU') ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30' : (prj.statusPermit || '').includes('REVISI') || (prj.statusPermit || '').includes('KENDALA') ? 'bg-rose-500/10 text-rose-300 border-rose-500/30' : 'bg-amber-500/10 text-amber-300 border-amber-500/20'" x-text="'P: ' + (prj.statusPermit || 'BELUM MULAI')"></span>
-                                                            <span class="block w-full px-2 py-0.5 rounded text-[9.5px] font-semibold border cursor-default" :class="(prj.statusSnd || '').includes('APPROVED') || (prj.statusSnd || '').includes('FINAL') || (prj.statusSnd || '').includes('AS-BUILT') ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/30' : (prj.statusSnd || '').includes('REVISI') ? 'bg-rose-500/10 text-rose-300 border-rose-500/30' : 'bg-indigo-500/10 text-indigo-300 border-indigo-500/20'" x-text="'S: ' + (prj.statusSnd || 'BELUM MULAI')"></span>
+                                                            <span class="block w-full px-2 py-0.5 rounded text-[9.5px] font-semibold cursor-default" :class="getPermitStatusBadgeClass(getProjectStatusPermit(prj))" x-text="'P: ' + getProjectStatusPermit(prj)"></span>
+                                                            <span class="block w-full px-2 py-0.5 rounded text-[9.5px] font-semibold cursor-default" :class="getSndStatusBadgeClass(getProjectStatusSnd(prj))" x-text="'S: ' + getProjectStatusSnd(prj)"></span>
                                                         </div>
                                                     </td>
                                                     <td class="p-3 text-center"><span class="inline-block px-2 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/20" x-text="getProjectStatusInv(prj)"></span></td>
@@ -778,7 +770,7 @@
                             </div>
                         </div>
                     </template>
-                    
+
                     <!-- ==================== MENU PROJECT: UPDATE PERMIT ==================== -->
                     <template x-if="currentTab === 'prj-permit'">
                         <div class="space-y-5">
@@ -786,8 +778,8 @@
                                 <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-3.5"><span class="text-[10px] font-bold text-slate-400 uppercase block">Total Project</span><div class="text-lg font-bold font-mono text-white mt-1" x-text="getPermitSummaryStats().total"></div></div>
                                 <div class="bg-[#0c1222] border border-slate-700 rounded-xl p-3.5"><span class="text-[10px] font-bold text-slate-400 uppercase block">Belum Mulai</span><div class="text-lg font-bold font-mono text-slate-300 mt-1" x-text="getPermitSummaryStats().belumMulai"></div></div>
                                 <div class="bg-[#0c1222] border border-amber-500/30 rounded-xl p-3.5"><span class="text-[10px] font-bold text-amber-400 uppercase block">Proses / Pengajuan</span><div class="text-lg font-bold font-mono text-amber-300 mt-1" x-text="getPermitSummaryStats().onProgress"></div></div>
-                                <div class="bg-[#0c1222] border border-rose-500/30 rounded-xl p-3.5"><span class="text-[10px] font-bold text-rose-400 uppercase block">Revisi / Kendala</span><div class="text-lg font-bold font-mono text-rose-400 mt-1" x-text="getPermitSummaryStats().kendala"></div></div>
-                                <div class="col-span-2 lg:col-span-1 bg-[#0c1222] border border-emerald-500/30 rounded-xl p-3.5"><span class="text-[10px] font-bold text-emerald-400 uppercase block">Approved / Terbit</span><div class="text-lg font-bold font-mono text-emerald-400 mt-1" x-text="getPermitSummaryStats().approved"></div></div>
+                                <div class="bg-[#0c1222] border border-rose-500/30 rounded-xl p-3.5"><span class="text-[10px] font-bold text-rose-400 uppercase block">Revisi / Renego</span><div class="text-lg font-bold font-mono text-rose-400 mt-1" x-text="getPermitSummaryStats().kendala"></div></div>
+                                <div class="col-span-2 lg:col-span-1 bg-[#0c1222] border border-emerald-500/30 rounded-xl p-3.5"><span class="text-[10px] font-bold text-emerald-400 uppercase block">Approve / Closed</span><div class="text-lg font-bold font-mono text-emerald-400 mt-1" x-text="getPermitSummaryStats().approved"></div></div>
                             </div>
 
                             <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-4 sm:p-5">
@@ -816,7 +808,7 @@
                                                     <div class="max-h-60 overflow-y-auto divide-y divide-slate-800/40">
                                                         <template x-for="p in filterProjectsByQuery(q)" :key="'prm-psel-' + p.kodeProject">
                                                             <button type="button" @click="permitForm.kodeProject = p.kodeProject; onPermitFormProjectChange(); open = false; q = ''" class="w-full text-left px-3 py-2 text-xs hover:bg-cyan-500/15 transition flex flex-col gap-0.5" :class="permitForm.kodeProject === p.kodeProject ? 'bg-cyan-500/10 text-cyan-300 font-semibold' : 'text-slate-200'">
-                                                                <div class="flex items-center justify-between gap-2"><span class="font-mono font-bold text-cyan-400 text-[11px]" x-text="p.kodeProject"></span><span class="text-[10px] text-amber-300 font-mono" x-text="p.statusPermit || 'BELUM MULAI'"></span></div>
+                                                                <div class="flex items-center justify-between gap-2"><span class="font-mono font-bold text-cyan-400 text-[11px]" x-text="p.kodeProject"></span><span class="text-[10px] text-amber-300 font-mono" x-text="getProjectStatusPermit(p)"></span></div>
                                                                 <span class="truncate text-[11px]" x-text="p.projectName"></span>
                                                             </button>
                                                         </template>
@@ -837,7 +829,7 @@
                                         </div>
                                     </div>
                                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-800/80 items-end">
-                                        <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Unggah Bukti / Surat Izin (JPG/PNG/PDF)</label><input type="file" accept="image/*,.pdf" @change="if (typeof handleFileUpload === 'function') handleFileUpload($event, 'permit'); const f = $event.target?.files?.[0]; if (f && !permitForm.attachmentName) { const r = new FileReader(); r.onload = (e) => { permitForm.attachmentUrl = e.target.result || ''; permitForm.attachmentName = f.name || 'lampiran-permit'; }; r.readAsDataURL(f); }" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[10px] file:font-semibold file:bg-amber-600/20 file:text-amber-300"></div>
+                                        <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Unggah Bukti / Surat Izin (JPG/PNG/PDF)</label><input type="file" accept="image/*,.pdf" @change="handleFileUpload($event, 'permit')" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[10px] file:font-semibold file:bg-amber-600/20 file:text-amber-300"></div>
                                         <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Atau Link Dokumen Permit (URL)</label><input type="url" x-model="permitForm.attachmentUrl" placeholder="https://drive.google.com/..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200"></div>
                                         <div><button type="submit" :disabled="!permitForm.kodeProject || isSubmitting" class="w-full bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-semibold py-2.5 px-4 rounded-lg text-xs transition flex items-center justify-center gap-1.5"><i data-lucide="save" class="w-4 h-4"></i><span x-text="isSubmitting ? 'Menyimpan...' : 'Simpan Update Permit'"></span></button></div>
                                     </div>
@@ -881,8 +873,8 @@
                                             <tr class="hover:bg-slate-800/30">
                                                 <td class="p-3"><div class="font-mono font-bold text-cyan-400" x-text="prj.kodeProject"></div><div class="text-[10px] text-slate-400 font-mono" x-text="'PO: ' + (prj.noPO || '-')"></div></td>
                                                 <td class="p-3"><div class="text-white font-medium" x-text="prj.projectName"></div><span class="text-[10px] text-slate-400" x-text="prj.region"></span></td>
-                                                <td class="p-3 text-center"><span class="px-2.5 py-1 rounded text-[10px] font-bold border" :class="(prj.statusPermit || '').includes('APPROVED') || (prj.statusPermit || '').includes('TERBIT') || (prj.statusPermit || '').includes('TIDAK PERLU') ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : (prj.statusPermit || '').includes('REVISI') || (prj.statusPermit || '').includes('KENDALA') ? 'bg-rose-500/15 text-rose-300 border-rose-500/30' : 'bg-amber-500/15 text-amber-300 border-amber-500/30'" x-text="prj.statusPermit || 'BELUM MULAI'"></span></td>
-                                                <td class="p-3 text-right"><button type="button" @click="selectProjectForPermit(prj); selectedPermitProject = prj.kodeProject" class="px-2.5 py-1 rounded bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/30 text-[10px] font-semibold">Update Status</button></td>
+                                                <td class="p-3 text-center"><span class="px-2.5 py-1 rounded text-[10px] font-bold" :class="getPermitStatusBadgeClass(getProjectStatusPermit(prj))" x-text="getProjectStatusPermit(prj)"></span></td>
+                                                <td class="p-3 text-right"><button type="button" @click="selectProjectForPermit(prj)" class="px-2.5 py-1 rounded bg-amber-600/20 hover:bg-amber-600/40 text-amber-300 border border-amber-500/30 text-[10px] font-semibold">Update Status</button></td>
                                             </tr>
                                         </template>
                                         <tr x-show="getFilteredPermitProjects().length === 0"><td colspan="4" class="p-5 text-center text-slate-500 text-xs">Tidak ada project sesuai filter.</td></tr>
@@ -900,7 +892,7 @@
                                             <tr class="hover:bg-slate-800/30">
                                                 <td class="p-3 font-mono text-slate-300" x-text="log.tanggal"></td>
                                                 <td class="p-3"><div class="font-mono font-bold text-cyan-400" x-text="log.kodeProject"></div><div class="text-[11px] text-white" x-text="log.projectName || (getProjectByCode(log.kodeProject)?.projectName || '')"></div></td>
-                                                <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold border" :class="(log.status || '').includes('APPROVED') || (log.status || '').includes('TERBIT') || (log.status || '').includes('TIDAK PERLU') ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : (log.status || '').includes('REVISI') || (log.status || '').includes('KENDALA') ? 'bg-rose-500/15 text-rose-300 border-rose-500/30' : 'bg-amber-500/15 text-amber-300 border-amber-500/30'" x-text="log.status"></span></td>
+                                                <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold" :class="getPermitStatusBadgeClass(log.status)" x-text="log.status"></span></td>
                                                 <td class="p-3 text-slate-300 whitespace-normal max-w-[260px]" x-text="log.keterangan || '-'"></td>
                                                 <td class="p-3 text-center"><template x-if="log.attachmentUrl"><button type="button" @click="openAttachmentPreview('Lampiran Permit • ' + log.kodeProject, log.attachmentUrl, log.attachmentName)" class="px-2.5 py-1 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[10px] font-semibold inline-flex items-center gap-1"><i data-lucide="eye" class="w-3 h-3"></i> Lihat</button></template><span x-show="!log.attachmentUrl" class="text-[10px] text-slate-500">-</span></td>
                                                 <td class="p-3 text-slate-400 text-[11px]" x-text="log.updatedBy || '-'"></td>
@@ -928,9 +920,9 @@
                             <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
                                 <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-3.5"><span class="text-[10px] font-bold text-slate-400 uppercase block">Total Project</span><div class="text-lg font-bold font-mono text-white mt-1" x-text="getSndSummaryStats().total"></div></div>
                                 <div class="bg-[#0c1222] border border-slate-700 rounded-xl p-3.5"><span class="text-[10px] font-bold text-slate-400 uppercase block">Belum Mulai</span><div class="text-lg font-bold font-mono text-slate-300 mt-1" x-text="getSndSummaryStats().belumMulai"></div></div>
-                                <div class="bg-[#0c1222] border border-indigo-500/30 rounded-xl p-3.5"><span class="text-[10px] font-bold text-indigo-400 uppercase block">Survey / Drafting</span><div class="text-lg font-bold font-mono text-indigo-300 mt-1" x-text="getSndSummaryStats().onProgress"></div></div>
+                                <div class="bg-[#0c1222] border border-indigo-500/30 rounded-xl p-3.5"><span class="text-[10px] font-bold text-indigo-400 uppercase block">Survey / Proses</span><div class="text-lg font-bold font-mono text-indigo-300 mt-1" x-text="getSndSummaryStats().onProgress"></div></div>
                                 <div class="bg-[#0c1222] border border-rose-500/30 rounded-xl p-3.5"><span class="text-[10px] font-bold text-rose-400 uppercase block">Revisi Design</span><div class="text-lg font-bold font-mono text-rose-400 mt-1" x-text="getSndSummaryStats().revisi"></div></div>
-                                <div class="col-span-2 lg:col-span-1 bg-[#0c1222] border border-emerald-500/30 rounded-xl p-3.5"><span class="text-[10px] font-bold text-emerald-400 uppercase block">Approved / ABD</span><div class="text-lg font-bold font-mono text-emerald-400 mt-1" x-text="getSndSummaryStats().approved"></div></div>
+                                <div class="col-span-2 lg:col-span-1 bg-[#0c1222] border border-emerald-500/30 rounded-xl p-3.5"><span class="text-[10px] font-bold text-emerald-400 uppercase block">Approve / ABD / Closed</span><div class="text-lg font-bold font-mono text-emerald-400 mt-1" x-text="getSndSummaryStats().approved"></div></div>
                             </div>
 
                             <div class="bg-[#0c1222] border border-slate-800 rounded-xl p-4 sm:p-5">
@@ -960,7 +952,7 @@
                                                     <div class="max-h-60 overflow-y-auto divide-y divide-slate-800/40">
                                                         <template x-for="p in filterProjectsByQuery(q)" :key="'snd-psel-' + p.kodeProject">
                                                             <button type="button" @click="sndForm.kodeProject = p.kodeProject; onSndFormProjectChange(); open = false; q = ''" class="w-full text-left px-3 py-2 text-xs hover:bg-indigo-500/15 transition flex flex-col gap-0.5" :class="sndForm.kodeProject === p.kodeProject ? 'bg-indigo-500/10 text-indigo-300 font-semibold' : 'text-slate-200'">
-                                                                <div class="flex items-center justify-between gap-2"><span class="font-mono font-bold text-cyan-400 text-[11px]" x-text="p.kodeProject"></span><span class="text-[10px] text-indigo-300 font-mono" x-text="p.statusSnd || 'BELUM MULAI'"></span></div>
+                                                                <div class="flex items-center justify-between gap-2"><span class="font-mono font-bold text-cyan-400 text-[11px]" x-text="p.kodeProject"></span><span class="text-[10px] text-indigo-300 font-mono" x-text="getProjectStatusSnd(p)"></span></div>
                                                                 <span class="truncate text-[11px]" x-text="p.projectName"></span>
                                                             </button>
                                                         </template>
@@ -981,7 +973,7 @@
                                         </div>
                                     </div>
                                     <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-2 border-t border-slate-800/80 items-end">
-                                        <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Unggah Dokumen / Design (JPG/PNG/PDF)</label><input type="file" accept="image/*,.pdf" @change="if (typeof handleFileUpload === 'function') handleFileUpload($event, 'snd'); const f = $event.target?.files?.[0]; if (f && !sndForm.attachmentName) { const r = new FileReader(); r.onload = (e) => { sndForm.attachmentUrl = e.target.result || ''; sndForm.attachmentName = f.name || 'lampiran-snd'; }; r.readAsDataURL(f); }" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[10px] file:font-semibold file:bg-indigo-600/20 file:text-indigo-300"></div>
+                                        <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Unggah Dokumen / Design (JPG/PNG/PDF)</label><input type="file" accept="image/*,.pdf" @change="handleFileUpload($event, 'snd')" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[10px] file:font-semibold file:bg-indigo-600/20 file:text-indigo-300"></div>
                                         <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Atau Link File Design / KMZ (URL)</label><input type="url" x-model="sndForm.attachmentUrl" placeholder="https://drive.google.com/..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200"></div>
                                         <div><button type="submit" :disabled="!sndForm.kodeProject || isSubmitting" class="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white font-semibold py-2.5 px-4 rounded-lg text-xs transition flex items-center justify-center gap-1.5"><i data-lucide="save" class="w-4 h-4"></i><span x-text="isSubmitting ? 'Menyimpan...' : 'Simpan Update SND'"></span></button></div>
                                     </div>
@@ -1025,8 +1017,8 @@
                                             <tr class="hover:bg-slate-800/30">
                                                 <td class="p-3"><div class="font-mono font-bold text-cyan-400" x-text="prj.kodeProject"></div><div class="text-[10px] text-slate-400 font-mono" x-text="'PO: ' + (prj.noPO || '-')"></div></td>
                                                 <td class="p-3"><div class="text-white font-medium" x-text="prj.projectName"></div><span class="text-[10px] text-slate-400" x-text="prj.region"></span></td>
-                                                <td class="p-3 text-center"><span class="px-2.5 py-1 rounded text-[10px] font-bold border" :class="(prj.statusSnd || '').includes('APPROVED') || (prj.statusSnd || '').includes('FINAL') || (prj.statusSnd || '').includes('AS-BUILT') ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : (prj.statusSnd || '').includes('REVISI') ? 'bg-rose-500/15 text-rose-300 border-rose-500/30' : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'" x-text="prj.statusSnd || 'BELUM MULAI'"></span></td>
-                                                <td class="p-3 text-right"><button type="button" @click="selectProjectForSnd(prj); selectedSndProject = prj.kodeProject" class="px-2.5 py-1 rounded bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-500/30 text-[10px] font-semibold">Update Status</button></td>
+                                                <td class="p-3 text-center"><span class="px-2.5 py-1 rounded text-[10px] font-bold" :class="getSndStatusBadgeClass(getProjectStatusSnd(prj))" x-text="getProjectStatusSnd(prj)"></span></td>
+                                                <td class="p-3 text-right"><button type="button" @click="selectProjectForSnd(prj)" class="px-2.5 py-1 rounded bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-500/30 text-[10px] font-semibold">Update Status</button></td>
                                             </tr>
                                         </template>
                                         <tr x-show="getFilteredSndProjects().length === 0"><td colspan="4" class="p-5 text-center text-slate-500 text-xs">Tidak ada project sesuai filter.</td></tr>
@@ -1044,7 +1036,7 @@
                                             <tr class="hover:bg-slate-800/30">
                                                 <td class="p-3 font-mono text-slate-300" x-text="log.tanggal"></td>
                                                 <td class="p-3"><div class="font-mono font-bold text-cyan-400" x-text="log.kodeProject"></div><div class="text-[11px] text-white" x-text="log.projectName || (getProjectByCode(log.kodeProject)?.projectName || '')"></div></td>
-                                                <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold border" :class="(log.status || '').includes('APPROVED') || (log.status || '').includes('FINAL') || (log.status || '').includes('AS-BUILT') ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : (log.status || '').includes('REVISI') ? 'bg-rose-500/15 text-rose-300 border-rose-500/30' : 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30'" x-text="log.status"></span></td>
+                                                <td class="p-3"><span class="px-2 py-0.5 rounded text-[10px] font-bold" :class="getSndStatusBadgeClass(log.status)" x-text="log.status"></span></td>
                                                 <td class="p-3 text-slate-300 whitespace-normal max-w-[260px]" x-text="log.keterangan || '-'"></td>
                                                 <td class="p-3 text-center"><template x-if="log.attachmentUrl"><button type="button" @click="openAttachmentPreview('Lampiran SND • ' + log.kodeProject, log.attachmentUrl, log.attachmentName)" class="px-2.5 py-1 rounded bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 text-[10px] font-semibold inline-flex items-center gap-1"><i data-lucide="eye" class="w-3 h-3"></i> Lihat</button></template><span x-show="!log.attachmentUrl" class="text-[10px] text-slate-500">-</span></td>
                                                 <td class="p-3 text-slate-400 text-[11px]" x-text="log.updatedBy || '-'"></td>
@@ -1728,7 +1720,7 @@
 
                             <div class="p-3 rounded-xl bg-slate-900/70 border border-slate-800 grid grid-cols-1 sm:grid-cols-3 gap-3 items-center">
                                 <div class="sm:col-span-2"><input type="text" x-model.debounce.200ms="userSearch" placeholder="Cari nama, email, jabatan, divisi, atau area..." class="w-full bg-slate-950 border border-slate-700 focus:border-rose-500 rounded-lg px-3 py-2 text-xs text-white placeholder-slate-500 focus:outline-none"></div>
-                                <div class="flex items-center gap-2"><select x-model="userRoleFilter" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-amber-300 font-semibold"><option value="ALL">Semua Role (<span x-text="(usersList || []).length"></span>)</option><template x-for="r in getUserRolesForFilter()" :key="'uf-role-' + r"><option :value="r" x-text="r"></option></template></select><button type="button" x-show="userSearch || userRoleFilter !== 'ALL'" @click="userSearch = ''; userRoleFilter = 'ALL'" class="px-2.5 py-2 rounded-lg bg-slate-800 text-slate-300 text-xs border border-slate-700">Reset</button></div>
+                                <div class="flex items-center gap-2"><select x-model="userRoleFilter" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs text-amber-300 font-semibold"><option value="ALL" x-text="'Semua Role (' + (usersList || []).length + ')'"></option><template x-for="r in getUserRolesForFilter()" :key="'uf-role-' + r"><option :value="r" x-text="r"></option></template></select><button type="button" x-show="userSearch || userRoleFilter !== 'ALL'" @click="userSearch = ''; userRoleFilter = 'ALL'" class="px-2.5 py-2 rounded-lg bg-slate-800 text-slate-300 text-xs border border-slate-700">Reset</button></div>
                             </div>
 
                             <div x-show="usersLoading && (!usersList || usersList.length === 0)" class="bg-[#0c1222] border border-slate-800 rounded-xl p-8 text-center text-xs text-slate-400">Memuat daftar profil user dari Supabase...</div>
@@ -2096,7 +2088,7 @@
                         <div class="grid grid-cols-2 gap-3"><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Designator</label><input type="text" x-model="formKhs.designator" required placeholder="AC-OF-SM-24C" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono"></div><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Satuan</label><input type="text" x-model="formKhs.satuan" required placeholder="Meter / Pcs" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"></div></div>
                         <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Nama Pekerjaan</label><input type="text" x-model="formKhs.namaPekerjaan" required placeholder="Pengadaan &amp; Penarikan Kabel ADSS" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"></div>
                         <div class="flex items-center gap-2 py-1"><input type="checkbox" id="chkClientMat" x-model="formKhs.isClientMaterial" class="rounded bg-slate-950 border-slate-700 text-cyan-500"><label for="chkClientMat" class="text-xs text-amber-300 font-medium">Material disediakan Klien (Harga Material = Rp 0)</label></div>
-                        <div class="grid grid-cols-2 gap-3"><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Harga Material (Rp)</label><input type="number" x-model.number="formKhs.hargaMaterial" :disabled="formKhs.isClientMaterial" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono disabled:opacity-40"></div><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Harga Jasa (Rp)</label><input type="number" x-model.number="formKhs.hargaJasa" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono"></div></div>
+                        <div class="grid grid-cols-2 gap-3"><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Harga Material (Rp)</label><input type="number" min="0" x-model.number="formKhs.hargaMaterial" :disabled="formKhs.isClientMaterial" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono disabled:opacity-40"></div><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Harga Jasa (Rp)</label><input type="number" min="0" x-model.number="formKhs.hargaJasa" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono"></div></div>
                         <div class="flex justify-end gap-2 pt-3"><button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button><button type="submit" class="px-4 py-2 bg-cyan-600 text-white font-semibold rounded-lg text-xs">Simpan Item KHS</button></div>
                     </form>
                 </template>
@@ -2216,7 +2208,7 @@
                             <div><div class="flex items-center justify-between gap-1 mb-1"><label class="block text-[10px] text-cyan-400 font-bold uppercase">Bisa Tagih</label><button type="button" x-show="formSubcontInv.spkId && formSubcontInv.bisaTagih > 0" @click="applySubcontInvBisaTagih()" class="text-[9px] px-1.5 py-0.2 rounded bg-cyan-600/25 hover:bg-cyan-600/40 text-cyan-300 border border-cyan-500/30 font-semibold">Pakai</button></div><input type="text" :value="formSubcontInv.spkId ? formatRupiah(formSubcontInv.bisaTagih) : 'Rp 0'" readonly class="w-full bg-slate-900 border border-cyan-500/40 rounded-lg px-2.5 py-2 text-xs font-mono font-bold" :class="formSubcontInv.bisaTagih > 0 ? 'text-cyan-300' : 'text-slate-400'"><span class="block text-[9px] text-slate-400 mt-1 font-mono" x-show="formSubcontInv.spkId" x-text="'(90% × SPK × ' + formSubcontInv.spkProgress + '%) - Paid'"></span></div>
                         </div>
                         <div class="grid grid-cols-2 gap-3"><div><label class="block text-[10px] text-slate-400 uppercase mb-1">No Invoice (Auto)</label><input type="text" x-model="formSubcontInv.noInvoice" readonly required class="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-cyan-300 font-mono font-bold"></div><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Termin</label><input type="text" x-model="formSubcontInv.termin" required placeholder="Termin 1 (50%)" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"></div></div>
-                        <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Nominal Tagihan (Rp)</label><input type="number" x-model.number="formSubcontInv.nominal" required placeholder="15000000" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-amber-400 font-mono font-bold"></div>
+                        <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Nominal Tagihan (Rp)</label><input type="number" step="any" min="1" x-model.number="formSubcontInv.nominal" required placeholder="15000000" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-amber-400 font-mono font-bold"></div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-2 border-t border-slate-800"><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Upload BAP / Kwitansi</label><input type="file" accept="image/*,.pdf" @change="handleFileUpload($event, 'subcont-inv')" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-slate-300 file:mr-2 file:py-0.5 file:px-2 file:rounded file:border-0 file:text-[10px] file:bg-cyan-600/20 file:text-cyan-300"></div><div><label class="block text-[10px] text-slate-400 uppercase mb-1">Atau Link BAP (URL)</label><input type="url" x-model="formSubcontInv.attachmentUrl" placeholder="https://drive.google.com/..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-slate-200"></div></div>
                         <div class="flex flex-wrap justify-end gap-2 pt-3"><button type="button" @click="activeModal = ''" class="px-4 py-2 bg-slate-800 rounded-lg text-xs">Batal</button><button type="submit" :disabled="isSubmitting || !formSubcontInv.spkId" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 text-white font-semibold rounded-lg text-xs"><span x-text="isSubmitting ? 'Mengajukan...' : 'Ajukan ke Accounting'"></span></button><button type="button" @click.prevent="saveSubcontInvoice(true)" :disabled="isSubmitting || !formSubcontInv.spkId" class="px-4 py-2 bg-gradient-to-r from-rose-600 to-amber-600 hover:from-rose-500 hover:to-amber-500 disabled:opacity-50 text-white font-semibold rounded-lg text-xs inline-flex items-center gap-1.5"><i data-lucide="file-down" class="w-3.5 h-3.5"></i><span x-text="isSubmitting ? 'Memproses...' : 'Ajukan &amp; Bukti PDF'"></span></button></div>
                     </form>
@@ -2251,7 +2243,7 @@
                             <div><label class="block text-[10px] text-slate-400 uppercase mb-1">Workspace ID</label><input type="text" x-model="supaConfigForm.workspaceId" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-amber-300 font-mono font-bold"></div>
                             <div class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-1.5">
                                 <div class="flex items-center justify-between"><span class="text-[10px] font-bold text-slate-300 uppercase">SQL Migrasi (v5 &amp; supabase-migration-v7.sql)</span><button type="button" @click="copySupabaseSetupSql()" class="text-[10px] text-cyan-400 underline">Salin SQL</button></div>
-                                <pre id="supaSetupSqlPre" class="text-[10px] text-slate-400 font-mono overflow-x-auto max-h-36 leading-relaxed">alter table public.master_projects add column if not exists tipe text not null default '', add column if not exists status_permit text not null default 'BELUM MULAI', add column if not exists status_snd text not null default 'BELUM MULAI';
+                                <pre id="supaSetupSqlPre" class="text-[10px] text-slate-400 font-mono overflow-x-auto max-h-36 leading-relaxed">alter table public.master_projects add column if not exists tipe text not null default '', add column if not exists status_permit text not null default 'BELUM MULAI', add column if not exists status_snd text not null default '01. BELUM MULAI';
 alter table public.user_profiles add column if not exists allowed_menus jsonb default null;
 create or replace function public.is_super_admin() returns boolean language sql security definer stable set search_path = public as $$
   select exists (select 1 from public.user_profiles where id = auth.uid() and lower(trim(role)) = 'super admin' and coalesce(is_active, true) = true);
@@ -2307,25 +2299,25 @@ alter table public.warehouse_transactions add column if not exists gudang_id tex
         <span x-text="toast.message"></span>
     </div>
 
-<!-- ==================== MODULAR ALPINE.JS STATE & INTEGRATED LOGIC V6.6 ==================== -->
+<!-- ==================== MODULAR ALPINE.JS STATE & INTEGRATED LOGIC V6.7 ==================== -->
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
-<script defer src="js/config.js?v=6.6"></script>
-<script defer src="js/state.js?v=6.6"></script>
-<script defer src="js/helpers.js?v=6.6"></script>
-<script defer src="js/rbac-notif.js?v=6.6"></script>
-<script defer src="js/auth.js?v=6.6"></script>
-<script defer src="js/supabase-mappers.js?v=6.6"></script>
-<script defer src="js/supabase-sync.js?v=6.6"></script>
-<script defer src="js/modules-project-master.js?v=6.6"></script>
-<script defer src="js/modules-project-boq.js?v=6.6"></script>
-<script defer src="js/modules-rekon.js?v=6.6"></script>
-<script defer src="js/modules-rekon-client.js?v=6.6"></script>
-<script defer src="js/modules-documents.js?v=6.6"></script>
-<script defer src="js/modules-finance.js?v=6.6"></script>
-<script defer src="js/modules-warehouse.js?v=6.6"></script>
-<script defer src="js/export-pdf.js?v=6.6"></script>
-<script defer src="js/app.js?v=6.6"></script>
+<script defer src="js/config.js?v=6.7"></script>
+<script defer src="js/state.js?v=6.7"></script>
+<script defer src="js/helpers.js?v=6.7"></script>
+<script defer src="js/rbac-notif.js?v=6.7"></script>
+<script defer src="js/auth.js?v=6.7"></script>
+<script defer src="js/supabase-mappers.js?v=6.7"></script>
+<script defer src="js/supabase-sync.js?v=6.7"></script>
+<script defer src="js/modules-project-master.js?v=6.7"></script>
+<script defer src="js/modules-project-boq.js?v=6.7"></script>
+<script defer src="js/modules-rekon.js?v=6.7"></script>
+<script defer src="js/modules-rekon-client.js?v=6.7"></script>
+<script defer src="js/modules-documents.js?v=6.7"></script>
+<script defer src="js/modules-finance.js?v=6.7"></script>
+<script defer src="js/modules-warehouse.js?v=6.7"></script>
+<script defer src="js/export-pdf.js?v=6.7"></script>
+<script defer src="js/app.js?v=6.7"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
 <!-- Registrasi Service Worker PWA ACM-ERP -->
 <script>
@@ -2337,4 +2329,4 @@ alter table public.warehouse_transactions add column if not exists gudang_id tex
     }
 </script>
 </body>
-</html>                                                                                                                             
+</html>
