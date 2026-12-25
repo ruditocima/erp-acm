@@ -3,6 +3,13 @@ window.ACM_ModulesProjectMaster = {
         return ['Distribusi', 'Sub-Feeder', 'Hub-Feeder', 'Main-Feeder', 'Uplink', 'Permit', 'SnD', 'Rectifikasi', 'FWA'];
     },
 
+    normalizeProjectTipe(raw) {
+        const val = String(raw || '').trim();
+        if (!val) return '';
+        const found = this.getProjectTipeOptions().find(o => o.toUpperCase() === val.toUpperCase());
+        return found || val;
+    },
+
     toggleSubcontSpkExpand(kodeProject) {
         this.expandedSubcontSpkProject = (this.expandedSubcontSpkProject === kodeProject) ? '' : kodeProject;
         this.scheduleIconRefresh();
@@ -473,7 +480,7 @@ window.ACM_ModulesProjectMaster = {
         const noPO = (this.formProject.noPO || '').trim();
         const region = (this.formProject.region || '').trim();
         const projectName = (this.formProject.projectName || '').trim();
-        const tipe = (this.formProject.tipe || '').trim().toUpperCase();
+        const tipe = this.normalizeProjectTipe(this.formProject.tipe);
 
         if (!kode || !noPO || !region || !projectName) {
             this.projectFormError = 'Kode Project, Nomor PO, Area/Region, dan Nama Project wajib diisi.';
@@ -564,7 +571,7 @@ window.ACM_ModulesProjectMaster = {
             const mapped = this.mapProjectFromDb(data);
             payload = {
                 ...mapped,
-                tipe: mapped.tipe || tipe,
+                tipe: this.normalizeProjectTipe(mapped.tipe || tipe),
                 statusPermit: mapped.statusPermit || 'BELUM MULAI',
                 statusSnd: mapped.statusSnd || 'BELUM MULAI'
             };
@@ -683,7 +690,7 @@ window.ACM_ModulesProjectMaster = {
                 if (res.data.id) prj.id = res.data.id;
                 prj.clientId = res.data.client_id || '';
                 prj.khsVersionId = res.data.khs_version_id || '';
-                if (Object.prototype.hasOwnProperty.call(res.data, 'tipe')) prj.tipe = (res.data.tipe || '').trim();
+                if (Object.prototype.hasOwnProperty.call(res.data, 'tipe')) prj.tipe = this.normalizeProjectTipe(res.data.tipe);
                 if (Object.prototype.hasOwnProperty.call(res.data, 'status_permit')) prj.statusPermit = (res.data.status_permit || '').trim();
                 if (Object.prototype.hasOwnProperty.call(res.data, 'status_snd')) prj.statusSnd = (res.data.status_snd || '').trim();
                 this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
@@ -699,6 +706,19 @@ window.ACM_ModulesProjectMaster = {
         if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
         if (toastMsg) this.showToast(toastMsg);
         return true;
+    },
+
+    async onProjectInlineTipeChange(prj, newTipe) {
+        if (!this.canPerm('project_list', 'U')) {
+            this.showToast('Akses ditolak: Role Anda hanya memiliki izin baca (Read-Only).');
+            return;
+        }
+        const prevTipe = prj.tipe;
+        prj.tipe = this.normalizeProjectTipe(newTipe);
+        const ok = await this.updateProjectDirect(prj, 'Tipe ' + prj.kodeProject + ' disimpan ke Supabase');
+        if (!ok) {
+            prj.tipe = prevTipe;
+        }
     },
 
     async onProjectInlineClientChange(prj, newClientId) {
@@ -746,7 +766,7 @@ window.ACM_ModulesProjectMaster = {
             oldKodeProject: prj.kodeProject,
             oldNoPO: prj.noPO || '',
             masa: prj.masa || '',
-            tipe: prj.tipe || '',
+            tipe: this.normalizeProjectTipe(prj.tipe),
             kodeProject: prj.kodeProject,
             noPO: prj.noPO || '',
             region: prj.region || '',
@@ -770,7 +790,7 @@ window.ACM_ModulesProjectMaster = {
         const oldPO = this.formEditProject.oldNoPO;
         const newPO = (this.formEditProject.noPO || '').trim();
         const newMasa = this.formEditProject.masa || '';
-        const newTipe = (this.formEditProject.tipe || '').trim().toUpperCase();
+        const newTipe = this.normalizeProjectTipe(this.formEditProject.tipe);
         const newRegion = (this.formEditProject.region || '').trim();
         const newName = (this.formEditProject.projectName || '').trim();
 
@@ -1061,7 +1081,9 @@ window.ACM_ModulesProjectMaster = {
 
                 const existingPrj = (this.masterProject || []).find(p => p.kodeProject === kode);
                 const masaVal = idxMasa !== -1 ? normalizeCsvDate(cols[idxMasa]) : '';
-                const tipeVal = idxTipe !== -1 ? (cols[idxTipe] || '').replace(/^-$/, '').trim().toUpperCase() : (existingPrj?.tipe || '');
+                const tipeVal = idxTipe !== -1
+                    ? this.normalizeProjectTipe((cols[idxTipe] || '').replace(/^-$/, ''))
+                    : this.normalizeProjectTipe(existingPrj?.tipe || '');
                 importedRows.push({
                     masa: masaVal,
                     tipe: tipeVal,
@@ -1274,8 +1296,13 @@ window.ACM_ModulesProjectMaster = {
     getFilteredPermitLogs() {
         const list = Array.isArray(this.permitLogs) ? this.permitLogs : [];
         const filterCode = this.permitForm?.kodeProject || (this.selectedPermitProject && this.selectedPermitProject !== 'ALL' ? this.selectedPermitProject : '');
-        if (!filterCode) return list;
-        return list.filter(l => l.kodeProject === filterCode);
+        const selSt = this.permitFilterStatus || 'ALL';
+        return list.filter(l => {
+            if (!l) return false;
+            if (filterCode && l.kodeProject !== filterCode) return false;
+            if (selSt !== 'ALL' && l.status !== selSt) return false;
+            return true;
+        });
     },
 
     getVisiblePermitLogs() {
@@ -1357,6 +1384,36 @@ window.ACM_ModulesProjectMaster = {
         }
     },
 
+    async deletePermitLog(logId) {
+        if (!this.canPerm('permit_update', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus log Permit.');
+            return;
+        }
+        const target = (this.permitLogs || []).find(l => l && l.id === logId);
+        if (!target) return;
+
+        try {
+            this.permitLogs = (this.permitLogs || []).filter(l => l && l.id !== logId);
+            const prj = this.getProjectByCode(target.kodeProject);
+            if (prj) {
+                const nextLatest = this.getPermitLatestLogForProject(target.kodeProject);
+                prj.statusPermit = nextLatest ? nextLatest.status : 'BELUM MULAI';
+            }
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                await this.deleteRowDirect('project_permit_logs', 'id', logId);
+                if (prj) await this.updateProjectDirect(prj);
+            }
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.showToast('Log Permit berhasil dihapus.');
+            this.scheduleIconRefresh();
+        } catch (err) {
+            this.showToast('Gagal menghapus log Permit: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
     // --- MENU: UPDATE SND ---
     getFilteredSndProjects() {
         const list = Array.isArray(this.masterProject) ? this.masterProject : [];
@@ -1416,8 +1473,13 @@ window.ACM_ModulesProjectMaster = {
     getFilteredSndLogs() {
         const list = Array.isArray(this.sndLogs) ? this.sndLogs : [];
         const filterCode = this.sndForm?.kodeProject || (this.selectedSndProject && this.selectedSndProject !== 'ALL' ? this.selectedSndProject : '');
-        if (!filterCode) return list;
-        return list.filter(l => l.kodeProject === filterCode);
+        const selSt = this.sndFilterStatus || 'ALL';
+        return list.filter(l => {
+            if (!l) return false;
+            if (filterCode && l.kodeProject !== filterCode) return false;
+            if (selSt !== 'ALL' && l.status !== selSt) return false;
+            return true;
+        });
     },
 
     getVisibleSndLogs() {
@@ -1495,6 +1557,36 @@ window.ACM_ModulesProjectMaster = {
             this.showToast('Gagal simpan Update SND: ' + (err.message || err));
         } finally {
             this.isSubmitting = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
+    async deleteSndLog(logId) {
+        if (!this.canPerm('snd_update', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus log SND.');
+            return;
+        }
+        const target = (this.sndLogs || []).find(l => l && l.id === logId);
+        if (!target) return;
+
+        try {
+            this.sndLogs = (this.sndLogs || []).filter(l => l && l.id !== logId);
+            const prj = this.getProjectByCode(target.kodeProject);
+            if (prj) {
+                const nextLatest = this.getSndLatestLogForProject(target.kodeProject);
+                prj.statusSnd = nextLatest ? nextLatest.status : 'BELUM MULAI';
+            }
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                await this.deleteRowDirect('project_snd_logs', 'id', logId);
+                if (prj) await this.updateProjectDirect(prj);
+            }
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.showToast('Log SND berhasil dihapus.');
+            this.scheduleIconRefresh();
+        } catch (err) {
+            this.showToast('Gagal menghapus log SND: ' + (err.message || err));
+        } finally {
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     }
