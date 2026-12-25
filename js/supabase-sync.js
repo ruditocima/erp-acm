@@ -3,8 +3,8 @@ window._acmActivePullPromise = null;
 window.ACM_SupabaseSync = {
     ALL_SYNC_TABLES: [
         'clients', 'khs_versions', 'khs_items', 'subconts', 'subcont_rates',
-        'master_projects', 'project_doc_status', 'project_boq_lines',
-        'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses',
+        'master_projects', 'project_doc_status', 'project_permit_logs', 'project_snd_logs',
+        'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses',
         'master_barang', 'warehouse_transactions', 'spk_documents',
         'ba_rekon_documents', 'rekon_materials', 'subcont_invoices',
         'client_invoices', 'notifications'
@@ -18,6 +18,8 @@ window.ACM_SupabaseSync = {
         subcont_rates:          { prop: 'subcontRates', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontRateFromDb', scope: 'subcont_rate' },
         master_projects:        { prop: 'masterProject', pkDb: 'id', pkApp: 'id', altPkDb: 'kode_project', altPkApp: 'kodeProject', mapper: 'mapProjectFromDb', scope: 'project_master', prepend: true },
         project_doc_status:     { prop: 'projectDocStatus', pkDb: 'kode_project', pkApp: 'kodeProject', mapper: 'mapDocStatusFromDb', scope: 'project' },
+        project_permit_logs:    { prop: 'permitLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapPermitLogFromDb', scope: 'project', prepend: true },
+        project_snd_logs:       { prop: 'sndLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapSndLogFromDb', scope: 'project', prepend: true },
         project_boq_lines:      { prop: 'projectBoqLines', pkDb: 'id', pkApp: 'id', mapper: 'mapProjectBoqFromDb', scope: 'project' },
         subcont_boq_lines:      { prop: 'subcontBoqLines', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontBoqFromDb', scope: 'project' },
         adendum_logs:           { prop: 'adendumLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapAdendumFromDb', scope: 'project', prepend: true },
@@ -44,6 +46,7 @@ window.ACM_SupabaseSync = {
         if (roleKey === 'SPV') {
             return [
                 'clients', 'subconts', 'master_projects', 'project_doc_status',
+                'project_permit_logs', 'project_snd_logs',
                 'project_boq_lines', 'subcont_boq_lines', 'waspang_logs',
                 'warehouses', 'master_barang', 'warehouse_transactions',
                 'spk_documents', 'ba_rekon_documents', 'rekon_materials', 'notifications'
@@ -52,6 +55,7 @@ window.ACM_SupabaseSync = {
         if (roleKey === 'WH') {
             return [
                 'clients', 'subconts', 'master_projects', 'project_doc_status',
+                'project_permit_logs', 'project_snd_logs',
                 'subcont_boq_lines', 'warehouses', 'master_barang',
                 'warehouse_transactions', 'spk_documents', 'ba_rekon_documents',
                 'rekon_materials', 'notifications'
@@ -60,12 +64,19 @@ window.ACM_SupabaseSync = {
         if (roleKey === 'DC') {
             return [
                 'clients', 'khs_versions', 'subconts', 'master_projects',
-                'project_doc_status', 'project_boq_lines', 'subcont_boq_lines',
+                'project_doc_status', 'project_permit_logs', 'project_snd_logs',
+                'project_boq_lines', 'subcont_boq_lines',
                 'adendum_logs', 'warehouses', 'spk_documents',
                 'ba_rekon_documents', 'subcont_invoices', 'client_invoices', 'notifications'
             ];
         }
         return [...this.ALL_SYNC_TABLES];
+    },
+
+    stripLegacyProjectCols(row) {
+        if (!row || typeof row !== 'object') return row;
+        const { tipe, status_permit, status_snd, ...rest } = row;
+        return rest;
     },
 
     async fetchTableRows(tableName) {
@@ -98,6 +109,16 @@ window.ACM_SupabaseSync = {
             .select();
         if (error) {
             const msg = String(error.message || '');
+            const code = String(error.code || '');
+            if (table === 'master_projects' && (msg.includes('tipe') || msg.includes('status_permit') || msg.includes('status_snd') || msg.includes('schema cache'))) {
+                const legacyRows = rows.map(r => this.stripLegacyProjectCols(r));
+                const retry = await supabaseClient
+                    .from(table)
+                    .upsert(legacyRows, { onConflict: conflictCol })
+                    .select();
+                if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
+                return retry.data || [];
+            }
             if (table === 'notifications' && (msg.includes('target_roles') || msg.includes('read_by') || msg.includes('created_by_id') || msg.includes('schema cache'))) {
                 this._notifSupportsReadBy = false;
                 const legacyRows = rows.map(r => {
@@ -123,9 +144,28 @@ window.ACM_SupabaseSync = {
                 if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
                 return retry.data || [];
             }
-            if (table === 'warehouse_transactions' && (msg.includes('drum_id') || msg.includes('status') || msg.includes('approved_') || msg.includes('rejected_') || msg.includes('schema cache'))) {
+            if (table === 'warehouse_transactions' && (code === '23503' || msg.toLowerCase().includes('foreign key')) && msg.toLowerCase().includes('subcont')) {
+                const fkSafeRows = rows.map(r => {
+                    const subTag = r.subcont_id ? `[SUBCONT:${r.subcont_id}]` : '';
+                    return {
+                        ...r,
+                        subcont_id: null,
+                        keterangan: subTag ? (r.keterangan ? `${subTag} ${r.keterangan}` : subTag) : r.keterangan
+                    };
+                });
+                const retry = await supabaseClient
+                    .from(table)
+                    .upsert(fkSafeRows, { onConflict: conflictCol })
+                    .select();
+                if (!retry.error) return retry.data || [];
+                const retryMsg = String(retry.error.message || '');
+                if (!(retryMsg.includes('drum_id') || retryMsg.includes('status') || retryMsg.includes('approved_') || retryMsg.includes('rejected_') || retryMsg.includes('schema cache'))) {
+                    throw new Error(`[${table}] ${retry.error.message}`);
+                }
+            }
+            if (table === 'warehouse_transactions' && (msg.includes('drum_id') || msg.includes('status') || msg.includes('approved_') || msg.includes('rejected_') || msg.includes('schema cache') || ((code === '23503' || msg.toLowerCase().includes('foreign key')) && msg.toLowerCase().includes('subcont')))) {
                 const needsStripDrum = msg.includes('drum_id');
-                const buildLegacyWhRows = (stripDrum) => rows.map(r => {
+                const buildLegacyWhRows = (stripDrum, stripFkSubcont = false) => rows.map(r => {
                     const {
                         status, approved_by, approved_by_id, approved_by_role, approved_by_jabatan, approved_at,
                         rejected_by, rejected_reason, drum_id, ...rest
@@ -133,6 +173,10 @@ window.ACM_SupabaseSync = {
                     const tags = [];
                     if (stripDrum && drum_id) tags.push(`[DRUM:${drum_id}]`);
                     else if (!stripDrum) rest.drum_id = drum_id;
+                    if (stripFkSubcont && rest.subcont_id) {
+                        tags.push(`[SUBCONT:${rest.subcont_id}]`);
+                        rest.subcont_id = null;
+                    }
                     if (status) tags.push(`[STATUS:${status}]`);
                     if (approved_by) tags.push(`[APP:${approved_by}|${approved_at || ''}]`);
                     if (rejected_by) tags.push(`[REJ:${rejected_by}|${rejected_reason || ''}]`);
@@ -145,12 +189,17 @@ window.ACM_SupabaseSync = {
 
                 let retry = await supabaseClient
                     .from(table)
-                    .upsert(buildLegacyWhRows(needsStripDrum), { onConflict: conflictCol })
+                    .upsert(buildLegacyWhRows(needsStripDrum, false), { onConflict: conflictCol })
                     .select();
-                if (retry.error && !needsStripDrum && String(retry.error.message || '').includes('drum_id')) {
+                if (retry.error && (String(retry.error.code || '') === '23503' || String(retry.error.message || '').toLowerCase().includes('foreign key'))) {
                     retry = await supabaseClient
                         .from(table)
-                        .upsert(buildLegacyWhRows(true), { onConflict: conflictCol })
+                        .upsert(buildLegacyWhRows(true, true), { onConflict: conflictCol })
+                        .select();
+                } else if (retry.error && !needsStripDrum && String(retry.error.message || '').includes('drum_id')) {
+                    retry = await supabaseClient
+                        .from(table)
+                        .upsert(buildLegacyWhRows(true, false), { onConflict: conflictCol })
                         .select();
                 }
                 if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
@@ -202,6 +251,31 @@ window.ACM_SupabaseSync = {
                 if (local && dbRow.id) local.id = dbRow.id;
             });
         }
+    },
+
+    reconcileProjectPermitSndFromLogs() {
+        if (!Array.isArray(this.masterProject)) return;
+        const latestPermit = {};
+        (this.permitLogs || []).forEach(l => {
+            if (l && l.kodeProject && !latestPermit[l.kodeProject]) {
+                latestPermit[l.kodeProject] = l.status;
+            }
+        });
+        const latestSnd = {};
+        (this.sndLogs || []).forEach(l => {
+            if (l && l.kodeProject && !latestSnd[l.kodeProject]) {
+                latestSnd[l.kodeProject] = l.status;
+            }
+        });
+        this.masterProject.forEach(p => {
+            if (!p) return;
+            if ((!p.statusPermit || p.statusPermit === 'BELUM MULAI') && latestPermit[p.kodeProject]) {
+                p.statusPermit = latestPermit[p.kodeProject];
+            }
+            if ((!p.statusSnd || p.statusSnd === 'BELUM MULAI') && latestSnd[p.kodeProject]) {
+                p.statusSnd = latestSnd[p.kodeProject];
+            }
+        });
     },
 
     applyPulledTableData(resMap) {
@@ -276,6 +350,18 @@ window.ACM_SupabaseSync = {
         if (resMap.project_doc_status) {
             const list = resMap.project_doc_status.map(this.mapDocStatusFromDb);
             this.projectDocStatus = restricted ? list.filter(d => allowedProjectCodes.has(d.kodeProject)) : list;
+        }
+        if (resMap.project_permit_logs) {
+            const list = resMap.project_permit_logs
+                .map(this.mapPermitLogFromDb)
+                .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
+            this.permitLogs = restricted ? list.filter(l => allowedProjectCodes.has(l.kodeProject)) : list;
+        }
+        if (resMap.project_snd_logs) {
+            const list = resMap.project_snd_logs
+                .map(this.mapSndLogFromDb)
+                .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
+            this.sndLogs = restricted ? list.filter(l => allowedProjectCodes.has(l.kodeProject)) : list;
         }
         if (resMap.project_boq_lines) {
             const list = resMap.project_boq_lines.map(this.mapProjectBoqFromDb);
@@ -354,6 +440,7 @@ window.ACM_SupabaseSync = {
             this.notifications = resMap.notifications.map(this.mapNotificationFromDb);
         }
 
+        this.reconcileProjectPermitSndFromLogs();
         this.reconcileActiveSelections();
     },
 
@@ -366,7 +453,6 @@ window.ACM_SupabaseSync = {
             const evt = payload.eventType;
             const restricted = typeof this.isRegionRestricted === 'function' ? this.isRegionRestricted() : false;
 
-            // Jika subcont/khs_versions berubah pada mode region terbatas, fallback tarik tabel terkait agar filter tetap akurat
             if (restricted && (meta.scope === 'subcont' || meta.scope === 'subcont_rate')) {
                 return false;
             }
@@ -441,6 +527,10 @@ window.ACM_SupabaseSync = {
                 } else {
                     arr.push(mapped);
                 }
+
+                if (tbl === 'project_permit_logs' || tbl === 'project_snd_logs' || tbl === 'master_projects') {
+                    this.reconcileProjectPermitSndFromLogs();
+                }
             } else {
                 return false;
             }
@@ -496,6 +586,18 @@ window.ACM_SupabaseSync = {
         if (this.selectedDocProject && this.selectedDocProject !== 'ALL' && !this.masterProject.some(p => p.kodeProject === this.selectedDocProject)) {
             this.selectedDocProject = '';
         }
+        if (this.selectedPermitProject && this.selectedPermitProject !== 'ALL' && !this.masterProject.some(p => p.kodeProject === this.selectedPermitProject)) {
+            this.selectedPermitProject = '';
+        }
+        if (this.selectedSndProject && this.selectedSndProject !== 'ALL' && !this.masterProject.some(p => p.kodeProject === this.selectedSndProject)) {
+            this.selectedSndProject = '';
+        }
+        if (this.permitForm?.kodeProject && !this.masterProject.some(p => p.kodeProject === this.permitForm.kodeProject)) {
+            this.permitForm.kodeProject = '';
+        }
+        if (this.sndForm?.kodeProject && !this.masterProject.some(p => p.kodeProject === this.sndForm.kodeProject)) {
+            this.sndForm.kodeProject = '';
+        }
         if (this.subcontInvProjectFilter && this.subcontInvProjectFilter !== 'ALL' && !this.masterProject.some(p => p.kodeProject === this.subcontInvProjectFilter)) {
             this.subcontInvProjectFilter = '';
         }
@@ -545,7 +647,7 @@ window.ACM_SupabaseSync = {
                 });
 
                 if (isFullPull) {
-                    const extTables = ['warehouses', 'warehouse_transactions', 'spk_documents', 'ba_rekon_documents'];
+                    const extTables = ['warehouses', 'warehouse_transactions', 'spk_documents', 'ba_rekon_documents', 'project_permit_logs', 'project_snd_logs'];
                     this.missingExtensionTables = failedTables
                         .filter(f => extTables.includes(f.table))
                         .map(f => f.table);

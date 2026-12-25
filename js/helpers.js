@@ -1,3 +1,4 @@
+
 (() => {
     const _frameMemo = new Map();
     let _memoFlushScheduled = false;
@@ -109,6 +110,10 @@
         },
 
         getSubcontName(subcontId) {
+            if (!subcontId) return '-';
+            if (subcontId === 'Other Subcont' || subcontId === 'OTHER_SUBCONT') {
+                return 'Other Subcont';
+            }
             const s = (this.subconts || []).find(x => x.id === subcontId);
             return s ? s.name : (subcontId || '-');
         },
@@ -116,6 +121,57 @@
         getProjectByCode(kodeProject) {
             if (!kodeProject) return undefined;
             return (this.masterProject || []).find(p => p.kodeProject === kodeProject);
+        },
+
+        // --- HELPER STATUS PERMIT & SND ---
+        getProjectStatusPermit(prj) {
+            const kode = typeof prj === 'string' ? prj : (prj?.kodeProject || '');
+            const direct = typeof prj === 'object' ? (prj?.statusPermit || '').trim() : '';
+            if (direct) return direct;
+            if (kode) {
+                const latest = (this.permitLogs || []).find(l => l && l.kodeProject === kode && l.status);
+                if (latest) return latest.status;
+            }
+            return 'BELUM MULAI';
+        },
+
+        getProjectStatusSnd(prj) {
+            const kode = typeof prj === 'string' ? prj : (prj?.kodeProject || '');
+            const direct = typeof prj === 'object' ? (prj?.statusSnd || '').trim() : '';
+            if (direct) return direct;
+            if (kode) {
+                const latest = (this.sndLogs || []).find(l => l && l.kodeProject === kode && l.status);
+                if (latest) return latest.status;
+            }
+            return 'BELUM MULAI';
+        },
+
+        getPermitStatusBadgeClass(status) {
+            const st = String(status || '').toUpperCase();
+            if (st.includes('APPROVED') || st.includes('TERBIT') || st.includes('TIDAK PERLU')) {
+                return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+            }
+            if (st.includes('REVISI') || st.includes('KENDALA')) {
+                return 'bg-rose-500/15 text-rose-300 border border-rose-500/30';
+            }
+            if (st === '' || st === 'BELUM MULAI') {
+                return 'bg-slate-800 text-slate-400 border border-slate-700';
+            }
+            return 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        },
+
+        getSndStatusBadgeClass(status) {
+            const st = String(status || '').toUpperCase();
+            if (st.includes('APPROVED') || st.includes('FINAL') || st.includes('ABD')) {
+                return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+            }
+            if (st.includes('REVISI')) {
+                return 'bg-rose-500/15 text-rose-300 border border-rose-500/30';
+            }
+            if (st === '' || st === 'BELUM MULAI') {
+                return 'bg-slate-800 text-slate-400 border border-slate-700';
+            }
+            return 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30';
         },
 
         // --- HELPER SEARCHABLE DROPDOWN PROJECT ---
@@ -128,7 +184,8 @@
                 return (p.kodeProject || '').toLowerCase().includes(q)
                     || (p.projectName || '').toLowerCase().includes(q)
                     || (p.noPO || '').toLowerCase().includes(q)
-                    || (p.region || '').toLowerCase().includes(q);
+                    || (p.region || '').toLowerCase().includes(q)
+                    || (p.tipe || '').toLowerCase().includes(q);
             });
         },
 

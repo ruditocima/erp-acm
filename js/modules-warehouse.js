@@ -1,3 +1,5 @@
+Berikut lanjutan file utuh pembaharuan mulai dari `js/modules-warehouse.js` hingga selesai:
+
 window.ACM_ModulesWarehouse = {
     // --- HELPER MASTER GUDANG & REGIONAL ---
     getWarehouseRegions(includeAllRegions = false) {
@@ -590,6 +592,7 @@ window.ACM_ModulesWarehouse = {
                 if (!docNo) return;
                 if (!map[docNo]) {
                     const prj = tx.kodeProject ? this.getProjectByCode(tx.kodeProject) : null;
+                    const resolvedSubId = tx.subcontId || (tx.jenisTx === 'KELUAR_SUBCONT' ? 'Other Subcont' : '');
                     map[docNo] = {
                         noDokumen: docNo,
                         tanggal: tx.tanggal || '-',
@@ -601,8 +604,8 @@ window.ACM_ModulesWarehouse = {
                         targetGudangLabel: tx.targetGudangId ? this.getWarehouseLabelShort(tx.targetGudangId) : '',
                         kodeProject: tx.kodeProject || '',
                         projectName: prj ? prj.projectName : '',
-                        subcontId: tx.subcontId || '',
-                        subcontName: tx.subcontId ? this.getSubcontName(tx.subcontId) : '',
+                        subcontId: resolvedSubId,
+                        subcontName: resolvedSubId ? this.getSubcontName(resolvedSubId) : '',
                         createdBy: tx.createdBy || 'Warehouse',
                         createdAt: tx.createdAt || '',
                         status: 'Pending Approval',
@@ -867,6 +870,7 @@ window.ACM_ModulesWarehouse = {
             this.scheduleIconRefresh();
         }
     },
+
     getWarehouseSubcontMaterialStats(kodeProject, subcontId, kodeBarang) {
         if (!kodeProject || !subcontId || !kodeBarang) {
             return { qtyAmbil: 0, qtyReturn: 0, sisaLapangan: 0 };
@@ -1631,7 +1635,7 @@ window.ACM_ModulesWarehouse = {
         this.formWarehouseTx.kodeProject = kodeProject || '';
         const prj = this.getProjectByCode(this.formWarehouseTx.kodeProject);
         if (prj && Array.isArray(prj.subcontIds) && prj.subcontIds.length > 0) {
-            if (!this.formWarehouseTx.subcontId || !prj.subcontIds.includes(this.formWarehouseTx.subcontId)) {
+            if (!this.formWarehouseTx.subcontId || (this.formWarehouseTx.subcontId !== 'Other Subcont' && !prj.subcontIds.includes(this.formWarehouseTx.subcontId))) {
                 this.formWarehouseTx.subcontId = prj.subcontIds[0];
             }
         }
@@ -1691,9 +1695,9 @@ window.ACM_ModulesWarehouse = {
                 return;
             }
         }
-        if (f.jenisTx === 'KELUAR_SUBCONT' || f.jenisTx === 'RETURN_SUBCONT') {
+        if (f.jenisTx === 'RETURN_SUBCONT') {
             if (!f.kodeProject || !f.subcontId) {
-                this.warehouseFormError = 'Project dan Tim Subcont wajib dipilih untuk BAST Keluar / Return.';
+                this.warehouseFormError = 'Project dan Tim Subcont wajib dipilih untuk BAST Return.';
                 return;
             }
         }
@@ -1719,7 +1723,7 @@ window.ACM_ModulesWarehouse = {
                 }
             }
 
-            if (f.jenisTx === 'RETURN_SUBCONT') {
+            if (f.jenisTx === 'RETURN_SUBCONT' && f.kodeProject && f.subcontId) {
                 const subStats = this.getWarehouseSubcontMaterialStats(f.kodeProject, f.subcontId, it.kodeBarang);
                 if (subStats.qtyAmbil > 0 && qty > subStats.sisaLapangan + 1e-6) {
                     this.warehouseFormError = 'Qty Return "' + it.kodeBarang + '" (' + qty + ') melebihi sisa material yang diambil Subcont (' + subStats.sisaLapangan + ' ' + it.satuan + ').';
@@ -1879,6 +1883,13 @@ window.ACM_ModulesWarehouse = {
                 cleanDocNo = this.autoGenerateWarehouseDocNo(f.jenisTx, tanggal, remoteDocRows);
             }
 
+            const resolvedProject = (f.jenisTx === 'KELUAR_SUBCONT' || f.jenisTx === 'RETURN_SUBCONT')
+                ? (f.kodeProject || '').trim()
+                : '';
+            const resolvedSubcontId = f.jenisTx === 'KELUAR_SUBCONT'
+                ? ((f.subcontId || '').trim() || 'Other Subcont')
+                : (f.jenisTx === 'RETURN_SUBCONT' ? (f.subcontId || '').trim() : '');
+
             const baseTs = Date.now();
             const createdAtStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
             const newRows = rowsToBuild.map((r, idx) => ({
@@ -1892,8 +1903,8 @@ window.ACM_ModulesWarehouse = {
                 satuan: r.satuan,
                 drumId: r.drumId || '',
                 qty: r.qty,
-                kodeProject: (f.jenisTx === 'KELUAR_SUBCONT' || f.jenisTx === 'RETURN_SUBCONT') ? (f.kodeProject || '') : '',
-                subcontId: (f.jenisTx === 'KELUAR_SUBCONT' || f.jenisTx === 'RETURN_SUBCONT') ? (f.subcontId || '') : '',
+                kodeProject: resolvedProject,
+                subcontId: resolvedSubcontId,
                 segmen: (f.segmen || '').trim(),
                 noDokumen: cleanDocNo,
                 keterangan: (f.keterangan || '').trim(),
@@ -1917,7 +1928,8 @@ window.ACM_ModulesWarehouse = {
                 nominal: 0,
                 detail: this.getWarehouseTxLabel(f.jenisTx)
                     + ' • ' + this.getWarehouseLabelShort(f.gudangId)
-                    + (f.kodeProject ? (' • Project: ' + f.kodeProject) : '')
+                    + (resolvedProject ? (' • Project: ' + resolvedProject) : '')
+                    + (resolvedSubcontId ? (' • Subcont: ' + this.getSubcontName(resolvedSubcontId)) : '')
                     + ' • ' + items.length + ' Material (' + totalQty.toLocaleString('id-ID') + ') • Menunggu Approval PM',
                 timestamp: createdAtStr,
                 isRead: false,
@@ -2029,7 +2041,9 @@ window.ACM_ModulesWarehouse = {
                 if (q) {
                     const srcName = this.getWarehouseName(tx.gudangId).toLowerCase();
                     const dstName = tx.targetGudangId ? this.getWarehouseName(tx.targetGudangId).toLowerCase() : '';
-                    const subName = tx.subcontId ? this.getSubcontName(tx.subcontId).toLowerCase() : '';
+                    const subName = tx.subcontId
+                        ? this.getSubcontName(tx.subcontId).toLowerCase()
+                        : (tx.jenisTx === 'KELUAR_SUBCONT' ? 'other subcont' : '');
                     const match = (tx.noDokumen || '').toLowerCase().includes(q)
                         || (tx.kodeBarang || '').toLowerCase().includes(q)
                         || (tx.namaBarang || '').toLowerCase().includes(q)
@@ -2332,3 +2346,4 @@ window.ACM_ModulesWarehouse = {
         };
     }
 };
+

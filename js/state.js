@@ -81,7 +81,7 @@ window.ACM_State = {
     subcontRates: [],
     lastCsvImport: '',
 
-    // --- 2. DATA PROJECT, SPK, BA REKON & MULTI-SUBCONT BOQ ---
+    // --- 2. DATA PROJECT, SPK, BA REKON, PERMIT & SND ---
     masterProject: [],
     masterProjectDisplayLimit: 30,
     selectedFinanceProject: '',
@@ -102,6 +102,50 @@ window.ACM_State = {
     spkDocuments: [],
     baRekonDocuments: [],
     rejectDocBox: { show: false, type: '', reason: '' },
+
+    // --- PERMIT & SND ---
+    permitStatusOptions: [
+        'BELUM MULAI',
+        'SURVEY PERIZINAN',
+        'PENGAJUAN PERMIT',
+        'PROSES VERIFIKASI / REKOM',
+        'REVISI / KENDALA',
+        'PERMIT APPROVED / TERBIT',
+        'TIDAK PERLU PERMIT'
+    ],
+    sndStatusOptions: [
+        'BELUM MULAI',
+        'SURVEY LAPANGAN',
+        'DRAFTING / DESIGN',
+        'REVIEW KLIEN',
+        'REVISI DESIGN',
+        'SND APPROVED / FINAL',
+        'AS-BUILT DRAWING (ABD)'
+    ],
+    permitLogs: [],
+    sndLogs: [],
+    selectedPermitProject: '',
+    permitFilterStatus: 'ALL',
+    permitDisplayLimit: 40,
+    permitForm: {
+        tanggal: new Date().toISOString().split('T')[0],
+        kodeProject: '',
+        status: 'SURVEY PERIZINAN',
+        keterangan: '',
+        attachmentUrl: '',
+        attachmentName: ''
+    },
+    selectedSndProject: '',
+    sndFilterStatus: 'ALL',
+    sndDisplayLimit: 40,
+    sndForm: {
+        tanggal: new Date().toISOString().split('T')[0],
+        kodeProject: '',
+        status: 'SURVEY LAPANGAN',
+        keterangan: '',
+        attachmentUrl: '',
+        attachmentName: ''
+    },
 
     spkDraft: {
         id: '', kodeProject: '', projectName: '', noPO: '', region: '', subcontId: '', subcontName: '', subcontArea: '', segmen: '',
@@ -183,6 +227,7 @@ window.ACM_State = {
             sisaBelumDitagihDpp: 0
         }
     },
+
     // --- 3. DATA WAREHOUSE / LOGISTIK (MULTI-GUDANG PER REGIONAL) ---
     warehouses: [],
     allWarehouses: [],
@@ -278,8 +323,8 @@ window.ACM_State = {
     formKhs: { khsVersionId: '', designator: '', namaPekerjaan: '', satuan: 'Meter', isClientMaterial: false, hargaMaterial: 0, hargaJasa: 0 },
     formSubcont: { name: '', area: '' },
     formSubcontRate: { searchQuery: '', dropdownOpen: false, items: [] },
-    formProject: { masa: '', kodeProject: '', noPO: '', clientId: '', khsVersionId: '', region: '', projectName: '', subcontIds: [], segments: [] },
-    formEditProject: { id: '', oldKodeProject: '', oldNoPO: '', masa: '', kodeProject: '', noPO: '', region: '', projectName: '' },
+    formProject: { masa: '', tipe: '', kodeProject: '', noPO: '', clientId: '', khsVersionId: '', region: '', projectName: '', subcontIds: [], segments: [] },
+    formEditProject: { id: '', oldKodeProject: '', oldNoPO: '', masa: '', tipe: '', kodeProject: '', noPO: '', region: '', projectName: '' },
     manageSubcontProject: { kodeProject: '', projectName: '', subcontIds: [] },
     formBoqKhs: { searchQuery: '', dropdownOpen: false, items: [], dismissedAutoTargets: [] },
     formAdendum: { id: '', designator: '', namaPekerjaan: '', isClientMaterial: false, volAwal: 0, hargaMaterial: 0, hargaJasa: 0, alasan: '' },

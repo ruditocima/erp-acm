@@ -1,4 +1,8 @@
 window.ACM_ModulesProjectMaster = {
+    getProjectTipeOptions() {
+        return ['FTTH', 'CLUSTER', 'FEEDER', 'SUBFEEDER', 'BACKBONE', 'POLE', 'MAINTENANCE', 'SURVEY', 'LAINNYA'];
+    },
+
     toggleSubcontSpkExpand(kodeProject) {
         this.expandedSubcontSpkProject = (this.expandedSubcontSpkProject === kodeProject) ? '' : kodeProject;
         this.scheduleIconRefresh();
@@ -440,6 +444,7 @@ window.ACM_ModulesProjectMaster = {
         const defVers = clientVersions.find(v => v.isDefault)?.id || clientVersions[0]?.id || '';
         this.formProject = {
             masa: '',
+            tipe: '',
             kodeProject: '',
             noPO: '',
             clientId: defClient,
@@ -468,6 +473,7 @@ window.ACM_ModulesProjectMaster = {
         const noPO = (this.formProject.noPO || '').trim();
         const region = (this.formProject.region || '').trim();
         const projectName = (this.formProject.projectName || '').trim();
+        const tipe = (this.formProject.tipe || '').trim().toUpperCase();
 
         if (!kode || !noPO || !region || !projectName) {
             this.projectFormError = 'Kode Project, Nomor PO, Area/Region, dan Nama Project wajib diisi.';
@@ -500,12 +506,15 @@ window.ACM_ModulesProjectMaster = {
         let payload = {
             ...this.formProject,
             masa: this.formProject.masa || '',
+            tipe,
             kodeProject: kode,
             noPO,
             region,
             projectName,
             subcontIds: [...(this.formProject.subcontIds || [])],
-            segments: [...(this.formProject.segments || [])]
+            segments: [...(this.formProject.segments || [])],
+            statusPermit: 'BELUM MULAI',
+            statusSnd: 'BELUM MULAI'
         };
 
         this.isSavingProject = true;
@@ -519,6 +528,17 @@ window.ACM_ModulesProjectMaster = {
                 .insert(dbRow)
                 .select()
                 .single();
+
+            if (error && (String(error.message || '').includes('tipe') || String(error.message || '').includes('status_permit') || String(error.message || '').includes('status_snd') || String(error.message || '').includes('schema cache'))) {
+                dbRow = this.stripLegacyProjectCols(dbRow);
+                const retryCols = await supabaseClient
+                    .from('master_projects')
+                    .insert(dbRow)
+                    .select()
+                    .single();
+                data = retryCols.data;
+                error = retryCols.error;
+            }
 
             if (error && (error.code === '23502' || (error.message && error.message.toLowerCase().includes('null value in column "id"')))) {
                 dbRow = { ...dbRow, id: this.generateUuidFallback() };
@@ -541,7 +561,13 @@ window.ACM_ModulesProjectMaster = {
                 throw new Error('Data tidak tersimpan di database. Periksa RLS policy tabel master_projects.');
             }
 
-            payload = this.mapProjectFromDb(data);
+            const mapped = this.mapProjectFromDb(data);
+            payload = {
+                ...mapped,
+                tipe: mapped.tipe || tipe,
+                statusPermit: mapped.statusPermit || 'BELUM MULAI',
+                statusSnd: mapped.statusSnd || 'BELUM MULAI'
+            };
             if (!this._allProjectMetaMap) this._allProjectMetaMap = {};
             this._allProjectMetaMap[payload.kodeProject] = { region: payload.region || '', noPO: payload.noPO || '' };
 
@@ -620,19 +646,19 @@ window.ACM_ModulesProjectMaster = {
             this.isLocalPushing = true;
             this.isSyncingSupabase = true;
             try {
-                const dbPayload = this.mapProjectToDb(prj, false);
-                let res;
-                if (prj.id) {
-                    res = await supabaseClient
+                let dbPayload = this.mapProjectToDb(prj, false);
+                const runSave = async (payloadObj) => {
+                    if (prj.id) {
+                        return await supabaseClient
+                            .from('master_projects')
+                            .update(payloadObj)
+                            .eq('id', prj.id)
+                            .select()
+                            .single();
+                    }
+                    let res = await supabaseClient
                         .from('master_projects')
-                        .update(dbPayload)
-                        .eq('id', prj.id)
-                        .select()
-                        .single();
-                } else {
-                    res = await supabaseClient
-                        .from('master_projects')
-                        .update(dbPayload)
+                        .update(payloadObj)
                         .eq('kode_project', prj.kodeProject)
                         .select()
                         .maybeSingle();
@@ -640,10 +666,16 @@ window.ACM_ModulesProjectMaster = {
                     if (!res.error && !res.data) {
                         res = await supabaseClient
                             .from('master_projects')
-                            .upsert(dbPayload, { onConflict: 'kode_project' })
+                            .upsert(payloadObj, { onConflict: 'kode_project' })
                             .select()
                             .single();
                     }
+                    return res;
+                };
+
+                let res = await runSave(dbPayload);
+                if (res.error && (String(res.error.message || '').includes('tipe') || String(res.error.message || '').includes('status_permit') || String(res.error.message || '').includes('status_snd') || String(res.error.message || '').includes('schema cache'))) {
+                    res = await runSave(this.stripLegacyProjectCols(dbPayload));
                 }
 
                 if (res.error) throw res.error;
@@ -651,6 +683,9 @@ window.ACM_ModulesProjectMaster = {
                 if (res.data.id) prj.id = res.data.id;
                 prj.clientId = res.data.client_id || '';
                 prj.khsVersionId = res.data.khs_version_id || '';
+                if (Object.prototype.hasOwnProperty.call(res.data, 'tipe')) prj.tipe = (res.data.tipe || '').trim();
+                if (Object.prototype.hasOwnProperty.call(res.data, 'status_permit')) prj.statusPermit = (res.data.status_permit || '').trim();
+                if (Object.prototype.hasOwnProperty.call(res.data, 'status_snd')) prj.statusSnd = (res.data.status_snd || '').trim();
                 this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
             } catch (err) {
                 console.error('updateProjectDirect error:', err);
@@ -705,12 +740,13 @@ window.ACM_ModulesProjectMaster = {
     openEditProjectModal(prj) {
         this.projectFormError = '';
         this.isSavingProject = false;
-        this.modalTitle = 'Edit Kode Project & No PO (' + prj.kodeProject + ')';
+        this.modalTitle = 'Edit Project & No PO (' + prj.kodeProject + ')';
         this.formEditProject = {
             id: prj.id || '',
             oldKodeProject: prj.kodeProject,
             oldNoPO: prj.noPO || '',
             masa: prj.masa || '',
+            tipe: prj.tipe || '',
             kodeProject: prj.kodeProject,
             noPO: prj.noPO || '',
             region: prj.region || '',
@@ -734,6 +770,7 @@ window.ACM_ModulesProjectMaster = {
         const oldPO = this.formEditProject.oldNoPO;
         const newPO = (this.formEditProject.noPO || '').trim();
         const newMasa = this.formEditProject.masa || '';
+        const newTipe = (this.formEditProject.tipe || '').trim().toUpperCase();
         const newRegion = (this.formEditProject.region || '').trim();
         const newName = (this.formEditProject.projectName || '').trim();
 
@@ -768,6 +805,7 @@ window.ACM_ModulesProjectMaster = {
 
                 const dbUpdate = {
                     masa: newMasa || null,
+                    tipe: newTipe,
                     kode_project: newCode,
                     no_po: newPO || null,
                     client_id: prj.clientId || null,
@@ -777,9 +815,15 @@ window.ACM_ModulesProjectMaster = {
                     subcont_ids: Array.isArray(prj.subcontIds) ? prj.subcontIds : []
                 };
 
-                const res = prj.id
-                    ? await supabaseClient.from('master_projects').update(dbUpdate).eq('id', prj.id).select().single()
-                    : await supabaseClient.from('master_projects').update(dbUpdate).eq('kode_project', oldCode).select().single();
+                const runUpdate = async (updObj) => prj.id
+                    ? await supabaseClient.from('master_projects').update(updObj).eq('id', prj.id).select().single()
+                    : await supabaseClient.from('master_projects').update(updObj).eq('kode_project', oldCode).select().single();
+
+                let res = await runUpdate(dbUpdate);
+                if (res.error && (String(res.error.message || '').includes('tipe') || String(res.error.message || '').includes('schema cache'))) {
+                    const { tipe, ...legacyUpd } = dbUpdate;
+                    res = await runUpdate(legacyUpd);
+                }
 
                 if (res.error) {
                     if (res.error.code === '23503') {
@@ -801,7 +845,9 @@ window.ACM_ModulesProjectMaster = {
                         { table: 'ba_rekon_documents', payload: { kode_project: newCode, project_name: newName } },
                         { table: 'waspang_logs', payload: { kode_project: newCode, project_name: newName } },
                         { table: 'subcont_invoices', payload: { kode_project: newCode, project_name: newName } },
-                        { table: 'project_doc_status', payload: { kode_project: newCode } }
+                        { table: 'project_doc_status', payload: { kode_project: newCode } },
+                        { table: 'project_permit_logs', payload: { kode_project: newCode, project_name: newName } },
+                        { table: 'project_snd_logs', payload: { kode_project: newCode, project_name: newName } }
                     ];
                     await Promise.all(
                         childUpdates.map(async (u) => {
@@ -825,6 +871,7 @@ window.ACM_ModulesProjectMaster = {
             }
 
             prj.masa = newMasa;
+            prj.tipe = newTipe;
             prj.kodeProject = newCode;
             prj.noPO = newPO;
             prj.region = newRegion;
@@ -845,12 +892,18 @@ window.ACM_ModulesProjectMaster = {
                 (this.waspangLogs || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
                 (this.subcontInvoices || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
                 (this.projectDocStatus || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+                (this.permitLogs || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
+                (this.sndLogs || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
 
                 if (this.selectedBoqProject === oldCode) this.selectedBoqProject = newCode;
                 if (this.selectedRekonProject === oldCode) this.selectedRekonProject = newCode;
                 if (this.selectedClientRekonProject === oldCode) this.selectedClientRekonProject = newCode;
                 if (this.selectedFinanceProject === oldCode) this.selectedFinanceProject = newCode;
                 if (this.selectedDocProject === oldCode) this.selectedDocProject = newCode;
+                if (this.selectedPermitProject === oldCode) this.selectedPermitProject = newCode;
+                if (this.selectedSndProject === oldCode) this.selectedSndProject = newCode;
+                if (this.permitForm?.kodeProject === oldCode) this.permitForm.kodeProject = newCode;
+                if (this.sndForm?.kodeProject === oldCode) this.sndForm.kodeProject = newCode;
                 if (this.subcontInvProjectFilter === oldCode) this.subcontInvProjectFilter = newCode;
                 if (this.expandedSubcontSpkProject === oldCode) this.expandedSubcontSpkProject = newCode;
                 if (this.waspangForm && this.waspangForm.kodeProject === oldCode) this.waspangForm.kodeProject = newCode;
@@ -970,6 +1023,7 @@ window.ACM_ModulesProjectMaster = {
             const idxPO = findIdx('nopo', 'po');
             const idxRegion = findIdx('region', 'area');
             const idxMasa = findIdx('masa', 'tanggal', 'date');
+            const idxTipe = findIdx('tipe', 'type', 'jenisproject');
             const idxKlien = findIdx('klien', 'client');
 
             if (idxKode === -1 || idxNama === -1) {
@@ -1007,8 +1061,10 @@ window.ACM_ModulesProjectMaster = {
 
                 const existingPrj = (this.masterProject || []).find(p => p.kodeProject === kode);
                 const masaVal = idxMasa !== -1 ? normalizeCsvDate(cols[idxMasa]) : '';
+                const tipeVal = idxTipe !== -1 ? (cols[idxTipe] || '').replace(/^-$/, '').trim().toUpperCase() : (existingPrj?.tipe || '');
                 importedRows.push({
                     masa: masaVal,
+                    tipe: tipeVal,
                     kodeProject: kode,
                     noPO: idxPO !== -1 ? (cols[idxPO] || '').replace(/^-$/, '') : '',
                     clientId,
@@ -1016,7 +1072,9 @@ window.ACM_ModulesProjectMaster = {
                     region: rowRegion,
                     projectName: nama,
                     subcontIds: existingPrj?.subcontIds?.length ? [...existingPrj.subcontIds] : [],
-                    segments: existingPrj?.segments?.length ? [...existingPrj.segments] : []
+                    segments: existingPrj?.segments?.length ? [...existingPrj.segments] : [],
+                    statusPermit: existingPrj?.statusPermit || 'BELUM MULAI',
+                    statusSnd: existingPrj?.statusSnd || 'BELUM MULAI'
                 });
             }
 
@@ -1110,7 +1168,8 @@ window.ACM_ModulesProjectMaster = {
             if (queryName) {
                 const nameMatch = (prj.projectName || '').toLowerCase().includes(queryName)
                     || (prj.kodeProject || '').toLowerCase().includes(queryName)
-                    || (prj.noPO || '').toLowerCase().includes(queryName);
+                    || (prj.noPO || '').toLowerCase().includes(queryName)
+                    || (prj.tipe || '').toLowerCase().includes(queryName);
                 if (!nameMatch) return false;
             }
 
@@ -1154,5 +1213,289 @@ window.ACM_ModulesProjectMaster = {
     showAllMasterProjects() {
         this.masterProjectDisplayLimit = this.getFilteredMasterProjects().length || 9999;
         this.scheduleIconRefresh();
+    },
+
+    // --- MENU: UPDATE PERMIT ---
+    getFilteredPermitProjects() {
+        const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+        const selPrj = this.selectedPermitProject || '';
+        const selSt = this.permitFilterStatus || 'ALL';
+        return list.filter(p => {
+            if (!p) return false;
+            if (selPrj && selPrj !== 'ALL' && p.kodeProject !== selPrj) return false;
+            const st = this.getProjectStatusPermit(p);
+            if (selSt !== 'ALL' && st !== selSt) return false;
+            return true;
+        });
+    },
+
+    getPermitSummaryStats() {
+        return this.memoizeFrame('permitStats', () => {
+            const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+            let belumMulai = 0;
+            let onProgress = 0;
+            let kendala = 0;
+            let approved = 0;
+            list.forEach(p => {
+                const st = String(this.getProjectStatusPermit(p) || '').toUpperCase();
+                if (st.includes('APPROVED') || st.includes('TERBIT') || st.includes('TIDAK PERLU')) approved++;
+                else if (st.includes('REVISI') || st.includes('KENDALA')) kendala++;
+                else if (!st || st === 'BELUM MULAI') belumMulai++;
+                else onProgress++;
+            });
+            return { total: list.length, belumMulai, onProgress, kendala, approved };
+        });
+    },
+
+    onPermitFormProjectChange() {
+        const kode = this.permitForm?.kodeProject || '';
+        if (!kode) return;
+        const cur = this.getProjectStatusPermit(this.getProjectByCode(kode) || kode);
+        if (cur && cur !== 'BELUM MULAI') {
+            this.permitForm.status = cur;
+        } else {
+            this.permitForm.status = 'SURVEY PERIZINAN';
+        }
+        this.permitDisplayLimit = 40;
+    },
+
+    selectProjectForPermit(prj) {
+        if (!prj) return;
+        this.permitForm.kodeProject = prj.kodeProject;
+        this.onPermitFormProjectChange();
+        this.scheduleIconRefresh();
+    },
+
+    getPermitLatestLogForProject(kodeProject) {
+        if (!kodeProject) return null;
+        return (this.permitLogs || []).find(l => l && l.kodeProject === kodeProject) || null;
+    },
+
+    getFilteredPermitLogs() {
+        const list = Array.isArray(this.permitLogs) ? this.permitLogs : [];
+        const filterCode = this.permitForm?.kodeProject || (this.selectedPermitProject && this.selectedPermitProject !== 'ALL' ? this.selectedPermitProject : '');
+        if (!filterCode) return list;
+        return list.filter(l => l.kodeProject === filterCode);
+    },
+
+    getVisiblePermitLogs() {
+        return this.getFilteredPermitLogs().slice(0, this.permitDisplayLimit || 40);
+    },
+
+    loadMorePermitLogs() {
+        this.permitDisplayLimit = (this.permitDisplayLimit || 40) + 40;
+        this.scheduleIconRefresh();
+    },
+
+    showAllPermitLogs() {
+        this.permitDisplayLimit = this.getFilteredPermitLogs().length || 9999;
+        this.scheduleIconRefresh();
+    },
+
+    async savePermitUpdate() {
+        if (!this.canPerm('permit_update', 'C') && !this.canPerm('permit_update', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin memperbarui Status Permit.');
+            return;
+        }
+        if (this.isSubmitting) return;
+        const kodeProject = (this.permitForm?.kodeProject || '').trim();
+        const status = (this.permitForm?.status || '').trim();
+        const prj = this.getProjectByCode(kodeProject);
+        if (!kodeProject || !prj) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
+        if (!status) {
+            this.showToast('Pilih Status Permit terlebih dahulu.');
+            return;
+        }
+
+        const prevStatus = prj.statusPermit || '';
+        const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const newLog = {
+            id: 'PRM-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+            tanggal: this.permitForm.tanggal || new Date().toISOString().split('T')[0],
+            kodeProject,
+            projectName: prj.projectName || kodeProject,
+            status,
+            keterangan: (this.permitForm.keterangan || '').trim(),
+            attachmentUrl: this.permitForm.attachmentUrl || '',
+            attachmentName: this.permitForm.attachmentName || '',
+            updatedBy: this.currentUser || 'Project User',
+            updatedAt: nowStr
+        };
+
+        this.isSubmitting = true;
+        try {
+            prj.statusPermit = status;
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                try {
+                    await this.upsertRows('project_permit_logs', [this.mapPermitLogToDb(newLog)], 'id');
+                } catch (logErr) {
+                    const msg = String(logErr?.message || logErr || '');
+                    if (!msg.includes('does not exist') && !msg.includes('schema cache')) {
+                        throw logErr;
+                    }
+                }
+                await this.updateProjectDirect(prj);
+            }
+            if (!Array.isArray(this.permitLogs)) this.permitLogs = [];
+            this.permitLogs.unshift(newLog);
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.permitForm.keterangan = '';
+            this.permitForm.attachmentUrl = '';
+            this.permitForm.attachmentName = '';
+            this.showToast('Status Permit ' + kodeProject + ' diperbarui ke: ' + status);
+            this.scheduleIconRefresh();
+        } catch (err) {
+            prj.statusPermit = prevStatus;
+            this.showToast('Gagal simpan Update Permit: ' + (err.message || err));
+        } finally {
+            this.isSubmitting = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
+    // --- MENU: UPDATE SND ---
+    getFilteredSndProjects() {
+        const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+        const selPrj = this.selectedSndProject || '';
+        const selSt = this.sndFilterStatus || 'ALL';
+        return list.filter(p => {
+            if (!p) return false;
+            if (selPrj && selPrj !== 'ALL' && p.kodeProject !== selPrj) return false;
+            const st = this.getProjectStatusSnd(p);
+            if (selSt !== 'ALL' && st !== selSt) return false;
+            return true;
+        });
+    },
+
+    getSndSummaryStats() {
+        return this.memoizeFrame('sndStats', () => {
+            const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+            let belumMulai = 0;
+            let onProgress = 0;
+            let revisi = 0;
+            let approved = 0;
+            list.forEach(p => {
+                const st = String(this.getProjectStatusSnd(p) || '').toUpperCase();
+                if (st.includes('APPROVED') || st.includes('FINAL') || st.includes('ABD')) approved++;
+                else if (st.includes('REVISI')) revisi++;
+                else if (!st || st === 'BELUM MULAI') belumMulai++;
+                else onProgress++;
+            });
+            return { total: list.length, belumMulai, onProgress, revisi, approved };
+        });
+    },
+
+    onSndFormProjectChange() {
+        const kode = this.sndForm?.kodeProject || '';
+        if (!kode) return;
+        const cur = this.getProjectStatusSnd(this.getProjectByCode(kode) || kode);
+        if (cur && cur !== 'BELUM MULAI') {
+            this.sndForm.status = cur;
+        } else {
+            this.sndForm.status = 'SURVEY LAPANGAN';
+        }
+        this.sndDisplayLimit = 40;
+    },
+
+    selectProjectForSnd(prj) {
+        if (!prj) return;
+        this.sndForm.kodeProject = prj.kodeProject;
+        this.onSndFormProjectChange();
+        this.scheduleIconRefresh();
+    },
+
+    getSndLatestLogForProject(kodeProject) {
+        if (!kodeProject) return null;
+        return (this.sndLogs || []).find(l => l && l.kodeProject === kodeProject) || null;
+    },
+
+    getFilteredSndLogs() {
+        const list = Array.isArray(this.sndLogs) ? this.sndLogs : [];
+        const filterCode = this.sndForm?.kodeProject || (this.selectedSndProject && this.selectedSndProject !== 'ALL' ? this.selectedSndProject : '');
+        if (!filterCode) return list;
+        return list.filter(l => l.kodeProject === filterCode);
+    },
+
+    getVisibleSndLogs() {
+        return this.getFilteredSndLogs().slice(0, this.sndDisplayLimit || 40);
+    },
+
+    loadMoreSndLogs() {
+        this.sndDisplayLimit = (this.sndDisplayLimit || 40) + 40;
+        this.scheduleIconRefresh();
+    },
+
+    showAllSndLogs() {
+        this.sndDisplayLimit = this.getFilteredSndLogs().length || 9999;
+        this.scheduleIconRefresh();
+    },
+
+    async saveSndUpdate() {
+        if (!this.canPerm('snd_update', 'C') && !this.canPerm('snd_update', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin memperbarui Status SND.');
+            return;
+        }
+        if (this.isSubmitting) return;
+        const kodeProject = (this.sndForm?.kodeProject || '').trim();
+        const status = (this.sndForm?.status || '').trim();
+        const prj = this.getProjectByCode(kodeProject);
+        if (!kodeProject || !prj) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
+        if (!status) {
+            this.showToast('Pilih Status SND terlebih dahulu.');
+            return;
+        }
+
+        const prevStatus = prj.statusSnd || '';
+        const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const newLog = {
+            id: 'SND-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+            tanggal: this.sndForm.tanggal || new Date().toISOString().split('T')[0],
+            kodeProject,
+            projectName: prj.projectName || kodeProject,
+            status,
+            keterangan: (this.sndForm.keterangan || '').trim(),
+            attachmentUrl: this.sndForm.attachmentUrl || '',
+            attachmentName: this.sndForm.attachmentName || '',
+            updatedBy: this.currentUser || 'Project User',
+            updatedAt: nowStr
+        };
+
+        this.isSubmitting = true;
+        try {
+            prj.statusSnd = status;
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                try {
+                    await this.upsertRows('project_snd_logs', [this.mapSndLogToDb(newLog)], 'id');
+                } catch (logErr) {
+                    const msg = String(logErr?.message || logErr || '');
+                    if (!msg.includes('does not exist') && !msg.includes('schema cache')) {
+                        throw logErr;
+                    }
+                }
+                await this.updateProjectDirect(prj);
+            }
+            if (!Array.isArray(this.sndLogs)) this.sndLogs = [];
+            this.sndLogs.unshift(newLog);
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.sndForm.keterangan = '';
+            this.sndForm.attachmentUrl = '';
+            this.sndForm.attachmentName = '';
+            this.showToast('Status SND ' + kodeProject + ' diperbarui ke: ' + status);
+            this.scheduleIconRefresh();
+        } catch (err) {
+            prj.statusSnd = prevStatus;
+            this.showToast('Gagal simpan Update SND: ' + (err.message || err));
+        } finally {
+            this.isSubmitting = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
     }
 };

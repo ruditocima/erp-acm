@@ -11,6 +11,12 @@ window.ACM_ModulesFinance = {
             } else if (target === 'subcont-inv') {
                 this.formSubcontInv.attachmentUrl = url;
                 this.formSubcontInv.attachmentName = name;
+            } else if (target === 'permit') {
+                this.permitForm.attachmentUrl = url;
+                this.permitForm.attachmentName = name;
+            } else if (target === 'snd') {
+                this.sndForm.attachmentUrl = url;
+                this.sndForm.attachmentName = name;
             }
             this.showToast('Lampiran "' + name + '" siap disimpan.');
         };
@@ -226,10 +232,16 @@ window.ACM_ModulesFinance = {
                 return;
             }
 
-            // MODE SUBCONT (hanya mengupdate waspang_logs & subcont_boq_lines, tidak menimpa Nilai Akhir Rekon Klien)
+            // MODE SUBCONT
             const sline = this.getSelectedWaspangBoqLine();
             if (!sline) {
                 this.showToast('Item pekerjaan subcont tidak ditemukan.');
+                return;
+            }
+
+            const subId = this.waspangForm.subcontId || sline.subcontId;
+            if (typeof this.isBaRekonApproved === 'function' && this.isBaRekonApproved(this.waspangForm.kodeProject, subId, sline.segmen || '')) {
+                this.showToast('Terkunci: BA Rekon untuk Subcont/Segmen ini sudah Approved sehingga realisasi tidak dapat diubah lagi.');
                 return;
             }
 
@@ -242,7 +254,6 @@ window.ACM_ModulesFinance = {
             const prevSlineVol = Number(sline.volAkhir) || 0;
             sline.volAkhir = Math.min(Number(sline.volAwal) || (prevSlineVol + addVol), Math.round((prevSlineVol + addVol) * 10000) / 10000);
 
-            const subId = this.waspangForm.subcontId || sline.subcontId;
             const subName = this.getSubcontName(subId);
             const logSegmen = (sline.segmen || this.waspangForm.segmen || '').trim().toUpperCase();
             const newLog = {

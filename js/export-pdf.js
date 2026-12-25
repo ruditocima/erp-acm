@@ -622,7 +622,7 @@ window.ACM_ExportPdf = {
         doc.save(safeBase + '.pdf');
         this.showToast('BA Rekon Klien PDF "' + safeBase + '.pdf" berhasil diunduh.');
     },
-    
+
     buildBastDocumentPayload(txOrDocNo) {
         let docNo = '';
         let seedTx = null;
@@ -659,6 +659,7 @@ window.ACM_ExportPdf = {
 
         const prj = head.kodeProject ? this.getProjectByCode(head.kodeProject) : null;
         const totalQty = items.reduce((s, x) => s + (Number(x.qty) || 0), 0);
+        const resolvedSubId = head.subcontId || (head.jenisTx === 'KELUAR_SUBCONT' ? 'Other Subcont' : '');
 
         return {
             noDokumen: docNo || head.id,
@@ -672,7 +673,7 @@ window.ACM_ExportPdf = {
                 : '',
             kodeProject: head.kodeProject || '',
             projectName: prj ? prj.projectName : (head.kodeProject || ''),
-            subcontName: head.subcontId ? this.getSubcontName(head.subcontId) : '',
+            subcontName: resolvedSubId ? this.getSubcontName(resolvedSubId) : '',
             keterangan: head.keterangan || '-',
             createdBy: head.createdBy || 'Warehouse / Logistik',
             createdAt: head.createdAt || '',
@@ -787,7 +788,7 @@ window.ACM_ExportPdf = {
                 yR += drawMeta(rightX, yR, 'Kode Project', payload.kodeProject, 59);
                 yR += drawMeta(rightX, yR, 'Nama Project', payload.projectName, 59);
             }
-            
+
             yR += drawMeta(rightX, yR, 'Keterangan', payload.keterangan, 59);
 
             y = Math.max(yL, yR) + 3;
@@ -903,7 +904,7 @@ window.ACM_ExportPdf = {
             const sigW = contentW / 3;
             const sigCenters = [margin + sigW * 0.5, margin + sigW * 1.5, margin + sigW * 2.5];
             const receiverRole = payload.jenisTx === 'KELUAR_SUBCONT'
-                ? (payload.subcontName || 'Penerima (Subcont)')
+                ? (payload.subcontName || 'Other Subcont')
                 : payload.jenisTx === 'TRANSFER'
                 ? 'Kepala Gudang Tujuan'
                 : 'Kepala Gudang / Logistik';
@@ -1277,7 +1278,7 @@ window.ACM_ExportPdf = {
             this._fallbackPrint('subcont-inv', safeBase);
         }
     },
-    
+
     async downloadKwitansiPdf(inv, isAuto = false, shouldSave = true) {
         if (!inv) return;
         const hadNoKwitansi = Boolean(inv.noKwitansi);
@@ -1465,17 +1466,23 @@ window.ACM_ExportPdf = {
     },
 
     downloadProjectTemplateCSV() {
-        const headers = ['Masa', 'Kode Project', 'No PO', 'Klien', 'Region', 'Nama Project'];
+        const headers = ['Masa', 'Tipe', 'Kode Project', 'No PO', 'Klien', 'Region', 'Nama Project'];
         const sampleRows = [
-            ['2026-03-01', 'PRJ-PLB-001', 'PO-2026-0001', 'YOFC', 'Palembang', 'FTTH Rollout Cluster Sukarami']
+            ['2026-03-01', 'FTTH', 'PRJ-PLB-001', 'PO-2026-0001', 'YOFC', 'Palembang', 'FTTH Rollout Cluster Sukarami']
         ];
         this.downloadCSV('Template_Import_Master_Project_ACM.csv', headers, sampleRows);
     },
 
     exportProjectsCSV() {
-        const headers = ['Masa', 'Kode Project', 'No PO Klien', 'Klien', 'Region', 'Nama Project', 'Tim Subcont', 'Titik / Segmen', 'BoQ Klien Awal', 'BoQ Klien Akhir (Rekon Klien)', 'Total BoQ Subcont Awal', 'Progress Fisik (%)', 'Cair Klien', 'Bayar Subcont Cair'];
+        const headers = [
+            'Masa', 'Tipe', 'Kode Project', 'No PO Klien', 'Klien', 'Region', 'Nama Project',
+            'Tim Subcont', 'Titik / Segmen', 'Status Inv', 'Status Permit', 'Status SND', 'Status Doc',
+            'BoQ Klien Awal', 'BoQ Klien Akhir (Rekon Klien)', 'Total BoQ Subcont Awal',
+            'Progress Fisik (%)', 'Cair Klien', 'Bayar Subcont Cair'
+        ];
         const rows = (this.masterProject || []).map(p => [
             p.masa || '-',
+            p.tipe || '-',
             p.kodeProject,
             p.noPO || '-',
             this.getClientName(p.clientId),
@@ -1483,6 +1490,10 @@ window.ACM_ExportPdf = {
             p.projectName,
             (p.subcontIds || []).map(id => this.getSubcontName(id)).join(' | '),
             this.getProjectSegments(p.kodeProject).join(' | ') || '-',
+            this.getProjectStatusInv(p),
+            this.getProjectStatusPermit(p),
+            this.getProjectStatusSnd(p),
+            this.getProjectStatusDoc(p.kodeProject),
             this.getProjectBoqTotal(p.kodeProject, 'awal'),
             this.getProjectBoqTotal(p.kodeProject, 'akhir'),
             this.getAllSubcontsProjectBoqTotal(p.kodeProject, 'awal'),
@@ -1725,7 +1736,7 @@ window.ACM_ExportPdf = {
             tx.qty,
             tx.satuan,
             tx.kodeProject || '-',
-            tx.subcontId ? this.getSubcontName(tx.subcontId) : '-',
+            tx.subcontId ? this.getSubcontName(tx.subcontId) : (tx.jenisTx === 'KELUAR_SUBCONT' ? 'Other Subcont' : '-'),
             tx.keterangan || '-',
             tx.createdBy || '-'
         ]);
@@ -1749,7 +1760,7 @@ window.ACM_ExportPdf = {
             tx.qty,
             tx.satuan,
             tx.kodeProject || '-',
-            tx.subcontId ? this.getSubcontName(tx.subcontId) : '-',
+            tx.subcontId ? this.getSubcontName(tx.subcontId) : (tx.jenisTx === 'KELUAR_SUBCONT' ? 'Other Subcont' : '-'),
             tx.keterangan || '-',
             tx.createdBy || '-'
         ]);

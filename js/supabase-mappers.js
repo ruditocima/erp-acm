@@ -83,6 +83,7 @@ window.ACM_SupabaseMappers = {
     mapProjectToDb(p, includeId = true) {
         const row = {
             masa: p.masa || null,
+            tipe: (p.tipe || '').trim(),
             kode_project: p.kodeProject,
             no_po: p.noPO || null,
             client_id: p.clientId || null,
@@ -90,7 +91,9 @@ window.ACM_SupabaseMappers = {
             region: p.region || null,
             project_name: p.projectName,
             subcont_ids: Array.isArray(p.subcontIds) ? p.subcontIds : [],
-            segments: Array.isArray(p.segments) ? p.segments : []
+            segments: Array.isArray(p.segments) ? p.segments : [],
+            status_permit: (p.statusPermit || '').trim() || 'BELUM MULAI',
+            status_snd: (p.statusSnd || '').trim() || 'BELUM MULAI'
         };
         if (includeId && p.id) row.id = p.id;
         return row;
@@ -112,6 +115,7 @@ window.ACM_SupabaseMappers = {
         return {
             id: r.id || '',
             masa: rawMasa,
+            tipe: (r.tipe || '').trim(),
             kodeProject: r.kode_project || '',
             noPO: r.no_po || '',
             clientId: r.client_id || '',
@@ -119,7 +123,67 @@ window.ACM_SupabaseMappers = {
             region: r.region || '',
             projectName: r.project_name || '',
             subcontIds: parseArr(r.subcont_ids),
-            segments: parseArr(r.segments)
+            segments: parseArr(r.segments),
+            statusPermit: (r.status_permit || '').trim(),
+            statusSnd: (r.status_snd || '').trim()
+        };
+    },
+
+    mapPermitLogToDb(p) {
+        return {
+            id: p.id,
+            tanggal: p.tanggal || null,
+            kode_project: p.kodeProject,
+            project_name: p.projectName || '',
+            status: p.status || 'BELUM MULAI',
+            keterangan: p.keterangan || '',
+            attachment_url: p.attachmentUrl || '',
+            attachment_name: p.attachmentName || '',
+            updated_by: p.updatedBy || '',
+            updated_at: p.updatedAt || ''
+        };
+    },
+    mapPermitLogFromDb(r) {
+        return {
+            id: r.id,
+            tanggal: r.tanggal ? String(r.tanggal).slice(0, 10) : '',
+            kodeProject: r.kode_project || '',
+            projectName: r.project_name || '',
+            status: r.status || 'BELUM MULAI',
+            keterangan: r.keterangan || '',
+            attachmentUrl: r.attachment_url || '',
+            attachmentName: r.attachment_name || '',
+            updatedBy: r.updated_by || '',
+            updatedAt: r.updated_at || ''
+        };
+    },
+
+    mapSndLogToDb(s) {
+        return {
+            id: s.id,
+            tanggal: s.tanggal || null,
+            kode_project: s.kodeProject,
+            project_name: s.projectName || '',
+            status: s.status || 'BELUM MULAI',
+            keterangan: s.keterangan || '',
+            attachment_url: s.attachmentUrl || '',
+            attachment_name: s.attachmentName || '',
+            updated_by: s.updatedBy || '',
+            updated_at: s.updatedAt || ''
+        };
+    },
+    mapSndLogFromDb(r) {
+        return {
+            id: r.id,
+            tanggal: r.tanggal ? String(r.tanggal).slice(0, 10) : '',
+            kodeProject: r.kode_project || '',
+            projectName: r.project_name || '',
+            status: r.status || 'BELUM MULAI',
+            keterangan: r.keterangan || '',
+            attachmentUrl: r.attachment_url || '',
+            attachmentName: r.attachment_name || '',
+            updatedBy: r.updated_by || '',
+            updatedAt: r.updated_at || ''
         };
     },
 
@@ -345,6 +409,7 @@ window.ACM_SupabaseMappers = {
     },
     mapWarehouseTxFromDb(r) {
         let drumId = (r.drum_id || '').trim();
+        let subcontId = (r.subcont_id || '').trim();
         let status = (r.status || '').trim();
         let approvedBy = (r.approved_by || '').trim();
         let approvedById = (r.approved_by_id || '').trim();
@@ -362,6 +427,13 @@ window.ACM_SupabaseMappers = {
             if (drumMatch) {
                 if (!drumId) drumId = drumMatch[1].trim();
                 keterangan = keterangan.slice(drumMatch[0].length).trim();
+                parsed = true;
+                continue;
+            }
+            const subMatch = keterangan.match(/^\[SUBCONT:([^\]]+)\]\s*/i);
+            if (subMatch) {
+                if (!subcontId) subcontId = subMatch[1].trim();
+                keterangan = keterangan.slice(subMatch[0].length).trim();
                 parsed = true;
                 continue;
             }
@@ -390,11 +462,15 @@ window.ACM_SupabaseMappers = {
             }
         }
         if (!status) status = 'Approved';
+        const jenisTx = r.jenis_tx || 'MASUK';
+        if (jenisTx === 'KELUAR_SUBCONT' && !subcontId) {
+            subcontId = 'Other Subcont';
+        }
 
         return {
             id: r.id,
             tanggal: r.tanggal ? String(r.tanggal).slice(0, 10) : '',
-            jenisTx: r.jenis_tx || 'MASUK',
+            jenisTx,
             gudangId: r.gudang_id || '',
             targetGudangId: r.target_gudang_id || '',
             kodeBarang: r.kode_barang || '',
@@ -403,7 +479,7 @@ window.ACM_SupabaseMappers = {
             drumId,
             qty: Number(r.qty) || 0,
             kodeProject: r.kode_project || '',
-            subcontId: r.subcont_id || '',
+            subcontId,
             segmen: (r.segmen || '').trim(),
             noDokumen: r.no_dokumen || '',
             keterangan,

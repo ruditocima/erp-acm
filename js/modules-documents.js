@@ -35,6 +35,22 @@ window.ACM_ModulesDocuments = {
         return 'bg-slate-800 text-slate-300 border border-slate-700';
     },
 
+    // --- CEK KUNCI BA REKON YANG SUDAH APPROVED (TIDAK BISA REKON ULANG / UBAH DATA) ---
+    getApprovedBaRekonDoc(kodeProject, subcontId, segmen = '') {
+        if (!kodeProject || !subcontId || !Array.isArray(this.baRekonDocuments)) return null;
+        const targetSeg = (segmen || '').trim();
+        return this.baRekonDocuments.find(d =>
+            d.kodeProject === kodeProject &&
+            d.subcontId === subcontId &&
+            (d.segmen || '').trim() === targetSeg &&
+            d.status === 'Approved'
+        ) || null;
+    },
+
+    isBaRekonApproved(kodeProject, subcontId, segmen = '') {
+        return Boolean(this.getApprovedBaRekonDoc(kodeProject, subcontId, segmen));
+    },
+
     // --- SPK SUBCONT (TERPISAH PER KODE PROJECT + SUBCONT + SEGMEN/FDT) ---
     getActiveSpkForProjectSubcont(kodeProject, subcontId, segmen = '') {
         if (!kodeProject || !subcontId || !Array.isArray(this.spkDocuments)) return null;
@@ -651,7 +667,9 @@ window.ACM_ModulesDocuments = {
             (d.segmen || '').trim() === targetSeg &&
             d.status !== 'Rejected'
         );
-        if (matches.length > 0) return matches[0];
+        if (matches.length > 0) {
+            return matches.find(d => d.status === 'Approved') || matches[0];
+        }
         const anyMatches = this.baRekonDocuments.filter(d =>
             d.kodeProject === kodeProject &&
             d.subcontId === subcontId &&
@@ -782,6 +800,11 @@ window.ACM_ModulesDocuments = {
         const targetSubId = matched ? matched.subcontId : subIds[0];
         const targetSegmen = selSeg || (matched ? matched.segmen : '');
 
+        if (forceNew && this.isBaRekonApproved(this.selectedRekonProject, targetSubId, targetSegmen)) {
+            this.showToast('BA Rekon sudah Approved & terkunci permanen (tidak dapat rekon ulang).');
+            forceNew = false;
+        }
+
         this.rejectDocBox = { show: false, type: '', reason: '' };
         this.buildRekonPdfDraft(this.selectedRekonProject, targetSubId, forceNew, targetSegmen);
         this.modalTitle = 'Berita Acara Rekonsiliasi (BA Rekon) • ' + this.rekonPdfDraft.noBaRekon + (targetSegmen ? ' [' + targetSegmen + ']' : '');
@@ -797,6 +820,10 @@ window.ACM_ModulesDocuments = {
 
     createNewBaRekonRevision() {
         if (!this.rekonPdfDraft) return;
+        if (this.rekonPdfDraft.status === 'Approved' || this.isBaRekonApproved(this.rekonPdfDraft.kodeProject, this.rekonPdfDraft.subcontId, this.rekonPdfDraft.segmen || '')) {
+            this.showToast('BA Rekon sudah di-approve dan terkunci permanen (tidak dapat rekon ulang).');
+            return;
+        }
         this.buildRekonPdfDraft(this.rekonPdfDraft.kodeProject, this.rekonPdfDraft.subcontId, true, this.rekonPdfDraft.segmen || '');
         this.modalTitle = 'Berita Acara Rekonsiliasi (BA Rekon) • ' + this.rekonPdfDraft.noBaRekon + (this.rekonPdfDraft.segmen ? ' [' + this.rekonPdfDraft.segmen + ']' : '');
         this.showToast('Draft BA Rekon baru disiapkan dengan nomor unik.');
@@ -842,7 +869,8 @@ window.ACM_ModulesDocuments = {
         const sisaTagihanSubcont = totalJasaRekon - potonganMaterial - totalSudahDitagih;
         const liveSummary = { nilaiKontrakAwal, nilaiTambah, nilaiKurang, nilaiTambahKurang: nilaiTambah - nilaiKurang, totalJasaRekon, potonganMaterial, totalSudahDitagih, sisaTagihanSubcont };
 
-        const existing = !forceNew ? this.getActiveBaRekonForProjectSubcont(kodeProject, subcontId, cleanSegmen) : null;
+        const approvedExisting = this.getApprovedBaRekonDoc(kodeProject, subcontId, cleanSegmen);
+        const existing = approvedExisting || (!forceNew ? this.getActiveBaRekonForProjectSubcont(kodeProject, subcontId, cleanSegmen) : null);
         const activeSpk = this.getActiveSpkForProjectSubcont(kodeProject, subcontId, cleanSegmen);
 
         if (existing) {
@@ -922,6 +950,13 @@ window.ACM_ModulesDocuments = {
 
         const cleanNo = (d.noBaRekon || '').trim();
         const cleanSegmen = (d.segmen || '').trim();
+
+        const lockedDoc = this.getApprovedBaRekonDoc(d.kodeProject, d.subcontId, cleanSegmen);
+        if (d.status === 'Approved' || lockedDoc) {
+            this.showToast('Terkunci: BA Rekon "' + (lockedDoc?.noBaRekon || cleanNo) + '" sudah Approved dan tidak dapat diubah atau diajukan ulang.');
+            return;
+        }
+
         if (!cleanNo) {
             this.showToast('Nomor BA Rekon tidak boleh kosong.');
             return;
@@ -1012,6 +1047,16 @@ window.ACM_ModulesDocuments = {
 
                 if (freshErr) {
                     throw new Error('Tabel ba_rekon_documents belum siap di Supabase: ' + freshErr.message);
+                }
+
+                const remoteApproved = (freshRows || []).find(r =>
+                    r.kode_project === doc.kodeProject &&
+                    r.subcont_id === doc.subcontId &&
+                    (r.segmen || '').trim() === cleanSegmen &&
+                    r.status === 'Approved'
+                );
+                if (remoteApproved) {
+                    throw new Error('BA Rekon "' + remoteApproved.no_ba_rekon + '" untuk subcont/segmen ini sudah Approved dan terkunci di database.');
                 }
 
                 const dupNo = (freshRows || []).find(r => (r.no_ba_rekon || '').toLowerCase() === doc.noBaRekon.toLowerCase() && r.id !== doc.id);
@@ -1181,6 +1226,12 @@ window.ACM_ModulesDocuments = {
             this.showToast('Anda tidak berhak menyetujui Tahap Final BA Rekon ini.');
             return;
         }
+        const existingApproved = this.getApprovedBaRekonDoc(d.kodeProject, d.subcontId, d.segmen || '');
+        if (existingApproved && existingApproved.id !== d.id) {
+            this.showToast('Sudah ada BA Rekon Approved (' + existingApproved.noBaRekon + ') untuk subcont/segmen ini.');
+            return;
+        }
+
         const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
         const approverL2Jabatan = (this.userJabatan || '').trim() || this.currentRole || 'Accounting';
         const updated = {
@@ -1210,7 +1261,7 @@ window.ACM_ModulesDocuments = {
             const notif = {
                 id: 'NTF-' + Date.now(),
                 type: 'BAREKON_APPROVED',
-                title: 'BA Rekon APPROVED FINAL: ' + updated.noBaRekon,
+                title: 'BA Rekon APPROVED FINAL (Terkunci): ' + updated.noBaRekon,
                 nominal: updated.summary?.sisaTagihanSubcont || 0,
                 detail: 'Project: ' + updated.kodeProject + (updated.segmen ? ' [' + updated.segmen + ']' : '') + ' • Final Approval: ' + updated.approvedL2By + ' (' + approverL2Jabatan + ')',
                 timestamp: nowStr,
@@ -1221,7 +1272,7 @@ window.ACM_ModulesDocuments = {
             };
             if (supabaseClient) this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
             this.notifications.unshift(notif);
-            this.showToast('BA Rekon "' + updated.noBaRekon + '" resmi APPROVED FINAL!');
+            this.showToast('BA Rekon "' + updated.noBaRekon + '" resmi APPROVED FINAL & terkunci!');
         } catch (err) {
             this.showToast('Gagal approve final BA Rekon: ' + (err.message || err));
         } finally {

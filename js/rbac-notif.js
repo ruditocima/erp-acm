@@ -78,6 +78,8 @@ window.ACM_RbacNotif = {
             project_export:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R' },
             project_import:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU' },
             project_finance:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', SM: 'R' },
+            permit_update:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRUD', SM: 'CRUD', SPV: 'CRU', DC: 'CRU', ACC: 'R', WH: 'R' },
+            snd_update:            { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRUD', SM: 'CRUD', SPV: 'CRU', DC: 'CRU', ACC: 'R', WH: 'R' },
             subcont_data:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R' },
             subcont_boq_spk:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SM: 'CRU' },
             spk_create:            { SUPER_ADMIN: 'CRUD', PM: 'CRU', SM: 'CRU' },
@@ -129,6 +131,8 @@ window.ACM_RbacNotif = {
             'prj-khs': 'khs',
             'prj-list': 'project_list',
             'prj-keuangan': 'project_finance',
+            'prj-permit': 'permit_update',
+            'prj-snd': 'snd_update',
             'prj-subcont': 'subcont_data',
             'prj-boq': 'subcont_boq_spk',
             'prj-subcont-inv': 'subcont_inv_input',
@@ -153,7 +157,7 @@ window.ACM_RbacNotif = {
 
     canAccessModule(mod) {
         if (mod === 'project') {
-            return ['khs', 'project_list', 'project_finance', 'rekon_client', 'pekerjaan_tk_client', 'subcont_data', 'subcont_boq_spk', 'subcont_inv_input', 'ba_rekon', 'pekerjaan_tk', 'rekon_material', 'sisa_tagihan_subcont']
+            return ['khs', 'project_list', 'project_finance', 'permit_update', 'snd_update', 'rekon_client', 'pekerjaan_tk_client', 'subcont_data', 'subcont_boq_spk', 'subcont_inv_input', 'ba_rekon', 'pekerjaan_tk', 'rekon_material', 'sisa_tagihan_subcont']
                 .some(k => this.canPerm(k, 'R'));
         }
         if (mod === 'subcont_group') {
@@ -390,6 +394,8 @@ window.ACM_RbacNotif = {
             'prj-subcont': 'Master Subcont & Rate Card',
             'prj-list': 'Master Project',
             'prj-keuangan': 'Keuangan Project & Margin',
+            'prj-permit': 'Update Status Permit Project',
+            'prj-snd': 'Update Status SND (Survey & Design)',
             'prj-boq': 'BoQ & SPK Subcont',
             'prj-subcont-inv': 'Invoice Subcont',
             'prj-rekon': 'Rekon Subcont',

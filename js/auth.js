@@ -92,6 +92,8 @@ window.ACM_Auth = {
         this.subcontRates = [];
         this.adendumLogs = [];
         this.waspangLogs = [];
+        this.permitLogs = [];
+        this.sndLogs = [];
         this.warehouses = [];
         this.allWarehouses = [];
         this.warehouseTransactions = [];
@@ -117,8 +119,28 @@ window.ACM_Auth = {
         this.clientRekonSearch = '';
         this.selectedFinanceProject = '';
         this.selectedDocProject = '';
+        this.selectedPermitProject = '';
+        this.permitFilterStatus = 'ALL';
+        this.selectedSndProject = '';
+        this.sndFilterStatus = 'ALL';
         this.subcontInvProjectFilter = '';
         this.whRekapPrjFilter = { kodeProject: '', region: 'ALL', gudangId: 'ALL', subcontId: 'ALL', search: '' };
+        this.permitForm = {
+            tanggal: new Date().toISOString().split('T')[0],
+            kodeProject: '',
+            status: 'SURVEY PERIZINAN',
+            keterangan: '',
+            attachmentUrl: '',
+            attachmentName: ''
+        };
+        this.sndForm = {
+            tanggal: new Date().toISOString().split('T')[0],
+            kodeProject: '',
+            status: 'SURVEY LAPANGAN',
+            keterangan: '',
+            attachmentUrl: '',
+            attachmentName: ''
+        };
         this.waspangForm = {
             tanggal: new Date().toISOString().split('T')[0],
             kodeProject: '',

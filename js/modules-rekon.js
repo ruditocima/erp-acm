@@ -11,6 +11,41 @@ window.ACM_ModulesRekon = {
         this.selectedRekonSegmen = 'ALL';
     },
 
+    isRekonRowLocked(rowOrMat) {
+        if (!rowOrMat) return false;
+        const kode = rowOrMat.kodeProject || this.selectedRekonProject;
+        const subId = rowOrMat.subcontId;
+        const seg = (rowOrMat.segmen || '').trim();
+        if (!kode || !subId) return false;
+        return typeof this.isBaRekonApproved === 'function'
+            ? this.isBaRekonApproved(kode, subId, seg)
+            : false;
+    },
+
+    getCurrentRekonApprovedDoc() {
+        if (!this.selectedRekonProject || !this.selectedRekonSubcont || this.selectedRekonSubcont === 'ALL') {
+            return null;
+        }
+        const seg = (this.selectedRekonSegmen && this.selectedRekonSegmen !== 'ALL')
+            ? this.selectedRekonSegmen
+            : '';
+        if (this.selectedRekonSegmen === 'ALL') {
+            const segs = typeof this.getProjectSegments === 'function'
+                ? this.getProjectSegments(this.selectedRekonProject, this.selectedRekonSubcont)
+                : [];
+            if (segs.length === 0) {
+                return this.getApprovedBaRekonDoc(this.selectedRekonProject, this.selectedRekonSubcont, '');
+            }
+            const docs = segs.map(s => this.getApprovedBaRekonDoc(this.selectedRekonProject, this.selectedRekonSubcont, s));
+            return docs.every(Boolean) ? docs[0] : null;
+        }
+        return this.getApprovedBaRekonDoc(this.selectedRekonProject, this.selectedRekonSubcont, seg);
+    },
+
+    isCurrentRekonScopeLocked() {
+        return Boolean(this.getCurrentRekonApprovedDoc());
+    },
+
     getRekonJasaRows() {
         const key = 'rkJasa:' + (this.selectedRekonProject || '') + ':' + (this.selectedRekonSubcont || 'ALL') + ':' + (this.selectedRekonSegmen || 'ALL');
         return this.memoizeFrame(key, () => (this.subcontBoqLines || [])
@@ -172,6 +207,10 @@ window.ACM_ModulesRekon = {
 
     toggleSpkLineInRekonAdjust(sline) {
         if (!sline || !this.formRekonAdjust) return;
+        if (this.isBaRekonApproved(this.selectedRekonProject, sline.subcontId, sline.segmen || '')) {
+            this.showToast('Terkunci: BA Rekon untuk "' + sline.designator + '" sudah Approved dan tidak dapat diubah.');
+            return;
+        }
         if (!Array.isArray(this.formRekonAdjust.items)) this.formRekonAdjust.items = [];
         const idx = this.formRekonAdjust.items.findIndex(it => it.subcontBoqLineId === sline.id);
         if (idx !== -1) {
@@ -188,13 +227,22 @@ window.ACM_ModulesRekon = {
         if (!Array.isArray(this.formRekonAdjust.items)) this.formRekonAdjust.items = [];
         const existingIds = new Set(this.formRekonAdjust.items.map(it => it.subcontBoqLineId));
         let added = 0;
+        let skippedLocked = 0;
         filtered.forEach(sline => {
             if (existingIds.has(sline.id)) return;
+            if (this.isBaRekonApproved(this.selectedRekonProject, sline.subcontId, sline.segmen || '')) {
+                skippedLocked++;
+                return;
+            }
             this.formRekonAdjust.items.push(this.buildRekonAdjustItemDraft(sline));
             existingIds.add(sline.id);
             added++;
         });
-        if (added > 0) this.showToast(added + ' item SPK Subcont ditambahkan ke daftar.');
+        if (added > 0) {
+            this.showToast(added + ' item SPK Subcont ditambahkan' + (skippedLocked > 0 ? (' (' + skippedLocked + ' item terkunci dilewati)') : '') + '.');
+        } else if (skippedLocked > 0) {
+            this.showToast('Seluruh item pada filter ini sudah terkunci karena BA Rekon Approved.');
+        }
         this.scheduleIconRefresh();
     },
 
@@ -219,6 +267,10 @@ window.ACM_ModulesRekon = {
     openRekonAdjustModal() {
         if (!this.selectedRekonProject) {
             this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
+        if (this.isCurrentRekonScopeLocked()) {
+            this.showToast('Data terkunci: BA Rekon untuk Subcont/Segmen ini sudah Approved dan tidak dapat diubah lagi.');
             return;
         }
         const prj = this.getProjectByCode(this.selectedRekonProject);
@@ -247,6 +299,10 @@ window.ACM_ModulesRekon = {
     },
 
     openQuickEditRekonVol(row) {
+        if (this.isRekonRowLocked(row)) {
+            this.showToast('Terkunci: BA Rekon untuk Subcont/Segmen ini sudah Approved dan tidak dapat diubah lagi.');
+            return;
+        }
         this.modalTitle = 'Update Volume Hasil Rekon • ' + row.designator + (row.segmen ? ' [' + row.segmen + ']' : '');
         this.formRekonAdjust = {
             subcontId: row.subcontId,
@@ -301,6 +357,10 @@ window.ACM_ModulesRekon = {
             for (const it of items) {
                 const line = (this.subcontBoqLines || []).find(x => x.id === it.subcontBoqLineId);
                 if (!line) continue;
+                if (this.isBaRekonApproved(line.kodeProject, line.subcontId, line.segmen || '')) {
+                    this.showToast('Terkunci: BA Rekon untuk "' + line.designator + '" sudah Approved dan tidak dapat diubah lagi.');
+                    return;
+                }
                 const rawVol = String(it.volRekonBaru ?? '').trim();
                 const parsedVol = cleanNum(rawVol);
                 if (rawVol === '' || parsedVol < 0) {
@@ -345,6 +405,12 @@ window.ACM_ModulesRekon = {
             this.showToast('Pilih Tim Subcont terlebih dahulu.');
             return;
         }
+        const cleanSegmen = (this.formRekonAdjust.segmen || '').trim().toUpperCase();
+        if (this.isBaRekonApproved(this.selectedRekonProject, this.formRekonAdjust.subcontId, cleanSegmen)) {
+            this.showToast('Terkunci: BA Rekon untuk Subcont/Segmen ini sudah Approved dan tidak dapat ditambah pekerjaan baru.');
+            return;
+        }
+
         const designator = (this.formRekonAdjust.designator || '').trim();
         const namaPekerjaan = (this.formRekonAdjust.namaPekerjaan || '').trim();
         const volRekonBaru = cleanNum(this.formRekonAdjust.volRekonBaru);
@@ -360,7 +426,6 @@ window.ACM_ModulesRekon = {
 
         this.isSubmitting = true;
         try {
-            const cleanSegmen = (this.formRekonAdjust.segmen || '').trim().toUpperCase();
             const prj = this.getProjectByCode(this.selectedRekonProject);
             let segAdded = false;
             if (prj && cleanSegmen) {
@@ -534,6 +599,10 @@ window.ACM_ModulesRekon = {
             this.showToast('Pilih Project terlebih dahulu.');
             return;
         }
+        if (this.isCurrentRekonScopeLocked()) {
+            this.showToast('Data terkunci: BA Rekon untuk Subcont/Segmen ini sudah Approved dan tidak dapat diubah lagi.');
+            return;
+        }
         const prj = this.getProjectByCode(this.selectedRekonProject);
         const defaultSub = this.selectedRekonSubcont !== 'ALL'
             ? this.selectedRekonSubcont
@@ -563,6 +632,12 @@ window.ACM_ModulesRekon = {
             this.showToast('Pilih Tim Subcont terlebih dahulu.');
             return;
         }
+        const cleanSegmen = (this.formRekonMat.segmen || '').trim().toUpperCase();
+        if (this.isBaRekonApproved(this.selectedRekonProject, this.formRekonMat.subcontId, cleanSegmen)) {
+            this.showToast('Terkunci: BA Rekon untuk Subcont/Segmen ini sudah Approved dan tidak dapat diubah lagi.');
+            return;
+        }
+
         const items = Array.isArray(this.formRekonMat.items) ? this.formRekonMat.items : [];
         if (items.length === 0) {
             this.showToast('Pilih minimal 1 Material (Warehouse) terlebih dahulu.');
@@ -570,7 +645,6 @@ window.ACM_ModulesRekon = {
         }
 
         const canSeePrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
-        const cleanSegmen = (this.formRekonMat.segmen || '').trim().toUpperCase();
         const cleanNum = (v) => {
             const n = Number(String(v ?? '').replace(',', '.'));
             return Number.isFinite(n) ? n : 0;
@@ -639,6 +713,11 @@ window.ACM_ModulesRekon = {
     async removeRekonMaterial(id) {
         if (!this.canPerm('rekon_material', 'D')) {
             this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus rekon material.');
+            return;
+        }
+        const target = (this.rekonMaterials || []).find(m => m.id === id);
+        if (target && this.isRekonRowLocked(target)) {
+            this.showToast('Terkunci: BA Rekon sudah Approved, data material rekon tidak dapat dihapus.');
             return;
         }
         try {

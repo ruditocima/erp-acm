@@ -629,6 +629,13 @@ window.ACM_ModulesProjectBoq = {
             this.showToast(this.boqFormError);
             return;
         }
+        const cleanSegmen = (this.formSubcontBoq.segmen || '').trim().toUpperCase();
+        if (typeof this.isBaRekonApproved === 'function' && this.isBaRekonApproved(this.selectedBoqProject, this.formSubcontBoq.subcontId, cleanSegmen)) {
+            this.boqFormError = 'Terkunci: BA Rekon untuk Subcont/Segmen ini sudah Approved sehingga item SPK tidak dapat diubah atau ditambah lagi.';
+            this.showToast(this.boqFormError);
+            return;
+        }
+
         const items = Array.isArray(this.formSubcontBoq?.items) ? this.formSubcontBoq.items : [];
         if (items.length === 0) {
             this.boqFormError = 'Pilih minimal 1 item BoQ untuk dialokasikan ke Subcont.';
@@ -654,7 +661,6 @@ window.ACM_ModulesProjectBoq = {
             supabaseClient = createSupabaseInstance(this.supaConfigForm.url, this.supaConfigForm.anonKey);
         }
 
-        const cleanSegmen = (this.formSubcontBoq.segmen || '').trim().toUpperCase();
         const prj = this.getProjectByCode(this.selectedBoqProject);
         let projectUpdated = false;
         if (prj) {
@@ -740,6 +746,10 @@ window.ACM_ModulesProjectBoq = {
             return;
         }
         const target = (this.subcontBoqLines || []).find(x => x.id === id);
+        if (target && typeof this.isBaRekonApproved === 'function' && this.isBaRekonApproved(target.kodeProject, target.subcontId, target.segmen || '')) {
+            this.showToast('Terkunci: BA Rekon untuk Subcont/Segmen ini sudah Approved sehingga item SPK tidak dapat dihapus.');
+            return;
+        }
         try {
             if (supabaseClient) {
                 this.isLocalPushing = true;
