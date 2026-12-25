@@ -777,16 +777,17 @@ window.ACM_ExportPdf = {
                 yL += drawMeta(leftX, yL, 'Gudang Tujuan', payload.targetGudangLabel, 60);
             }
             yL += drawMeta(leftX, yL, 'Dicatat Oleh', payload.createdBy, 60);
+            if (payload.subcontName) {
+                yL += drawMeta(leftX, yL, 'Tim Subcont', payload.subcontName, 59);
+            }
+            yL += drawMeta(leftX, yL, 'Status Approval', payload.status, 59);
 
             let yR = y;
             if (payload.kodeProject) {
                 yR += drawMeta(rightX, yR, 'Kode Project', payload.kodeProject, 59);
                 yR += drawMeta(rightX, yR, 'Nama Project', payload.projectName, 59);
             }
-            if (payload.subcontName) {
-                yR += drawMeta(rightX, yR, 'Tim Subcont', payload.subcontName, 59);
-            }
-            yR += drawMeta(rightX, yR, 'Status Approval', payload.status, 59);
+            
             yR += drawMeta(rightX, yR, 'Keterangan', payload.keterangan, 59);
 
             y = Math.max(yL, yR) + 3;
