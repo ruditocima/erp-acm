@@ -1,6 +1,6 @@
 window.ACM_ModulesProjectMaster = {
     getProjectTipeOptions() {
-        return ['FTTH', 'CLUSTER', 'FEEDER', 'SUBFEEDER', 'BACKBONE', 'POLE', 'MAINTENANCE', 'SURVEY', 'LAINNYA'];
+        return ['Distribusi', 'CLUSTER', 'Sub-Feeder', 'Hub-Feeder', 'Main-Feeder', 'Uplink', 'Permit', 'SnD', 'Rectifikasi', 'FWA'];
     },
 
     toggleSubcontSpkExpand(kodeProject) {
