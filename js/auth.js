@@ -134,7 +134,7 @@ window.ACM_Auth = {
         this.permitForm = {
             tanggal: new Date().toISOString().split('T')[0],
             kodeProject: '',
-            status: 'SURVEY PERIZINAN',
+            status: '01.TIDAK PERLU PERMIT',
             keterangan: '',
             attachmentUrl: '',
             attachmentName: ''
@@ -142,7 +142,7 @@ window.ACM_Auth = {
         this.sndForm = {
             tanggal: new Date().toISOString().split('T')[0],
             kodeProject: '',
-            status: 'SURVEY LAPANGAN',
+            status: '01.BELUM MULAI',
             keterangan: '',
             attachmentUrl: '',
             attachmentName: ''
