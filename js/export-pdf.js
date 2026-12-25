@@ -759,55 +759,55 @@ window.ACM_ExportPdf = {
             const contentW = pageW - margin * 2;
 
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(13);
+            doc.setFontSize(12.5);
             doc.setTextColor(15, 23, 42);
-            doc.text('PT ACERO CETHA METALINDO', margin, 17);
+            doc.text('PT ACERO CETHA METALINDO', margin, 14);
 
             doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8);
+            doc.setFontSize(7.8);
             doc.setTextColor(71, 85, 105);
-            doc.text('Telecommunication Infrastructure, FTTH Rollout & Engineering Services', margin, 21.5);
-            doc.text('Divisi Warehouse & Logistik • Sumatera Region', margin, 25.5);
+            doc.text('Telecommunication Infrastructure, FTTH Rollout & Engineering Services', margin, 18);
+            doc.text('Divisi Warehouse & Logistik • Sumatera Region', margin, 21.5);
 
             doc.setFont('courier', 'bold');
-            doc.setFontSize(9.5);
+            doc.setFontSize(9.2);
             doc.setTextColor(15, 23, 42);
-            doc.text('No: ' + payload.noDokumen, pageW - margin, 18, { align: 'right' });
+            doc.text('No: ' + payload.noDokumen, pageW - margin, 15, { align: 'right' });
             doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8);
-            doc.text('Tanggal: ' + payload.tanggal, pageW - margin, 23, { align: 'right' });
+            doc.setFontSize(7.8);
+            doc.text('Tanggal: ' + payload.tanggal, pageW - margin, 19.5, { align: 'right' });
 
             doc.setDrawColor(15, 23, 42);
-            doc.setLineWidth(0.7);
-            doc.line(margin, 29, pageW - margin, 29);
+            doc.setLineWidth(0.65);
+            doc.line(margin, 24.5, pageW - margin, 24.5);
 
-            let yOffset = 32;
+            let yOffset = 27;
             if (payload.status !== 'Approved') {
                 doc.setFillColor(254, 243, 199);
                 doc.setDrawColor(180, 83, 9);
                 doc.setLineWidth(0.4);
-                doc.rect(margin, yOffset, contentW, 6.5, 'FD');
+                doc.rect(margin, yOffset, contentW, 5.5, 'FD');
                 doc.setFont('helvetica', 'bold');
-                doc.setFontSize(7.8);
+                doc.setFontSize(7.5);
                 doc.setTextColor(120, 53, 15);
                 const bannerText = payload.status === 'Rejected'
                     ? 'DOKUMEN DITOLAK — STOK TIDAK BERUBAH'
                     : 'STATUS: MENUNGGU APPROVAL — STOK BELUM TERUPDATE';
-                doc.text(bannerText, pageW / 2, yOffset + 4.3, { align: 'center' });
-                yOffset += 8.5;
+                doc.text(bannerText, pageW / 2, yOffset + 3.8, { align: 'center' });
+                yOffset += 7;
             }
 
             doc.setFillColor(241, 245, 249);
             doc.setDrawColor(148, 163, 184);
             doc.setLineWidth(0.35);
-            doc.rect(margin, yOffset, contentW, 9, 'FD');
+            doc.rect(margin, yOffset, contentW, 7.5, 'FD');
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(10.5);
+            doc.setFontSize(10);
             doc.setTextColor(15, 23, 42);
-            doc.text(payload.docTitle, pageW / 2, yOffset + 5.8, { align: 'center' });
+            doc.text(payload.docTitle, pageW / 2, yOffset + 5, { align: 'center' });
 
-            let y = yOffset + 13;
-            doc.setFontSize(8.2);
+            let y = yOffset + 11;
+            doc.setFontSize(8);
             const leftX = margin;
             const rightX = margin + 93;
 
@@ -820,7 +820,7 @@ window.ACM_ExportPdf = {
                 doc.setTextColor(15, 23, 42);
                 const lines = doc.splitTextToSize(String(val || '-'), maxW);
                 doc.text(lines, x + 29.5, rowY);
-                return Math.max(5.2, lines.length * 4 + 1.2);
+                return Math.max(4.4, lines.length * 3.6 + 0.8);
             };
 
             let yL = y;
@@ -843,10 +843,10 @@ window.ACM_ExportPdf = {
 
             yR += drawMeta(rightX, yR, 'Keterangan', payload.keterangan, 59);
 
-            y = Math.max(yL, yR) + 3;
+            y = Math.max(yL, yR) + 2;
 
             doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8.5);
+            doc.setFontSize(8.2);
             doc.setTextColor(30, 41, 59);
             const introText = payload.jenisTx === 'KELUAR_SUBCONT'
                 ? 'Pada hari ini dilakukan penyerahan material proyek dari Gudang PT Acero Cetha Metalindo kepada Tim Subcont pelaksana dengan rincian material sebagai berikut:'
@@ -857,7 +857,7 @@ window.ACM_ExportPdf = {
                 : 'Berikut adalah rincian catatan material pada transaksi gudang PT Acero Cetha Metalindo:';
             const introLines = doc.splitTextToSize(introText, contentW);
             doc.text(introLines, margin, y);
-            y += introLines.length * 4 + 2.5;
+            y += introLines.length * 3.6 + 2;
 
             const cols = [
                 { label: 'No', w: 10, align: 'center' },
@@ -874,28 +874,28 @@ window.ACM_ExportPdf = {
                 cols.forEach(c => {
                     doc.setFillColor(226, 232, 240);
                     doc.setDrawColor(15, 23, 42);
-                    doc.rect(cx, startY, c.w, 7, 'FD');
+                    doc.rect(cx, startY, c.w, 6, 'FD');
                     doc.setFont('helvetica', 'bold');
-                    doc.setFontSize(8);
+                    doc.setFontSize(7.8);
                     doc.setTextColor(15, 23, 42);
                     const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 2 : cx + 2);
-                    doc.text(c.label, tx, startY + 4.7, { align: c.align });
+                    doc.text(c.label, tx, startY + 4.2, { align: c.align });
                     cx += c.w;
                 });
-                return startY + 7;
+                return startY + 6;
             };
 
             y = drawTableHeader(y);
 
             payload.items.forEach((it, idx) => {
                 doc.setFont('helvetica', 'normal');
-                doc.setFontSize(8);
+                doc.setFontSize(7.8);
                 const nameLines = doc.splitTextToSize(String(it.namaBarang || '-'), cols[2].w - 4);
-                const rowH = Math.max(6.5, nameLines.length * 3.8 + 2.6);
+                const rowH = Math.max(5.5, nameLines.length * 3.5 + 2);
 
-                if (y + rowH > pageH - 55) {
+                if (y + rowH > pageH - 46) {
                     doc.addPage();
-                    y = drawTableHeader(16);
+                    y = drawTableHeader(14);
                 }
 
                 const vals = [
@@ -917,41 +917,25 @@ window.ACM_ExportPdf = {
                     else doc.setFont('helvetica', 'normal');
 
                     const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 2 : cx + 2);
-                    doc.text(vals[ci], tx, y + 4.3, { align: c.align });
+                    doc.text(vals[ci], tx, y + 3.8, { align: c.align });
                     cx += c.w;
                 });
                 y += rowH;
             });
 
-            if (y + 12 > pageH - 50) {
+            y += 4.5;
+            if (y + 38 > pageH - 10) {
                 doc.addPage();
-                y = 18;
+                y = 16;
             }
-            doc.setFillColor(248, 250, 252);
-            doc.setDrawColor(15, 23, 42);
-            doc.setLineWidth(0.3);
-            doc.rect(margin, y, contentW - 30, 7, 'FD');
-            doc.rect(margin + contentW - 30, y, 30, 7, 'FD');
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(8);
-            doc.setTextColor(15, 23, 42);
-            doc.text('TOTAL KUANTITAS (' + payload.items.length + ' Baris Item)', margin + contentW - 33, y + 4.7, { align: 'right' });
-            doc.setFont('courier', 'bold');
-            doc.text(payload.totalQty.toLocaleString('id-ID'), pageW - margin - 2, y + 4.7, { align: 'right' });
-            y += 12;
 
             doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8);
+            doc.setFontSize(7.8);
             doc.setTextColor(51, 65, 85);
             const closing = 'Demikian Berita Acara ini dibuat dengan sebenar-benarnya untuk dipergunakan sebagaimana mestinya. Material yang telah diserahterimakan menjadi tanggung jawab pihak penerima.';
             const closingLines = doc.splitTextToSize(closing, contentW);
             doc.text(closingLines, margin, y);
-            y += closingLines.length * 4 + 8;
-
-            if (y + 42 > pageH - 12) {
-                doc.addPage();
-                y = 20;
-            }
+            y += closingLines.length * 3.6 + 4.5;
 
             const formatBastTimestamp = (raw, fallbackDate = '') => {
                 const str = String(raw || '').trim();
@@ -1017,53 +1001,106 @@ window.ACM_ExportPdf = {
             const approveTs = payload.status === 'Approved' ? formatBastTimestamp(payload.approvedAt) : '';
 
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(8.2);
+            doc.setFontSize(8);
+            const wrappedHeaderRoles = sigHeaders.map(h => doc.splitTextToSize(String(h[1] || '-'), sigW - 4));
+            const maxHeaderLines = Math.max(...wrappedHeaderRoles.map(l => l.length));
             const wrappedSigNames = sigNames.map(n => doc.splitTextToSize(String(n || '-'), sigW - 4));
             const maxSigNameLines = Math.max(...wrappedSigNames.map(l => l.length));
-            const lineY = y + 26 + (maxSigNameLines - 1) * 3.8;
-            const tsY = lineY + 4;
 
-            sigCenters.forEach((sx, si) => {
-                doc.setFont('helvetica', 'normal');
-                doc.setFontSize(8.2);
-                doc.setTextColor(15, 23, 42);
-                doc.text(sigHeaders[si][0], sx, y, { align: 'center' });
-                doc.setFont('helvetica', 'bold');
-                doc.text(doc.splitTextToSize(sigHeaders[si][1], sigW - 4), sx, y + 4.5, { align: 'center' });
+            const stampY = y + 3.8 + (maxHeaderLines - 1) * 3.4 + 3.2;
+            const nameY = stampY + 5.2 + 5.0;
+            const lineY = nameY + (maxSigNameLines - 1) * 3.5 + 1.2;
+            const tsY = lineY + 3.5;
 
-                if (si === submitterIdx) {
-                    doc.setDrawColor(14, 116, 144);
-                    doc.setTextColor(14, 116, 144);
-                    doc.setFont('helvetica', 'bold');
-                    doc.setFontSize(7);
-                    doc.rect(sx - 14, y + 11, 28, 6, 'D');
-                    doc.text('SUBMIT', sx, y + 15, { align: 'center' });
-                } else if (si === 1 && payload.status === 'Approved') {
-                    doc.setDrawColor(4, 120, 87);
-                    doc.setTextColor(4, 120, 87);
-                    doc.setFont('helvetica', 'bold');
-                    doc.setFontSize(7);
-                    doc.rect(sx - 14, y + 11, 28, 6, 'D');
-                    doc.text('APPROVED', sx, y + 15, { align: 'center' });
-                }
-
-                doc.setFont('helvetica', 'bold');
-                doc.setFontSize(8.2);
-                doc.setTextColor(15, 23, 42);
-                doc.text(wrappedSigNames[si], sx, y + 25, { align: 'center' });
-                doc.setDrawColor(100, 116, 139);
-                doc.line(sx - 23, lineY, sx + 23, lineY);
-
-                const tsText = si === submitterIdx
-                    ? submitTs
-                    : (si === 1 && payload.status === 'Approved' ? approveTs : '');
-                if (tsText) {
+            if (tsY + 4 > pageH - 10) {
+                doc.addPage();
+                const newY = 18;
+                const delta = newY - y;
+                y = newY;
+                sigCenters.forEach((sx, si) => {
                     doc.setFont('helvetica', 'normal');
-                    doc.setFontSize(6.8);
-                    doc.setTextColor(71, 85, 105);
-                    doc.text(tsText, sx, tsY, { align: 'center' });
-                }
-            });
+                    doc.setFontSize(8);
+                    doc.setTextColor(15, 23, 42);
+                    doc.text(sigHeaders[si][0], sx, y, { align: 'center' });
+                    doc.setFont('helvetica', 'bold');
+                    doc.text(wrappedHeaderRoles[si], sx, y + 3.8, { align: 'center' });
+
+                    if (si === submitterIdx) {
+                        doc.setDrawColor(14, 116, 144);
+                        doc.setTextColor(14, 116, 144);
+                        doc.setFont('helvetica', 'bold');
+                        doc.setFontSize(6.8);
+                        doc.rect(sx - 13, stampY + delta, 26, 5.2, 'D');
+                        doc.text('SUBMIT', sx, stampY + delta + 3.7, { align: 'center' });
+                    } else if (si === 1 && payload.status === 'Approved') {
+                        doc.setDrawColor(4, 120, 87);
+                        doc.setTextColor(4, 120, 87);
+                        doc.setFont('helvetica', 'bold');
+                        doc.setFontSize(6.8);
+                        doc.rect(sx - 13, stampY + delta, 26, 5.2, 'D');
+                        doc.text('APPROVED', sx, stampY + delta + 3.7, { align: 'center' });
+                    }
+
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(8);
+                    doc.setTextColor(15, 23, 42);
+                    doc.text(wrappedSigNames[si], sx, nameY + delta, { align: 'center' });
+                    doc.setDrawColor(100, 116, 139);
+                    doc.line(sx - 22, lineY + delta, sx + 22, lineY + delta);
+
+                    const tsText = si === submitterIdx
+                        ? submitTs
+                        : (si === 1 && payload.status === 'Approved' ? approveTs : '');
+                    if (tsText) {
+                        doc.setFont('helvetica', 'normal');
+                        doc.setFontSize(6.8);
+                        doc.setTextColor(71, 85, 105);
+                        doc.text(tsText, sx, tsY + delta, { align: 'center' });
+                    }
+                });
+            } else {
+                sigCenters.forEach((sx, si) => {
+                    doc.setFont('helvetica', 'normal');
+                    doc.setFontSize(8);
+                    doc.setTextColor(15, 23, 42);
+                    doc.text(sigHeaders[si][0], sx, y, { align: 'center' });
+                    doc.setFont('helvetica', 'bold');
+                    doc.text(wrappedHeaderRoles[si], sx, y + 3.8, { align: 'center' });
+
+                    if (si === submitterIdx) {
+                        doc.setDrawColor(14, 116, 144);
+                        doc.setTextColor(14, 116, 144);
+                        doc.setFont('helvetica', 'bold');
+                        doc.setFontSize(6.8);
+                        doc.rect(sx - 13, stampY, 26, 5.2, 'D');
+                        doc.text('SUBMIT', sx, stampY + 3.7, { align: 'center' });
+                    } else if (si === 1 && payload.status === 'Approved') {
+                        doc.setDrawColor(4, 120, 87);
+                        doc.setTextColor(4, 120, 87);
+                        doc.setFont('helvetica', 'bold');
+                        doc.setFontSize(6.8);
+                        doc.rect(sx - 13, stampY, 26, 5.2, 'D');
+                        doc.text('APPROVED', sx, stampY + 3.7, { align: 'center' });
+                    }
+
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(8);
+                    doc.setTextColor(15, 23, 42);
+                    doc.text(wrappedSigNames[si], sx, nameY, { align: 'center' });
+                    doc.setDrawColor(100, 116, 139);
+                    doc.line(sx - 22, lineY, sx + 22, lineY);
+
+                    const tsText = si === submitterIdx
+                        ? submitTs
+                        : (si === 1 && payload.status === 'Approved' ? approveTs : '');
+                    if (tsText) {
+                        doc.setFont('helvetica', 'normal');
+                        doc.setFontSize(6.8);
+                        doc.setTextColor(71, 85, 105);
+                        doc.text(tsText, sx, tsY, { align: 'center' });
+                    }
+                });
+            }
 
             doc.save(safeBase + '.pdf');
             this.showToast('BAST PDF "' + safeBase + '.pdf" berhasil diunduh.');
