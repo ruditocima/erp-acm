@@ -1,6 +1,6 @@
 window.ACM_ModulesProjectMaster = {
     getProjectTipeOptions() {
-        return ['Distribusi', 'CLUSTER', 'Sub-Feeder', 'Hub-Feeder', 'Main-Feeder', 'Uplink', 'Permit', 'SnD', 'Rectifikasi', 'FWA'];
+        return ['Distribusi', 'Sub-Feeder', 'Hub-Feeder', 'Main-Feeder', 'Uplink', 'Permit', 'SnD', 'Rectifikasi', 'FWA'];
     },
 
     toggleSubcontSpkExpand(kodeProject) {
