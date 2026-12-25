@@ -297,6 +297,7 @@ window.ACM_ModulesDocuments = {
 
         const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
         const fallbackPeriod = String(new Date().getFullYear()).slice(-2) + String(new Date().getMonth() + 1).padStart(2, '0');
+        const isSubmittingForApproval = targetStatus === 'Pending Approval' && d.status !== 'Pending Approval';
         const doc = {
             id: d.id || ('SPKDOC-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
             noSpk: cleanNoSpk,
@@ -319,7 +320,7 @@ window.ACM_ModulesDocuments = {
             createdById: d.createdById || this.currentUserId || '',
             createdByRole: d.createdByRole || this.currentRole || 'Project Manager',
             createdByJabatan: d.createdByJabatan || this.userJabatan || d.createdByRole || this.currentRole || '',
-            createdAt: d.createdAt || nowStr,
+            createdAt: isSubmittingForApproval ? nowStr : (d.createdAt || nowStr),
             approvedBy: '',
             approvedById: '',
             approvedByRole: '',
