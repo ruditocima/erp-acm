@@ -307,7 +307,7 @@ window.ACM_SupabaseSync = {
             if ((!p.statusPermit || p.statusPermit === 'BELUM MULAI') && latestPermit[p.kodeProject]) {
                 p.statusPermit = latestPermit[p.kodeProject];
             }
-            if ((!p.statusSnd || p.statusSnd === 'BELUM MULAI') && latestSnd[p.kodeProject]) {
+            if ((!p.statusSnd || p.statusSnd === 'BELUM MULAI' || p.statusSnd === '01. BELUM MULAI') && latestSnd[p.kodeProject]) {
                 p.statusSnd = latestSnd[p.kodeProject];
             }
         });
@@ -691,7 +691,7 @@ window.ACM_SupabaseSync = {
                 if (!anyTableSucceeded && failedTables.length > 0) {
                     throw new Error(failedTables[0].message);
                 }
-
+                if (!this.isLoggedIn) return false;
                 this.applyPulledTableData(resMap);
 
                 const criticalErrors = failedTables.filter(f => ['master_projects', 'subconts'].includes(f.table));
