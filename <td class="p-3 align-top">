@@ -710,19 +710,19 @@
                                             <template x-for="prj in getVisibleMasterProjects()" :key="'mprj-' + (prj.id || prj.kodeProject)">
                                                 <tr class="hover:bg-slate-800/30 align-top">
                                                     <td class="p-3">
-                                                        <div class="space-y-1 min-w-[130px]">
-                                                            <input type="date" :disabled="!canPerm('project_list', 'U')" x-model="prj.masa" @change="updateProjectDirect(prj, 'Masa ' + prj.kodeProject + ' diperbarui di Supabase')" class="w-full bg-slate-950 border border-slate-700 hover:border-cyan-500/50 rounded px-2 py-1 text-[11px] text-cyan-200 font-mono focus:outline-none focus:border-cyan-500">
-                                                            <select :disabled="!canPerm('project_list', 'U')"
-                                                                    :value="prj.tipe || ''"
-                                                                    x-effect="$nextTick(() => { $el.value = normalizeProjectTipe(prj.tipe); })"
-                                                                    @change="onProjectInlineTipeChange(prj, $event.target.value)"
-                                                                    class="w-full bg-slate-950 border border-amber-500/30 hover:border-amber-400 rounded px-2 py-1 text-[10px] text-amber-300 font-semibold focus:outline-none focus:border-amber-500 cursor-pointer disabled:opacity-60">
-                                                                <option value="">-- Pilih Tipe --</option>
-                                                                <template x-for="t in getProjectTipeOptions()" :key="'tbl-t-' + prj.kodeProject + '-' + t"><option :value="t" x-text="t"></option></template>
-                                                                <template x-if="prj.tipe && !getProjectTipeOptions().some(o => o.toUpperCase() === (prj.tipe || '').trim().toUpperCase())"><option :value="prj.tipe" x-text="prj.tipe"></option></template>
-                                                            </select>
-                                                        </div>
-                                                    </td>
+            <div class="space-y-1 min-w-[130px]">
+                <input type="date" :disabled="!canPerm('project_list', 'U')" x-model="prj.masa" @change="updateProjectDirect(prj, 'Masa ' + prj.kodeProject + ' diperbarui di Supabase')" class="w-full bg-slate-950 border border-slate-700 hover:border-cyan-500/50 rounded px-2 py-1 text-[11px] text-cyan-200 font-mono focus:outline-none focus:border-cyan-500">
+                <select :disabled="!canPerm('project_list', 'U')"
+                        :value="prj.tipe || ''"
+                        x-effect="$nextTick(() => { $el.value = normalizeProjectTipe(prj.tipe); })"
+                        @change="onProjectInlineTipeChange(prj, $event.target.value)"
+                        class="w-full bg-slate-950 border border-amber-500/30 hover:border-amber-400 rounded px-2 py-1 text-[10px] text-amber-300 font-semibold focus:outline-none focus:border-amber-500 cursor-pointer disabled:opacity-60">
+                    <option value="">-- Pilih Tipe --</option>
+                    <template x-for="t in getProjectTipeOptions()" :key="'tbl-t-' + prj.kodeProject + '-' + t"><option :value="t" x-text="t"></option></template>
+                    <template x-if="prj.tipe && !getProjectTipeOptions().some(o => o.toUpperCase() === (prj.tipe || '').trim().toUpperCase())"><option :value="prj.tipe" x-text="prj.tipe"></option></template>
+                </select>
+            </div>
+        </td>
                                                     <td class="p-3"><div class="font-mono font-bold text-cyan-400" x-text="prj.kodeProject"></div><div class="text-[10px] text-slate-400 font-mono mt-0.5" x-text="'PO: ' + (prj.noPO || '-')"></div></td>
                                                     <td class="p-3">
                                                         <div class="space-y-1.5 min-w-[165px]">
