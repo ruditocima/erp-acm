@@ -914,9 +914,9 @@ window.ACM_ExportPdf = {
                 : '(Menunggu Approval)';
 
             const sigHeaders = [
-                ['Diterima Oleh,', 'Adm Gudang / PIC Area'],
+                ['Diserahkan Oleh,', 'Adm Gudang / PIC Area'],
                 ['Mengetahui / Menyetujui,', 'Project Manager'],
-                ['Diserahkan Oleh,', receiverRole]
+                ['Diterima Oleh,', receiverRole]
             ];
             const sigNames = [
                 payload.createdBy || 'Warehouse / Logistik',
