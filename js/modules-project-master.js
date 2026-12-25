@@ -521,7 +521,7 @@ window.ACM_ModulesProjectMaster = {
             subcontIds: [...(this.formProject.subcontIds || [])],
             segments: [...(this.formProject.segments || [])],
             statusPermit: 'BELUM MULAI',
-            statusSnd: 'BELUM MULAI'
+            statusSnd: '01.BELUM MULAI'
         };
 
         this.isSavingProject = true;
@@ -1260,24 +1260,47 @@ window.ACM_ModulesProjectMaster = {
             let approved = 0;
             list.forEach(p => {
                 const st = String(this.getProjectStatusPermit(p) || '').toUpperCase();
-                if (st.includes('APPROVED') || st.includes('TERBIT') || st.includes('TIDAK PERLU')) approved++;
-                else if (st.includes('REVISI') || st.includes('KENDALA')) kendala++;
-                else if (!st || st === 'BELUM MULAI') belumMulai++;
-                else onProgress++;
+                if (
+                    st.includes('APPROVE')
+                    || st.includes('TERBIT')
+                    || st.includes('TIDAK PERLU')
+                    || st.includes('DOCUMENT KIRIM')
+                    || st.includes('CLOSED')
+                ) {
+                    approved++;
+                } else if (st.includes('REVISI') || st.includes('KENDALA') || st.includes('RENEGO')) {
+                    kendala++;
+                } else if (!st || st.includes('BELUM MULAI')) {
+                    belumMulai++;
+                } else {
+                    onProgress++;
+                }
             });
             return { total: list.length, belumMulai, onProgress, kendala, approved };
         });
+    },
+
+    mapLegacyPermitStatus(raw) {
+        const st = String(raw || '').trim();
+        if (!st || st === 'BELUM MULAI') return '02. BA OPEN';
+        if ((this.permitStatusOptions || []).includes(st)) return st;
+        const legacyMap = {
+            'SURVEY PERIZINAN': '02. BA OPEN',
+            'PENGAJUAN PERMIT': '05. PENGAJUAN DONASI',
+            'PROSES VERIFIKASI / REKOM': '03. PROSES VERIFIKASI',
+            'REVISI / KENDALA': '06. RENEGO DONASI',
+            'PERMIT APPROVED / TERBIT': '09. PERMIT APPROVE',
+            'TIDAK PERLU PERMIT': '01. TIDAK PERLU PERMIT'
+        };
+        return legacyMap[st.toUpperCase()] || '02. BA OPEN';
     },
 
     onPermitFormProjectChange() {
         const kode = this.permitForm?.kodeProject || '';
         if (!kode) return;
         const cur = this.getProjectStatusPermit(this.getProjectByCode(kode) || kode);
-        if (cur && cur !== 'BELUM MULAI') {
-            this.permitForm.status = cur;
-        } else {
-            this.permitForm.status = 'SURVEY PERIZINAN';
-        }
+        this.permitForm.status = this.mapLegacyPermitStatus(cur);
+        this.selectedPermitProject = kode;
         this.permitDisplayLimit = 40;
     },
 
@@ -1295,7 +1318,9 @@ window.ACM_ModulesProjectMaster = {
 
     getFilteredPermitLogs() {
         const list = Array.isArray(this.permitLogs) ? this.permitLogs : [];
-        const filterCode = this.permitForm?.kodeProject || (this.selectedPermitProject && this.selectedPermitProject !== 'ALL' ? this.selectedPermitProject : '');
+        const filterCode = (this.selectedPermitProject && this.selectedPermitProject !== 'ALL')
+            ? this.selectedPermitProject
+            : '';
         const selSt = this.permitFilterStatus || 'ALL';
         return list.filter(l => {
             if (!l) return false;
@@ -1437,24 +1462,47 @@ window.ACM_ModulesProjectMaster = {
             let approved = 0;
             list.forEach(p => {
                 const st = String(this.getProjectStatusSnd(p) || '').toUpperCase();
-                if (st.includes('APPROVED') || st.includes('FINAL') || st.includes('ABD')) approved++;
-                else if (st.includes('REVISI')) revisi++;
-                else if (!st || st === 'BELUM MULAI') belumMulai++;
-                else onProgress++;
+                if (
+                    st.includes('APPROVE')
+                    || st.includes('FINAL')
+                    || st.includes('AS-BUILT')
+                    || st.includes('CLOSED')
+                    || st.includes('(ABD)')
+                ) {
+                    approved++;
+                } else if (st.includes('REVISI')) {
+                    revisi++;
+                } else if (!st || st.includes('BELUM MULAI')) {
+                    belumMulai++;
+                } else {
+                    onProgress++;
+                }
             });
             return { total: list.length, belumMulai, onProgress, revisi, approved };
         });
+    },
+
+    mapLegacySndStatus(raw) {
+        const st = String(raw || '').trim();
+        if (!st || st === 'BELUM MULAI' || st === '01. BELUM MULAI') return '02. SURVEY LAPANGAN';
+        if ((this.sndStatusOptions || []).includes(st)) return st;
+        const legacyMap = {
+            'SURVEY LAPANGAN': '02. SURVEY LAPANGAN',
+            'DRAFTING / DESIGN': '03. SND KASAR',
+            'REVIEW KLIEN': '05. REVIEW DESIGN',
+            'REVISI DESIGN': '06. REVISI DESIGN',
+            'SND APPROVED / FINAL': '07. SND APPROVE (APD)',
+            'AS-BUILT DRAWING (ABD)': '11. AS-BUILT DRAWING'
+        };
+        return legacyMap[st.toUpperCase()] || '02. SURVEY LAPANGAN';
     },
 
     onSndFormProjectChange() {
         const kode = this.sndForm?.kodeProject || '';
         if (!kode) return;
         const cur = this.getProjectStatusSnd(this.getProjectByCode(kode) || kode);
-        if (cur && cur !== 'BELUM MULAI') {
-            this.sndForm.status = cur;
-        } else {
-            this.sndForm.status = 'SURVEY LAPANGAN';
-        }
+        this.sndForm.status = this.mapLegacySndStatus(cur);
+        this.selectedSndProject = kode;
         this.sndDisplayLimit = 40;
     },
 
@@ -1472,7 +1520,9 @@ window.ACM_ModulesProjectMaster = {
 
     getFilteredSndLogs() {
         const list = Array.isArray(this.sndLogs) ? this.sndLogs : [];
-        const filterCode = this.sndForm?.kodeProject || (this.selectedSndProject && this.selectedSndProject !== 'ALL' ? this.selectedSndProject : '');
+        const filterCode = (this.selectedSndProject && this.selectedSndProject !== 'ALL')
+            ? this.selectedSndProject
+            : '';
         const selSt = this.sndFilterStatus || 'ALL';
         return list.filter(l => {
             if (!l) return false;
@@ -1574,7 +1624,7 @@ window.ACM_ModulesProjectMaster = {
             const prj = this.getProjectByCode(target.kodeProject);
             if (prj) {
                 const nextLatest = this.getSndLatestLogForProject(target.kodeProject);
-                prj.statusSnd = nextLatest ? nextLatest.status : 'BELUM MULAI';
+                prj.statusSnd = nextLatest ? nextLatest.status : '01. BELUM MULAI';
             }
             if (supabaseClient) {
                 this.isLocalPushing = true;
