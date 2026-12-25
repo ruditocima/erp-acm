@@ -211,10 +211,31 @@ window.ACM_ExportPdf = {
         doc.text(terbLines, margin + 2, y + 4.3);
         y += terbH + 8;
 
-        if (y + 38 > pageH - 12) {
+        if (y + 42 > pageH - 12) {
             doc.addPage();
             y = 20;
         }
+
+        const formatSigTimestamp = (raw, fallbackDate = '') => {
+            const str = String(raw || '').trim();
+            if (str) {
+                if (/^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}/.test(str)) {
+                    const dt = new Date(str);
+                    if (!isNaN(dt.getTime())) {
+                        const dd = String(dt.getDate()).padStart(2, '0');
+                        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+                        const yyyy = dt.getFullYear();
+                        const hh = String(dt.getHours()).padStart(2, '0');
+                        const mi = String(dt.getMinutes()).padStart(2, '0');
+                        return `${dd}/${mm}/${yyyy} ${hh}.${mi}`;
+                    }
+                }
+                return str;
+            }
+            return fallbackDate ? String(fallbackDate).trim() : '';
+        };
+
+        const isSubmitted = d.status === 'Pending Approval' || d.status === 'Approved';
         const sigW = contentW / 3;
         const centers = [margin + sigW * 0.5, margin + sigW * 1.5, margin + sigW * 2.5];
         const headers = [
@@ -225,8 +246,21 @@ window.ACM_ExportPdf = {
         const names = [
             d.createdBy || this.currentUser || 'Project',
             d.approvedBy || '( Menunggu Approval )',
-            '( .................................... )'
+            d.subcontName || '( .................................... )'
         ];
+        const timestamps = [
+            isSubmitted ? formatSigTimestamp(d.createdAt, d.tanggal) : '',
+            d.status === 'Approved' ? formatSigTimestamp(d.approvedAt) : '',
+            ''
+        ];
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        const wrappedNames = names.map(n => doc.splitTextToSize(String(n || '-'), sigW - 4));
+        const maxNameLines = Math.max(...wrappedNames.map(l => l.length));
+        const lineY = y + 24 + (maxNameLines - 1) * 3.5 + 1.5;
+        const tsY = lineY + 4;
+
         centers.forEach((sx, si) => {
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(8);
@@ -234,18 +268,36 @@ window.ACM_ExportPdf = {
             doc.text(headers[si][0], sx, y, { align: 'center' });
             doc.setFont('helvetica', 'bold');
             doc.text(doc.splitTextToSize(headers[si][1], sigW - 4), sx, y + 4.2, { align: 'center' });
-            if (si === 1 && d.status === 'Approved') {
+
+            if (si === 0 && isSubmitted) {
+                doc.setDrawColor(14, 116, 144);
+                doc.setTextColor(14, 116, 144);
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(7);
+                doc.rect(sx - 12, y + 11, 24, 5.5);
+                doc.text('SUBMIT', sx, y + 14.8, { align: 'center' });
+            } else if (si === 1 && d.status === 'Approved') {
                 doc.setDrawColor(4, 120, 87);
                 doc.setTextColor(4, 120, 87);
+                doc.setFont('helvetica', 'bold');
                 doc.setFontSize(7);
                 doc.rect(sx - 12, y + 11, 24, 5.5);
                 doc.text('APPROVED', sx, y + 14.8, { align: 'center' });
             }
+
             doc.setFont('helvetica', 'bold');
             doc.setFontSize(8);
             doc.setTextColor(15, 23, 42);
-            doc.text(names[si], sx, y + 24, { align: 'center' });
-            doc.line(sx - 22, y + 25, sx + 22, y + 25);
+            doc.text(wrappedNames[si], sx, y + 24, { align: 'center' });
+            doc.setDrawColor(100, 116, 139);
+            doc.line(sx - 22, lineY, sx + 22, lineY);
+
+            if (timestamps[si]) {
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(6.8);
+                doc.setTextColor(71, 85, 105);
+                doc.text(timestamps[si], sx, tsY, { align: 'center' });
+            }
         });
 
         doc.save(safeBase + '.pdf');
