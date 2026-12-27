@@ -145,7 +145,7 @@ window.ACM_State = {
     permitForm: {
         tanggal: new Date().toISOString().split('T')[0],
         kodeProject: '',
-        status: '01.TIDAK PERLU PERMIT',
+        status: '01. TIDAK PERLU PERMIT',
         keterangan: '',
         attachmentUrl: '',
         attachmentName: ''
@@ -253,6 +253,8 @@ window.ACM_State = {
     warehouseGudangFilter: 'ALL',
     whShowEmptyStock: false,
     whMasterDisplayLimit: 50,
+    showWhMutasiRekap: false,
+    showWhMutasiRiwayat: false,
     warehouseMutProjectFilter: 'ALL',
     warehouseMutTypeFilter: 'ALL',
     warehouseMutGudangFilter: 'ALL',
