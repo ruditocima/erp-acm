@@ -532,7 +532,18 @@ window.ACM_ExportPdf = {
         doc.setLineWidth(0.7);
         doc.line(margin, 26, pageW - margin, 26);
 
-        let y = 31;
+        let y = 29.5;
+        if (d.status !== 'Approved') {
+            doc.setFillColor(254, 243, 199);
+            doc.setDrawColor(180, 83, 9);
+            doc.rect(margin, y, contentW, 6, 'FD');
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(7.5);
+            doc.setTextColor(120, 53, 15);
+            doc.text('DOKUMEN DRAFT / PROSES APPROVAL PM (' + (d.status || 'NEW') + ')', pageW / 2, y + 4.1, { align: 'center' });
+            y += 8.5;
+        }
+
         doc.setFontSize(8);
         doc.setTextColor(15, 23, 42);
         doc.setFont('helvetica', 'normal');
@@ -652,23 +663,72 @@ window.ACM_ExportPdf = {
         doc.text(terbLines, margin + 1, y);
         y += terbLines.length * 4 + 8;
 
-        if (y + 32 > pageH - 12) {
+        if (y + 38 > pageH - 12) {
             doc.addPage();
             y = 20;
         }
-        const sigW = contentW / 2;
-        [
-            ['Disetujui Oleh Pihak Klien,', d.clientName || 'Klien', d.picKlien || '( .............................. )'],
-            ['Diajukan Oleh Pelaksana,', 'PT ACERO CETHA METALINDO', d.picAcm || '( .............................. )']
-        ].forEach((st, idx) => {
+        const isSubmitted = d.status === 'Pending Approval' || d.status === 'Approved';
+        const sigW = contentW / 3;
+        const sigBlocks = [
+            {
+                top: 'Diajukan Oleh Pelaksana,',
+                role: 'PT ACERO CETHA METALINDO',
+                name: d.createdBy || d.picAcm || '( .......................... )',
+                stamp: isSubmitted ? 'SUBMIT' : '',
+                ts: isSubmitted ? (d.createdAt || d.tanggal || '') : ''
+            },
+            {
+                top: 'Disetujui Oleh,',
+                role: 'Project Manager (PM)',
+                name: d.status === 'Approved' ? (d.approvedL1By || 'Project Manager') : '( Menunggu Approval PM )',
+                stamp: d.status === 'Approved' ? 'APPROVED' : '',
+                ts: d.status === 'Approved' ? (d.approvedL1At || '') : ''
+            },
+            {
+                top: 'Disetujui Oleh Pihak Klien,',
+                role: d.clientName || 'Klien',
+                name: d.picKlien || '( .......................... )',
+                stamp: '',
+                ts: ''
+            }
+        ];
+
+        sigBlocks.forEach((st, idx) => {
             const sx = margin + sigW * (idx + 0.5);
             doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8);
-            doc.text(st[0], sx, y, { align: 'center' });
+            doc.setFontSize(7.8);
+            doc.setTextColor(15, 23, 42);
+            doc.text(st.top, sx, y, { align: 'center' });
             doc.setFont('helvetica', 'bold');
-            doc.text(st[1], sx, y + 4.2, { align: 'center' });
-            doc.text(st[2], sx, y + 22, { align: 'center' });
-            doc.line(sx - 25, y + 23, sx + 25, y + 23);
+            doc.text(doc.splitTextToSize(st.role, sigW - 4), sx, y + 4, { align: 'center' });
+
+            if (st.stamp === 'SUBMIT') {
+                doc.setDrawColor(14, 116, 144);
+                doc.setTextColor(14, 116, 144);
+                doc.setFontSize(6.8);
+                doc.rect(sx - 12, y + 10.5, 24, 5.2);
+                doc.text('SUBMIT', sx, y + 14.1, { align: 'center' });
+            } else if (st.stamp === 'APPROVED') {
+                doc.setDrawColor(4, 120, 87);
+                doc.setTextColor(4, 120, 87);
+                doc.setFontSize(6.8);
+                doc.rect(sx - 12, y + 10.5, 24, 5.2);
+                doc.text('APPROVED', sx, y + 14.1, { align: 'center' });
+            }
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(7.8);
+            doc.setTextColor(15, 23, 42);
+            doc.text(doc.splitTextToSize(st.name, sigW - 4), sx, y + 22, { align: 'center' });
+            doc.setDrawColor(100, 116, 139);
+            doc.line(sx - 21, y + 23.5, sx + 21, y + 23.5);
+
+            if (st.ts) {
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(6.6);
+                doc.setTextColor(71, 85, 105);
+                doc.text(String(st.ts), sx, y + 27.2, { align: 'center' });
+            }
         });
 
         doc.save(safeBase + '.pdf');
