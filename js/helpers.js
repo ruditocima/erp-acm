@@ -1324,7 +1324,7 @@
                     }
                 }
 
-                if ((roleKey === 'SPV' || roleKey === 'MITRA') && this.canAccessTab('waspang-daily')) {
+                if ((roleKey === 'SPV' || roleKey === 'WSP' || roleKey === 'MITRA') && this.canAccessTab('waspang-daily')) {
                     items.push({
                         id: 'act-wsp',
                         badge: 'LAPANGAN',
