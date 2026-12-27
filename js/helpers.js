@@ -34,6 +34,171 @@
             });
         },
 
+        // --- NAVIGASI ALUR PROSES ANTAR-MENU & DIVISI ---
+        jumpToProjectStep(kodeProject, targetTab) {
+            if (!targetTab) return;
+            if (kodeProject) {
+                this.selectedBoqProject = kodeProject;
+                this.selectedBoqSubcontFilter = 'ALL';
+                this.selectedBoqSegmenFilter = 'ALL';
+                this.selectedRekonProject = kodeProject;
+                this.selectedRekonSubcont = 'ALL';
+                this.selectedRekonSegmen = 'ALL';
+                this.selectedClientRekonProject = kodeProject;
+                this.clientRekonSearch = '';
+                this.selectedFinanceProject = kodeProject;
+                this.selectedDocProject = kodeProject;
+                if (this.docForm) {
+                    this.docForm.kodeProject = kodeProject;
+                    if (typeof this.onDocFormProjectChange === 'function') this.onDocFormProjectChange();
+                }
+                const prj = this.getProjectByCode(kodeProject);
+                if (prj && this.isPermitProject(prj)) {
+                    this.selectedPermitProject = kodeProject;
+                    if (this.permitForm) {
+                        this.permitForm.kodeProject = kodeProject;
+                        if (typeof this.onPermitFormProjectChange === 'function') this.onPermitFormProjectChange();
+                    }
+                }
+                this.selectedSndProject = kodeProject;
+                if (this.sndForm) {
+                    this.sndForm.kodeProject = kodeProject;
+                    if (typeof this.onSndFormProjectChange === 'function') this.onSndFormProjectChange();
+                }
+                if (prj && !this.isWaspangExcludedProject(prj) && this.waspangForm) {
+                    this.waspangForm.kodeProject = kodeProject;
+                    this.waspangForm.subcontId = '';
+                    this.waspangForm.subcontBoqLineId = '';
+                }
+                this.subcontInvProjectFilter = kodeProject;
+                if (this.whRekapPrjFilter) {
+                    this.whRekapPrjFilter.kodeProject = kodeProject;
+                }
+                this.warehouseMutProjectFilter = kodeProject;
+            }
+            this.switchTab(targetTab);
+        },
+
+        getProjectWorkflowSteps(kodeProject) {
+            if (!kodeProject) return [];
+            const prj = this.getProjectByCode(kodeProject);
+            const steps = [
+                { tab: 'prj-list', num: '1', label: 'Master' },
+                { tab: 'prj-boq', num: '2', label: 'BoQ & SPK' }
+            ];
+            if (!prj || !this.isWaspangExcludedProject(prj)) {
+                steps.push({ tab: 'waspang-daily', num: '3', label: 'Waspang' });
+            } else if (this.isPermitProject(prj)) {
+                steps.push({ tab: 'prj-permit', num: '3', label: 'Permit' });
+            } else {
+                steps.push({ tab: 'prj-snd', num: '3', label: 'SND' });
+            }
+            steps.push(
+                { tab: 'wh-rekap-prj', num: '4', label: 'Material' },
+                { tab: 'prj-rekon', num: '5', label: 'Rekon Sub' },
+                { tab: 'prj-subcont-inv', num: '6', label: 'Inv Sub' },
+                { tab: 'prj-rekon-client', num: '7', label: 'Rekon Klien' },
+                { tab: 'prj-keuangan', num: '8', label: 'Keuangan' },
+                { tab: 'doccontrol', num: '9', label: 'Dokumen' }
+            );
+            return steps.filter(s => typeof this.canAccessTab === 'function' ? this.canAccessTab(s.tab) : true);
+        },
+
+        getRoleQuickActions() {
+            const actions = [];
+            if (this.canAccessTab('prj-list') && this.canPerm('project_create', 'C')) {
+                actions.push({
+                    label: '+ Project Baru',
+                    icon: 'folder-plus',
+                    cls: 'bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
+                    run: () => { this.switchTab('prj-list'); this.openNewProjectModal(); }
+                });
+            }
+            if (this.canAccessTab('prj-boq')) {
+                actions.push({
+                    label: 'BoQ & SPK Subcont',
+                    icon: 'calculator',
+                    cls: 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border-amber-500/30',
+                    run: () => this.switchTab('prj-boq')
+                });
+            }
+            if (this.canAccessTab('waspang-daily')) {
+                actions.push({
+                    label: 'Update Waspang',
+                    icon: 'clipboard-check',
+                    cls: 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border-amber-500/30',
+                    run: () => this.switchTab('waspang-daily')
+                });
+            }
+            if (this.canAccessTab('wh-mutasi') && this.canPerm('warehouse_mutasi', 'C')) {
+                actions.push({
+                    label: '+ Mutasi / BAST',
+                    icon: 'arrow-left-right',
+                    cls: 'bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border-purple-500/30',
+                    run: () => { this.switchTab('wh-mutasi'); this.openWarehouseTxModal('KELUAR_SUBCONT'); }
+                });
+            }
+            if (this.canAccessTab('acc-subcont-pay')) {
+                actions.push({
+                    label: 'Bayar Subcont',
+                    icon: 'wallet',
+                    cls: 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+                    run: () => this.switchTab('acc-subcont-pay')
+                });
+            }
+            if (this.canAccessTab('acc-client-inv') && this.canPerm('accounting_main', 'C')) {
+                actions.push({
+                    label: '+ Invoice Klien',
+                    icon: 'file-spreadsheet',
+                    cls: 'bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+                    run: () => { this.switchTab('acc-client-inv'); this.openClientInvoiceModal(); }
+                });
+            }
+            if (this.canAccessTab('acc-transaksi') && this.canPerm('finance_tx', 'C')) {
+                actions.push({
+                    label: '+ Catat Kas / Biaya',
+                    icon: 'trending-up',
+                    cls: 'bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
+                    run: () => { this.switchTab('acc-transaksi'); this.openFinanceTxModal(); }
+                });
+            }
+            if (this.canAccessTab('doccontrol')) {
+                actions.push({
+                    label: 'Update Dokumen',
+                    icon: 'folder-check',
+                    cls: 'bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border-sky-500/30',
+                    run: () => this.switchTab('doccontrol')
+                });
+            }
+            return actions.slice(0, 5);
+        },
+
+        getAccountingWorkflowTabs() {
+            const unread = typeof this.unreadNotificationsCount === 'function' ? this.unreadNotificationsCount() : 0;
+            const pendingPay = (this.subcontInvoices || []).filter(i => i.status !== 'Paid').length;
+            const tabs = [
+                { tab: 'acc-notif', label: '1. Notif & Antrian', badge: unread > 0 ? unread : '' },
+                { tab: 'acc-subcont-pay', label: '2. Bayar Subcont', badge: pendingPay > 0 ? pendingPay : '' },
+                { tab: 'acc-client-inv', label: '3. Invoice Klien & CB', badge: '' },
+                { tab: 'acc-transaksi', label: '4. Transaksi Kas', badge: '' },
+                { tab: 'acc-rekap-bulanan', label: '5. Rekap Bulanan', badge: '' }
+            ];
+            return tabs.filter(t => typeof this.canAccessTab === 'function' ? this.canAccessTab(t.tab) : true);
+        },
+
+        getWarehouseWorkflowTabs() {
+            const pendingBast = typeof this.getPendingWarehouseBastApprovals === 'function'
+                ? this.getPendingWarehouseBastApprovals().length
+                : 0;
+            const tabs = [
+                { tab: 'wh-master', label: '1. Gudang & Stok', badge: '' },
+                { tab: 'wh-mutasi', label: '2. Mutasi & BAST', badge: pendingBast > 0 ? pendingBast : '' },
+                { tab: 'wh-rekap-tx', label: '3. Rekap Transaksi', badge: '' },
+                { tab: 'wh-rekap-prj', label: '4. Rekap per Proyek', badge: '' }
+            ];
+            return tabs.filter(t => typeof this.canAccessTab === 'function' ? this.canAccessTab(t.tab) : true);
+        },
+
         // --- KEAMANAN URL & DIALOG KONFIRMASI ---
         isSafeUrl(url) {
             if (!url || typeof url !== 'string') return false;
@@ -226,7 +391,7 @@
             return p ? (p.kodeProject + ' - ' + p.projectName) : kodeProject;
         },
 
-        // --- HELPER LIST PROJECT & SPK PER SUBCONT (SINGLE-PASS, BERBOBOT NILAI) ---
+        // --- HELPER LIST PROJECT & SPK PER SUBCONT ---
         getSubcontAllocatedProjects(subcontId) {
             const sid = subcontId || this.selectedSubcontId;
             if (!sid || !Array.isArray(this.masterProject)) return [];
@@ -297,7 +462,7 @@
             });
         },
 
-        // --- HELPER BIAYA MATERIAL ACM (GUDANG) PER PROJECT (HANYA BAST APPROVED) ---
+        // --- HELPER BIAYA MATERIAL ACM (GUDANG) PER PROJECT ---
         getProjectMaterialAcmCost(kodeProject) {
             if (!kodeProject) return 0;
             return this.memoizeFrame('prjMatAcm:' + kodeProject, () => {
@@ -740,7 +905,7 @@
                 .reduce((sum, w) => sum + (Number(w.volume) || 0), 0);
         },
 
-        // --- RUMUS PROGRES FISIK BERBOBOT NILAI KONTRAK (WEIGHTED PROGRESS) ---
+        // --- RUMUS PROGRES FISIK BERBOBOT NILAI KONTRAK ---
         calcWeightedProgress(entries) {
             if (!Array.isArray(entries) || entries.length === 0) return 0;
 
