@@ -369,7 +369,13 @@
             const tipe = String(prj.tipe || '').trim().toUpperCase();
             return tipe === 'PERMIT' || tipe === 'SND' || tipe === 'S&D';
         },
-
+        
+        isProgressExcludedDesignator(designator) {
+            const norm = String(designator || '').trim().toUpperCase();
+            if (!norm) return false;
+            return ['SURVEY', 'APD', 'ABD', 'DOC', 'PERMIT'].includes(norm);
+        },
+        
         filterProjectsByQuery(query) {
             const list = Array.isArray(this.masterProject) ? this.masterProject : [];
             const q = (query || '').trim().toLowerCase();
@@ -451,11 +457,14 @@
                     }
 
                     const progressFisik = this.calcWeightedProgress(
-                        spkLines.map(s => ({
-                            targetVol: s.volAwal,
-                            actualVol: s.volAkhir,
-                            unitWeight: s.hargaSubcont
-                        }))
+                        spkLines
+                            .filter(s => !this.isProgressExcludedDesignator(s.designator))
+                            .map(s => ({
+                                designator: s.designator,
+                                targetVol: s.volAwal,
+                                actualVol: s.volAkhir,
+                                unitWeight: s.hargaSubcont
+                            }))
                     );
                     const invStat = invByProject.get(p.kodeProject) || { paid: 0, pending: 0 };
 
@@ -917,6 +926,7 @@
                 .reduce((sum, w) => sum + (Number(w.volume) || 0), 0);
         },
 
+        // --- RUMUS PROGRES FISIK BERBOBOT NILAI KONTRAK (ABAIKAN SURVEY, APD, ABD, DOC, PERMIT) ---
         calcWeightedProgress(entries) {
             if (!Array.isArray(entries) || entries.length === 0) return 0;
 
@@ -926,6 +936,7 @@
             let totalActualVol = 0;
 
             for (const e of entries) {
+                if (e.designator && this.isProgressExcludedDesignator(e.designator)) continue;
                 const tv = Math.max(0, Number(e.targetVol) || 0);
                 if (tv <= 0) continue;
                 const av = Math.min(tv, Math.max(0, Number(e.actualVol) || 0));
@@ -959,6 +970,7 @@
                 const byDesig = new Map();
 
                 for (const l of lines) {
+                    if (this.isProgressExcludedDesignator(l.designator)) continue;
                     const va = Math.max(0, Number(l.volAwal) || 0);
                     if (va <= 0) continue;
                     const desig = String(l.designator || '').trim().toUpperCase();
@@ -986,6 +998,7 @@
                         if (effVol >= info.volAwal - 0.0001) completedItems += 1;
 
                         entries.push({
+                            designator: desig,
                             targetVol: info.volAwal,
                             actualVol: effVol,
                             unitWeight: avgUnitPrice
@@ -1002,7 +1015,11 @@
                     };
                 }
 
-                const subLines = (this.subcontBoqLines || []).filter(s => s.kodeProject === kodeProject && (Number(s.volAwal) || 0) > 0);
+                const subLines = (this.subcontBoqLines || []).filter(s =>
+                    s.kodeProject === kodeProject
+                    && (Number(s.volAwal) || 0) > 0
+                    && !this.isProgressExcludedDesignator(s.designator)
+                );
                 if (subLines.length > 0) {
                     let totalNilaiAwal = 0;
                     let totalNilaiRealisasi = 0;
@@ -1014,7 +1031,7 @@
                         totalNilaiAwal += va * hs;
                         totalNilaiRealisasi += vk * hs;
                         if (vk >= va - 0.0001) completedItems += 1;
-                        return { targetVol: va, actualVol: vk, unitWeight: hs };
+                        return { designator: s.designator, targetVol: va, actualVol: vk, unitWeight: hs };
                     });
 
                     return {
@@ -1038,10 +1055,12 @@
         getSubcontPhysicalProgress(kodeProject, subcontId, segmen = null) {
             const key = 'subProg:' + (kodeProject || '') + ':' + (subcontId || '') + ':' + (segmen || '');
             return this.memoizeFrame(key, () => {
-                const lines = this.getSubcontBoqLines(kodeProject, subcontId, segmen);
+                const lines = this.getSubcontBoqLines(kodeProject, subcontId, segmen)
+                    .filter(l => !this.isProgressExcludedDesignator(l.designator));
                 if (!lines.length) return 0;
                 return this.calcWeightedProgress(
                     lines.map(l => ({
+                        designator: l.designator,
                         targetVol: l.volAwal,
                         actualVol: l.volAkhir,
                         unitWeight: l.hargaSubcont
