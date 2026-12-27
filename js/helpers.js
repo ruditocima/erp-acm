@@ -72,9 +72,9 @@
                 }
                 this.subcontInvProjectFilter = kodeProject;
                 if (this.whRekapPrjFilter) {
-                    this.whRekapPrjFilter.kodeProject = kodeProject;
+                    this.whRekapPrjFilter.kodeProject = prj && !this.isWarehouseExcludedProject(prj) ? kodeProject : '';
                 }
-                this.warehouseMutProjectFilter = kodeProject;
+                this.warehouseMutProjectFilter = prj && !this.isWarehouseExcludedProject(prj) ? kodeProject : 'ALL';
             }
             this.switchTab(targetTab);
         },
@@ -93,8 +93,10 @@
             } else {
                 steps.push({ tab: 'prj-snd', num: '3', label: 'SND' });
             }
+            if (!prj || !this.isWarehouseExcludedProject(prj)) {
+                steps.push({ tab: 'wh-rekap-prj', num: '4', label: 'Material' });
+            }
             steps.push(
-                { tab: 'wh-rekap-prj', num: '4', label: 'Material' },
                 { tab: 'prj-rekon', num: '5', label: 'Rekon Sub' },
                 { tab: 'prj-subcont-inv', num: '6', label: 'Inv Sub' },
                 { tab: 'prj-rekon-client', num: '7', label: 'Rekon Klien' },
@@ -359,7 +361,13 @@
         isWaspangExcludedProject(prj) {
             if (!prj) return false;
             const tipe = String(prj.tipe || '').trim().toUpperCase();
-            return tipe === 'PERMIT' || tipe === 'SND';
+            return tipe === 'PERMIT' || tipe === 'SND' || tipe === 'S&D';
+        },
+
+        isWarehouseExcludedProject(prj) {
+            if (!prj) return false;
+            const tipe = String(prj.tipe || '').trim().toUpperCase();
+            return tipe === 'PERMIT' || tipe === 'SND' || tipe === 'S&D';
         },
 
         filterProjectsByQuery(query) {
@@ -382,6 +390,10 @@
 
         filterWaspangProjectsByQuery(query) {
             return this.filterProjectsByQuery(query).filter(p => !this.isWaspangExcludedProject(p));
+        },
+
+        filterWarehouseProjectsByQuery(query) {
+            return this.filterProjectsByQuery(query).filter(p => !this.isWarehouseExcludedProject(p));
         },
 
         getProjectSelectLabel(kodeProject, fallbackText = 'Pilih Project...') {
@@ -752,7 +764,7 @@
             this.scheduleIconRefresh();
         },
 
-        // --- PERHITUNGAN BOQ KLIEN (REKON KLIEN) VS MULTI-SUBCONT, SEGMEN & INTERNAL ---
+        // --- PERHITUNGAN BOQ KLIEN VS MULTI-SUBCONT ---
         getProjectBoqLines(kodeProject) {
             if (!kodeProject) return [];
             return (this.projectBoqLines || []).filter(l => l.kodeProject === kodeProject);
@@ -905,7 +917,6 @@
                 .reduce((sum, w) => sum + (Number(w.volume) || 0), 0);
         },
 
-        // --- RUMUS PROGRES FISIK BERBOBOT NILAI KONTRAK ---
         calcWeightedProgress(entries) {
             if (!Array.isArray(entries) || entries.length === 0) return 0;
 
@@ -1065,7 +1076,6 @@
             return (this.subcontInvoices || []).filter(i => i.kodeProject === kodeProject && i.status === 'Paid').length;
         },
 
-        // --- HELPER STATUS INVOICE & STATUS DOKUMEN ---
         getProjectStatusInv(prj) {
             const target = (prj?.noPO || '').trim().toLowerCase();
             if (!target) return 'Belum Ada Invoice';
@@ -1215,7 +1225,6 @@
             return (this.adendumLogs || []).filter(l => l.kodeProject === kodeProject);
         },
 
-        // --- WIDGET TUGAS & APPROVAL HARI INI SESUAI ROLE ---
         getMyRoleActionItems() {
             return this.memoizeFrame('myActionItems:' + (this.currentRole || ''), () => {
                 const items = [];
