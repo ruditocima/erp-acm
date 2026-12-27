@@ -100,6 +100,21 @@ window.ACM_SupabaseSync = {
                 'rekon_materials', 'notifications'
             ];
         }
+        if (roleKey === 'SPV' || roleKey === 'WSP') {
+            return [
+                'clients', 'subconts', 'master_projects', 'project_doc_status', 'project_doc_logs',
+                'project_permit_logs', 'project_snd_logs',
+                'project_boq_lines', 'subcont_boq_lines', 'waspang_logs',
+                'warehouses', 'master_barang', 'warehouse_transactions',
+                'spk_documents', 'ba_rekon_documents', 'rekon_materials', 'notifications'
+            ];
+        }
+        if (roleKey === 'SND') {
+            return [
+                'clients', 'master_projects', 'project_doc_status',
+                'project_permit_logs', 'project_snd_logs', 'notifications'
+            ];
+        }
         if (roleKey === 'DC') {
             return [
                 'clients', 'khs_versions', 'subconts', 'master_projects',
