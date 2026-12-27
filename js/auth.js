@@ -85,6 +85,7 @@ window.ACM_Auth = {
         this.usersSavingId = '';
         this.userSearch = '';
         this.userRoleFilter = 'ALL';
+        this.notifShowAllAdmin = false;
         this.missingExtensionTables = [];
         this._allProjectMetaMap = {};
         this.clients = [];
@@ -118,6 +119,12 @@ window.ACM_Auth = {
         this.selectedBoqProject = '';
         this.selectedBoqSubcontFilter = 'ALL';
         this.selectedBoqSegmenFilter = 'ALL';
+        this.showBoqBagianA = false;
+        this.showBoqBagianB = false;
+        this.showWhMutasiRekap = false;
+        this.showWhMutasiRiwayat = false;
+        this.whMasterDisplayLimit = 50;
+        this.whMutasiDisplayLimit = 50;
         this.selectedRekonProject = '';
         this.selectedRekonSubcont = 'ALL';
         this.selectedRekonSegmen = 'ALL';
@@ -134,7 +141,7 @@ window.ACM_Auth = {
         this.permitForm = {
             tanggal: new Date().toISOString().split('T')[0],
             kodeProject: '',
-            status: '01.TIDAK PERLU PERMIT',
+            status: '01. TIDAK PERLU PERMIT',
             keterangan: '',
             attachmentUrl: '',
             attachmentName: ''
