@@ -1185,7 +1185,7 @@
                         stats['ONGOING'] += 1;
                     } else if (['RECON ACM-YOFC', 'VERIF PUSAT', 'PAC | BAST I'].includes(st)) {
                         stats['LENGKAP (Siap Dibayar)'] += 1;
-                    } else if (['FAC | BAST FINAL', 'CLOSED DC'].includes(st)) {
+                    } else if (['FAC | BAST FINAL', 'CLOSED DC', 'CLOSED PO'].includes(st)) {
                         stats['TERKIRIM KE KLIEN'] += 1;
                     } else {
                         stats['BELUM LENGKAP'] += 1;
