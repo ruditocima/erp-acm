@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Guide ACM-ERP V6.9 | PT Acero Cetha Metalindo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-page: #f1f5f9;
+            --bg-sheet: #ffffff;
+            --text-main: #0f172a;
+            --text-muted: #475569;
+            --border: #cbd5e1;
+            --primary: #0284c7;
+            --primary-dark: #0369a1;
+            --emerald: #059669;
+            --amber: #d97706;
+            --rose: #e11d48;
+            --purple: #7c3aed;
+        }
+
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--bg-page);
+            color: var(--text-main);
+            font-size: 10.5pt;
+            line-height: 1.55;
+        }
+
+        /* Toolbar layar (disembunyikan saat print PDF) */
+        .no-print-bar {
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            background: #0c1222;
+            color: #fff;
+            border-bottom: 1px solid #1e293b;
+            padding: 12px 24px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .no-print-bar .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            font-size: 14px;
+        }
+        .no-print-bar .brand small {
+            display: block;
+            font-weight: 500;
+            font-size: 11px;
+            color: #38bdf8;
+        }
+        .toolbar-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .btn {
+            border: 0;
+            border-radius: 8px;
+            padding: 9px 16px;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .btn-primary {
+            background: linear-gradient(90deg, #0ea5e9, #10b981);
+            color: #fff;
+        }
+        .btn-secondary {
+            background: #1e293b;
+            color: #e2e8f0;
+            border: 1px solid #334155;
+        }
+
+        /* Container A4 */
+        .doc-container {
+            max-width: 210mm;
+            margin: 24px auto;
+            background: var(--bg-sheet);
+            padding: 18mm 18mm;
+            box-shadow: 0 10px 30px rgba(15, 23, 42, 0.1);
+            border-radius: 8px;
+        }
+
+        /* Cover */
+        .cover-box {
+            border: 2px solid #0f172a;
+            border-radius: 10px;
+            padding: 28px 26px;
+            background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+            margin-bottom: 22px;
+        }
+        .cover-badge {
+            display: inline-block;
+            background: #0f172a;
+            color: #38bdf8;
+            font-size: 9pt;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            padding: 4px 10px;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+        .cover-title {
+            font-size: 24pt;
+            font-weight: 800;
+            color: #0f172a;
+            margin: 14px 0 6px;
+            line-height: 1.2;
+        }
+        .cover-subtitle {
+            font-size: 12pt;
+            color: #334155;
+            margin: 0 0 18px;
+        }
+        .meta-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px 16px;
+            border-top: 1px solid #cbd5e1;
+            padding-top: 14px;
+            font-size: 9.5pt;
+        }
+        .meta-grid div strong { color: #0f172a; }
+
+        /* Headings & Sections */
+        h2.chapter {
+            font-size: 14pt;
+            font-weight: 800;
+            color: #0f172a;
+            border-bottom: 2.5px solid #0284c7;
+            padding-bottom: 5px;
+            margin: 24px 0 12px;
+            page-break-after: avoid;
+        }
+        h3.section {
+            font-size: 11.2pt;
+            font-weight: 700;
+            color: #0369a1;
+            margin: 15px 0 6px;
+            page-break-after: avoid;
+        }
+        p { margin: 0 0 8px; color: #1e293b; }
+        ul, ol { margin: 4px 0 10px; padding-left: 20px; }
+        li { margin-bottom: 4px; }
+        code, .mono {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 9pt;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            padding: 1px 5px;
+            border-radius: 4px;
+            color: #0f172a;
+        }
+
+        /* Daftar Isi */
+        .toc {
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 14px 18px;
+            margin-bottom: 18px;
+        }
+        .toc h3 {
+            margin: 0 0 8px;
+            font-size: 11pt;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #0f172a;
+        }
+        .toc-cols {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 4px 20px;
+            font-size: 9.5pt;
+        }
+        .toc a {
+            color: #0369a1;
+            text-decoration: none;
+            font-weight: 500;
+        }
+
+        /* Tabel */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 8px 0 14px;
+            font-size: 9pt;
+            page-break-inside: auto;
+        }
+        tr { page-break-inside: avoid; }
+        th, td {
+            border: 1px solid #94a3b8;
+            padding: 6px 8px;
+            text-align: left;
+            vertical-align: top;
+        }
+        th {
+            background: #e2e8f0;
+            color: #0f172a;
+            font-weight: 700;
+            text-transform: uppercase;
+            font-size: 8pt;
+            letter-spacing: 0.03em;
+        }
+
+        /* Callouts & Cards */
+        .callout {
+            border-left: 4px solid var(--primary);
+            background: #f0f9ff;
+            border-top: 1px solid #bae6fd;
+            border-right: 1px solid #bae6fd;
+            border-bottom: 1px solid #bae6fd;
+            padding: 9px 12px;
+            border-radius: 0 6px 6px 0;
+            margin: 8px 0 12px;
+            font-size: 9.5pt;
+            page-break-inside: avoid;
+        }
+        .callout.warn {
+            border-left-color: var(--amber);
+            background: #fffbeb;
+            border-color: #fde68a;
+            border-left-width: 4px;
+        }
+        .callout.ok {
+            border-left-color: var(--emerald);
+            background: #ecfdf5;
+            border-color: #a7f3d0;
+            border-left-width: 4px;
+        }
+        .flow-box {
+            background: #f8fafc;
+            border: 1px dashed #64748b;
+            border-radius: 6px;
+            padding: 8px 12px;
+            font-size: 9.2pt;
+            font-weight: 600;
+            color: #0f172a;
+            margin: 8px 0 12px;
+            page-break-inside: avoid;
+        }
+        .badge {
+            display: inline-block;
+            padding: 1px 6px;
+            border-radius: 4px;
+            font-size: 8pt;
+            font-weight: 700;
+            background: #e0f2fe;
+            color: #0369a1;
+            border: 1px solid #bae6fd;
+        }
+        .page-break { page-break-before: always; }
+
+        .footer-note {
+            margin-top: 24px;
+            padding-top: 10px;
+            border-top: 1px solid #cbd5e1;
+            font-size: 8.5pt;
+            color: #64748b;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        @page {
+            size: A4 portrait;
+            margin: 13mm 14mm;
+        }
+        @media print {
+            body { background: #fff; font-size: 9.8pt; }
+            .no-print-bar { display: none !important; }
+            .doc-container {
+                margin: 0;
+                padding: 0;
+                box-shadow: none;
+                max-width: 100%;
+                border-radius: 0;
+            }
+            a { color: #0f172a; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="no-print-bar">
+        <div class="brand">
+            <div>
+                <span>ACM-ERP V6.9 — Panduan Pengguna (User Guide)</span>
+                <small>PT Acero Cetha Metalindo • Siap Cetak / Simpan ke PDF (A4)</small>
+            </div>
+        </div>
+        <div class="toolbar-actions">
+            <a href="index.html" class="btn btn-secondary">← Kembali ke Aplikasi</a>
+            <button type="button" onclick="window.print()" class="btn btn-primary">Simpan / Cetak PDF</button>
+        </div>
+    </div>
+
+    <div class="doc-container">
+        <!-- COVER & METADATA -->
+        <div class="cover-box">
+            <span class="cover-badge">Dokumen Panduan Resmi • Versi 6.9</span>
+            <h1 class="cover-title">PANDUAN PENGGUNAAN SISTEM<br>ACM ENTERPRISE ERP</h1>
+            <p class="cover-subtitle">Sistem Operasional Terintegrasi FTTH — Project Management, Waspang, Warehouse, Document Control &amp; Accounting</p>
+            <div class="meta-grid">
+                <div><strong>Perusahaan:</strong> PT Acero Cetha Metalindo</div>
+                <div><strong>Divisi / Lingkup:</strong> Operasional FTTH &amp; YOFC</div>
+                <div><strong>Basis Data:</strong> Supabase Cloud (Realtime Sync)</div>
+                <div><strong>Perangkat Didukung:</strong> Desktop Web, Tablet &amp; HP (PWA)</div>
+            </div>
+        </div>
+
+        <div class="toc">
+            <h3>Daftar Isi Panduan</h3>
+            <div class="toc-cols">
+                <div><a href="#bab1">1. Akses Awal, Login &amp; Pengaturan Profil</a></div>
+                <div><a href="#bab6">6. Modul Accounting &amp; Keuangan</a></div>
+                <div><a href="#bab2">2. Peran Pengguna (Role) &amp; Hak Akses</a></div>
+                <div><a href="#bab7">7. Modul Document Control</a></div>
+                <div><a href="#bab3">3. Dashboard &amp; Antrian Approval</a></div>
+                <div><a href="#bab8">8. Modul Warehouse (Gudang, Stok &amp; BAST)</a></div>
+                <div><a href="#bab4">4. Modul Utama Project &amp; Subcont</a></div>
+                <div><a href="#bab9">9. Administrasi Sistem &amp; Troubleshooting</a></div>
+                <div><a href="#bab5">5. Modul Lapangan / Update Waspang</a></div>
+            </div>
+        </div>
+
+        <div class="callout ok">
+            <strong>Tips Instalasi di HP / Laptop (PWA):</strong> Buka aplikasi ACM-ERP melalui Google Chrome atau Edge, lalu pilih menu browser <strong>"Tambahkan ke Layar Utama / Install App"</strong> agar aplikasi berjalan layaknya aplikasi native tanpa mengetik ulang alamat URL.
+        </div>
+
+        <!-- BAB 1 -->
+        <h2 id="bab1" class="chapter">1. Akses Awal, Login &amp; Pengaturan Profil</h2>
+        <h3 class="section">1.1 Cara Login ke Sistem</h3>
+        <ol>
+            <li>Buka URL aplikasi ACM-ERP di browser (Chrome, Edge, atau Safari).</li>
+            <li>Masukkan <strong>Email</strong> (atau <strong>Nama Terdaftar</strong>) dan <strong>Password</strong> yang telah diberikan oleh Super Admin.</li>
+            <li>Klik tombol <strong>Masuk</strong>. Sistem akan memverifikasi akun, role jabatan, serta wilayah area akses Anda.</li>
+        </ol>
+
+        <h3 class="section">1.2 Memahami Header &amp; Navigasi</h3>
+        <ul>
+            <li><strong>Lonceng Notifikasi (Kanan Atas):</strong> Menampilkan jumlah notifikasi <strong>yang belum dibaca</strong> khusus untuk role dan area Anda.</li>
+            <li><strong>Indikator Area:</strong> Menampilkan wilayah operasional Anda (misalnya <code>ALL AREA</code>, <code>Palembang</code>, atau <code>SUMBAR</code>). Jika area dibatasi, data project, gudang, dan invoice otomatis tersaring sesuai area tersebut.</li>
+            <li><strong>Status Cloud (<code>Supabase Realtime</code>):</strong> Menandakan aplikasi terhubung langsung ke server cloud. Perubahan oleh tim lain akan langsung muncul otomatis.</li>
+            <li><strong>Profil &amp; Pengaturan (Kiri Bawah Sidebar):</strong> Klik tombol ini untuk mengubah <strong>Nama Lengkap</strong> atau memperbarui <strong>Password</strong> akun Anda (minimal 6 karakter).</li>
+        </ul>
+
+        <!-- BAB 2 -->
+        <h2 id="bab2" class="chapter">2. Peran Pengguna (Role) &amp; Hak Akses</h2>
+        <p>ACM-ERP menerapkan pembatasan akses berbasis jabatan (<em>Role-Based Access Control</em>) dan prinsip pemisahan tugas (<em>Segregation of Duties</em>) agar setiap persetujuan dokumen valid dan akuntabel.</p>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:20%;">Role / Jabatan</th>
+                    <th style="width:35%;">Menu Utama yang Diakses</th>
+                    <th style="width:45%;">Wewenang Kunci &amp; Approval</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td><strong>Super Admin</strong></td>
+                    <td>Seluruh Menu + Administrasi Sistem</td>
+                    <td>Manajemen user &amp; checklist menu custom per user, konfigurasi Supabase, serta akses penuh seluruh modul.</td>
+                </tr>
+                <tr>
+                    <td><strong>BOD (Direksi)</strong></td>
+                    <td>Dashboard, Project, Waspang, Accounting, Doc Control, Warehouse</td>
+                    <td>Monitoring nilai kontrak, margin, cashflow; Approval SPK (yang dibuat PM) dan Approval Final (L2) BA Rekon.</td>
+                </tr>
+                <tr>
+                    <td><strong>Project Manager (PM)</strong></td>
+                    <td>Dashboard, Menu Project lengkap, Waspang, Doc Control, Warehouse</td>
+                    <td>Buat/Edit Project, Import CSV, kelola BoQ &amp; SPK, Approval SPK, Approval L1 BA Rekon, Approval BAST Gudang.</td>
+                </tr>
+                <tr>
+                    <td><strong>Site Manager (SM)</strong></td>
+                    <td>Dashboard, Project, Permit, SND, BoQ/SPK, Rekon, Waspang, Warehouse</td>
+                    <td>Alokasi SPK Subcont, ajukan SPK &amp; tagihan Subcont, update Permit/SND, update Waspang, buat BA Rekon.</td>
+                </tr>
+                <tr>
+                    <td><strong>Supervisor / Waspang</strong></td>
+                    <td>Dashboard, Update Waspang, Permit, SND, Rekon, Warehouse</td>
+                    <td>Input laporan volume harian &amp; unggah foto lapangan, update status Permit/SND, input mutasi BAST &amp; rekon material.</td>
+                </tr>
+                <tr>
+                    <td><strong>Mitra</strong></td>
+                    <td>Dashboard &amp; Update Waspang</td>
+                    <td>Input laporan progress harian lapangan (tanpa akses nilai kontrak/keuangan).</td>
+                </tr>
+                <tr>
+                    <td><strong>Accounting (ACC)</strong></td>
+                    <td>Dashboard, Menu Accounting lengkap, KHS, Project (Baca), Warehouse</td>
+                    <td>Input &amp; lunaskan Invoice Klien (CB), verifikasi &amp; cairkan tagihan Subcont (+ Kwitansi PDF), Approval Final L2 BA Rekon.</td>
+                </tr>
+                <tr>
+                    <td><strong>Document Control (DC)</strong></td>
+                    <td>Dashboard, Document Control, Permit, SND, Keuangan (Baca), Rekon Klien</td>
+                    <td>Mengelola dan memperbarui status kelengkapan dokumen project hingga FAC / BAST Final &amp; Closed DC.</td>
+                </tr>
+                <tr>
+                    <td><strong>Warehouse (WH)</strong></td>
+                    <td>Dashboard, Menu Warehouse lengkap, Permit/SND/Rekon (Baca/Input)</td>
+                    <td>Kelola Master Gudang &amp; Barang, catat mutasi Masuk/Transfer/Keluar/Return, cetak BAST PDF, monitoring kabel per Drum.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <!-- BAB 3 -->
+        <h2 id="bab3" class="chapter page-break">3. Dashboard Utama &amp; Antrian Approval</h2>
+        <ol>
+            <li><strong>Tugas &amp; Approval Anda Hari Ini:</strong> Kotak ringkasan otomatis di bagian paling atas yang menampilkan daftar tindakan mendesak khusus untuk role Anda (misalnya jumlah SPK, BA Rekon, BAST Gudang, atau Tagihan Subcont yang menunggu diproses).</li>
+            <li><strong>Kartu Statistik Keuangan:</strong> Menampilkan <em>Nilai Kontrak Project</em>, <em>Cash &amp; Bank (Klien)</em>, <em>Tagihan Subcont Pending</em>, dan <em>Cair ke Subcont</em>.</li>
+            <li><strong>Antrian Approval Dokumen:</strong> Tabel gabungan untuk memantau dan memproses persetujuan <strong>SPK Subcont</strong>, <strong>BA Rekon</strong>, dan <strong>BAST Warehouse</strong>. Klik tombol <strong>Review &amp; Approve →</strong> untuk membuka pratinjau dokumen.</li>
+        </ol>
+
+        <!-- BAB 4 -->
+        <h2 id="bab4" class="chapter">4. Modul Utama Project &amp; Subcont</h2>
+
+        <h3 class="section">4.1 Master KHS &amp; Klien</h3>
+        <ul>
+            <li>Gunakan filter <strong>Klien</strong> dan <strong>Versi KHS</strong> di kanan atas untuk melihat daftar harga satuan kontrak.</li>
+            <li>Klik <strong>+ Versi KHS Baru</strong> untuk membuat tahun kontrak/adendum baru, lalu centang <em>Jadikan Versi KHS Utama</em> jika ingin menjadi default.</li>
+            <li>Klik <strong>+ Item KHS Baru</strong> untuk menambah designator. Centang <em>Material disediakan Klien</em> jika harga material bernilai <code>Rp 0 (Free-Issue)</code>.</li>
+        </ul>
+
+        <h3 class="section">4.2 Master Project</h3>
+        <ul>
+            <li><strong>Pencarian &amp; Filter:</strong> Cari berdasarkan Nama, Kode Project, No. PO, atau Tipe; saring menurut Bulan/Tahun <em>Masa</em> dan urutkan (Terlama / Terbaru).</li>
+            <li><strong>Input &amp; Import Project:</strong> Gunakan tombol <strong>+ Input Project</strong> untuk input satu per satu, atau klik <strong>Template CSV → Import CSV</strong> untuk unggah massal.</li>
+            <li><strong>Pengaturan Cepat di Tabel:</strong> Anda dapat langsung mengubah <em>Masa</em>, <em>Tipe</em>, <em>Klien</em>, <em>Versi KHS</em>, serta mengelola <em>Tim Subcont</em> pada project.</li>
+            <li><strong>Kolom Permit &amp; SND:</strong> Pada tabel Master Project, status Permit (<code>P:</code>) dan SND (<code>S:</code>) bersifat <em>read-only</em> dan otomatis mengikuti pembaruan terbaru dari menu <strong>Update Permit</strong> dan <strong>Update SND</strong>.</li>
+        </ul>
+
+        <h3 class="section">4.3 Update Permit &amp; Update SND</h3>
+        <ul>
+            <li>Pilih <strong>Tanggal Update</strong>, cari <strong>Project</strong> pada kolom pencarian, pilih <strong>Status</strong> (tahapan <code>01</code> s.d. <code>11/12</code>), isi keterangan/kendala, serta unggah bukti foto/PDF atau tautan Drive.</li>
+            <li>Klik <strong>Simpan Update</strong>. Status project pada Master Project akan langsung berubah dan riwayat log tercatat di tabel bawah.</li>
+        </ul>
+
+        <h3 class="section">4.4 Keuangan Project &amp; Rekon Klien</h3>
+        <ul>
+            <li><strong>Keuangan Project:</strong> Pilih project terlebih dahulu pada filter atas untuk melihat perbandingan nilai <em>BoQ Klien (Awal vs Rekon Klien)</em>, <em>SPK Subcont</em>, <em>Estimasi Margin</em>, serta tombol <strong>Rincian Bayar Subcont</strong>.</li>
+            <li><strong>Rekon Klien (Penentuan Nilai Akhir Project):</strong>
+                <ol>
+                    <li>Pilih Project yang akan direkonsiliasi dengan Pemberi Kerja (Klien).</li>
+                    <li>Klik <strong>&plusmn; Pek Tambah/Kurang</strong> untuk menyesuaikan volume akhir item kontrak (tersedia tombol <em>Pakai Ref. Lapangan</em> untuk menarik realisasi Waspang).</li>
+                    <li>Klik <strong>+ Kerja Tambah Baru</strong> untuk menambahkan item pekerjaan ekstra dari Master KHS atau input manual.</li>
+                    <li>Klik <strong>BA Rekon Klien &amp; PDF</strong> untuk mengunduh Berita Acara resmi, atau klik <strong>+ Catat Tagihan Sisa Rekon</strong> untuk meneruskan ke Invoice Klien.</li>
+                </ol>
+            </li>
+        </ul>
+
+        <h3 class="section">4.5 Master Subcont: Data, BoQ | SPK, Invoice &amp; Rekon Subcont</h3>
+        <ul>
+            <li><strong>Data Subcont:</strong> Tab <em>Rate Card Subcont</em> untuk mengatur harga satuan masing-masing tim subcont; tab <em>List Project &amp; SPK</em> untuk melihat daftar proyek dan nilai SPK subcont tersebut.</li>
+            <li><strong>BoQ | SPK Subcont:</strong>
+                <ul>
+                    <li>Klik kartu <strong>Bagian A</strong> untuk melihat/mengelola BoQ Utama Klien (gunakan <em>Revisi</em> untuk mencatat Adendum Kontrak).</li>
+                    <li>Klik kartu <strong>Bagian B</strong> untuk melihat alokasi SPK Subcont. Klik <strong>+ SPK Subcont</strong>, pilih Subcont &amp; isi <strong>Segmen</strong> (misalnya <code>FDT01</code>) bila paket pekerjaan dipisah per titik. Item aksesoris terkait (seperti <code>ADSS-*-ACC</code>, <code>DIGGER</code>, <code>CONC-POLE</code>, <code>FAT-LAB</code>) otomatis terhubung.</li>
+                    <li>Klik kartu paket SPK atau tombol <strong>Buka / Ajukan SPK</strong> untuk menyimpan Draft, mengajukan Approval ke PM/BOD, hingga mengunduh <strong>SPK PDF</strong>.</li>
+                </ul>
+            </li>
+            <li><strong>Invoice Subcont:</strong> Klik <strong>+ Input Tagihan</strong>, pilih Project, Subcont, dan No. SPK. Sistem otomatis menghitung batas maksimal <strong>Bisa Tagih</strong> dengan rumus <code>(90% × Nilai SPK × Progress%) - Sudah Dibayar</code>. Lampirkan BAP lalu ajukan ke Accounting (tersedia tombol <em>Ajukan &amp; Bukti PDF</em>).</li>
+            <li><strong>Rekon Subcont (2-Tier Approval):</strong>
+                <div class="flow-box">Alur BA Rekon: Input Opname Jasa &amp; Material → Ajukan (Pending L1 PM) → Approve PM (Pending L2 ACC/BOD) → Approve Final (Terkunci Permanen)</div>
+                <ul>
+                    <li>Gunakan <strong>&plusmn; Pek Tambah/Kurang</strong> untuk finalisasi volume jasa subcont dan <strong>Rekon Material</strong> untuk menarik qty ambil &amp; return BAST gudang serta menghitung potongan selisih material.</li>
+                    <li>Setelah BA Rekon berstatus <strong>Approved</strong>, data rekon subcont/segmen tersebut otomatis terkunci permanen agar nilai tagihan akhir tidak berubah.</li>
+                </ul>
+            </li>
+        </ul>
+
+        <!-- BAB 5 -->
+        <h2 id="bab5" class="chapter page-break">5. Modul Lapangan / Update Waspang</h2>
+        <ol>
+            <li>Buka menu <strong>Update Waspang</strong>.</li>
+            <li>Pilih <strong>Tanggal</strong> dan cari <strong>Project</strong>.</li>
+            <li>Pilih <strong>Pelaksana</strong>: pilih <em>Tim Internal ACM</em> jika dikerjakan tim internal, atau pilih nama <em>Subcont</em> sesuai SPK.</li>
+            <li>Cari dan pilih <strong>Item Pekerjaan</strong>, lalu masukkan <strong>Volume Harian</strong>. Sistem akan menolak input jika melebihi sisa target volume pekerjaan.</li>
+            <li>Isi <strong>Keterangan</strong> dan unggah <strong>Foto Lapangan</strong> (atau link Google Drive), lalu klik <strong>Simpan Progress &amp; Bukti</strong>. Progress fisik pada Master Project dan BoQ akan otomatis terupdate.</li>
+        </ol>
+
+        <!-- BAB 6 -->
+        <h2 id="bab6" class="chapter">6. Modul Accounting &amp; Keuangan</h2>
+        <h3 class="section">6.1 Notifikasi &amp; Antrian Proses</h3>
+        <ul>
+            <li>Daftar notifikasi selalu menampilkan item yang <strong>belum dibaca</strong> khusus untuk role &amp; area Anda, dan <strong>diurutkan dari yang terbaru di posisi paling atas</strong>.</li>
+            <li>Klik <strong>Proses Sekarang →</strong> untuk menandai notifikasi telah dibaca sekaligus melompat ke menu tujuan, atau klik <strong>Tandai Semua Dibaca</strong> untuk membersihkan antrian.</li>
+        </ul>
+
+        <h3 class="section">6.2 Invoice Klien &amp; Rekap Cash Bank (CB)</h3>
+        <ul>
+            <li>Klik <strong>+ Input Invoice Klien</strong>, pilih <em>Area</em> dan ketik <em>Lokasi Pekerjaan</em> (No. PO dan riwayat termin sebelumnya muncul otomatis).</li>
+            <li>Masukkan <em>Nilai DPP</em>. Sistem otomatis menghitung potongan <strong>PPh 1.75%</strong>, tambahan <strong>PPN 11%</strong>, dan nilai bersih <strong>Nett CB</strong>.</li>
+            <li>Jika dana sudah masuk ke rekening bank perusahaan, klik <strong>Set LUNAS</strong> dan masukkan <em>Tanggal CB</em>.</li>
+        </ul>
+
+        <h3 class="section">6.3 Pembayaran Tagihan Subcont</h3>
+        <ul>
+            <li>Periksa tagihan masuk dari tim Project (status <code>Pending</code>) beserta lampiran BAP.</li>
+            <li>Klik <strong>Verifikasi</strong> untuk menandai berkas lengkap (<code>Verified</code>).</li>
+            <li>Saat melakukan transfer pencairan, klik <strong>Bayar (Lunas)</strong>, masukkan <em>Tanggal Pencairan</em> dan <em>Referensi Bank</em>. Sistem otomatis menerbitkan nomor Kwitansi resmi (<code>KWT/ACM/YYYY/NNN</code>) dan mengunduh <strong>Kwitansi PDF</strong>.</li>
+        </ul>
+
+        <h3 class="section">6.4 Rekap Bulanan &amp; Cash Flow</h3>
+        <p>Menampilkan ringkasan eksekutif dari total DPP tertagih ke Klien, realisasi cair (LUNAS), serta saldo tagihan yang masih berstatus Outstanding.</p>
+
+        <!-- BAB 7 -->
+        <h2 id="bab7" class="chapter">7. Modul Document Control</h2>
+        <ol>
+            <li>Buka menu <strong>Update Status Dokumen Project</strong> dan pilih project pada filter atas (atau pilih <em>Tampilkan Semua Project</em>).</li>
+            <li>Pantau 4 kartu statistik (<em>Belum Lengkap</em>, <em>Ongoing / Proses</em>, <em>Lengkap Siap Dibayar</em>, dan <em>Terkirim ke Klien</em>).</li>
+            <li>Ubah dropdown <strong>Update Status Doc</strong> di setiap baris project sesuai progres dokumentasi (<code>IMPLEMENTASI</code> → <code>PRA ATP</code> → <code>ATP</code> → <code>ONGOING</code> → <code>UPLOAD</code> → <code>RFSC</code> → <code>RECON ACM-YOFC</code> → <code>VERIF PUSAT</code> → <code>PAC | BAST I</code> → <code>FAC | BAST FINAL</code> → <code>CLOSED DC</code>).</li>
+        </ol>
+
+        <!-- BAB 8 -->
+        <h2 id="bab8" class="chapter page-break">8. Modul Warehouse (Gudang, Stok &amp; BAST)</h2>
+        <h3 class="section">8.1 Master Gudang &amp; Stok</h3>
+        <ul>
+            <li>Gunakan tombol toolbar atas untuk aksi cepat: <strong>Export</strong>, <strong>+ Gudang</strong>, <strong>Transfer</strong>, <strong>Masuk</strong>, <strong>Keluar</strong>, dan <strong>Barang</strong>.</li>
+            <li>Klik kartu gudang di bagian <em>Daftar Gudang</em> untuk menyaring stok khusus gudang tersebut. Tombol <em>Edit</em> &amp; <em>Hapus</em> pada kartu digunakan untuk mengubah data gudang.</li>
+            <li>Pada tabel stok, centang <strong>Tampilkan Stok 0</strong> jika ingin melihat SKU yang sedang kosong.</li>
+            <li><strong>Pelacakan Drum Kabel ADSS:</strong> Untuk kode barang berawalan <code>ADSS</code>, angka pada kolom <em>Stok Tersedia</em> dapat diklik untuk melihat rincian sisa panjang per <strong>Drum ID</strong> (kapasitas standar <code>3.000 meter / drum</code>).</li>
+            <li><em>Catatan Keamanan Harga:</em> Kolom <em>Harga Satuan</em> dan <em>Nilai Aset Stok ACM</em> hanya terlihat oleh role berizin (Super Admin, BOD, PM, dan Accounting).</li>
+        </ul>
+
+        <h3 class="section">8.2 Mutasi, Transfer &amp; BAST Subcont</h3>
+        <div class="flow-box">Alur BAST Gudang: Gudang Ajukan Mutasi (Pending Approval) → PM Review &amp; Approve BAST → Stok Gudang Terupdate Otomatis</div>
+        <ul>
+            <li>Klik <strong>+ Masuk</strong>, <strong>+ Transfer</strong>, <strong>+ Keluar</strong>, atau <strong>+ Return</strong> untuk membuat dokumen BAST baru (mendukung multi-material dalam 1 nomor BAST).</li>
+            <li>Untuk kabel ADSS: pada transaksi <em>Masuk / Stok Awal</em>, sistem otomatis memecah panjang per <code>3.000 m</code> ke Drum ID kosong/baru; pada transaksi <em>Keluar / Transfer</em>, pilih Drum ID yang diambil (Auto-FIFO atau manual).</li>
+            <li>Stok baru resmi bertambah/berkurang setelah <strong>Project Manager (PM)</strong> menyetujui BAST melalui antrian approval atau tombol <strong>Approve</strong>.</li>
+            <li>Untuk menjaga halaman tetap ringan, bagian <strong>Rekap Material Diambil &amp; Return per Project / Subcont</strong> dan <strong>Riwayat Transaksi Mutasi Gudang &amp; Status Approval</strong> dalam posisi tersembunyi (<em>collapsed</em>) secara default—klik kartu judul masing-masing bagian untuk menampilkan atau menyembunyikannya kembali.</li>
+        </ul>
+
+        <h3 class="section">8.3 Rekap Transaksi &amp; Rekap per Proyek</h3>
+        <ul>
+            <li><strong>Rekap Transaksi:</strong> Saring transaksi gudang berdasarkan Regional, Gudang, Jenis Transaksi, Rentang Tanggal, atau No. Dokumen, lalu unduh <em>BAST PDF</em> atau <em>Export CSV</em>.</li>
+            <li><strong>Rekap per Proyek:</strong> Pilih <strong>Proyek</strong> terlebih dahulu pada filter untuk melihat total material diambil, return, terpasang, sisa belum rekon, potongan klaim, serta biaya material ACM.</li>
+        </ul>
+
+        <!-- BAB 9 -->
+        <h2 id="bab9" class="chapter">9. Administrasi Sistem &amp; Troubleshooting</h2>
+        <h3 class="section">9.1 Manajemen User &amp; Checklist Menu (Khusus Super Admin)</h3>
+        <ul>
+            <li>Super Admin dapat mengatur hak akses menu secara spesifik per akun pengguna melalui checklist menu (<em>Custom Checklist</em>), atau klik <strong>Reset Default Role</strong> untuk mengembalikan ke standar role.</li>
+            <li>Klik <strong>Simpan</strong> pada kartu user atau <strong>Simpan Semua</strong> di pojok kanan atas. Perubahan berlaku realtime pada akun user terkait.</li>
+        </ul>
+
+        <h3 class="section">9.2 Masalah Umum &amp; Solusi Cepat</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th style="width:32%;">Kendala</th>
+                    <th style="width:68%;">Penyebab &amp; Langkah Penyelesaian</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr>
+                    <td>Stok barang belum berubah setelah BAST dibuat</td>
+                    <td>BAST masih berstatus <code>Pending Approval</code>. Minta Project Manager untuk membuka notifikasi/antrian BAST dan klik <strong>Approve BAST</strong>.</td>
+                </tr>
+                <tr>
+                    <td>Tombol Rekon / Edit SPK tidak bisa mengubah data</td>
+                    <td>Dokumen <strong>BA Rekon</strong> untuk Subcont/Segmen tersebut sudah berstatus <code>Approved Final</code> sehingga data terkunci permanen.</td>
+                </tr>
+                <tr>
+                    <td>Project tidak muncul di daftar</td>
+                    <td>Periksa indikator <strong>Area</strong> di pojok kanan atas. User dengan area terbatas hanya melihat project di area wilayahnya; atau reset filter pencarian/bulan.</td>
+                </tr>
+                <tr>
+                    <td>Tampilan belum berubah setelah ada pembaruan aplikasi</td>
+                    <td>Lakukan refresh penuh (<code>Ctrl + Shift + R</code> di PC/Laptop, atau tutup-buka ulang tab aplikasi di HP) agar Service Worker memperbarui cache.</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div class="footer-note">
+            <span>ACM-ERP V6.9 • User Guide Resmi</span>
+            <span>PT Acero Cetha Metalindo • Divisi FTTH Operations</span>
+        </div>
+    </div>
+
+</body>
+</html>

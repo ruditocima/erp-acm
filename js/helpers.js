@@ -369,13 +369,13 @@
             const tipe = String(prj.tipe || '').trim().toUpperCase();
             return tipe === 'PERMIT' || tipe === 'SND' || tipe === 'S&D';
         },
-
+        
         isProgressExcludedDesignator(designator) {
             const norm = String(designator || '').trim().toUpperCase();
             if (!norm) return false;
             return ['SURVEY', 'APD', 'ABD', 'DOC', 'PERMIT'].includes(norm);
         },
-
+        
         filterProjectsByQuery(query) {
             const list = Array.isArray(this.masterProject) ? this.masterProject : [];
             const q = (query || '').trim().toLowerCase();
@@ -820,7 +820,6 @@
                 });
                 (this.baRekonDocuments || []).forEach(d => {
                     if (d.kodeProject !== kodeProject) return;
-                    if ((typeof this.isClientRekonDocument === 'function' && this.isClientRekonDocument(d)) || d.subcontId === 'CLIENT_REKON' || d.noSpk === 'CLIENT_REKON') return;
                     if (filterSub && d.subcontId !== subcontId) return;
                     if ((d.segmen || '').trim()) segSet.add(d.segmen.trim());
                 });
@@ -1275,20 +1274,6 @@
                         subtitle: 'Contoh: ' + rekonActionable[0].noBaRekon + ' (' + rekonActionable[0].status + ')',
                         actionLabel: 'Review Rekon →',
                         onClick: () => this.openApprovalQueueItem('BA_REKON', rekonActionable[0])
-                    });
-                }
-
-                const clientRekonActionable = (typeof this.getPendingClientRekonApprovals === 'function' ? this.getPendingClientRekonApprovals() : [])
-                    .filter(d => this.canApproveClientRekonDoc(d));
-                if (clientRekonActionable.length > 0) {
-                    items.push({
-                        id: 'act-client-rekon',
-                        badge: 'BA REKON KLIEN',
-                        badgeClass: 'bg-emerald-500/20 text-emerald-300',
-                        title: clientRekonActionable.length + ' BA Rekon Klien Menunggu Approval PM',
-                        subtitle: 'Contoh: ' + clientRekonActionable[0].noBaRekon + ' (' + clientRekonActionable[0].kodeProject + ')',
-                        actionLabel: 'Review Rekon Klien →',
-                        onClick: () => this.openClientRekonApprovalItem(clientRekonActionable[0])
                     });
                 }
 
