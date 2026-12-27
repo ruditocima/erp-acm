@@ -1,8 +1,9 @@
-:root {
+:root, html.dark {
     --acm-bg: #080d1a;
     --acm-surface: #0f1628;
     --acm-surface-2: #0b1120;
     --acm-border: rgba(51, 65, 85, 0.55);
+    color-scheme: dark;
 }
 
 body {
@@ -22,6 +23,22 @@ button, a, select, input, textarea {
     overscroll-behavior-y: contain;
 }
 
+/* Input Tanggal & Masa: Ikon Kalender Terang & Jelas */
+input[type="date"] {
+    color-scheme: dark;
+}
+input[type="date"]::-webkit-calendar-picker-indicator {
+    cursor: pointer;
+    opacity: 0.92;
+    filter: brightness(1.75) contrast(1.2);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+}
+input[type="date"]::-webkit-calendar-picker-indicator:hover {
+    opacity: 1;
+    transform: scale(1.08);
+}
+
+/* Tabel & Kartu Lebih Ringkas dan Nyaman Dipandang */
 .acm-card {
     background-color: var(--acm-surface);
     border: 1px solid var(--acm-border);
