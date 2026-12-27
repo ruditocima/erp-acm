@@ -1,4 +1,13 @@
 window.ACM_ModulesWarehouse = {
+    toggleWhMutasiSection(section) {
+        if (section === 'rekap') {
+            this.showWhMutasiRekap = !this.showWhMutasiRekap;
+        } else if (section === 'riwayat') {
+            this.showWhMutasiRiwayat = !this.showWhMutasiRiwayat;
+        }
+        this.scheduleIconRefresh();
+    },
+
     // --- HELPER MASTER GUDANG & REGIONAL ---
     getWarehouseRegions(includeAllRegions = false) {
         const regSet = new Set();
@@ -2344,4 +2353,3 @@ window.ACM_ModulesWarehouse = {
         };
     }
 };
-
