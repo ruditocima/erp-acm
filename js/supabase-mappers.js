@@ -92,7 +92,7 @@ window.ACM_SupabaseMappers = {
             project_name: p.projectName,
             subcont_ids: Array.isArray(p.subcontIds) ? p.subcontIds : [],
             segments: Array.isArray(p.segments) ? p.segments : [],
-            status_permit: (p.statusPermit || '').trim() || '01.TIDAK PERLU PERMIT',
+            status_permit: (p.statusPermit || '').trim() || 'BELUM MULAI',
             status_snd: (p.statusSnd || '').trim() || '01.BELUM MULAI'
         };
         if (includeId && p.id) row.id = p.id;
@@ -164,7 +164,7 @@ window.ACM_SupabaseMappers = {
             tanggal: s.tanggal || null,
             kode_project: s.kodeProject,
             project_name: s.projectName || '',
-            status: s.status || 'BELUM MULAI',
+            status: s.status || '01.BELUM MULAI',
             keterangan: s.keterangan || '',
             attachment_url: s.attachmentUrl || '',
             attachment_name: s.attachmentName || '',
@@ -178,7 +178,7 @@ window.ACM_SupabaseMappers = {
             tanggal: r.tanggal ? String(r.tanggal).slice(0, 10) : '',
             kodeProject: r.kode_project || '',
             projectName: r.project_name || '',
-            status: r.status || 'BELUM MULAI',
+            status: r.status || '01.BELUM MULAI',
             keterangan: r.keterangan || '',
             attachmentUrl: r.attachment_url || '',
             attachmentName: r.attachment_name || '',
