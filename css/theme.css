@@ -1,8 +1,15 @@
+:root {
+    --acm-bg: #080d1a;
+    --acm-surface: #0f1628;
+    --acm-surface-2: #0b1120;
+    --acm-border: rgba(51, 65, 85, 0.55);
+}
+
 body {
     font-family: 'Inter', sans-serif;
     font-size: 13px;
-    background-color: #060913;
-    color: #f1f5f9;
+    background-color: var(--acm-bg);
+    color: #e2e8f0;
     overscroll-behavior-y: contain;
     -webkit-tap-highlight-color: transparent;
 }
@@ -14,7 +21,43 @@ button, a, select, input, textarea {
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
 }
+
+.acm-card {
+    background-color: var(--acm-surface);
+    border: 1px solid var(--acm-border);
+    border-radius: 0.75rem;
+}
+
+.acm-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+.acm-table thead tr {
+    background-color: rgba(15, 23, 42, 0.75);
+    border-bottom: 1px solid rgba(51, 65, 85, 0.65);
+    color: #94a3b8;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+.acm-table th {
+    padding: 0.55rem 0.7rem;
+    font-weight: 600;
+}
+.acm-table td {
+    padding: 0.55rem 0.7rem;
+    vertical-align: top;
+}
+.acm-table tbody tr {
+    border-bottom: 1px solid rgba(30, 41, 59, 0.55);
+    transition: background-color 0.12s ease;
+}
+.acm-table tbody tr:hover {
+    background-color: rgba(30, 41, 59, 0.4);
+}
+
 ::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: #060913; }
+::-webkit-scrollbar-track { background: #080d1a; }
 ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
 ::-webkit-scrollbar-thumb:hover { background: #334155; }
