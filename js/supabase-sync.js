@@ -307,7 +307,7 @@ window.ACM_SupabaseSync = {
             if ((!p.statusPermit || p.statusPermit === 'BELUM MULAI') && latestPermit[p.kodeProject]) {
                 p.statusPermit = latestPermit[p.kodeProject];
             }
-            if ((!p.statusSnd || p.statusSnd === 'BELUM MULAI' || p.statusSnd === '01. BELUM MULAI') && latestSnd[p.kodeProject]) {
+            if ((!p.statusSnd || p.statusSnd === 'BELUM MULAI' || p.statusSnd === '01.BELUM MULAI' || p.statusSnd === '01. BELUM MULAI') && latestSnd[p.kodeProject]) {
                 p.statusSnd = latestSnd[p.kodeProject];
             }
         });
@@ -472,7 +472,10 @@ window.ACM_SupabaseSync = {
             if (resMap.notifications.length > 0) {
                 this._notifSupportsReadBy = Object.prototype.hasOwnProperty.call(resMap.notifications[0], 'read_by');
             }
-            this.notifications = resMap.notifications.map(this.mapNotificationFromDb);
+            const mappedNotifs = resMap.notifications.map(this.mapNotificationFromDb);
+            this.notifications = typeof this.sortNotificationsNewestFirst === 'function'
+                ? this.sortNotificationsNewestFirst(mappedNotifs)
+                : mappedNotifs;
         }
 
         this.reconcileProjectPermitSndFromLogs();
@@ -561,6 +564,10 @@ window.ACM_SupabaseSync = {
                     arr.unshift(mapped);
                 } else {
                     arr.push(mapped);
+                }
+
+                if (tbl === 'notifications' && typeof this.sortNotificationsNewestFirst === 'function') {
+                    this.notifications = this.sortNotificationsNewestFirst(this.notifications);
                 }
 
                 if (tbl === 'project_permit_logs' || tbl === 'project_snd_logs' || tbl === 'master_projects') {
