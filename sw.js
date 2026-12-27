@@ -1,4 +1,4 @@
-const CACHE_NAME = 'acm-erp-v6.9';
+const CACHE_NAME = 'acm-erp-v7.1';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -105,7 +105,7 @@ self.addEventListener('fetch', (event) => {
       matchCacheWithFallback(request).then((cachedResponse) => {
         const fetchPromise = fetch(request)
           .then((networkResponse) => {
-            if (networkResponse && networkResponse.status === 200) {
+            if (networkResponse && responseStatusOk(networkResponse)) {
               const responseClone = networkResponse.clone();
               caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
             }
@@ -138,3 +138,7 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+function responseStatusOk(res) {
+  return res && res.status === 200;
+}
