@@ -1,4 +1,3 @@
-
 (() => {
     const _frameMemo = new Map();
     let _memoFlushScheduled = false;
@@ -143,7 +142,7 @@
                 const latest = (this.sndLogs || []).find(l => l && l.kodeProject === kode && l.status);
                 if (latest) return latest.status;
             }
-            return '01. BELUM MULAI';
+            return '01.BELUM MULAI';
         },
 
         getPermitStatusBadgeClass(status) {
@@ -185,6 +184,7 @@
             }
             return 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30';
         },
+
         // --- HELPER SEARCHABLE DROPDOWN PROJECT ---
         filterProjectsByQuery(query) {
             const list = Array.isArray(this.masterProject) ? this.masterProject : [];
@@ -813,7 +813,7 @@
                     let totalNilaiRealisasi = 0;
                     let completedItems = 0;
                     const entries = subLines.map(s => {
-                        const va = Math.max(0, Number(s.volAwal) || 0);
+                        const va = Math.max(0, Math.max(0, Number(s.volAwal) || 0));
                         const vk = Math.min(va, Math.max(0, Number(s.volAkhir) || 0));
                         const hs = Math.max(0, Number(s.hargaSubcont) || 0);
                         totalNilaiAwal += va * hs;
@@ -1004,8 +1004,8 @@
         },
 
         unreadNotificationsCount() {
-            if (typeof this.getMyNotifications === 'function' && typeof this.isNotificationReadByMe === 'function') {
-                return this.getMyNotifications(false).filter(n => !this.isNotificationReadByMe(n)).length;
+            if (typeof this.getMyNotifications === 'function') {
+                return this.getMyNotifications(false).length;
             }
             return (this.notifications || []).filter(n => !n.isRead).length;
         },
