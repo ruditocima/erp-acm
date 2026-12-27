@@ -315,7 +315,7 @@ window.ACM_State = {
     notifications: [],
     subcontInvoices: [],
 
-    docStatusOptions: ['IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING', 'UPLOAD', 'RFSC', 'RECON ACM-YOFC', 'VERIF PUSAT', 'PAC | BAST I', 'FAC | BAST FINAL', 'CLOSED DC'],
+    docStatusOptions: ['IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING', 'UPLOAD', 'RFSC', 'RECON ACM-YOFC', 'VERIF PUSAT', 'PAC | BAST I', 'FAC | BAST FINAL', 'CLOSED DC', 'CLOSED PO'],
     projectDocStatus: [],
     docLogs: [],
     docFilterStatus: 'ALL',
