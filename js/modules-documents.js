@@ -40,6 +40,9 @@ window.ACM_ModulesDocuments = {
         if (!kodeProject || !subcontId || !Array.isArray(this.baRekonDocuments)) return null;
         const targetSeg = (segmen || '').trim();
         return this.baRekonDocuments.find(d =>
+            !(typeof this.isClientRekonDocument === 'function' && this.isClientRekonDocument(d)) &&
+            d.subcontId !== 'CLIENT_REKON' &&
+            d.noSpk !== 'CLIENT_REKON' &&
             d.kodeProject === kodeProject &&
             d.subcontId === subcontId &&
             (d.segmen || '').trim() === targetSeg &&
@@ -628,6 +631,10 @@ window.ACM_ModulesDocuments = {
                 this.isSavingBaRekon = false;
                 setTimeout(() => { this.isLocalPushing = false; }, 1000);
             }
+        } else if (this.rejectDocBox.type === 'CLIENT_REKON') {
+            if (typeof this.confirmRejectClientRekonDoc === 'function') {
+                await this.confirmRejectClientRekonDoc();
+            }
         }
     },
 
@@ -663,6 +670,9 @@ window.ACM_ModulesDocuments = {
         if (!kodeProject || !subcontId || !Array.isArray(this.baRekonDocuments)) return null;
         const targetSeg = (segmen || '').trim();
         const matches = this.baRekonDocuments.filter(d =>
+            !(typeof this.isClientRekonDocument === 'function' && this.isClientRekonDocument(d)) &&
+            d.subcontId !== 'CLIENT_REKON' &&
+            d.noSpk !== 'CLIENT_REKON' &&
             d.kodeProject === kodeProject &&
             d.subcontId === subcontId &&
             (d.segmen || '').trim() === targetSeg &&
@@ -672,6 +682,9 @@ window.ACM_ModulesDocuments = {
             return matches.find(d => d.status === 'Approved') || matches[0];
         }
         const anyMatches = this.baRekonDocuments.filter(d =>
+            !(typeof this.isClientRekonDocument === 'function' && this.isClientRekonDocument(d)) &&
+            d.subcontId !== 'CLIENT_REKON' &&
+            d.noSpk !== 'CLIENT_REKON' &&
             d.kodeProject === kodeProject &&
             d.subcontId === subcontId &&
             (d.segmen || '').trim() === targetSeg
@@ -681,7 +694,12 @@ window.ACM_ModulesDocuments = {
 
     getBaRekonDocsForProject(kodeProject) {
         if (!kodeProject || !Array.isArray(this.baRekonDocuments)) return [];
-        return this.baRekonDocuments.filter(d => d.kodeProject === kodeProject);
+        return this.baRekonDocuments.filter(d =>
+            !(typeof this.isClientRekonDocument === 'function' && this.isClientRekonDocument(d)) &&
+            d.subcontId !== 'CLIENT_REKON' &&
+            d.noSpk !== 'CLIENT_REKON' &&
+            d.kodeProject === kodeProject
+        );
     },
 
     generateNextBaRekonNumber(subcontId, matchedSpkNo = '', dateStr = '', existingList = null, segmen = '') {
@@ -1295,7 +1313,12 @@ window.ACM_ModulesDocuments = {
     },
 
     getPendingBaRekonApprovals() {
-        return (this.baRekonDocuments || []).filter(d => d.status === 'Pending L1 (PM)' || d.status === 'Pending L2 (ACC/BOD)');
+        return (this.baRekonDocuments || []).filter(d =>
+            !(typeof this.isClientRekonDocument === 'function' && this.isClientRekonDocument(d)) &&
+            d.subcontId !== 'CLIENT_REKON' &&
+            d.noSpk !== 'CLIENT_REKON' &&
+            (d.status === 'Pending L1 (PM)' || d.status === 'Pending L2 (ACC/BOD)')
+        );
     },
 
     openApprovalQueueItem(type, doc) {
@@ -1308,6 +1331,10 @@ window.ACM_ModulesDocuments = {
                 this.switchTab('prj-boq');
             }
             this.openSpkPreviewModal(doc.kodeProject, doc.subcontId, false, doc.segmen || '');
+        } else if (type === 'CLIENT_REKON' || (typeof this.isClientRekonDocument === 'function' && this.isClientRekonDocument(doc))) {
+            if (typeof this.openClientRekonApprovalItem === 'function') {
+                this.openClientRekonApprovalItem(doc);
+            }
         } else {
             this.selectedRekonProject = doc.kodeProject;
             this.selectedRekonSubcont = doc.subcontId;
