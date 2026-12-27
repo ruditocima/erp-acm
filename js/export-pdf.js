@@ -1827,6 +1827,33 @@ window.ACM_ExportPdf = {
         this.downloadCSV('ACM_Rekap_Invoice_Klien_CB_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
     },
 
+    exportFinanceTransactionsCSV() {
+        const sum = this.getFinanceTurnoverSummary();
+        const rowsData = this.getFilteredFinanceEntries(false);
+        const headers = ['Tanggal', 'Sumber', 'Jenis', 'Kategori', 'Kode Project', 'Nama Project', 'No Referensi', 'Metode Bayar', 'Nominal (Rp)', 'Keterangan', 'Dicatat Oleh'];
+        const rows = rowsData.map(e => [
+            e.tanggal || '-',
+            e.sourceLabel,
+            e.jenis,
+            e.kategori,
+            e.kodeProject || '-',
+            e.projectName || '-',
+            e.noReferensi || '-',
+            e.metodeBayar || '-',
+            e.jenis === 'MASUK' ? e.nominal : -e.nominal,
+            e.keterangan || '-',
+            e.createdBy || '-'
+        ]);
+        const summaryRows = [
+            ['RINGKASAN', '-', '-', 'Total Perputaran Keuangan (Masuk + Keluar)', '-', '-', '-', '-', sum.totalTurnover, '-', '-'],
+            ['RINGKASAN', '-', 'MASUK', 'Total Pemasukan (Cash In)', '-', '-', '-', '-', sum.totalCashIn, '-', '-'],
+            ['RINGKASAN', '-', 'KELUAR', 'Total Pengeluaran (Cash Out)', '-', '-', '-', '-', -sum.totalCashOut, '-', '-'],
+            ['RINGKASAN', '-', '-', 'Keuntungan Bersih Kas (Net Cash Profit)', '-', '-', '-', '-', sum.netCashProfit, 'Margin Kas: ' + sum.netCashMarginPct + '%', '-'],
+            ['RINGKASAN', '-', '-', 'Estimasi Keuntungan Bersih Project (Kontrak - SPK - Mat ACM - Ops)', '-', '-', '-', '-', sum.projectedProjectProfit, 'Margin Kontrak: ' + sum.projectedMarginPct + '%', '-']
+        ];
+        this.downloadCSV('ACM_Transaksi_Keuangan_' + new Date().toISOString().split('T')[0] + '.csv', headers, [...rows, ...summaryRows]);
+    },
+
     exportWarehouseStockCSV() {
         const canSeePrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
         const scopeName = this.warehouseGudangFilter !== 'ALL'

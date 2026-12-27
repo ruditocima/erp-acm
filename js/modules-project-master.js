@@ -866,8 +866,10 @@ window.ACM_ModulesProjectMaster = {
                         { table: 'waspang_logs', payload: { kode_project: newCode, project_name: newName } },
                         { table: 'subcont_invoices', payload: { kode_project: newCode, project_name: newName } },
                         { table: 'project_doc_status', payload: { kode_project: newCode } },
+                        { table: 'project_doc_logs', payload: { kode_project: newCode, project_name: newName } },
                         { table: 'project_permit_logs', payload: { kode_project: newCode, project_name: newName } },
-                        { table: 'project_snd_logs', payload: { kode_project: newCode, project_name: newName } }
+                        { table: 'project_snd_logs', payload: { kode_project: newCode, project_name: newName } },
+                        { table: 'finance_transactions', payload: { kode_project: newCode } }
                     ];
                     await Promise.all(
                         childUpdates.map(async (u) => {
@@ -912,14 +914,17 @@ window.ACM_ModulesProjectMaster = {
                 (this.waspangLogs || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
                 (this.subcontInvoices || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
                 (this.projectDocStatus || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+                (this.docLogs || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
                 (this.permitLogs || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
                 (this.sndLogs || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
+                (this.financeTransactions || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
 
                 if (this.selectedBoqProject === oldCode) this.selectedBoqProject = newCode;
                 if (this.selectedRekonProject === oldCode) this.selectedRekonProject = newCode;
                 if (this.selectedClientRekonProject === oldCode) this.selectedClientRekonProject = newCode;
                 if (this.selectedFinanceProject === oldCode) this.selectedFinanceProject = newCode;
                 if (this.selectedDocProject === oldCode) this.selectedDocProject = newCode;
+                if (this.docForm?.kodeProject === oldCode) this.docForm.kodeProject = newCode;
                 if (this.selectedPermitProject === oldCode) this.selectedPermitProject = newCode;
                 if (this.selectedSndProject === oldCode) this.selectedSndProject = newCode;
                 if (this.permitForm?.kodeProject === oldCode) this.permitForm.kodeProject = newCode;
@@ -927,6 +932,7 @@ window.ACM_ModulesProjectMaster = {
                 if (this.subcontInvProjectFilter === oldCode) this.subcontInvProjectFilter = newCode;
                 if (this.expandedSubcontSpkProject === oldCode) this.expandedSubcontSpkProject = newCode;
                 if (this.waspangForm && this.waspangForm.kodeProject === oldCode) this.waspangForm.kodeProject = newCode;
+                if (this.finTxFilter && this.finTxFilter.project === oldCode) this.finTxFilter.project = newCode;
             }
 
             if (oldPO && newPO !== oldPO) {
@@ -1237,13 +1243,13 @@ window.ACM_ModulesProjectMaster = {
         this.scheduleIconRefresh();
     },
 
-    // --- MENU: UPDATE PERMIT ---
+    // --- MENU: UPDATE PERMIT (KHUSUS PROJECT BERTIPE PERMIT) ---
     getFilteredPermitProjects() {
         const list = Array.isArray(this.masterProject) ? this.masterProject : [];
         const selPrj = this.selectedPermitProject || '';
         const selSt = this.permitFilterStatus || 'ALL';
         return list.filter(p => {
-            if (!p) return false;
+            if (!p || !this.isPermitProject(p)) return false;
             if (selPrj && selPrj !== 'ALL' && p.kodeProject !== selPrj) return false;
             const st = this.getProjectStatusPermit(p);
             if (selSt !== 'ALL' && st !== selSt) return false;
@@ -1253,7 +1259,7 @@ window.ACM_ModulesProjectMaster = {
 
     getPermitSummaryStats() {
         return this.memoizeFrame('permitStats', () => {
-            const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+            const list = (Array.isArray(this.masterProject) ? this.masterProject : []).filter(p => this.isPermitProject(p));
             let belumMulai = 0;
             let onProgress = 0;
             let kendala = 0;
@@ -1324,6 +1330,8 @@ window.ACM_ModulesProjectMaster = {
         const selSt = this.permitFilterStatus || 'ALL';
         return list.filter(l => {
             if (!l) return false;
+            const p = this.getProjectByCode(l.kodeProject);
+            if (p && !this.isPermitProject(p)) return false;
             if (filterCode && l.kodeProject !== filterCode) return false;
             if (selSt !== 'ALL' && l.status !== selSt) return false;
             return true;
@@ -1355,6 +1363,10 @@ window.ACM_ModulesProjectMaster = {
         const prj = this.getProjectByCode(kodeProject);
         if (!kodeProject || !prj) {
             this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
+        if (!this.isPermitProject(prj)) {
+            this.showToast('Menu Update Permit hanya diperuntukkan bagi project bertipe Permit.');
             return;
         }
         if (!status) {
@@ -1636,6 +1648,205 @@ window.ACM_ModulesProjectMaster = {
             this.scheduleIconRefresh();
         } catch (err) {
             this.showToast('Gagal menghapus log SND: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
+    // --- MENU: UPDATE DOKUMEN PROJECT (DOCUMENT CONTROL TRACKER) ---
+    getFilteredDocControlProjects() {
+        const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+        const selPrj = this.selectedDocProject || '';
+        const selSt = this.docFilterStatus || 'ALL';
+        return list.filter(p => {
+            if (!p) return false;
+            if (selPrj && selPrj !== 'ALL' && p.kodeProject !== selPrj) return false;
+            const st = this.getProjectStatusDoc(p.kodeProject);
+            if (selSt !== 'ALL' && st !== selSt) return false;
+            return true;
+        });
+    },
+
+    getDocSummaryStats() {
+        return this.memoizeFrame('docTrackerStats', () => {
+            const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+            let belumImpl = 0;
+            let ongoingUpload = 0;
+            let reconVerifPac = 0;
+            let facClosed = 0;
+
+            list.forEach(p => {
+                const st = String(this.getProjectStatusDoc(p.kodeProject) || '').toUpperCase();
+                if (st.includes('FAC') || st.includes('CLOSED')) {
+                    facClosed++;
+                } else if (st.includes('RECON') || st.includes('VERIF') || st.includes('PAC')) {
+                    reconVerifPac++;
+                } else if (st.includes('ONGOING') || st.includes('UPLOAD') || st.includes('RFSC')) {
+                    ongoingUpload++;
+                } else {
+                    belumImpl++;
+                }
+            });
+
+            return { total: list.length, belumImpl, ongoingUpload, reconVerifPac, facClosed };
+        });
+    },
+
+    onDocFormProjectChange() {
+        const kode = this.docForm?.kodeProject || '';
+        if (!kode) return;
+        const cur = this.getProjectStatusDoc(kode);
+        if ((this.docStatusOptions || []).includes(cur)) {
+            this.docForm.status = cur;
+        } else {
+            this.docForm.status = this.docStatusOptions?.[0] || 'IMPLEMENTASI';
+        }
+        this.selectedDocProject = kode;
+        this.docDisplayLimit = 40;
+    },
+
+    selectProjectForDoc(prj) {
+        if (!prj) return;
+        this.docForm.kodeProject = prj.kodeProject;
+        this.onDocFormProjectChange();
+        this.scheduleIconRefresh();
+    },
+
+    getDocLatestLogForProject(kodeProject) {
+        if (!kodeProject) return null;
+        return (this.docLogs || []).find(l => l && l.kodeProject === kodeProject) || null;
+    },
+
+    getFilteredDocLogs() {
+        const list = Array.isArray(this.docLogs) ? this.docLogs : [];
+        const filterCode = (this.selectedDocProject && this.selectedDocProject !== 'ALL')
+            ? this.selectedDocProject
+            : '';
+        const selSt = this.docFilterStatus || 'ALL';
+        return list.filter(l => {
+            if (!l) return false;
+            if (filterCode && l.kodeProject !== filterCode) return false;
+            if (selSt !== 'ALL' && l.status !== selSt) return false;
+            return true;
+        });
+    },
+
+    getVisibleDocLogs() {
+        return this.getFilteredDocLogs().slice(0, this.docDisplayLimit || 40);
+    },
+
+    loadMoreDocLogs() {
+        this.docDisplayLimit = (this.docDisplayLimit || 40) + 40;
+        this.scheduleIconRefresh();
+    },
+
+    showAllDocLogs() {
+        this.docDisplayLimit = this.getFilteredDocLogs().length || 9999;
+        this.scheduleIconRefresh();
+    },
+
+    async saveDocUpdate() {
+        if (!this.canPerm('doc_control', 'C') && !this.canPerm('doc_control', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin memperbarui Status Dokumen.');
+            return;
+        }
+        if (this.isSubmitting) return;
+        const kodeProject = (this.docForm?.kodeProject || '').trim();
+        const status = (this.docForm?.status || '').trim();
+        const prj = this.getProjectByCode(kodeProject);
+        if (!kodeProject || !prj) {
+            this.showToast('Pilih Project terlebih dahulu.');
+            return;
+        }
+        if (!status) {
+            this.showToast('Pilih Status Dokumen terlebih dahulu.');
+            return;
+        }
+
+        const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const newLog = {
+            id: 'DOC-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+            tanggal: this.docForm.tanggal || new Date().toISOString().split('T')[0],
+            kodeProject,
+            projectName: prj.projectName || kodeProject,
+            status,
+            keterangan: (this.docForm.keterangan || '').trim(),
+            attachmentUrl: this.docForm.attachmentUrl || '',
+            attachmentName: this.docForm.attachmentName || '',
+            updatedBy: this.currentUser || 'Document Control',
+            updatedAt: nowStr
+        };
+
+        const existingStatus = (this.projectDocStatus || []).find(x => x.kodeProject === kodeProject);
+        const prevStatus = existingStatus ? existingStatus.status : '';
+        const statusRow = existingStatus || { kodeProject, status, updatedBy: '', updatedAt: '' };
+        statusRow.status = status;
+        statusRow.updatedBy = newLog.updatedBy;
+        statusRow.updatedAt = nowStr;
+
+        this.isSubmitting = true;
+        try {
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                await this.upsertRows('project_doc_status', [this.mapDocStatusToDb(statusRow)], 'kode_project');
+                try {
+                    await this.upsertRows('project_doc_logs', [this.mapDocLogToDb(newLog)], 'id');
+                } catch (logErr) {
+                    const msg = String(logErr?.message || logErr || '');
+                    if (!msg.includes('does not exist') && !msg.includes('schema cache')) {
+                        throw logErr;
+                    }
+                }
+            }
+            if (!existingStatus) {
+                if (!Array.isArray(this.projectDocStatus)) this.projectDocStatus = [];
+                this.projectDocStatus.push(statusRow);
+            }
+            if (!Array.isArray(this.docLogs)) this.docLogs = [];
+            this.docLogs.unshift(newLog);
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+
+            this.docForm.keterangan = '';
+            this.docForm.attachmentUrl = '';
+            this.docForm.attachmentName = '';
+            this.showToast('Status Dokumen ' + kodeProject + ' diperbarui ke: ' + status);
+            this.scheduleIconRefresh();
+        } catch (err) {
+            if (existingStatus) existingStatus.status = prevStatus;
+            this.showToast('Gagal simpan Update Dokumen: ' + (err.message || err));
+        } finally {
+            this.isSubmitting = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
+    async deleteDocLog(logId) {
+        if (!this.canPerm('doc_control', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus log Dokumen.');
+            return;
+        }
+        const target = (this.docLogs || []).find(l => l && l.id === logId);
+        if (!target) return;
+
+        try {
+            this.docLogs = (this.docLogs || []).filter(l => l && l.id !== logId);
+            const nextLatest = this.getDocLatestLogForProject(target.kodeProject);
+            const statusRow = (this.projectDocStatus || []).find(x => x.kodeProject === target.kodeProject);
+            if (statusRow) {
+                statusRow.status = nextLatest ? nextLatest.status : 'BELUM LENGKAP';
+            }
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                await this.deleteRowDirect('project_doc_logs', 'id', logId);
+                if (statusRow) {
+                    await this.upsertRows('project_doc_status', [this.mapDocStatusToDb(statusRow)], 'kode_project');
+                }
+            }
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.showToast('Log Dokumen berhasil dihapus.');
+            this.scheduleIconRefresh();
+        } catch (err) {
+            this.showToast('Gagal menghapus log Dokumen: ' + (err.message || err));
         } finally {
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }

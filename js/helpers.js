@@ -142,7 +142,7 @@
                 const latest = (this.sndLogs || []).find(l => l && l.kodeProject === kode && l.status);
                 if (latest) return latest.status;
             }
-            return '01.BELUM MULAI';
+            return '01. BELUM MULAI';
         },
 
         getPermitStatusBadgeClass(status) {
@@ -186,6 +186,17 @@
         },
 
         // --- HELPER SEARCHABLE DROPDOWN PROJECT ---
+        isPermitProject(prj) {
+            if (!prj) return false;
+            return String(prj.tipe || '').trim().toUpperCase() === 'PERMIT';
+        },
+
+        isWaspangExcludedProject(prj) {
+            if (!prj) return false;
+            const tipe = String(prj.tipe || '').trim().toUpperCase();
+            return tipe === 'PERMIT' || tipe === 'SND';
+        },
+
         filterProjectsByQuery(query) {
             const list = Array.isArray(this.masterProject) ? this.masterProject : [];
             const q = (query || '').trim().toLowerCase();
@@ -198,6 +209,14 @@
                     || (p.region || '').toLowerCase().includes(q)
                     || (p.tipe || '').toLowerCase().includes(q);
             });
+        },
+
+        filterPermitProjectsByQuery(query) {
+            return this.filterProjectsByQuery(query).filter(p => this.isPermitProject(p));
+        },
+
+        filterWaspangProjectsByQuery(query) {
+            return this.filterProjectsByQuery(query).filter(p => !this.isWaspangExcludedProject(p));
         },
 
         getProjectSelectLabel(kodeProject, fallbackText = 'Pilih Project...') {
@@ -813,7 +832,7 @@
                     let totalNilaiRealisasi = 0;
                     let completedItems = 0;
                     const entries = subLines.map(s => {
-                        const va = Math.max(0, Math.max(0, Number(s.volAwal) || 0));
+                        const va = Math.max(0, Number(s.volAwal) || 0);
                         const vk = Math.min(va, Math.max(0, Number(s.volAkhir) || 0));
                         const hs = Math.max(0, Number(s.hargaSubcont) || 0);
                         totalNilaiAwal += va * hs;
@@ -905,7 +924,23 @@
 
         getProjectStatusDoc(kodeProject) {
             const d = this.getProjectDocMeta(kodeProject);
-            return d.status || 'BELUM LENGKAP';
+            if (d.status) return d.status;
+            const latestLog = (this.docLogs || []).find(l => l && l.kodeProject === kodeProject && l.status);
+            return latestLog ? latestLog.status : 'BELUM LENGKAP';
+        },
+
+        getDocStatusBadgeClass(status) {
+            const st = String(status || '').toUpperCase();
+            if (st.includes('CLOSED') || st.includes('FAC') || st.includes('PAC')) {
+                return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+            }
+            if (st.includes('RECON') || st.includes('VERIF') || st.includes('RFSC') || st.includes('UPLOAD')) {
+                return 'bg-sky-500/15 text-sky-300 border border-sky-500/30';
+            }
+            if (st === '' || st.includes('BELUM LENGKAP')) {
+                return 'bg-rose-500/15 text-rose-300 border border-rose-500/30';
+            }
+            return 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
         },
 
         async setProjectDocStatus(prj, status) {
@@ -1004,8 +1039,8 @@
         },
 
         unreadNotificationsCount() {
-            if (typeof this.getMyNotifications === 'function') {
-                return this.getMyNotifications(false).length;
+            if (typeof this.getMyNotifications === 'function' && typeof this.isNotificationReadByMe === 'function') {
+                return this.getMyNotifications(false).filter(n => !this.isNotificationReadByMe(n)).length;
             }
             return (this.notifications || []).filter(n => !n.isRead).length;
         },

@@ -317,6 +317,37 @@ window.ACM_State = {
 
     docStatusOptions: ['IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING', 'UPLOAD', 'RFSC', 'RECON ACM-YOFC', 'VERIF PUSAT', 'PAC | BAST I', 'FAC | BAST FINAL', 'CLOSED DC'],
     projectDocStatus: [],
+    docLogs: [],
+    docFilterStatus: 'ALL',
+    docDisplayLimit: 40,
+    docForm: {
+        tanggal: new Date().toISOString().split('T')[0],
+        kodeProject: '',
+        status: 'IMPLEMENTASI',
+        keterangan: '',
+        attachmentUrl: '',
+        attachmentName: ''
+    },
+
+    // --- 4. DATA TRANSAKSI KEUANGAN TERINTEGRASI ---
+    financeTransactions: [],
+    finTxFilter: { project: 'ALL', jenis: 'ALL', kategori: 'ALL', dateFrom: '', dateTo: '', search: '' },
+    finTxLedgerSource: 'ALL',
+    finTxDisplayLimit: 50,
+    showFinTxBreakdown: false,
+    finTxEditingId: '',
+    finTxCategoriesIn: ['Modal / Kas Masuk', 'Pendapatan Lain-lain', 'Pengembalian Dana / Refund', 'Jasa Giro / Bunga Bank', 'Lain-lain'],
+    finTxCategoriesOut: ['Operasional Lapangan', 'Pembelian Material ACM', 'Permit & Perizinan', 'Survey & Design (SND)', 'Gaji & Tunjangan', 'Transport & Akomodasi', 'Sewa Alat / Kendaraan', 'Pajak & Admin Bank', 'Lain-lain'],
+    formFinanceTx: {
+        tanggal: new Date().toISOString().split('T')[0],
+        jenis: 'KELUAR',
+        kategori: 'Operasional Lapangan',
+        kodeProject: '',
+        noReferensi: '',
+        metodeBayar: 'Transfer Bank',
+        nominal: 0,
+        keterangan: ''
+    },
 
     subcontInvProjectFilter: '',
     subcontInvStatusFilter: 'ALL',

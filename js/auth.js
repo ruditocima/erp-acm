@@ -101,6 +101,8 @@ window.ACM_Auth = {
         this.waspangLogs = [];
         this.permitLogs = [];
         this.sndLogs = [];
+        this.docLogs = [];
+        this.financeTransactions = [];
         this.warehouses = [];
         this.allWarehouses = [];
         this.warehouseTransactions = [];
@@ -123,8 +125,11 @@ window.ACM_Auth = {
         this.showBoqBagianB = false;
         this.showWhMutasiRekap = false;
         this.showWhMutasiRiwayat = false;
+        this.showFinTxBreakdown = false;
         this.whMasterDisplayLimit = 50;
         this.whMutasiDisplayLimit = 50;
+        this.finTxDisplayLimit = 50;
+        this.docDisplayLimit = 40;
         this.selectedRekonProject = '';
         this.selectedRekonSubcont = 'ALL';
         this.selectedRekonSegmen = 'ALL';
@@ -132,12 +137,34 @@ window.ACM_Auth = {
         this.clientRekonSearch = '';
         this.selectedFinanceProject = '';
         this.selectedDocProject = '';
+        this.docFilterStatus = 'ALL';
         this.selectedPermitProject = '';
         this.permitFilterStatus = 'ALL';
         this.selectedSndProject = '';
         this.sndFilterStatus = 'ALL';
         this.subcontInvProjectFilter = '';
         this.whRekapPrjFilter = { kodeProject: '', region: 'ALL', gudangId: 'ALL', subcontId: 'ALL', search: '' };
+        this.finTxFilter = { project: 'ALL', jenis: 'ALL', kategori: 'ALL', dateFrom: '', dateTo: '', search: '' };
+        this.finTxLedgerSource = 'ALL';
+        this.finTxEditingId = '';
+        this.formFinanceTx = {
+            tanggal: new Date().toISOString().split('T')[0],
+            jenis: 'KELUAR',
+            kategori: 'Operasional Lapangan',
+            kodeProject: '',
+            noReferensi: '',
+            metodeBayar: 'Transfer Bank',
+            nominal: 0,
+            keterangan: ''
+        };
+        this.docForm = {
+            tanggal: new Date().toISOString().split('T')[0],
+            kodeProject: '',
+            status: 'IMPLEMENTASI',
+            keterangan: '',
+            attachmentUrl: '',
+            attachmentName: ''
+        };
         this.permitForm = {
             tanggal: new Date().toISOString().split('T')[0],
             kodeProject: '',

@@ -3,11 +3,12 @@ window._acmActivePullPromise = null;
 window.ACM_SupabaseSync = {
     ALL_SYNC_TABLES: [
         'clients', 'khs_versions', 'khs_items', 'subconts', 'subcont_rates',
-        'master_projects', 'project_doc_status', 'project_permit_logs', 'project_snd_logs',
+        'master_projects', 'project_doc_status', 'project_doc_logs',
+        'project_permit_logs', 'project_snd_logs',
         'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses',
         'master_barang', 'warehouse_transactions', 'spk_documents',
         'ba_rekon_documents', 'rekon_materials', 'subcont_invoices',
-        'client_invoices', 'notifications'
+        'client_invoices', 'finance_transactions', 'notifications'
     ],
 
     TABLE_SYNC_META: {
@@ -18,6 +19,7 @@ window.ACM_SupabaseSync = {
         subcont_rates:          { prop: 'subcontRates', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontRateFromDb', scope: 'subcont_rate' },
         master_projects:        { prop: 'masterProject', pkDb: 'id', pkApp: 'id', altPkDb: 'kode_project', altPkApp: 'kodeProject', mapper: 'mapProjectFromDb', scope: 'project_master', prepend: true },
         project_doc_status:     { prop: 'projectDocStatus', pkDb: 'kode_project', pkApp: 'kodeProject', mapper: 'mapDocStatusFromDb', scope: 'project' },
+        project_doc_logs:       { prop: 'docLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapDocLogFromDb', scope: 'project', prepend: true },
         project_permit_logs:    { prop: 'permitLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapPermitLogFromDb', scope: 'project', prepend: true },
         project_snd_logs:       { prop: 'sndLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapSndLogFromDb', scope: 'project', prepend: true },
         project_boq_lines:      { prop: 'projectBoqLines', pkDb: 'id', pkApp: 'id', mapper: 'mapProjectBoqFromDb', scope: 'project' },
@@ -32,6 +34,7 @@ window.ACM_SupabaseSync = {
         rekon_materials:        { prop: 'rekonMaterials', pkDb: 'id', pkApp: 'id', mapper: 'mapRekonMaterialFromDb', scope: 'project' },
         subcont_invoices:       { prop: 'subcontInvoices', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontInvFromDb', scope: 'project', prepend: true },
         client_invoices:        { prop: 'clientInvoices', pkDb: 'id', pkApp: 'id', mapper: 'mapClientInvFromDb', scope: 'client_inv', prepend: true },
+        finance_transactions:   { prop: 'financeTransactions', pkDb: 'id', pkApp: 'id', mapper: 'mapFinanceTxFromDb', scope: 'finance_tx', prepend: true },
         notifications:          { prop: 'notifications', pkDb: 'id', pkApp: 'id', mapper: 'mapNotificationFromDb', scope: 'global', prepend: true }
     },
 
@@ -44,9 +47,9 @@ window.ACM_SupabaseSync = {
         if (Array.isArray(this.userAllowedMenus)) {
             const set = new Set(['clients', 'subconts', 'master_projects', 'notifications']);
             const tabTablesMap = {
-                'dashboard': ['spk_documents', 'ba_rekon_documents', 'warehouse_transactions', 'warehouses', 'project_boq_lines', 'subcont_boq_lines', 'subcont_invoices', 'client_invoices', 'project_doc_status'],
+                'dashboard': ['spk_documents', 'ba_rekon_documents', 'warehouse_transactions', 'warehouses', 'project_boq_lines', 'subcont_boq_lines', 'subcont_invoices', 'client_invoices', 'finance_transactions', 'project_doc_status'],
                 'prj-khs': ['khs_versions', 'khs_items'],
-                'prj-list': ['khs_versions', 'project_doc_status', 'project_permit_logs', 'project_snd_logs', 'project_boq_lines', 'subcont_boq_lines', 'spk_documents', 'client_invoices'],
+                'prj-list': ['khs_versions', 'project_doc_status', 'project_doc_logs', 'project_permit_logs', 'project_snd_logs', 'project_boq_lines', 'subcont_boq_lines', 'spk_documents', 'client_invoices'],
                 'prj-permit': ['project_permit_logs'],
                 'prj-snd': ['project_snd_logs'],
                 'prj-keuangan': ['project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'subcont_invoices', 'client_invoices'],
@@ -57,10 +60,11 @@ window.ACM_SupabaseSync = {
                 'prj-rekon': ['subcont_boq_lines', 'ba_rekon_documents', 'rekon_materials', 'subcont_invoices', 'master_barang', 'warehouse_transactions'],
                 'waspang-daily': ['project_boq_lines', 'subcont_boq_lines', 'waspang_logs'],
                 'acc-notif': ['khs_versions', 'khs_items', 'subcont_rates', 'project_boq_lines', 'subcont_boq_lines', 'spk_documents', 'ba_rekon_documents', 'subcont_invoices', 'client_invoices'],
+                'acc-transaksi': ['finance_transactions', 'project_boq_lines', 'subcont_boq_lines', 'warehouses', 'master_barang', 'warehouse_transactions', 'client_invoices', 'subcont_invoices'],
                 'acc-client-inv': ['client_invoices'],
                 'acc-subcont-pay': ['subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
                 'acc-rekap-bulanan': ['client_invoices', 'subcont_invoices'],
-                'doccontrol': ['project_doc_status', 'client_invoices'],
+                'doccontrol': ['project_doc_status', 'project_doc_logs', 'client_invoices'],
                 'wh-master': ['warehouses', 'master_barang', 'warehouse_transactions'],
                 'wh-mutasi': ['warehouses', 'master_barang', 'warehouse_transactions', 'rekon_materials', 'subcont_boq_lines'],
                 'wh-rekap-tx': ['warehouses', 'master_barang', 'warehouse_transactions'],
@@ -80,7 +84,7 @@ window.ACM_SupabaseSync = {
         }
         if (roleKey === 'SPV') {
             return [
-                'clients', 'subconts', 'master_projects', 'project_doc_status',
+                'clients', 'subconts', 'master_projects', 'project_doc_status', 'project_doc_logs',
                 'project_permit_logs', 'project_snd_logs',
                 'project_boq_lines', 'subcont_boq_lines', 'waspang_logs',
                 'warehouses', 'master_barang', 'warehouse_transactions',
@@ -89,7 +93,7 @@ window.ACM_SupabaseSync = {
         }
         if (roleKey === 'WH') {
             return [
-                'clients', 'subconts', 'master_projects', 'project_doc_status',
+                'clients', 'subconts', 'master_projects', 'project_doc_status', 'project_doc_logs',
                 'project_permit_logs', 'project_snd_logs',
                 'subcont_boq_lines', 'warehouses', 'master_barang',
                 'warehouse_transactions', 'spk_documents', 'ba_rekon_documents',
@@ -99,7 +103,7 @@ window.ACM_SupabaseSync = {
         if (roleKey === 'DC') {
             return [
                 'clients', 'khs_versions', 'subconts', 'master_projects',
-                'project_doc_status', 'project_permit_logs', 'project_snd_logs',
+                'project_doc_status', 'project_doc_logs', 'project_permit_logs', 'project_snd_logs',
                 'project_boq_lines', 'subcont_boq_lines',
                 'adendum_logs', 'warehouses', 'spk_documents',
                 'ba_rekon_documents', 'subcont_invoices', 'client_invoices', 'notifications'
@@ -307,8 +311,30 @@ window.ACM_SupabaseSync = {
             if ((!p.statusPermit || p.statusPermit === 'BELUM MULAI') && latestPermit[p.kodeProject]) {
                 p.statusPermit = latestPermit[p.kodeProject];
             }
-            if ((!p.statusSnd || p.statusSnd === 'BELUM MULAI' || p.statusSnd === '01.BELUM MULAI' || p.statusSnd === '01. BELUM MULAI') && latestSnd[p.kodeProject]) {
+            if ((!p.statusSnd || p.statusSnd === 'BELUM MULAI' || p.statusSnd === '01. BELUM MULAI') && latestSnd[p.kodeProject]) {
                 p.statusSnd = latestSnd[p.kodeProject];
+            }
+        });
+    },
+
+    reconcileProjectDocFromLogs() {
+        if (!Array.isArray(this.docLogs)) return;
+        const latestDoc = {};
+        this.docLogs.forEach(l => {
+            if (l && l.kodeProject && !latestDoc[l.kodeProject]) {
+                latestDoc[l.kodeProject] = l;
+            }
+        });
+        if (!Array.isArray(this.projectDocStatus)) this.projectDocStatus = [];
+        Object.keys(latestDoc).forEach(kode => {
+            const existing = this.projectDocStatus.find(x => x.kodeProject === kode);
+            if (!existing) {
+                this.projectDocStatus.push({
+                    kodeProject: kode,
+                    status: latestDoc[kode].status || 'BELUM LENGKAP',
+                    updatedBy: latestDoc[kode].updatedBy || '',
+                    updatedAt: latestDoc[kode].updatedAt || ''
+                });
             }
         });
     },
@@ -385,6 +411,12 @@ window.ACM_SupabaseSync = {
         if (resMap.project_doc_status) {
             const list = resMap.project_doc_status.map(this.mapDocStatusFromDb);
             this.projectDocStatus = restricted ? list.filter(d => allowedProjectCodes.has(d.kodeProject)) : list;
+        }
+        if (resMap.project_doc_logs) {
+            const list = resMap.project_doc_logs
+                .map(this.mapDocLogFromDb)
+                .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
+            this.docLogs = restricted ? list.filter(l => allowedProjectCodes.has(l.kodeProject)) : list;
         }
         if (resMap.project_permit_logs) {
             const list = resMap.project_permit_logs
@@ -468,17 +500,23 @@ window.ACM_SupabaseSync = {
                 ? list.filter(inv => this.isRegionAllowed(inv.area) || (inv.noPO && allowedPoSet.has(inv.noPO.trim().toLowerCase())))
                 : list;
         }
+        if (resMap.finance_transactions) {
+            const list = resMap.finance_transactions
+                .map(this.mapFinanceTxFromDb)
+                .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
+            this.financeTransactions = restricted
+                ? list.filter(tx => !tx.kodeProject || allowedProjectCodes.has(tx.kodeProject))
+                : list;
+        }
         if (resMap.notifications) {
             if (resMap.notifications.length > 0) {
                 this._notifSupportsReadBy = Object.prototype.hasOwnProperty.call(resMap.notifications[0], 'read_by');
             }
-            const mappedNotifs = resMap.notifications.map(this.mapNotificationFromDb);
-            this.notifications = typeof this.sortNotificationsNewestFirst === 'function'
-                ? this.sortNotificationsNewestFirst(mappedNotifs)
-                : mappedNotifs;
+            this.notifications = resMap.notifications.map(this.mapNotificationFromDb);
         }
 
         this.reconcileProjectPermitSndFromLogs();
+        this.reconcileProjectDocFromLogs();
         this.reconcileActiveSelections();
     },
 
@@ -529,6 +567,8 @@ window.ACM_SupabaseSync = {
                         allowed = this.isRegionAllowed(mapped.region);
                     } else if (meta.scope === 'project') {
                         allowed = (this.masterProject || []).some(p => p.kodeProject === mapped.kodeProject);
+                    } else if (meta.scope === 'finance_tx') {
+                        allowed = !mapped.kodeProject || (this.masterProject || []).some(p => p.kodeProject === mapped.kodeProject);
                     } else if (meta.scope === 'warehouse_tx') {
                         const allowedPrj = mapped.kodeProject && (this.masterProject || []).some(p => p.kodeProject === mapped.kodeProject);
                         const allowedGdg = mapped.gudangId && (this.warehouses || []).some(w => w.id === mapped.gudangId);
@@ -566,12 +606,11 @@ window.ACM_SupabaseSync = {
                     arr.push(mapped);
                 }
 
-                if (tbl === 'notifications' && typeof this.sortNotificationsNewestFirst === 'function') {
-                    this.notifications = this.sortNotificationsNewestFirst(this.notifications);
-                }
-
                 if (tbl === 'project_permit_logs' || tbl === 'project_snd_logs' || tbl === 'master_projects') {
                     this.reconcileProjectPermitSndFromLogs();
+                }
+                if (tbl === 'project_doc_logs' || tbl === 'project_doc_status') {
+                    this.reconcileProjectDocFromLogs();
                 }
             } else {
                 return false;
@@ -628,14 +667,23 @@ window.ACM_SupabaseSync = {
         if (this.selectedDocProject && this.selectedDocProject !== 'ALL' && !this.masterProject.some(p => p.kodeProject === this.selectedDocProject)) {
             this.selectedDocProject = '';
         }
-        if (this.selectedPermitProject && this.selectedPermitProject !== 'ALL' && !this.masterProject.some(p => p.kodeProject === this.selectedPermitProject)) {
-            this.selectedPermitProject = '';
+        if (this.docForm?.kodeProject && !this.masterProject.some(p => p.kodeProject === this.docForm.kodeProject)) {
+            this.docForm.kodeProject = '';
+        }
+        if (this.selectedPermitProject && this.selectedPermitProject !== 'ALL') {
+            const pObj = this.masterProject.find(p => p.kodeProject === this.selectedPermitProject);
+            if (!pObj || (typeof this.isPermitProject === 'function' && !this.isPermitProject(pObj))) {
+                this.selectedPermitProject = '';
+            }
+        }
+        if (this.permitForm?.kodeProject) {
+            const pObj = this.masterProject.find(p => p.kodeProject === this.permitForm.kodeProject);
+            if (!pObj || (typeof this.isPermitProject === 'function' && !this.isPermitProject(pObj))) {
+                this.permitForm.kodeProject = '';
+            }
         }
         if (this.selectedSndProject && this.selectedSndProject !== 'ALL' && !this.masterProject.some(p => p.kodeProject === this.selectedSndProject)) {
             this.selectedSndProject = '';
-        }
-        if (this.permitForm?.kodeProject && !this.masterProject.some(p => p.kodeProject === this.permitForm.kodeProject)) {
-            this.permitForm.kodeProject = '';
         }
         if (this.sndForm?.kodeProject && !this.masterProject.some(p => p.kodeProject === this.sndForm.kodeProject)) {
             this.sndForm.kodeProject = '';
@@ -643,11 +691,17 @@ window.ACM_SupabaseSync = {
         if (this.subcontInvProjectFilter && this.subcontInvProjectFilter !== 'ALL' && !this.masterProject.some(p => p.kodeProject === this.subcontInvProjectFilter)) {
             this.subcontInvProjectFilter = '';
         }
-        if (this.waspangForm?.kodeProject && !this.masterProject.some(p => p.kodeProject === this.waspangForm.kodeProject)) {
-            this.waspangForm.kodeProject = '';
+        if (this.waspangForm?.kodeProject) {
+            const pObj = this.masterProject.find(p => p.kodeProject === this.waspangForm.kodeProject);
+            if (!pObj || (typeof this.isWaspangExcludedProject === 'function' && this.isWaspangExcludedProject(pObj))) {
+                this.waspangForm.kodeProject = '';
+            }
         }
         if (this.whRekapPrjFilter?.kodeProject && this.whRekapPrjFilter.kodeProject !== 'ALL' && !this.masterProject.some(p => p.kodeProject === this.whRekapPrjFilter.kodeProject)) {
             this.whRekapPrjFilter.kodeProject = '';
+        }
+        if (this.finTxFilter?.project && !['ALL', 'GENERAL'].includes(this.finTxFilter.project) && !this.masterProject.some(p => p.kodeProject === this.finTxFilter.project)) {
+            this.finTxFilter.project = 'ALL';
         }
     },
 
@@ -689,7 +743,7 @@ window.ACM_SupabaseSync = {
                 });
 
                 if (isFullPull) {
-                    const extTables = ['warehouses', 'warehouse_transactions', 'spk_documents', 'ba_rekon_documents', 'project_permit_logs', 'project_snd_logs'];
+                    const extTables = ['warehouses', 'warehouse_transactions', 'spk_documents', 'ba_rekon_documents', 'project_permit_logs', 'project_snd_logs', 'project_doc_logs', 'finance_transactions'];
                     this.missingExtensionTables = failedTables
                         .filter(f => extTables.includes(f.table))
                         .map(f => f.table);

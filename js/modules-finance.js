@@ -17,6 +17,9 @@ window.ACM_ModulesFinance = {
             } else if (target === 'snd') {
                 this.sndForm.attachmentUrl = url;
                 this.sndForm.attachmentName = name;
+            } else if (target === 'doc') {
+                this.docForm.attachmentUrl = url;
+                this.docForm.attachmentName = name;
             }
             this.showToast('Lampiran "' + name + '" siap disimpan.');
         };
@@ -1162,6 +1165,475 @@ window.ACM_ModulesFinance = {
             return false;
         } finally {
             this.isSubmitting = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
+    // --- TRANSAKSI KEUANGAN, PERPUTARAN KAS & ANALISIS KEUNTUNGAN ---
+    getPoToProjectMap() {
+        return this.memoizeFrame('poToPrjMap', () => {
+            const map = new Map();
+            (this.masterProject || []).forEach(p => {
+                const po = (p?.noPO || '').trim().toLowerCase();
+                if (po && !map.has(po)) map.set(po, p);
+            });
+            return map;
+        });
+    },
+
+    getUnifiedFinanceEntries() {
+        return this.memoizeFrame('unifiedFinEntries', () => {
+            const entries = [];
+            const poMap = this.getPoToProjectMap();
+
+            // 1. Penerimaan Invoice Klien (LUNAS)
+            (this.clientInvoices || []).forEach(inv => {
+                if (!inv || inv.statusPembayaran !== 'LUNAS') return;
+                const poKey = (inv.noPO || '').trim().toLowerCase();
+                const prj = poKey ? poMap.get(poKey) : null;
+                entries.push({
+                    id: 'CINV-' + inv.id,
+                    source: 'CLIENT',
+                    sourceLabel: 'Invoice Klien',
+                    tanggal: (inv.tglCb || inv.tglInvoice || '').slice(0, 10),
+                    jenis: 'MASUK',
+                    kategori: 'Penerimaan Invoice Klien',
+                    kodeProject: prj ? prj.kodeProject : '',
+                    projectName: inv.lokasiPekerjaan || prj?.projectName || '-',
+                    noReferensi: inv.noInvoice || inv.noPO || '-',
+                    metodeBayar: 'Cash & Bank',
+                    nominal: Number(inv.nettTerima) || 0,
+                    nilaiDpp: Number(inv.nilaiDpp) || 0,
+                    keterangan: (inv.termInv || 'Pembayaran Klien') + (inv.noPO ? (' • PO: ' + inv.noPO) : ''),
+                    createdBy: 'Accounting',
+                    isManual: false
+                });
+            });
+
+            // 2. Pencairan Pembayaran Subcont (Paid)
+            (this.subcontInvoices || []).forEach(inv => {
+                if (!inv || inv.status !== 'Paid') return;
+                entries.push({
+                    id: 'SINV-' + inv.id,
+                    source: 'SUBCONT',
+                    sourceLabel: 'Bayar Subcont',
+                    tanggal: (inv.tanggalBayar || inv.tanggal || '').slice(0, 10),
+                    jenis: 'KELUAR',
+                    kategori: 'Pembayaran Subcont',
+                    kodeProject: inv.kodeProject || '',
+                    projectName: inv.projectName || '-',
+                    noReferensi: inv.noKwitansi || inv.noInvoice || '-',
+                    metodeBayar: 'Transfer Bank',
+                    nominal: Number(inv.nominal) || 0,
+                    nilaiDpp: 0,
+                    keterangan: (inv.subcontName || '-') + (inv.segmen ? (' [' + inv.segmen + ']') : '') + ' • ' + (inv.termin || '-'),
+                    createdBy: inv.paidBy || 'Accounting',
+                    isManual: false
+                });
+            });
+
+            // 3. Transaksi Keuangan Manual (Kas Masuk Lainnya / Pengeluaran Operasional)
+            (this.financeTransactions || []).forEach(tx => {
+                if (!tx) return;
+                const prj = tx.kodeProject ? this.getProjectByCode(tx.kodeProject) : null;
+                entries.push({
+                    id: tx.id,
+                    rawTx: tx,
+                    source: 'MANUAL',
+                    sourceLabel: 'Kas Manual',
+                    tanggal: (tx.tanggal || '').slice(0, 10),
+                    jenis: (tx.jenis || 'KELUAR').toUpperCase() === 'MASUK' ? 'MASUK' : 'KELUAR',
+                    kategori: tx.kategori || 'Lain-lain',
+                    kodeProject: tx.kodeProject || '',
+                    projectName: prj ? prj.projectName : (tx.kodeProject || 'Umum / Operasional Kantor'),
+                    noReferensi: tx.noReferensi || '-',
+                    metodeBayar: tx.metodeBayar || 'Transfer Bank',
+                    nominal: Number(tx.nominal) || 0,
+                    nilaiDpp: 0,
+                    keterangan: tx.keterangan || '-',
+                    createdBy: tx.createdBy || '-',
+                    isManual: true
+                });
+            });
+
+            return entries.sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || String(b.id || '').localeCompare(String(a.id || '')));
+        });
+    },
+
+    getFinanceCategoryOptions() {
+        const set = new Set();
+        this.getUnifiedFinanceEntries().forEach(e => {
+            if (e && e.kategori) set.add(e.kategori);
+        });
+        return Array.from(set).sort();
+    },
+
+    getFilteredFinanceEntries(ignoreSourceTab = false) {
+        const f = this.finTxFilter || {};
+        const srcTab = ignoreSourceTab ? 'ALL' : (this.finTxLedgerSource || 'ALL');
+        const cacheKey = 'filtFinEntries:' + srcTab + ':' + (f.project || 'ALL') + ':' + (f.jenis || 'ALL') + ':' + (f.kategori || 'ALL') + ':' + (f.dateFrom || '') + ':' + (f.dateTo || '') + ':' + (f.search || '');
+
+        return this.memoizeFrame(cacheKey, () => {
+            const prjF = f.project || 'ALL';
+            const jnsF = f.jenis || 'ALL';
+            const katF = f.kategori || 'ALL';
+            const dFrom = (f.dateFrom || '').trim();
+            const dTo = (f.dateTo || '').trim();
+            const q = (f.search || '').trim().toLowerCase();
+
+            return this.getUnifiedFinanceEntries().filter(e => {
+                if (srcTab !== 'ALL' && e.source !== srcTab) return false;
+                if (prjF === 'GENERAL') {
+                    if (e.kodeProject) return false;
+                } else if (prjF !== 'ALL' && e.kodeProject !== prjF) {
+                    return false;
+                }
+                if (jnsF !== 'ALL' && e.jenis !== jnsF) return false;
+                if (katF !== 'ALL' && e.kategori !== katF) return false;
+                if (dFrom && (!e.tanggal || e.tanggal < dFrom)) return false;
+                if (dTo && (!e.tanggal || e.tanggal > dTo)) return false;
+                if (q) {
+                    const match = (e.noReferensi || '').toLowerCase().includes(q)
+                        || (e.keterangan || '').toLowerCase().includes(q)
+                        || (e.kategori || '').toLowerCase().includes(q)
+                        || (e.kodeProject || '').toLowerCase().includes(q)
+                        || (e.projectName || '').toLowerCase().includes(q)
+                        || (e.metodeBayar || '').toLowerCase().includes(q)
+                        || (e.createdBy || '').toLowerCase().includes(q);
+                    if (!match) return false;
+                }
+                return true;
+            });
+        });
+    },
+
+    getVisibleFinanceEntries() {
+        return this.getFilteredFinanceEntries(false).slice(0, this.finTxDisplayLimit || 50);
+    },
+
+    loadMoreFinanceEntries() {
+        this.finTxDisplayLimit = (this.finTxDisplayLimit || 50) + 50;
+        this.scheduleIconRefresh();
+    },
+
+    showAllFinanceEntries() {
+        this.finTxDisplayLimit = this.getFilteredFinanceEntries(false).length || 9999;
+        this.scheduleIconRefresh();
+    },
+
+    resetFinTxFilters() {
+        this.finTxFilter = { project: 'ALL', jenis: 'ALL', kategori: 'ALL', dateFrom: '', dateTo: '', search: '' };
+        this.finTxLedgerSource = 'ALL';
+        this.finTxDisplayLimit = 50;
+    },
+
+    getFinanceTurnoverSummary() {
+        const f = this.finTxFilter || {};
+        const key = 'finTurnSum:' + (f.project || 'ALL') + ':' + (f.jenis || 'ALL') + ':' + (f.kategori || 'ALL') + ':' + (f.dateFrom || '') + ':' + (f.dateTo || '') + ':' + (f.search || '');
+
+        return this.memoizeFrame(key, () => {
+            const entries = this.getFilteredFinanceEntries(true);
+            let clientCashIn = 0;
+            let clientDppIn = 0;
+            let manualCashIn = 0;
+            let subcontCashOut = 0;
+            let manualCashOut = 0;
+
+            entries.forEach(e => {
+                const nom = Number(e.nominal) || 0;
+                if (e.jenis === 'MASUK') {
+                    if (e.source === 'CLIENT') {
+                        clientCashIn += nom;
+                        clientDppIn += Number(e.nilaiDpp) || 0;
+                    } else {
+                        manualCashIn += nom;
+                    }
+                } else {
+                    if (e.source === 'SUBCONT') subcontCashOut += nom;
+                    else manualCashOut += nom;
+                }
+            });
+
+            const totalCashIn = clientCashIn + manualCashIn;
+            const totalCashOut = subcontCashOut + manualCashOut;
+            const totalTurnover = totalCashIn + totalCashOut;
+            const netCashProfit = totalCashIn - totalCashOut;
+            const netCashMarginPct = totalCashIn > 0 ? Math.round((netCashProfit / totalCashIn) * 1000) / 10 : 0;
+
+            const prjF = f.project || 'ALL';
+            const projectsScope = prjF === 'GENERAL'
+                ? []
+                : (prjF === 'ALL' ? (this.masterProject || []) : (this.masterProject || []).filter(p => p.kodeProject === prjF));
+            const poSet = new Set(projectsScope.map(p => (p.noPO || '').trim().toLowerCase()).filter(Boolean));
+            const codeSet = new Set(projectsScope.map(p => p.kodeProject));
+
+            const pendingClientReceivable = (this.clientInvoices || [])
+                .filter(i => i.statusPembayaran !== 'LUNAS' && (prjF === 'ALL' || poSet.has((i.noPO || '').trim().toLowerCase())))
+                .reduce((s, i) => s + (Number(i.nettTerima) || 0), 0);
+
+            const pendingSubcontPayable = (this.subcontInvoices || [])
+                .filter(i => i.status !== 'Paid' && (prjF === 'ALL' || codeSet.has(i.kodeProject)))
+                .reduce((s, i) => s + (Number(i.nominal) || 0), 0);
+
+            let contractValueKlien = 0;
+            let contractSpkSubcont = 0;
+            let materialAcmCost = 0;
+            const canSeeWh = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
+
+            projectsScope.forEach(p => {
+                const akhir = this.getProjectBoqTotal(p.kodeProject, 'akhir');
+                const awal = this.getProjectBoqTotal(p.kodeProject, 'awal');
+                contractValueKlien += (akhir > 0 ? akhir : awal);
+
+                const subAkhir = this.getAllSubcontsProjectBoqTotal(p.kodeProject, 'akhir');
+                const subAwal = this.getAllSubcontsProjectBoqTotal(p.kodeProject, 'awal');
+                contractSpkSubcont += (subAkhir > 0 ? subAkhir : subAwal);
+
+                if (canSeeWh) {
+                    materialAcmCost += this.getProjectMaterialAcmCost(p.kodeProject);
+                }
+            });
+
+            const projectedProjectProfit = contractValueKlien - contractSpkSubcont - materialAcmCost - manualCashOut;
+            const projectedMarginPct = contractValueKlien > 0 ? Math.round((projectedProjectProfit / contractValueKlien) * 1000) / 10 : 0;
+
+            return {
+                txCount: entries.length,
+                clientCashIn,
+                clientDppIn,
+                manualCashIn,
+                totalCashIn,
+                subcontCashOut,
+                manualCashOut,
+                totalCashOut,
+                totalTurnover,
+                netCashProfit,
+                netCashMarginPct,
+                pendingClientReceivable,
+                pendingSubcontPayable,
+                contractValueKlien,
+                contractSpkSubcont,
+                materialAcmCost,
+                projectedProjectProfit,
+                projectedMarginPct
+            };
+        });
+    },
+
+    getFinanceCategoryBreakdown() {
+        const entries = this.getFilteredFinanceEntries(true);
+        const map = {};
+        let totalIn = 0;
+        let totalOut = 0;
+
+        entries.forEach(e => {
+            const nom = Number(e.nominal) || 0;
+            if (e.jenis === 'MASUK') totalIn += nom;
+            else totalOut += nom;
+            const key = e.jenis + '::' + e.kategori;
+            if (!map[key]) {
+                map[key] = { key, jenis: e.jenis, kategori: e.kategori, count: 0, total: 0 };
+            }
+            map[key].count++;
+            map[key].total += nom;
+        });
+
+        return Object.values(map)
+            .map(row => {
+                const denom = row.jenis === 'MASUK' ? totalIn : totalOut;
+                return {
+                    ...row,
+                    pct: denom > 0 ? Math.round((row.total / denom) * 1000) / 10 : 0
+                };
+            })
+            .sort((a, b) => b.total - a.total);
+    },
+
+    getFinanceProjectProfitBreakdown() {
+        const prjF = this.finTxFilter?.project || 'ALL';
+        const key = 'finPrjBrk:' + prjF + ':' + (this.finTxFilter?.dateFrom || '') + ':' + (this.finTxFilter?.dateTo || '');
+
+        return this.memoizeFrame(key, () => {
+            if (prjF === 'GENERAL') return [];
+            const projects = prjF === 'ALL'
+                ? (this.masterProject || [])
+                : (this.masterProject || []).filter(p => p.kodeProject === prjF);
+            const entries = this.getFilteredFinanceEntries(true);
+            const canSeeWh = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
+
+            const byPrj = {};
+            entries.forEach(e => {
+                if (!e.kodeProject) return;
+                if (!byPrj[e.kodeProject]) {
+                    byPrj[e.kodeProject] = { cashIn: 0, bayarSubcont: 0, biayaOpsManual: 0 };
+                }
+                const nom = Number(e.nominal) || 0;
+                if (e.jenis === 'MASUK') byPrj[e.kodeProject].cashIn += nom;
+                else if (e.source === 'SUBCONT') byPrj[e.kodeProject].bayarSubcont += nom;
+                else byPrj[e.kodeProject].biayaOpsManual += nom;
+            });
+
+            return projects.map(p => {
+                const agg = byPrj[p.kodeProject] || { cashIn: 0, bayarSubcont: 0, biayaOpsManual: 0 };
+                const akhir = this.getProjectBoqTotal(p.kodeProject, 'akhir');
+                const awal = this.getProjectBoqTotal(p.kodeProject, 'awal');
+                const kontrakKlien = akhir > 0 ? akhir : awal;
+
+                const subAkhir = this.getAllSubcontsProjectBoqTotal(p.kodeProject, 'akhir');
+                const subAwal = this.getAllSubcontsProjectBoqTotal(p.kodeProject, 'awal');
+                const spkSubcont = subAkhir > 0 ? subAkhir : subAwal;
+
+                const biayaMatAcm = canSeeWh ? this.getProjectMaterialAcmCost(p.kodeProject) : 0;
+                const totalCashOut = agg.bayarSubcont + agg.biayaOpsManual;
+                const perputaran = agg.cashIn + totalCashOut;
+                const keuntunganKas = agg.cashIn - totalCashOut;
+                const estKeuntunganAkhir = kontrakKlien - spkSubcont - biayaMatAcm - agg.biayaOpsManual;
+                const marginPct = kontrakKlien > 0 ? Math.round((estKeuntunganAkhir / kontrakKlien) * 1000) / 10 : 0;
+
+                return {
+                    kodeProject: p.kodeProject,
+                    projectName: p.projectName,
+                    region: p.region || '-',
+                    kontrakKlien,
+                    cashIn: agg.cashIn,
+                    bayarSubcont: agg.bayarSubcont,
+                    biayaMatAcm,
+                    biayaOpsManual: agg.biayaOpsManual,
+                    totalCashOut,
+                    perputaran,
+                    keuntunganKas,
+                    estKeuntunganAkhir,
+                    marginPct
+                };
+            })
+            .filter(r => r.perputaran > 0 || r.kontrakKlien > 0 || r.biayaMatAcm > 0)
+            .sort((a, b) => b.perputaran - a.perputaran);
+        });
+    },
+
+    openFinanceTxModal(tx = null) {
+        if (!this.canPerm('finance_tx', tx ? 'U' : 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengelola transaksi keuangan.');
+            return;
+        }
+        if (tx) {
+            this.finTxEditingId = tx.id;
+            this.modalTitle = 'Edit Transaksi Keuangan Manual';
+            this.formFinanceTx = {
+                tanggal: tx.tanggal || new Date().toISOString().split('T')[0],
+                jenis: tx.jenis || 'KELUAR',
+                kategori: tx.kategori || 'Operasional Lapangan',
+                kodeProject: tx.kodeProject || '',
+                noReferensi: tx.noReferensi || '',
+                metodeBayar: tx.metodeBayar || 'Transfer Bank',
+                nominal: Number(tx.nominal) || 0,
+                keterangan: tx.keterangan || ''
+            };
+        } else {
+            this.finTxEditingId = '';
+            this.modalTitle = 'Catat Transaksi Keuangan Baru';
+            const prePrj = (this.finTxFilter?.project && !['ALL', 'GENERAL'].includes(this.finTxFilter.project))
+                ? this.finTxFilter.project
+                : '';
+            this.formFinanceTx = {
+                tanggal: new Date().toISOString().split('T')[0],
+                jenis: 'KELUAR',
+                kategori: 'Operasional Lapangan',
+                kodeProject: prePrj,
+                noReferensi: '',
+                metodeBayar: 'Transfer Bank',
+                nominal: 0,
+                keterangan: ''
+            };
+        }
+        this.activeModal = 'finance-tx';
+        this.scheduleIconRefresh();
+    },
+
+    onFormFinanceTxJenisChange() {
+        const isIn = this.formFinanceTx?.jenis === 'MASUK';
+        const list = isIn ? (this.finTxCategoriesIn || []) : (this.finTxCategoriesOut || []);
+        if (!list.includes(this.formFinanceTx.kategori)) {
+            this.formFinanceTx.kategori = list[0] || (isIn ? 'Modal / Kas Masuk' : 'Operasional Lapangan');
+        }
+    },
+
+    async saveFinanceTx() {
+        const isEdit = Boolean(this.finTxEditingId);
+        if (!this.canPerm('finance_tx', isEdit ? 'U' : 'C')) {
+            this.showToast('Akses ditolak: Hanya Accounting / Admin yang dapat menyimpan transaksi keuangan.');
+            return;
+        }
+        if (this.isSubmitting) return;
+
+        const f = this.formFinanceTx;
+        const nominal = Number(String(f.nominal ?? '').replace(',', '.')) || 0;
+        if (!Number.isFinite(nominal) || nominal <= 0) {
+            this.showToast('Nominal transaksi harus lebih besar dari 0.');
+            return;
+        }
+        const kategori = (f.kategori || '').trim();
+        if (!kategori) {
+            this.showToast('Kategori transaksi wajib dipilih.');
+            return;
+        }
+
+        const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const txObj = {
+            id: isEdit ? this.finTxEditingId : ('FTX-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5)),
+            tanggal: f.tanggal || new Date().toISOString().split('T')[0],
+            jenis: f.jenis === 'MASUK' ? 'MASUK' : 'KELUAR',
+            kategori,
+            kodeProject: (f.kodeProject || '').trim(),
+            noReferensi: (f.noReferensi || '').trim(),
+            metodeBayar: f.metodeBayar || 'Transfer Bank',
+            nominal,
+            keterangan: (f.keterangan || '').trim(),
+            createdBy: this.currentUser || 'Accounting',
+            createdAt: nowStr
+        };
+
+        this.isSubmitting = true;
+        try {
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                await this.upsertRows('finance_transactions', [this.mapFinanceTxToDb(txObj)], 'id');
+            }
+            if (!Array.isArray(this.financeTransactions)) this.financeTransactions = [];
+            const idx = this.financeTransactions.findIndex(x => x.id === txObj.id);
+            if (idx !== -1) this.financeTransactions[idx] = txObj;
+            else this.financeTransactions.unshift(txObj);
+
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.activeModal = '';
+            this.finTxEditingId = '';
+            this.showToast((isEdit ? 'Transaksi diperbarui: ' : 'Transaksi keuangan dicatat: ') + this.formatRupiah(txObj.nominal));
+            this.scheduleIconRefresh();
+        } catch (err) {
+            this.showToast('Gagal simpan transaksi keuangan: ' + (err.message || err));
+        } finally {
+            this.isSubmitting = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
+    async deleteFinanceTx(id) {
+        if (!this.canPerm('finance_tx', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus transaksi keuangan.');
+            return;
+        }
+        try {
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                await this.deleteRowDirect('finance_transactions', 'id', id);
+            }
+            this.financeTransactions = (this.financeTransactions || []).filter(t => t.id !== id);
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.showToast('Transaksi keuangan berhasil dihapus.');
+            this.scheduleIconRefresh();
+        } catch (err) {
+            this.showToast('Gagal hapus transaksi keuangan: ' + (err.message || err));
+        } finally {
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     }
