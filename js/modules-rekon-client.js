@@ -1,4 +1,105 @@
 window.ACM_ModulesRekonClient = {
+    isClientRekonDocument(doc) {
+        if (!doc) return false;
+        return doc.subcontId === 'CLIENT_REKON'
+            || doc.noSpk === 'CLIENT_REKON'
+            || doc.summary?._docKind === 'CLIENT_REKON'
+            || String(doc.noBaRekon || '').toUpperCase().startsWith('BAK-');
+    },
+
+    getActiveClientRekonDoc(kodeProject) {
+        if (!kodeProject || !Array.isArray(this.baRekonDocuments)) return null;
+        const docs = this.baRekonDocuments.filter(d => this.isClientRekonDocument(d) && d.kodeProject === kodeProject);
+        if (docs.length === 0) return null;
+        return docs.find(d => d.status === 'Approved')
+            || docs.find(d => d.status === 'Pending Approval')
+            || docs.find(d => d.status !== 'Rejected')
+            || docs[0];
+    },
+
+    getApprovedClientRekonDoc(kodeProject) {
+        if (!kodeProject || !Array.isArray(this.baRekonDocuments)) return null;
+        return this.baRekonDocuments.find(
+            d => this.isClientRekonDocument(d) && d.kodeProject === kodeProject && d.status === 'Approved'
+        ) || null;
+    },
+
+    isClientRekonApproved(kodeProject) {
+        return Boolean(this.getApprovedClientRekonDoc(kodeProject));
+    },
+
+    getClientRekonStatusBadgeClass(status) {
+        if (status === 'Approved') return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/40';
+        if (status === 'Pending Approval') return 'bg-amber-500/15 text-amber-300 border border-amber-500/40';
+        if (status === 'Rejected') return 'bg-rose-500/15 text-rose-300 border border-rose-500/40';
+        if (status === 'Draft') return 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
+        return 'bg-slate-800 text-slate-300 border border-slate-700';
+    },
+
+    canSubmitClientRekon() {
+        return this.canPerm('rekon_client', 'C')
+            || this.canPerm('rekon_client', 'U')
+            || this.canPerm('pekerjaan_tk_client', 'C')
+            || this.canPerm('ba_rekon_create', 'C');
+    },
+
+    canApproveClientRekonDoc(doc) {
+        if (!doc || doc.status !== 'Pending Approval') return false;
+        const roleKey = typeof this.getNormalizedRoleKey === 'function' ? this.getNormalizedRoleKey() : '';
+        if (roleKey === 'SUPER_ADMIN') return true;
+        if (doc.createdById && this.currentUserId && doc.createdById === this.currentUserId) return false;
+        if (roleKey === 'PM') return true;
+        if (roleKey === 'BOD' && this.canPerm('ba_rekon_approve_l1', 'U')) return true;
+        return false;
+    },
+
+    getPendingClientRekonApprovals() {
+        return (this.baRekonDocuments || []).filter(d => this.isClientRekonDocument(d) && d.status === 'Pending Approval');
+    },
+
+    openClientRekonApprovalItem(doc) {
+        if (!doc) return;
+        this.selectedClientRekonProject = doc.kodeProject;
+        this.clientRekonSearch = '';
+        if (typeof this.canAccessTab === 'function' && this.canAccessTab('prj-rekon-client')) {
+            this.switchTab('prj-rekon-client');
+        }
+        this.openClientRekonPdfModal();
+    },
+
+    openClientRekonNotificationAction(n) {
+        if (!n) return;
+        if (typeof this.markNotificationRead === 'function') {
+            this.markNotificationRead(n);
+        } else {
+            n.isRead = true;
+        }
+        const detail = String(n.detail || '');
+        const title = String(n.title || '');
+        const mProj = detail.match(/Project:\s*([^\s•]+)/i);
+        let kodeProject = mProj ? mProj[1].trim() : '';
+
+        if (!kodeProject) {
+            const matchedDoc = (this.baRekonDocuments || []).find(
+                d => this.isClientRekonDocument(d) && (title.includes(d.noBaRekon) || detail.includes(d.noBaRekon))
+            );
+            if (matchedDoc) kodeProject = matchedDoc.kodeProject;
+        }
+
+        if (kodeProject) {
+            this.selectedClientRekonProject = kodeProject;
+            this.clientRekonSearch = '';
+            if (typeof this.canAccessTab === 'function' && this.canAccessTab('prj-rekon-client')) {
+                this.switchTab('prj-rekon-client');
+            }
+            this.openClientRekonPdfModal();
+            return;
+        }
+        if (typeof this.canAccessTab === 'function' && this.canAccessTab('prj-rekon-client')) {
+            this.switchTab('prj-rekon-client');
+        }
+    },
+
     openClientRekonTab(kodeProject) {
         if (typeof this.canAccessTab === 'function' && !this.canAccessTab('prj-rekon-client')) {
             this.showToast('Akses ditolak: Role Anda tidak memiliki izin membuka menu Rekon Klien.');
@@ -353,6 +454,10 @@ window.ACM_ModulesRekonClient = {
             this.showToast('Pilih Project terlebih dahulu.');
             return;
         }
+        if (this.isClientRekonApproved(this.selectedClientRekonProject)) {
+            this.showToast('Terkunci: BA Rekon Klien sudah di-approve oleh PM dan hasil rekon tidak dapat diedit lagi.');
+            return;
+        }
         const safeMode = mode === 'new-extra' ? 'new-extra' : 'existing';
         const initialItems = [];
         if (safeMode === 'existing' && row) {
@@ -385,6 +490,10 @@ window.ACM_ModulesRekonClient = {
         if (this.isSubmitting) return;
         if (!this.canPerm('rekon_client', 'U') && !this.canPerm('pekerjaan_tk_client', 'C')) {
             this.showToast('Akses ditolak: Anda tidak memiliki izin mengubah Rekon Klien.');
+            return;
+        }
+        if (this.isClientRekonApproved(this.selectedClientRekonProject)) {
+            this.showToast('Terkunci: BA Rekon Klien sudah di-approve oleh PM dan hasil rekon tidak dapat diedit lagi.');
             return;
         }
         const f = this.formClientRekonAdjust;
@@ -586,6 +695,10 @@ window.ACM_ModulesRekonClient = {
             this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus item kerja tambah klien.');
             return;
         }
+        if (this.isClientRekonApproved(line?.kodeProject || this.selectedClientRekonProject)) {
+            this.showToast('Terkunci: BA Rekon Klien sudah di-approve oleh PM dan hasil rekon tidak dapat diubah lagi.');
+            return;
+        }
         if (!line || (Number(line.volAwal) || 0) > 0) {
             this.showToast('Hanya item Pekerjaan Tambah Baru (Vol Awal = 0) yang dapat dihapus dari Rekon Klien.');
             return;
@@ -608,6 +721,10 @@ window.ACM_ModulesRekonClient = {
     async syncAllClientRekonLines(sourceMode = 'vol_awal') {
         if (!this.canPerm('rekon_client', 'U')) {
             this.showToast('Akses ditolak: Anda tidak memiliki izin menyinkronkan Rekon Klien.');
+            return;
+        }
+        if (this.isClientRekonApproved(this.selectedClientRekonProject)) {
+            this.showToast('Terkunci: BA Rekon Klien sudah di-approve oleh PM dan hasil rekon tidak dapat diedit lagi.');
             return;
         }
         if (!this.selectedClientRekonProject || this.isSubmitting) return;
@@ -664,27 +781,437 @@ window.ACM_ModulesRekonClient = {
 
         const today = new Date().toISOString().split('T')[0];
         const yymm = today.replace(/-/g, '').slice(2, 6);
-        const rows = this.getClientRekonAllRowsUnfiltered();
-        const sum = this.getClientRekonSummary();
+        const liveRows = this.getClientRekonAllRowsUnfiltered();
+        const liveSummary = this.getClientRekonSummary();
+        const clientName = this.getClientName(prj.clientId);
 
-        this.clientRekonPdfDraft = {
-            noBaRekonKlien: 'BAK-' + yymm + '-' + prj.kodeProject,
-            kodeProject: prj.kodeProject,
-            projectName: prj.projectName,
-            noPO: prj.noPO || '-',
-            clientName: this.getClientName(prj.clientId),
-            region: prj.region || '-',
-            tanggal: today,
-            picKlien: 'Waspang / PM ' + this.getClientName(prj.clientId),
-            picAcm: this.currentUser || 'Project Manager ACM',
-            notes: 'Berita Acara Rekonsiliasi Pekerjaan Tambah / Kurang & Penetapan Nilai Akhir Project terhadap Pemberi Kerja.',
-            rows,
-            summary: sum
-        };
+        this.rejectDocBox = { show: false, type: '', reason: '' };
+        const existing = this.getActiveClientRekonDoc(prj.kodeProject);
+
+        if (existing) {
+            const isLockedStatus = existing.status === 'Approved' || existing.status === 'Pending Approval';
+            const sumMeta = existing.summary || {};
+            const useSnapshot = isLockedStatus && Array.isArray(existing.jasaRows) && existing.jasaRows.length > 0;
+
+            this.clientRekonPdfDraft = {
+                id: existing.id,
+                noBaRekonKlien: existing.noBaRekon || ('BAK-' + yymm + '-' + prj.kodeProject),
+                seqPeriod: existing.seqPeriod || yymm,
+                seqNumber: Number(existing.seqNumber) || 1,
+                kodeProject: prj.kodeProject,
+                projectName: prj.projectName,
+                noPO: prj.noPO || '-',
+                clientName,
+                region: prj.region || '-',
+                tanggal: existing.tanggal || today,
+                picKlien: sumMeta._picKlien || existing.waspangName || ('Waspang / PM ' + clientName),
+                picAcm: sumMeta._picAcm || existing.createdBy || this.currentUser || 'Project Manager ACM',
+                notes: sumMeta._notes || 'Berita Acara Rekonsiliasi Pekerjaan Tambah / Kurang & Penetapan Nilai Akhir Project terhadap Pemberi Kerja.',
+                rows: useSnapshot ? existing.jasaRows : liveRows,
+                summary: (isLockedStatus && sumMeta && Object.keys(sumMeta).length > 0) ? sumMeta : liveSummary,
+                status: existing.status || 'NEW',
+                createdBy: existing.createdBy || '',
+                createdById: existing.createdById || '',
+                createdByRole: existing.createdByRole || '',
+                createdByJabatan: existing.createdByJabatan || '',
+                createdAt: existing.createdAt || '',
+                approvedL1By: existing.approvedL1By || '',
+                approvedL1Id: existing.approvedL1Id || '',
+                approvedL1Role: existing.approvedL1Role || '',
+                approvedL1Jabatan: existing.approvedL1Jabatan || '',
+                approvedL1At: existing.approvedL1At || '',
+                rejectedBy: existing.rejectedBy || '',
+                rejectedReason: existing.rejectedReason || ''
+            };
+        } else {
+            this.clientRekonPdfDraft = {
+                id: '',
+                noBaRekonKlien: 'BAK-' + yymm + '-' + prj.kodeProject,
+                seqPeriod: yymm,
+                seqNumber: 1,
+                kodeProject: prj.kodeProject,
+                projectName: prj.projectName,
+                noPO: prj.noPO || '-',
+                clientName,
+                region: prj.region || '-',
+                tanggal: today,
+                picKlien: 'Waspang / PM ' + clientName,
+                picAcm: this.currentUser || 'Project Manager ACM',
+                notes: 'Berita Acara Rekonsiliasi Pekerjaan Tambah / Kurang & Penetapan Nilai Akhir Project terhadap Pemberi Kerja.',
+                rows: liveRows,
+                summary: liveSummary,
+                status: 'NEW',
+                createdBy: '',
+                createdById: '',
+                createdByRole: '',
+                createdByJabatan: '',
+                createdAt: '',
+                approvedL1By: '',
+                approvedL1Id: '',
+                approvedL1Role: '',
+                approvedL1Jabatan: '',
+                approvedL1At: '',
+                rejectedBy: '',
+                rejectedReason: ''
+            };
+        }
 
         this.modalTitle = 'Berita Acara Rekon Klien • ' + this.clientRekonPdfDraft.noBaRekonKlien;
         this.activeModal = 'client-rekon-preview';
         this.scheduleIconRefresh();
+    },
+
+    async _persistClientRekonDocToDb(doc) {
+        if (!supabaseClient) return doc;
+        this.isLocalPushing = true;
+
+        const runUpsert = async (rowObj) => {
+            return await supabaseClient
+                .from('ba_rekon_documents')
+                .upsert(rowObj, { onConflict: 'id' })
+                .select()
+                .single();
+        };
+
+        let dbRow = this.mapBaRekonDocToDb(doc);
+        let { data, error } = await runUpsert(dbRow);
+
+        if (error && String(error.message || '').includes('_jabatan')) {
+            const { created_by_jabatan, approved_l1_jabatan, approved_l2_jabatan, ...legacyRow } = dbRow;
+            dbRow = legacyRow;
+            const retry = await runUpsert(dbRow);
+            data = retry.data;
+            error = retry.error;
+        }
+
+        if (error && error.code === '23503') {
+            dbRow = { ...dbRow, subcont_id: null };
+            const retryFk = await runUpsert(dbRow);
+            data = retryFk.data;
+            error = retryFk.error;
+        }
+
+        if (error) {
+            if (error.code === '23505') {
+                throw new Error('Nomor BA Rekon Klien "' + doc.noBaRekon + '" sudah terdaftar di database!');
+            }
+            throw error;
+        }
+
+        if (data && typeof this.mapBaRekonDocFromDb === 'function') {
+            const mapped = this.mapBaRekonDocFromDb(data);
+            return {
+                ...doc,
+                ...mapped,
+                subcontId: 'CLIENT_REKON',
+                noSpk: 'CLIENT_REKON',
+                createdByJabatan: mapped.createdByJabatan || doc.createdByJabatan,
+                approvedL1Jabatan: mapped.approvedL1Jabatan || doc.approvedL1Jabatan
+            };
+        }
+        return doc;
+    },
+
+    async submitClientRekonForApproval() {
+        if (!this.canSubmitClientRekon()) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengajukan BA Rekon Klien.');
+            return;
+        }
+        if (this.isSavingBaRekon) return;
+        const d = this.clientRekonPdfDraft;
+        if (!d || !d.kodeProject) return;
+
+        if (this.isClientRekonApproved(d.kodeProject) || d.status === 'Approved') {
+            this.showToast('Terkunci: BA Rekon Klien sudah di-approve oleh PM dan tidak dapat diajukan ulang.');
+            return;
+        }
+
+        const cleanNo = (d.noBaRekonKlien || '').trim();
+        if (!cleanNo) {
+            this.showToast('Nomor BA Rekon Klien tidak boleh kosong.');
+            return;
+        }
+        if (!Array.isArray(d.rows) || d.rows.length === 0) {
+            this.showToast('Belum ada item pekerjaan pada Rekon Klien untuk diajukan.');
+            return;
+        }
+
+        const dupNo = (this.baRekonDocuments || []).find(
+            x => (x.noBaRekon || '').toLowerCase() === cleanNo.toLowerCase() && x.id !== d.id
+        );
+        if (dupNo) {
+            this.showToast('Nomor BA "' + cleanNo + '" sudah digunakan dokumen lain.');
+            return;
+        }
+
+        const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const yymm = (d.tanggal || new Date().toISOString().split('T')[0]).replace(/-/g, '').slice(2, 6);
+        const currentJabatan = (this.userJabatan || '').trim() || this.currentRole || '';
+
+        const summaryWithMeta = {
+            ...(d.summary || {}),
+            _docKind: 'CLIENT_REKON',
+            _picKlien: d.picKlien || '',
+            _picAcm: d.picAcm || '',
+            _notes: d.notes || ''
+        };
+
+        let doc = {
+            id: d.id || ('BAKD-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)),
+            noBaRekon: cleanNo,
+            seqPeriod: d.seqPeriod || yymm,
+            seqNumber: Number(d.seqNumber) || 1,
+            spkId: '',
+            noSpk: 'CLIENT_REKON',
+            kodeProject: d.kodeProject,
+            projectName: d.projectName,
+            noPO: d.noPO || '-',
+            region: d.region || '',
+            subcontId: 'CLIENT_REKON',
+            subcontName: d.clientName || 'Klien',
+            subcontArea: d.region || '',
+            segmen: '',
+            tanggal: d.tanggal || new Date().toISOString().split('T')[0],
+            waspangName: d.picKlien || '',
+            jasaRows: JSON.parse(JSON.stringify(d.rows || [])),
+            materialRows: [],
+            summary: JSON.parse(JSON.stringify(summaryWithMeta)),
+            status: 'Pending Approval',
+            createdBy: d.createdBy || this.currentUser || 'Project',
+            createdById: d.createdById || this.currentUserId || '',
+            createdByRole: d.createdByRole || this.currentRole || '',
+            createdByJabatan: d.createdByJabatan || currentJabatan,
+            createdAt: nowStr,
+            approvedL1By: '',
+            approvedL1Id: '',
+            approvedL1Role: '',
+            approvedL1Jabatan: '',
+            approvedL1At: '',
+            approvedL2By: '',
+            approvedL2Id: '',
+            approvedL2Role: '',
+            approvedL2Jabatan: '',
+            approvedL2At: '',
+            rejectedBy: '',
+            rejectedReason: ''
+        };
+
+        this.isSavingBaRekon = true;
+        try {
+            if (supabaseClient) {
+                const { data: freshApproved } = await supabaseClient
+                    .from('ba_rekon_documents')
+                    .select('id, no_ba_rekon, status')
+                    .eq('kode_project', doc.kodeProject)
+                    .eq('no_spk', 'CLIENT_REKON')
+                    .eq('status', 'Approved')
+                    .limit(1);
+                if (Array.isArray(freshApproved) && freshApproved.length > 0) {
+                    throw new Error('BA Rekon Klien "' + freshApproved[0].no_ba_rekon + '" sudah di-approve oleh PM.');
+                }
+                doc = await this._persistClientRekonDocToDb(doc);
+            }
+
+            if (!Array.isArray(this.baRekonDocuments)) this.baRekonDocuments = [];
+            const idx = this.baRekonDocuments.findIndex(x => x.id === doc.id);
+            if (idx !== -1) this.baRekonDocuments[idx] = doc;
+            else this.baRekonDocuments.unshift(doc);
+
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.clientRekonPdfDraft = {
+                ...this.clientRekonPdfDraft,
+                id: doc.id,
+                noBaRekonKlien: doc.noBaRekon,
+                status: doc.status,
+                createdBy: doc.createdBy,
+                createdById: doc.createdById,
+                createdByRole: doc.createdByRole,
+                createdByJabatan: doc.createdByJabatan,
+                createdAt: doc.createdAt,
+                approvedL1By: '',
+                approvedL1At: '',
+                rejectedBy: '',
+                rejectedReason: ''
+            };
+            this.modalTitle = 'Berita Acara Rekon Klien • ' + doc.noBaRekon;
+
+            const notif = {
+                id: 'NTF-' + Date.now(),
+                type: 'CLIENT_REKON_SUBMITTED',
+                title: 'Pengajuan BA Rekon Klien: ' + doc.noBaRekon,
+                nominal: doc.summary?.totalNilaiAkhirKlien || 0,
+                detail: 'Project: ' + doc.kodeProject + ' • Klien: ' + doc.subcontName + ' • Diajukan oleh: ' + doc.createdBy + ' • Menunggu Approval PM',
+                timestamp: nowStr,
+                isRead: false,
+                targetRoles: ['PM', 'BOD', 'SUPER_ADMIN'],
+                createdById: this.currentUserId || '',
+                readBy: []
+            };
+            if (supabaseClient) this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
+            if (!Array.isArray(this.notifications)) this.notifications = [];
+            this.notifications.unshift(notif);
+
+            this.showToast('BA Rekon Klien "' + doc.noBaRekon + '" berhasil diajukan ke PM!');
+        } catch (err) {
+            console.error('submitClientRekonForApproval error:', err);
+            this.showToast('Gagal mengajukan BA Rekon Klien: ' + (err.message || err));
+        } finally {
+            this.isSavingBaRekon = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+            this.scheduleIconRefresh();
+        }
+    },
+
+    async approveClientRekonDoc() {
+        if (this.isSavingBaRekon) return;
+        const d = this.clientRekonPdfDraft;
+        const existing = this.getActiveClientRekonDoc(d?.kodeProject);
+        const docRef = existing || d;
+        if (!this.canApproveClientRekonDoc(docRef)) {
+            this.showToast('Akses ditolak: Hanya PM (atau Super Admin) yang dapat menyetujui BA Rekon Klien ini.');
+            return;
+        }
+
+        const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const approverJabatan = (this.userJabatan || '').trim() || this.currentRole || 'Project Manager';
+
+        let updated = {
+            ...docRef,
+            noBaRekon: docRef.noBaRekon || d.noBaRekonKlien,
+            subcontId: 'CLIENT_REKON',
+            noSpk: 'CLIENT_REKON',
+            status: 'Approved',
+            approvedL1By: this.currentUser || 'Project Manager',
+            approvedL1Id: this.currentUserId || '',
+            approvedL1Role: this.currentRole || 'Project Manager',
+            approvedL1Jabatan: approverJabatan,
+            approvedL1At: nowStr,
+            rejectedBy: '',
+            rejectedReason: ''
+        };
+
+        this.isSavingBaRekon = true;
+        try {
+            if (supabaseClient) {
+                updated = await this._persistClientRekonDocToDb(updated);
+            }
+            if (!Array.isArray(this.baRekonDocuments)) this.baRekonDocuments = [];
+            const idx = this.baRekonDocuments.findIndex(x => x.id === updated.id);
+            if (idx !== -1) this.baRekonDocuments[idx] = updated;
+            else this.baRekonDocuments.unshift(updated);
+
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.clientRekonPdfDraft = {
+                ...this.clientRekonPdfDraft,
+                status: 'Approved',
+                approvedL1By: updated.approvedL1By,
+                approvedL1Id: updated.approvedL1Id,
+                approvedL1Role: updated.approvedL1Role,
+                approvedL1Jabatan: updated.approvedL1Jabatan,
+                approvedL1At: updated.approvedL1At,
+                rejectedBy: '',
+                rejectedReason: ''
+            };
+
+            const notif = {
+                id: 'NTF-' + Date.now(),
+                type: 'CLIENT_REKON_APPROVED',
+                title: 'BA Rekon Klien APPROVED PM (Terkunci): ' + updated.noBaRekon,
+                nominal: updated.summary?.totalNilaiAkhirKlien || 0,
+                detail: 'Project: ' + updated.kodeProject + ' • Disetujui oleh: ' + updated.approvedL1By + ' (' + approverJabatan + ')',
+                timestamp: nowStr,
+                isRead: false,
+                targetRoles: ['SM', 'SPV', 'ACC', 'BOD', 'DC', 'SUPER_ADMIN'],
+                createdById: this.currentUserId || '',
+                readBy: []
+            };
+            if (supabaseClient) this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
+            if (!Array.isArray(this.notifications)) this.notifications = [];
+            this.notifications.unshift(notif);
+
+            this.showToast('BA Rekon Klien "' + updated.noBaRekon + '" APPROVED oleh PM & hasil rekon terkunci!');
+        } catch (err) {
+            this.showToast('Gagal approve BA Rekon Klien: ' + (err.message || err));
+        } finally {
+            this.isSavingBaRekon = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+            this.scheduleIconRefresh();
+        }
+    },
+
+    async confirmRejectClientRekonDoc() {
+        const reason = (this.rejectDocBox?.reason || '').trim();
+        if (!reason) {
+            this.showToast('Alasan penolakan / revisi wajib diisi.');
+            return;
+        }
+        if (this.isSavingBaRekon) return;
+
+        const d = this.clientRekonPdfDraft;
+        const existing = this.getActiveClientRekonDoc(d?.kodeProject);
+        const docRef = existing || d;
+        if (!this.canApproveClientRekonDoc(docRef)) {
+            this.showToast('Akses ditolak: Anda tidak berhak menolak BA Rekon Klien ini.');
+            return;
+        }
+
+        const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const rejecterJabatan = (this.userJabatan || '').trim() || this.currentRole || '';
+        const rejecterLabel = (this.currentUser || 'PM') + (rejecterJabatan ? ' (' + rejecterJabatan + ')' : '');
+
+        let updated = {
+            ...docRef,
+            noBaRekon: docRef.noBaRekon || d.noBaRekonKlien,
+            subcontId: 'CLIENT_REKON',
+            noSpk: 'CLIENT_REKON',
+            status: 'Rejected',
+            rejectedBy: rejecterLabel,
+            rejectedReason: reason
+        };
+
+        this.isSavingBaRekon = true;
+        try {
+            if (supabaseClient) {
+                updated = await this._persistClientRekonDocToDb(updated);
+            }
+            if (!Array.isArray(this.baRekonDocuments)) this.baRekonDocuments = [];
+            const idx = this.baRekonDocuments.findIndex(x => x.id === updated.id);
+            if (idx !== -1) this.baRekonDocuments[idx] = updated;
+            else this.baRekonDocuments.unshift(updated);
+
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.clientRekonPdfDraft = {
+                ...this.clientRekonPdfDraft,
+                status: 'Rejected',
+                rejectedBy: updated.rejectedBy,
+                rejectedReason: updated.rejectedReason
+            };
+            this.rejectDocBox = { show: false, type: '', reason: '' };
+
+            const notif = {
+                id: 'NTF-' + Date.now(),
+                type: 'CLIENT_REKON_REJECTED',
+                title: 'BA Rekon Klien Ditolak / Revisi: ' + updated.noBaRekon,
+                nominal: updated.summary?.totalNilaiAkhirKlien || 0,
+                detail: 'Project: ' + updated.kodeProject + ' • Alasan: ' + reason + ' • Oleh: ' + rejecterLabel,
+                timestamp: nowStr,
+                isRead: false,
+                targetRoles: ['SM', 'SPV', 'PM', 'SUPER_ADMIN'],
+                createdById: this.currentUserId || '',
+                readBy: []
+            };
+            if (supabaseClient) this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
+            if (!Array.isArray(this.notifications)) this.notifications = [];
+            this.notifications.unshift(notif);
+
+            this.showToast('BA Rekon Klien dikembalikan untuk revisi.');
+        } catch (err) {
+            this.showToast('Gagal menolak BA Rekon Klien: ' + (err.message || err));
+        } finally {
+            this.isSavingBaRekon = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+            this.scheduleIconRefresh();
+        }
     },
 
     async executePrintClientRekon() {
@@ -706,6 +1233,7 @@ window.ACM_ModulesRekonClient = {
         this.modalTitle = 'Input Invoice Klien dari Hasil Rekon (' + prj.kodeProject + ')';
         this.formClientInv = {
             area: prj.region || '',
+            kodeProject: prj.kodeProject || '',
             noPO: prj.noPO || '',
             lokasiPekerjaan: prj.projectName || '',
             termInv: 'Term Final Rekon',
@@ -716,6 +1244,14 @@ window.ACM_ModulesRekonClient = {
             statusPembayaran: 'OUTSTANDING',
             tglCb: ''
         };
+        if (typeof this.getAvailableClientInvTerms === 'function') {
+            const avail = this.getAvailableClientInvTerms();
+            if (avail.length > 0 && !avail.includes('Term Final Rekon')) {
+                this.formClientInv.termInv = avail[0];
+            } else if (avail.length === 0) {
+                this.formClientInv.termInv = '';
+            }
+        }
         this.activeModal = 'client-inv';
         this.scheduleIconRefresh();
     }
