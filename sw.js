@@ -1,4 +1,4 @@
-const CACHE_NAME = 'acm-erp-v7.2';
+const CACHE_NAME = 'acm-erp-v7.3';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -84,7 +84,7 @@ self.addEventListener('fetch', (event) => {
 
   if (
     request.mode === 'navigate' ||
-    (isSameOrigin && (url.pathname.endsWith('.js') || url.pathname.endsWith('.html') || url.pathname.endsWith('manifest.json')))
+    (isSameOrigin && (url.pathname.endsWith('.js') || url.pathname.endsWith('.html') || url.pathname.endsWith('.css') || url.pathname.endsWith('manifest.json')))
   ) {
     event.respondWith(
       fetch(request)
