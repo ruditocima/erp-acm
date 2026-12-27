@@ -58,12 +58,13 @@ window.ACM_RbacNotif = {
             'Accounting': 'ACC',
             'Document Control': 'DC',
             'Supervisor': 'SPV',
-            'Waspang': 'SPV',
+            'Waspang': 'WSP',
             'Site Manager': 'SM',
             'Warehouse': 'WH',
             'Logistik': 'WH',
             'Gudang': 'WH',
-            'Mitra': 'MITRA'
+            'Mitra': 'MITRA',
+            'SND': 'SnD'
         };
         return map[r] || '';
     },
