@@ -49,22 +49,23 @@ window.ACM_RbacNotif = {
     },
 
     getRoleKeyFromName(roleName) {
-        const r = (roleName || '').trim();
+        const r = (roleName || '').trim().toLowerCase();
         const map = {
-            'Super Admin': 'SUPER_ADMIN',
-            'BOD': 'BOD',
-            'Project Manager': 'PM',
-            'Project': 'PM',
-            'Accounting': 'ACC',
-            'Document Control': 'DC',
-            'Supervisor': 'SPV',
-            'Waspang': 'WSP',
-            'Site Manager': 'SM',
-            'Warehouse': 'WH',
-            'Logistik': 'WH',
-            'Gudang': 'WH',
-            'Mitra': 'MITRA',
-            'SND': 'SnD'
+            'super admin': 'SUPER_ADMIN',
+            'bod': 'BOD',
+            'project manager': 'PM',
+            'project': 'PM',
+            'accounting': 'ACC',
+            'document control': 'DC',
+            'supervisor': 'SPV',
+            'waspang': 'WSP',
+            'site manager': 'SM',
+            'warehouse': 'WH',
+            'logistik': 'WH',
+            'gudang': 'WH',
+            'mitra': 'MITRA',
+            'snd': 'SND',
+            's&d': 'SND'
         };
         return map[r] || '';
     },
@@ -77,41 +78,40 @@ window.ACM_RbacNotif = {
         return {
             admin_config:          { SUPER_ADMIN: 'CRUD' },
             admin_users:           { SUPER_ADMIN: 'CRUD' },
-            dashboard:             { SUPER_ADMIN: 'R', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R', MITRA: 'R' },
+            dashboard:             { SUPER_ADMIN: 'R', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', WSP: 'R', SND: 'R', SM: 'R', WH: 'R', MITRA: 'R' },
             khs:                   { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R' },
-            project_list:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R' },
+            project_list:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', WSP: 'R', SND: 'R', SM: 'R', WH: 'R' },
             project_create:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU' },
-            project_export:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R' },
+            project_export:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', WSP: 'R', SND: 'R', SM: 'R', WH: 'R' },
             project_import:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU' },
-            project_finance:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', SM: 'R' },
-            permit_update:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRUD', SM: 'CRUD', SPV: 'CRU', DC: 'CRU', ACC: 'R', WH: 'R' },
-            snd_update:            { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRUD', SM: 'CRUD', SPV: 'CRU', DC: 'CRU', ACC: 'R', WH: 'R' },
-            subcont_data:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'R' },
+            project_finance:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', WSP: 'R', SM: 'R' },
+            permit_update:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRUD', SM: 'CRUD', SPV: 'CRU', WSP: 'CRU', SND: 'CRU', DC: 'CRU', ACC: 'R', WH: 'R' },
+            snd_update:            { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRUD', SM: 'CRUD', SPV: 'CRU', WSP: 'CRU', SND: 'CRUD', DC: 'CRU', ACC: 'R', WH: 'R' },
+            subcont_data:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', WSP: 'R', SND: 'R', SM: 'R', WH: 'R' },
             subcont_boq_spk:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SM: 'CRU' },
             spk_create:            { SUPER_ADMIN: 'CRUD', PM: 'CRU', SM: 'CRU' },
             spk_approve:           { SUPER_ADMIN: 'CRUD', BOD: 'CRU', PM: 'CRU' },
             subcont_inv_input:     { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', ACC: 'CRU', SM: 'CRU' },
-            ba_rekon:              { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', SM: 'CRU', WH: 'R' },
-            ba_rekon_create:       { SUPER_ADMIN: 'CRUD', PM: 'CRU', SM: 'CRU', SPV: 'CRU', WH: 'CRU' },
+            ba_rekon:              { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', WSP: 'CR', SM: 'CRU', WH: 'R' },
+            ba_rekon_create:       { SUPER_ADMIN: 'CRUD', PM: 'CRU', SM: 'CRU', SPV: 'CRU', WSP: 'CRU', WH: 'CRU' },
             ba_rekon_approve_l1:   { SUPER_ADMIN: 'CRUD', BOD: 'CRU', PM: 'CRU' },
             ba_rekon_approve_l2:   { SUPER_ADMIN: 'CRUD', BOD: 'CRU', ACC: 'CRU' },
-            pekerjaan_tk:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', SM: 'CRU' },
-            rekon_material:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', SM: 'CRU', WH: 'CRU' },
+            pekerjaan_tk:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', WSP: 'CR', SM: 'CRU' },
+            rekon_material:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SPV: 'CR', WSP: 'CR', SM: 'CRU', WH: 'CRU' },
             sisa_tagihan_subcont:  { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', SM: 'CRU' },
-            waspang_update:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', SPV: 'CRUD', SM: 'CRUD', MITRA: 'CR' },
+            waspang_update:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', SPV: 'CRUD', WSP: 'CRUD', SND: 'R', SM: 'CRUD', MITRA: 'CR' },
             accounting_main:       { SUPER_ADMIN: 'CRUD', BOD: 'R', ACC: 'CRUD' },
             finance_tx:            { SUPER_ADMIN: 'CRUD', BOD: 'R', ACC: 'CRUD' },
             doc_control:           { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', DC: 'CRUD' },
-            warehouse_master:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CR', SM: 'CRU', WH: 'CRUD' },
-            warehouse_mutasi:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CRU', SM: 'CRU', WH: 'CRUD' },
+            warehouse_master:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CR', WSP: 'CR', SM: 'CRU', WH: 'CRUD' },
+            warehouse_mutasi:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CRU', WSP: 'CRU', SM: 'CRU', WH: 'CRUD' },
             warehouse_bast_approve:{ SUPER_ADMIN: 'CRUD', PM: 'CRU' },
-            warehouse_rekap:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', SM: 'R', WH: 'CRUD' },
+            warehouse_rekap:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', WSP: 'R', SM: 'R', WH: 'CRUD' },
             warehouse_price:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'CRU' },
-            rekon_client:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SM: 'CRU', SPV: 'R' },
+            rekon_client:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SM: 'CRU', SPV: 'R', WSP: 'R' },
             pekerjaan_tk_client:   { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SM: 'CRU' }
         };
     },
-
     getAllMenuDefinitions() {
         return [
             { tab: 'dashboard', label: 'Dashboard', group: 'Umum' },
@@ -304,7 +304,8 @@ window.ACM_RbacNotif = {
         let preferred = 'dashboard';
         if (roleKey === 'PM' || roleKey === 'SM') preferred = 'prj-list';
         else if (roleKey === 'ACC') preferred = 'acc-notif';
-        else if (roleKey === 'SPV' || roleKey === 'MITRA') preferred = 'waspang-daily';
+        else if (roleKey === 'SPV' || roleKey === 'WSP' || roleKey === 'MITRA') preferred = 'waspang-daily';
+        else if (roleKey === 'SND') preferred = 'prj-snd';
         else if (roleKey === 'DC') preferred = 'doccontrol';
         else if (roleKey === 'WH') preferred = 'wh-master';
 
@@ -368,7 +369,21 @@ window.ACM_RbacNotif = {
         }
         return null;
     },
-
+    getAvailableRolesList() {
+        return [
+            'Super Admin',
+            'BOD',
+            'Project Manager',
+            'Site Manager',
+            'Supervisor',
+            'Waspang',
+            'SND',
+            'Document Control',
+            'Accounting',
+            'Warehouse',
+            'Mitra'
+        ];
+    },
     buildUserRowObj(r) {
         const parsed = this.parseUserAllowedMenusField(r.allowed_menus);
         const hasCustom = Array.isArray(parsed);
@@ -385,8 +400,16 @@ window.ACM_RbacNotif = {
             hasCustomMenus: hasCustom,
             allowedMenus: effective,
             _isCustomSaved: hasCustom,
+            _savedRole: r.role || '-',
             _savedKey: JSON.stringify(hasCustom ? [...effective].sort() : null)
         };
+    },
+
+    onUserRoleSelectChange(u) {
+        if (!u || this.getNormalizedRoleKey() !== 'SUPER_ADMIN') return;
+        if (!u.hasCustomMenus) {
+            u.allowedMenus = this.getDefaultMenusForRole(u.role);
+        }
     },
 
     async loadUsersList(showFeedback = false) {
@@ -448,7 +471,7 @@ window.ACM_RbacNotif = {
     isUserMenuDirty(u) {
         if (!u) return false;
         const curKey = JSON.stringify(u.hasCustomMenus ? [...(u.allowedMenus || [])].sort() : null);
-        return curKey !== u._savedKey;
+        return curKey !== u._savedKey || (u.role || '-') !== (u._savedRole || '-');
     },
 
     getDirtyUsersCount() {
@@ -487,16 +510,23 @@ window.ACM_RbacNotif = {
 
     async saveUserMenuPermissions(u, silent = false) {
         if (this.getNormalizedRoleKey() !== 'SUPER_ADMIN') {
-            this.showToast('Akses ditolak: Hanya Super Admin yang dapat mengatur akses menu user.');
+            this.showToast('Akses ditolak: Hanya Super Admin yang dapat mengatur role & akses menu user.');
             return false;
         }
         if (!u || !supabaseClient) return false;
         const payloadMenus = u.hasCustomMenus ? [...(u.allowedMenus || [])] : null;
+        const payloadRole = (u.role || '').trim();
+        if (!payloadRole || payloadRole === '-') {
+            this.showToast('Role user wajib dipilih.');
+            return false;
+        }
+
         this.usersSavingId = u.id;
         try {
             const { error } = await supabaseClient
                 .from('user_profiles')
                 .update({
+                    role: payloadRole,
                     allowed_menus: payloadMenus,
                     updated_at: new Date().toISOString()
                 })
@@ -505,21 +535,26 @@ window.ACM_RbacNotif = {
             if (error) {
                 const msg = String(error.message || '');
                 if (msg.includes('allowed_menus') || msg.includes('schema cache')) {
-                    throw new Error('Kolom allowed_menus belum dibuat di Supabase. Jalankan file supabase-migration-v7.sql di SQL Editor.');
+                    throw new Error('Kolom allowed_menus belum dibuat di Supabase.');
+                }
+                if (msg.includes('check constraint') || msg.includes('23514')) {
+                    throw new Error('Constraint kolom role di Supabase belum mengizinkan "' + payloadRole + '". Jalankan SQL migrasi user_profiles.');
                 }
                 throw error;
             }
 
             u._isCustomSaved = u.hasCustomMenus;
+            u._savedRole = payloadRole;
             u._savedKey = JSON.stringify(payloadMenus ? [...payloadMenus].sort() : null);
 
             if (u.id === this.currentUserId) {
+                this.currentRole = payloadRole;
                 this.userAllowedMenus = payloadMenus ? [...payloadMenus] : null;
                 if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
             }
 
             if (!silent) {
-                this.showToast('Akses menu untuk "' + u.nama + '" berhasil disimpan!');
+                this.showToast('Role & akses menu untuk "' + u.nama + '" berhasil disimpan ke Supabase!');
             }
             return true;
         } catch (err) {
@@ -530,7 +565,6 @@ window.ACM_RbacNotif = {
             this.usersSavingId = '';
         }
     },
-
     async saveAllDirtyUserMenus() {
         if (this.getNormalizedRoleKey() !== 'SUPER_ADMIN') return;
         const dirtyUsers = (this.usersList || []).filter(u => this.isUserMenuDirty(u));
@@ -605,11 +639,11 @@ window.ACM_RbacNotif = {
             return ['PM', 'BOD', 'SUPER_ADMIN'];
         }
         if (t === 'BAREKON_L1_APPROVED') return ['ACC', 'BOD', 'SUPER_ADMIN'];
-        if (t === 'BAREKON_APPROVED') return ['PM', 'SM', 'SPV', 'WH', 'DC', 'SUPER_ADMIN'];
-        if (t === 'BAREKON_REJECTED') return ['SPV', 'SM', 'PM', 'WH', 'SUPER_ADMIN'];
+        if (t === 'BAREKON_APPROVED') return ['PM', 'SM', 'SPV', 'WSP', 'WH', 'DC', 'SUPER_ADMIN'];
+        if (t === 'BAREKON_REJECTED') return ['SPV', 'WSP', 'SM', 'PM', 'WH', 'SUPER_ADMIN'];
         if (t === 'WH_BAST_SUBMITTED') return ['PM', 'SUPER_ADMIN'];
-        if (t === 'WH_BAST_APPROVED') return ['WH', 'SM', 'SPV', 'PM', 'SUPER_ADMIN'];
-        if (t === 'WH_BAST_REJECTED') return ['WH', 'SM', 'SPV', 'SUPER_ADMIN'];
+        if (t === 'WH_BAST_APPROVED') return ['WH', 'SM', 'SPV', 'WSP', 'PM', 'SUPER_ADMIN'];
+        if (t === 'WH_BAST_REJECTED') return ['WH', 'SM', 'SPV', 'WSP', 'SUPER_ADMIN'];
         return ['SUPER_ADMIN', 'BOD', 'ACC'];
     },
 
