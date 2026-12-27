@@ -544,6 +544,39 @@ window.ACM_RbacNotif = {
         }
     },
 
+    // --- NOTIFIKASI: PARSING WAKTU, SORTING TERBARU, & FILTER BELUM DIBACA ---
+    parseNotificationTimeMs(n) {
+        if (!n) return 0;
+        const raw = String(n.timestamp || '').trim();
+        if (raw) {
+            const idMatch = raw.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})(?:[,\s]+(\d{1,2})[.:](\d{1,2})(?:[.:](\d{1,2}))?)?/);
+            if (idMatch) {
+                const day = parseInt(idMatch[1], 10);
+                const month = parseInt(idMatch[2], 10) - 1;
+                const year = parseInt(idMatch[3], 10);
+                const hour = parseInt(idMatch[4] || '0', 10);
+                const min = parseInt(idMatch[5] || '0', 10);
+                const sec = parseInt(idMatch[6] || '0', 10);
+                const dt = new Date(year, month, day, hour, min, sec);
+                if (!isNaN(dt.getTime())) return dt.getTime();
+            }
+            const parsed = Date.parse(raw);
+            if (!isNaN(parsed)) return parsed;
+        }
+        const idEpoch = String(n.id || '').match(/^NTF-(\d{10,})/);
+        if (idEpoch) return parseInt(idEpoch[1], 10) || 0;
+        return 0;
+    },
+
+    sortNotificationsNewestFirst(list) {
+        if (!Array.isArray(list)) return [];
+        return [...list].sort((a, b) => {
+            const diff = this.parseNotificationTimeMs(b) - this.parseNotificationTimeMs(a);
+            if (diff !== 0) return diff;
+            return String(b?.id || '').localeCompare(String(a?.id || ''));
+        });
+    },
+
     getNotificationTargetRoles(n) {
         if (Array.isArray(n?.targetRoles) && n.targetRoles.length > 0) {
             return n.targetRoles;
@@ -588,11 +621,14 @@ window.ACM_RbacNotif = {
         const list = Array.isArray(this.notifications) ? this.notifications : [];
         const roleKey = this.getNormalizedRoleKey();
         if (!roleKey) return [];
-        const regionFiltered = list.filter(n => this.isNotificationAllowedByRegion(n));
-        if (includeAllForAdmin && (roleKey === 'SUPER_ADMIN' || roleKey === 'BOD')) {
-            return regionFiltered;
-        }
-        return regionFiltered.filter(n => {
+
+        const unreadAndAllowed = list.filter(n => {
+            if (!n) return false;
+            if (this.isNotificationReadByMe(n)) return false;
+            if (!this.isNotificationAllowedByRegion(n)) return false;
+            if (includeAllForAdmin && (roleKey === 'SUPER_ADMIN' || roleKey === 'BOD')) {
+                return true;
+            }
             const targets = this.getNotificationTargetRoles(n);
             if (!targets.includes(roleKey)) return false;
             if (roleKey !== 'SUPER_ADMIN' && n.createdById && this.currentUserId && n.createdById === this.currentUserId) {
@@ -600,6 +636,8 @@ window.ACM_RbacNotif = {
             }
             return true;
         });
+
+        return this.sortNotificationsNewestFirst(unreadAndAllowed);
     },
 
     markNotificationReadByMe(n) {
@@ -622,7 +660,7 @@ window.ACM_RbacNotif = {
 
     async markAllNotificationsRead() {
         const myId = this.currentUserId || this.userEmail || this.currentRole || 'ANON';
-        const myList = this.getMyNotifications(false);
+        const myList = this.getMyNotifications(Boolean(this.notifShowAllAdmin));
         const toUpdate = [];
         myList.forEach(n => {
             if (!Array.isArray(n.readBy)) n.readBy = [];
