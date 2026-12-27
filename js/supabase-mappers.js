@@ -204,6 +204,35 @@ window.ACM_SupabaseMappers = {
         };
     },
 
+    mapDocLogToDb(d) {
+        return {
+            id: d.id,
+            tanggal: d.tanggal || null,
+            kode_project: d.kodeProject,
+            project_name: d.projectName || '',
+            status: d.status || 'IMPLEMENTASI',
+            keterangan: d.keterangan || '',
+            attachment_url: d.attachmentUrl || '',
+            attachment_name: d.attachmentName || '',
+            updated_by: d.updatedBy || '',
+            updated_at: d.updatedAt || ''
+        };
+    },
+    mapDocLogFromDb(r) {
+        return {
+            id: r.id,
+            tanggal: r.tanggal ? String(r.tanggal).slice(0, 10) : '',
+            kodeProject: r.kode_project || '',
+            projectName: r.project_name || '',
+            status: r.status || 'IMPLEMENTASI',
+            keterangan: r.keterangan || '',
+            attachmentUrl: r.attachment_url || '',
+            attachmentName: r.attachment_name || '',
+            updatedBy: r.updated_by || '',
+            updatedAt: r.updated_at || ''
+        };
+    },
+
     mapProjectBoqToDb(l) {
         return {
             id: l.id,
@@ -775,6 +804,37 @@ window.ACM_SupabaseMappers = {
             nettTerima: Number(r.nett_terima) || 0,
             tglCb: r.tgl_cb || '',
             statusPembayaran: r.status_pembayaran || 'BELUM DITAGIHKAN'
+        };
+    },
+
+    mapFinanceTxToDb(tx) {
+        return {
+            id: tx.id,
+            tanggal: tx.tanggal || null,
+            jenis: tx.jenis === 'MASUK' ? 'MASUK' : 'KELUAR',
+            kategori: tx.kategori || 'Operasional Lapangan',
+            kode_project: tx.kodeProject || '',
+            no_referensi: tx.noReferensi || '',
+            metode_bayar: tx.metodeBayar || 'Transfer Bank',
+            nominal: Number(tx.nominal) || 0,
+            keterangan: tx.keterangan || '',
+            created_by: tx.createdBy || '',
+            created_at: tx.createdAt || ''
+        };
+    },
+    mapFinanceTxFromDb(r) {
+        return {
+            id: r.id,
+            tanggal: r.tanggal ? String(r.tanggal).slice(0, 10) : '',
+            jenis: (r.jenis || 'KELUAR').toUpperCase() === 'MASUK' ? 'MASUK' : 'KELUAR',
+            kategori: r.kategori || 'Operasional Lapangan',
+            kodeProject: r.kode_project || '',
+            noReferensi: r.no_referensi || '',
+            metodeBayar: r.metode_bayar || 'Transfer Bank',
+            nominal: Number(r.nominal) || 0,
+            keterangan: r.keterangan || '',
+            createdBy: r.created_by || '',
+            createdAt: r.created_at || ''
         };
     },
 
