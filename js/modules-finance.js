@@ -399,18 +399,19 @@ window.ACM_ModulesFinance = {
         if (spkItems.length > 0) {
             const liveById = new Map(liveLines.map(l => [l.id, l]));
             const liveByDesig = new Map(liveLines.map(l => [l.designator, l]));
-            const entries = spkItems.map(it => {
-                const live = liveById.get(it.id) || liveByDesig.get(it.designator);
-                const va = Number(it.volAwal) || 0;
-                const vk = live ? (Number(live.volAkhir) || 0) : (Number(it.volAkhir) || 0);
-                const hs = Number(it.hargaSubcont) || (live ? Number(live.hargaSubcont) : 0) || 0;
-                return { targetVol: va, actualVol: vk, unitWeight: hs };
-            });
+            const entries = spkItems
+                .filter(it => typeof this.isProgressExcludedDesignator !== 'function' || !this.isProgressExcludedDesignator(it.designator))
+                .map(it => {
+                    const live = liveById.get(it.id) || liveByDesig.get(it.designator);
+                    const va = Number(it.volAwal) || 0;
+                    const vk = live ? (Number(live.volAkhir) || 0) : (Number(it.volAkhir) || 0);
+                    const hs = Number(it.hargaSubcont) || (live ? Number(live.hargaSubcont) : 0) || 0;
+                    return { designator: it.designator, targetVol: va, actualVol: vk, unitWeight: hs };
+                });
             return this.calcWeightedProgress(entries);
         }
         return this.getSubcontPhysicalProgress(spk.kodeProject, spk.subcontId, seg);
     },
-
     generateSubcontInvoiceNumber(kodeProject, subcontId, noSpk, extraList = null) {
         const cleanSpk = (noSpk || '').trim();
         if (!cleanSpk) return '';
