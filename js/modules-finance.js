@@ -412,6 +412,7 @@ window.ACM_ModulesFinance = {
         }
         return this.getSubcontPhysicalProgress(spk.kodeProject, spk.subcontId, seg);
     },
+
     generateSubcontInvoiceNumber(kodeProject, subcontId, noSpk, extraList = null) {
         const cleanSpk = (noSpk || '').trim();
         if (!cleanSpk) return '';
@@ -932,19 +933,25 @@ window.ACM_ModulesFinance = {
         return list;
     },
 
-    selectClientInvProject(prj) {
-        if (!prj) return;
-        this.formClientInv.area = prj.region || '';
-        this.formClientInv.lokasiPekerjaan = prj.projectName || '';
-        this.formClientInv.noPO = prj.noPO || '';
+    getClientInvAllTerms() {
+        return [
+            'Term I (40%)',
+            'Term II (30%)',
+            'Term III (25%)',
+            'Term IV (5%)',
+            'Term I (80%)',
+            'Term II (20%)',
+            'Term (100%)',
+            'Term Final Rekon'
+        ];
     },
 
-    getLastProcessedClientInvInfo() {
+    getProcessedClientInvListForSelectedProject() {
         const targetPO = (this.formClientInv?.noPO || '').trim().toLowerCase();
         const targetLok = (this.formClientInv?.lokasiPekerjaan || '').trim().toLowerCase();
-        if (!targetPO && !targetLok) return null;
+        if (!targetPO && !targetLok) return [];
 
-        const list = (this.clientInvoices || []).filter(inv => {
+        return (this.clientInvoices || []).filter(inv => {
             if (!inv) return false;
             const status = (inv.statusPembayaran || '').trim().toUpperCase();
             if (!status || status === 'BELUM DITAGIHKAN') return false;
@@ -955,7 +962,93 @@ window.ACM_ModulesFinance = {
             if (targetLok && invLok) return invLok === targetLok;
             return false;
         });
+    },
 
+    getProcessedClientInvTerms() {
+        return this.getProcessedClientInvListForSelectedProject()
+            .map(inv => (inv.termInv || '').trim())
+            .filter(Boolean);
+    },
+
+    getAvailableClientInvTerms() {
+        const allTerms = this.getClientInvAllTerms();
+        const processed = this.getProcessedClientInvTerms();
+        if (processed.length === 0) return allTerms;
+
+        const hiddenSet = new Set(processed.map(t => t.toLowerCase()));
+        const hide = (term) => hiddenSet.add(term.toLowerCase());
+
+        processed.forEach(t => {
+            const lower = t.toLowerCase();
+            if (lower === 'term i (40%)') {
+                hide('Term I (40%)');
+                hide('Term I (80%)');
+                hide('Term II (20%)');
+                hide('Term (100%)');
+            } else if (lower === 'term ii (30%)') {
+                hide('Term I (40%)');
+                hide('Term II (30%)');
+                hide('Term I (80%)');
+                hide('Term II (20%)');
+                hide('Term (100%)');
+            } else if (lower === 'term iii (25%)') {
+                hide('Term I (40%)');
+                hide('Term II (30%)');
+                hide('Term III (25%)');
+                hide('Term I (80%)');
+                hide('Term II (20%)');
+                hide('Term (100%)');
+            } else if (lower === 'term iv (5%)') {
+                hide('Term I (40%)');
+                hide('Term II (30%)');
+                hide('Term III (25%)');
+                hide('Term IV (5%)');
+                hide('Term I (80%)');
+                hide('Term II (20%)');
+                hide('Term (100%)');
+            } else if (lower === 'term i (80%)') {
+                hide('Term I (40%)');
+                hide('Term II (30%)');
+                hide('Term III (25%)');
+                hide('Term IV (5%)');
+                hide('Term I (80%)');
+                hide('Term (100%)');
+            } else if (lower === 'term ii (20%)' || lower === 'term (100%)') {
+                hide('Term I (40%)');
+                hide('Term II (30%)');
+                hide('Term III (25%)');
+                hide('Term IV (5%)');
+                hide('Term I (80%)');
+                hide('Term II (20%)');
+                hide('Term (100%)');
+            }
+        });
+
+        return allTerms.filter(t => !hiddenSet.has(t.toLowerCase()));
+    },
+
+    selectClientInvProject(prj) {
+        if (!prj) return;
+        this.formClientInv.area = prj.region || '';
+        this.formClientInv.kodeProject = prj.kodeProject || '';
+        this.formClientInv.lokasiPekerjaan = prj.projectName || '';
+        this.formClientInv.noPO = prj.noPO || '';
+
+        const available = this.getAvailableClientInvTerms();
+        this.formClientInv.termInv = available.length > 0 ? available[0] : '';
+        this.scheduleIconRefresh();
+    },
+
+    clearClientInvProject() {
+        this.formClientInv.kodeProject = '';
+        this.formClientInv.lokasiPekerjaan = '';
+        this.formClientInv.noPO = '';
+        this.formClientInv.termInv = 'Term I (40%)';
+        this.scheduleIconRefresh();
+    },
+
+    getLastProcessedClientInvInfo() {
+        const list = this.getProcessedClientInvListForSelectedProject();
         if (list.length === 0) return null;
 
         const getTermWeight = (term) => {
@@ -983,14 +1076,10 @@ window.ACM_ModulesFinance = {
     },
 
     onClientInvAreaChange() {
-        const projects = this.getProjectsByRegion(this.formClientInv.area);
-        if (projects.length > 0) {
-            this.formClientInv.lokasiPekerjaan = projects[0].projectName;
-            this.formClientInv.noPO = projects[0].noPO || '';
-        } else {
-            this.formClientInv.lokasiPekerjaan = '';
-            this.formClientInv.noPO = '';
-        }
+        this.formClientInv.kodeProject = '';
+        this.formClientInv.lokasiPekerjaan = '';
+        this.formClientInv.noPO = '';
+        this.formClientInv.termInv = 'Term I (40%)';
     },
 
     onClientInvLokasiChange() {
@@ -999,7 +1088,10 @@ window.ACM_ModulesFinance = {
             p => (p.region || '').trim().toLowerCase() === areaTarget &&
                  p.projectName === this.formClientInv.lokasiPekerjaan
         ) || (this.masterProject || []).find(p => p.projectName === this.formClientInv.lokasiPekerjaan);
+        this.formClientInv.kodeProject = matched ? (matched.kodeProject || '') : '';
         this.formClientInv.noPO = matched ? (matched.noPO || '') : '';
+        const available = this.getAvailableClientInvTerms();
+        this.formClientInv.termInv = available.length > 0 ? available[0] : '';
     },
 
     calcClientInvoiceTaxes(rawDpp) {
@@ -1019,16 +1111,11 @@ window.ACM_ModulesFinance = {
 
     openClientInvoiceModal() {
         this.modalTitle = 'Input Invoice Klien & Rekap Cash Bank';
-        const regions = this.getUniqueProjectRegions();
-        const defaultArea = regions.length > 0 ? regions[0] : '';
-        const areaProjects = this.getProjectsByRegion(defaultArea);
-        const defaultLokasi = areaProjects.length > 0 ? areaProjects[0].projectName : '';
-        const defaultNoPO = areaProjects.length > 0 ? (areaProjects[0].noPO || '') : '';
-
         this.formClientInv = {
-            area: defaultArea,
-            noPO: defaultNoPO,
-            lokasiPekerjaan: defaultLokasi,
+            area: '',
+            kodeProject: '',
+            noPO: '',
+            lokasiPekerjaan: '',
             termInv: 'Term I (40%)',
             noInvoice: '',
             tglInvoice: new Date().toISOString().split('T')[0],
@@ -1049,6 +1136,10 @@ window.ACM_ModulesFinance = {
         if (this.isSubmitting) return;
         if (!this.formClientInv.lokasiPekerjaan || !this.formClientInv.noPO) {
             this.showToast('Pilih Lokasi Pekerjaan / Project terlebih dahulu.');
+            return;
+        }
+        if (!this.formClientInv.termInv) {
+            this.showToast('Seluruh Term pada project ini sudah diproses atau belum dipilih.');
             return;
         }
         const dpp = Number(this.formClientInv.nilaiDpp) || 0;
