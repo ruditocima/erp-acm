@@ -1665,7 +1665,8 @@ window.ACM_ModulesProjectMaster = {
             const st = this.getProjectStatusDoc(p.kodeProject);
             if (selSt !== 'ALL' && st !== selSt) return false;
             const po = this.getProjectStatusPo(p.kodeProject);
-            if (selPo !== 'ALL' && po !== selPo) return false;
+            if (selPo === 'EMPTY' && po) return false;
+            else if (selPo !== 'ALL' && selPo !== 'EMPTY' && po !== selPo) return false;
             return true;
         });
     },
@@ -1690,7 +1691,8 @@ window.ACM_ModulesProjectMaster = {
         const raw = String(statusPo || '').trim().toUpperCase();
         if (raw === 'CLOSED PO') return 'closedPo';
         if (raw === 'SUDAH PO') return 'sudahPo';
-        return 'belumPo';
+        if (raw === 'BELUM PO') return 'belumPo';
+        return 'emptyPo';
     },
 
     getDocSummaryStats() {
@@ -1791,10 +1793,10 @@ window.ACM_ModulesProjectMaster = {
         if ((this.docStatusOptions || []).includes(cur)) {
             this.docForm.status = cur;
         } else {
-            this.docForm.status = this.docStatusOptions?.[0] || 'IMPLEMENTASI';
+            this.docForm.status = 'BELUM LENGKAP';
         }
         const curPo = this.getProjectStatusPo(kode);
-        this.docForm.statusPo = (this.docPoStatusOptions || []).includes(curPo) ? curPo : 'Belum PO';
+        this.docForm.statusPo = (this.docPoStatusOptions || []).includes(curPo) ? curPo : '';
         this.selectedDocProject = kode;
         this.docDisplayLimit = 40;
     },
@@ -1822,11 +1824,11 @@ window.ACM_ModulesProjectMaster = {
             if (!l) return false;
             if (filterCode && l.kodeProject !== filterCode) return false;
             if (selSt !== 'ALL' && l.status !== selSt) return false;
-            if (selPo !== 'ALL' && (l.statusPo || 'Belum PO') !== selPo) return false;
+            if (selPo === 'EMPTY' && (l.statusPo || '')) return false;
+            else if (selPo !== 'ALL' && selPo !== 'EMPTY' && (l.statusPo || '') !== selPo) return false;
             return true;
         });
     },
-
     getVisibleDocLogs() {
         return this.getFilteredDocLogs().slice(0, this.docDisplayLimit || 40);
     },
@@ -1842,21 +1844,31 @@ window.ACM_ModulesProjectMaster = {
     },
 
     async saveDocUpdate() {
-        if (!this.canPerm('doc_control', 'C') && !this.canPerm('doc_control', 'U')) {
-            this.showToast('Akses ditolak: Anda tidak memiliki izin memperbarui Status Dokumen.');
+        const canDoc = typeof this.canEditDocStatus === 'function' ? this.canEditDocStatus() : (this.canPerm('doc_control', 'C') || this.canPerm('doc_control', 'U'));
+        const canPo = typeof this.canEditDocPoStatus === 'function' ? this.canEditDocPoStatus() : (this.canPerm('doc_control', 'C') || this.canPerm('doc_control', 'U'));
+        if (!canDoc && !canPo) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin memperbarui Status Dokumen maupun Status PO.');
             return;
         }
         if (this.isSubmitting) return;
         const kodeProject = (this.docForm?.kodeProject || '').trim();
-        const status = (this.docForm?.status || '').trim();
-        const statusPo = (this.docForm?.statusPo || 'Belum PO').trim();
         const prj = this.getProjectByCode(kodeProject);
         if (!kodeProject || !prj) {
             this.showToast('Pilih Project terlebih dahulu.');
             return;
         }
-        if (!status) {
-            this.showToast('Pilih Status Dokumen terlebih dahulu.');
+
+        const existingStatus = (this.projectDocStatus || []).find(x => x.kodeProject === kodeProject);
+        const status = canDoc
+            ? ((this.docForm?.status || '').trim() || 'BELUM LENGKAP')
+            : (existingStatus?.status || this.getProjectStatusDoc(kodeProject) || 'BELUM LENGKAP');
+        const inputPo = (this.docForm?.statusPo || '').trim();
+        const statusPo = canPo
+            ? inputPo
+            : (existingStatus?.statusPo || this.getProjectStatusPo(kodeProject) || '');
+
+        if (canPo && !canDoc && !statusPo) {
+            this.showToast('Pilih Status PO terlebih dahulu.');
             return;
         }
 
@@ -1875,7 +1887,6 @@ window.ACM_ModulesProjectMaster = {
             updatedAt: nowStr
         };
 
-        const existingStatus = (this.projectDocStatus || []).find(x => x.kodeProject === kodeProject);
         const prevStatus = existingStatus ? existingStatus.status : '';
         const prevStatusPo = existingStatus ? existingStatus.statusPo : '';
         const statusRow = existingStatus || { kodeProject, status, statusPo, updatedBy: '', updatedAt: '' };
@@ -1937,10 +1948,10 @@ window.ACM_ModulesProjectMaster = {
             const statusRow = (this.projectDocStatus || []).find(x => x.kodeProject === target.kodeProject);
             if (statusRow) {
                 statusRow.status = nextLatest ? nextLatest.status : 'BELUM LENGKAP';
-                if (nextLatest && nextLatest.statusPo) {
-                    statusRow.statusPo = nextLatest.statusPo;
-                } else if (!nextLatest) {
-                    statusRow.statusPo = 'Belum PO';
+                if (nextLatest) {
+                    statusRow.statusPo = nextLatest.statusPo || '';
+                } else {
+                    statusRow.statusPo = '';
                 }
             }
             if (supabaseClient) {
