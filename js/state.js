@@ -16,6 +16,7 @@ window.ACM_State = {
     warehouseFormError: '',
     isSavingSpk: false,
     isSavingBaRekon: false,
+    isSavingClientBaRekon: false,
     isSubmitting: false,
     missingExtensionTables: [],
     _notifSupportsReadBy: true,
@@ -107,6 +108,7 @@ window.ACM_State = {
     adendumLogs: [],
     spkDocuments: [],
     baRekonDocuments: [],
+    clientBaRekonDocuments: [],
     rejectDocBox: { show: false, type: '', reason: '' },
 
     // --- PERMIT & SND ---
@@ -220,7 +222,9 @@ window.ACM_State = {
         alasan: ''
     },
     clientRekonPdfDraft: {
+        id: '',
         noBaRekonKlien: '',
+        _autoNoBaRekon: '',
         kodeProject: '',
         projectName: '',
         noPO: '',
@@ -239,9 +243,21 @@ window.ACM_State = {
             totalNilaiAkhirKlien: 0,
             totalSudahDitagihDpp: 0,
             sisaBelumDitagihDpp: 0
-        }
+        },
+        status: 'NEW',
+        createdBy: '',
+        createdById: '',
+        createdByRole: '',
+        createdByJabatan: '',
+        createdAt: '',
+        approvedBy: '',
+        approvedById: '',
+        approvedByRole: '',
+        approvedByJabatan: '',
+        approvedAt: '',
+        rejectedBy: '',
+        rejectedReason: ''
     },
-
     // --- 3. DATA WAREHOUSE / LOGISTIK (MULTI-GUDANG PER REGIONAL) ---
     warehouses: [],
     allWarehouses: [],
@@ -335,6 +351,7 @@ window.ACM_State = {
     finTxLedgerSource: 'ALL',
     finTxDisplayLimit: 50,
     showFinTxBreakdown: false,
+    rekapBulananFilter: { area: 'ALL', month: 'ALL', year: 'ALL' },
     finTxEditingId: '',
     finTxCategoriesIn: ['Modal / Kas Masuk', 'Pendapatan Lain-lain', 'Pengembalian Dana / Refund', 'Jasa Giro / Bunga Bank', 'Lain-lain'],
     finTxCategoriesOut: ['Operasional Lapangan', 'Pembelian Material ACM', 'Permit & Perizinan', 'Survey & Design (SND)', 'Gaji & Tunjangan', 'Transport & Akomodasi', 'Sewa Alat / Kendaraan', 'Pajak & Admin Bank', 'Lain-lain'],
