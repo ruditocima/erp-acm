@@ -103,6 +103,8 @@ window.ACM_RbacNotif = {
             accounting_main:       { SUPER_ADMIN: 'CRUD', BOD: 'R', ACC: 'CRUD' },
             finance_tx:            { SUPER_ADMIN: 'CRUD', BOD: 'R', ACC: 'CRUD' },
             doc_control:           { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', DC: 'CRUD' },
+            doc_control_doc:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', DC: 'CRUD' },
+            doc_control_po:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', DC: 'CRUD' },
             warehouse_master:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CR', WSP: 'CR', SM: 'CRU', WH: 'CRUD' },
             warehouse_mutasi:      { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'CRU', WSP: 'CRU', SM: 'CRU', WH: 'CRUD' },
             warehouse_bast_approve:{ SUPER_ADMIN: 'CRUD', PM: 'CRU' },
@@ -132,7 +134,8 @@ window.ACM_RbacNotif = {
             { tab: 'acc-client-inv', label: 'Invoice Klien & Rekap CB', group: 'Accounting' },
             { tab: 'acc-subcont-pay', label: 'Bayar Subcont', group: 'Accounting' },
             { tab: 'acc-rekap-bulanan', label: 'Rekap Bulanan', group: 'Accounting' },
-            { tab: 'doccontrol', label: 'Status Dokumen', group: 'Doc Control' },
+            { tab: 'doccontrol_doc', label: 'Status Dokumen', group: 'Doc Control' },
+            { tab: 'doccontrol_po', label: 'Status PO', group: 'Doc Control' },
             { tab: 'wh-master', label: 'Gudang & Stok', group: 'Warehouse' },
             { tab: 'wh-mutasi', label: 'Mutasi & BAST', group: 'Warehouse' },
             { tab: 'wh-rekap-tx', label: 'Rekap Transaksi', group: 'Warehouse' },
@@ -172,7 +175,9 @@ window.ACM_RbacNotif = {
             'acc-client-inv': 'accounting_main',
             'acc-subcont-pay': 'accounting_main',
             'acc-rekap-bulanan': 'accounting_main',
-            'doccontrol': 'doc_control',
+            'doccontrol': ['doc_control', 'doc_control_doc', 'doc_control_po'],
+            'doccontrol_doc': 'doc_control_doc',
+            'doccontrol_po': 'doc_control_po',
             'wh-master': 'warehouse_master',
             'wh-mutasi': 'warehouse_mutasi',
             'wh-rekap-tx': 'warehouse_rekap',
@@ -276,6 +281,11 @@ window.ACM_RbacNotif = {
             return this.getNormalizedRoleKey() === 'SUPER_ADMIN';
         }
         if (Array.isArray(this.userAllowedMenus)) {
+            if (tab === 'doccontrol') {
+                return this.userAllowedMenus.includes('doccontrol')
+                    || this.userAllowedMenus.includes('doccontrol_doc')
+                    || this.userAllowedMenus.includes('doccontrol_po');
+            }
             return this.userAllowedMenus.includes(tab);
         }
         const req = this.getTabPermMap()[tab];
@@ -284,6 +294,13 @@ window.ACM_RbacNotif = {
         return this.canPerm(req, 'R');
     },
 
+    canEditDocStatus() {
+        return this.canPerm('doc_control_doc', 'C') || this.canPerm('doc_control_doc', 'U');
+    },
+
+    canEditDocPoStatus() {
+        return this.canPerm('doc_control_po', 'C') || this.canPerm('doc_control_po', 'U');
+    },
     canAccessModule(mod) {
         if (mod === 'admin_users') return this.getNormalizedRoleKey() === 'SUPER_ADMIN';
         if (mod === 'admin') return this.canPerm('admin_config', 'R');
@@ -387,9 +404,15 @@ window.ACM_RbacNotif = {
         ];
     },
     buildUserRowObj(r) {
-        const parsed = this.parseUserAllowedMenusField(r.allowed_menus);
-        const hasCustom = Array.isArray(parsed);
-        const effective = hasCustom ? [...parsed] : this.getDefaultMenusForRole(r.role);
+        const rawParsed = this.parseUserAllowedMenusField(r.allowed_menus);
+        const hasCustom = Array.isArray(rawParsed);
+        let normalized = hasCustom ? [...rawParsed] : null;
+        if (hasCustom && normalized.includes('doccontrol')) {
+            normalized = normalized.filter(t => t !== 'doccontrol');
+            if (!normalized.includes('doccontrol_doc')) normalized.push('doccontrol_doc');
+            if (!normalized.includes('doccontrol_po')) normalized.push('doccontrol_po');
+        }
+        const effective = hasCustom ? [...normalized] : this.getDefaultMenusForRole(r.role);
         return {
             id: r.id,
             nama: r.nama || '-',
@@ -406,7 +429,6 @@ window.ACM_RbacNotif = {
             _savedKey: JSON.stringify(hasCustom ? [...effective].sort() : null)
         };
     },
-
     onUserRoleSelectChange(u) {
         if (!u || this.getNormalizedRoleKey() !== 'SUPER_ADMIN') return;
         if (!u.hasCustomMenus) {
