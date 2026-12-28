@@ -156,7 +156,10 @@ window.ACM_ModulesRekonClient = {
         const prj = this.getProjectByCode(this.selectedClientRekonProject);
         if (!prj || !prj.noPO) return [];
         const targetPo = prj.noPO.trim().toLowerCase();
-        return (this.clientInvoices || []).filter(i => (i.noPO || '').trim().toLowerCase() === targetPo);
+        return (this.clientInvoices || []).filter(i =>
+            !this.isClientNonInvoiceStatus(i)
+            && (i.noPO || '').trim().toLowerCase() === targetPo
+        );
     },
 
     getClientRekonAdendumHistory() {
