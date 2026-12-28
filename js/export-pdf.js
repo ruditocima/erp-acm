@@ -2007,6 +2007,350 @@ window.ACM_ExportPdf = {
         this.downloadCSV('ACM_Warehouse_Rekap_Per_Proyek_' + new Date().toISOString().split('T')[0] + '.csv', headers, rows);
     },
 
+    exportDcReportPNG() {
+        if (typeof this.getDashboardDcReport !== 'function') {
+            this.showToast('Data laporan Document Control belum siap.');
+            return;
+        }
+        const rep = this.getDashboardDcReport();
+        if (!rep) return;
+
+        const f = this.dcReportFilter || {};
+        const monthMap = {
+            '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
+            '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
+            '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember'
+        };
+        const regLabel = (f.region && f.region !== 'ALL') ? f.region : 'Semua';
+        const monLabel = (f.month && f.month !== 'ALL') ? (monthMap[f.month] || f.month) : 'Semua';
+        const yrLabel = (f.year && f.year !== 'ALL') ? f.year : 'Semua';
+
+        const now = new Date();
+        const shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+        const printedStr = `Dicetak: ${now.getDate()} ${shortMonths[now.getMonth()]} ${now.getFullYear()}, ${String(now.getHours()).padStart(2, '0')}.${String(now.getMinutes()).padStart(2, '0')}`;
+
+        const fmtNum = (v, zeroDash = false) => {
+            const n = Number(v) || 0;
+            if (n === 0) return zeroDash ? '-' : '';
+            return Math.round(n).toLocaleString('id-ID');
+        };
+        const fmtPct = (v, hasVal) => {
+            if (!hasVal) return '';
+            return (Number(v) || 0).toFixed(1).replace('.', ',') + '%';
+        };
+
+        const rows = [];
+        rows.push({ type: 'section', no: 'A.', label: 'STATUS ADMINISTRASI' });
+        (rep.adminRows || []).forEach(r => {
+            rows.push({
+                type: 'data',
+                no: r.no,
+                label: r.label,
+                pCnt: fmtNum(r.prev?.count, true),
+                pVal: fmtNum(r.prev?.boqFinal, true),
+                cCnt: fmtNum(r.curr?.count, true),
+                cVal: fmtNum(r.curr?.boqFinal, true),
+                piutang: '',
+                pct: '',
+                linkCurr: true
+            });
+        });
+        rows.push({
+            type: 'total',
+            no: '',
+            label: 'TOTAL ORDER / PO',
+            pCnt: fmtNum(rep.totalOrderPrev?.count, true),
+            pVal: fmtNum(rep.totalOrderPrev?.boqFinal, true),
+            cCnt: fmtNum(rep.totalOrderCurr?.count, true),
+            cVal: fmtNum(rep.totalOrderCurr?.boqFinal, true),
+            piutang: '',
+            pct: '',
+            linkCurr: true
+        });
+        rows.push({
+            type: 'subtotal',
+            no: '',
+            label: 'PIUTANG',
+            pCnt: fmtNum(rep.piutangPrev?.count, true),
+            pVal: fmtNum(rep.piutangPrev?.boqFinal, true),
+            cCnt: fmtNum(rep.piutangCurr?.count, true),
+            cVal: fmtNum(rep.piutangCurr?.boqFinal, true),
+            piutang: '',
+            pct: '',
+            linkCurr: true
+        });
+
+        rows.push({ type: 'section', no: 'B.', label: 'CIVIL WORK & DOCUMENT CONTROL' });
+        (rep.cwRows || []).forEach(r => {
+            const isWarn = r.label === 'TTD KLIEN' || r.label === 'MENUNGGU FORM OPNAME';
+            rows.push({
+                type: isWarn ? 'warn' : 'data',
+                no: '',
+                label: r.label,
+                pCnt: fmtNum(r.prev?.count, false),
+                pVal: fmtNum(r.prev?.boqFinal, false),
+                cCnt: fmtNum(r.curr?.count, false),
+                cVal: fmtNum(r.curr?.boqFinal, false),
+                piutang: fmtNum(r.piutang, false),
+                pct: fmtPct(r.pctPiutang, (Number(r.piutang) || 0) > 0),
+                linkCurr: true
+            });
+        });
+
+        rows.push({
+            type: 'section',
+            no: 'C.',
+            label: 'PLAN PROJECT',
+            pCnt: fmtNum(rep.planTotalPrev?.count, false),
+            pVal: fmtNum(rep.planTotalPrev?.boqFinal, false),
+            cCnt: fmtNum(rep.planTotalCurr?.count, false),
+            cVal: fmtNum(rep.planTotalCurr?.boqFinal, false),
+            piutang: '',
+            pct: '',
+            linkCurr: true
+        });
+        (rep.planRows || []).forEach(r => {
+            rows.push({
+                type: 'data',
+                no: '',
+                label: r.label,
+                pCnt: fmtNum(r.prev?.count, false),
+                pVal: fmtNum(r.prev?.boqFinal, false),
+                cCnt: fmtNum(r.curr?.count, false),
+                cVal: fmtNum(r.curr?.boqFinal, false),
+                piutang: '',
+                pct: '',
+                linkCurr: true
+            });
+        });
+
+        const scale = 2;
+        const pageW = 1120;
+        const padX = 28;
+        const tableW = pageW - padX * 2;
+        const bannerH = 66;
+        const subTitleH = 38;
+        const thH = 52;
+        const rowH = 30;
+        const padBottom = 26;
+        const pageH = 22 + bannerH + subTitleH + thH + rows.length * rowH + padBottom;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = pageW * scale;
+        canvas.height = pageH * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+
+        const drawRoundRect = (x, y, w, h, r) => {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        };
+
+        // Background
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, pageW, pageH);
+
+        // Banner Header
+        let curY = 22;
+        ctx.fillStyle = '#0f172a';
+        drawRoundRect(padX, curY, tableW, bannerH, 8);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('DASHBOARD YOFC PROJECT — II. STATUS DOCUMENT CONTROL (DC)', padX + 18, curY + 24);
+
+        ctx.fillStyle = '#93c5fd';
+        ctx.font = '500 11.5px Inter, system-ui, sans-serif';
+        ctx.fillText(`Filter: Wilayah (${regLabel}) | Bulan (${monLabel}) | Tahun (${yrLabel})`, padX + 18, curY + 46);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '500 11.5px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(printedStr, padX + tableW - 18, curY + 34);
+
+        curY += bannerH + 14;
+
+        // Section title
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 14px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`II. STATUS DOCUMENT CONTROL (DC)  •  Minggu Lalu (s.d. Jumat ${rep.lastFridayLabel || '-'}) vs Minggu Ini`, padX, curY + 6);
+        curY += 24;
+
+        // Columns (total = 1064)
+        const cols = [
+            { w: 48, align: 'center' },
+            { w: 296, align: 'left' },
+            { w: 84, align: 'right' },
+            { w: 162, align: 'right' },
+            { w: 84, align: 'right' },
+            { w: 162, align: 'right' },
+            { w: 136, align: 'right' },
+            { w: 92, align: 'right' }
+        ];
+        const colX = [];
+        let accX = padX;
+        cols.forEach(c => {
+            colX.push(accX);
+            accX += c.w;
+        });
+
+        // Table Header (2 rows)
+        ctx.fillStyle = '#162238';
+        ctx.fillRect(padX, curY, tableW, thH);
+
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1;
+        const halfH = thH / 2;
+
+        // Vertical grid lines in header
+        for (let i = 0; i <= cols.length; i++) {
+            const x = i < cols.length ? colX[i] : padX + tableW;
+            const topY = (i === 3 || i === 5) ? (curY + halfH) : curY;
+            ctx.beginPath();
+            ctx.moveTo(x, topY);
+            ctx.lineTo(x, curY + thH);
+            ctx.stroke();
+        }
+        // Horizontal line between header row 1 and 2 for Minggu Lalu & Minggu Ini
+        ctx.beginPath();
+        ctx.moveTo(colX[2], curY + halfH);
+        ctx.lineTo(colX[6], curY + halfH);
+        ctx.moveTo(padX, curY);
+        ctx.lineTo(padX + tableW, curY);
+        ctx.moveTo(padX, curY + thH);
+        ctx.lineTo(padX + tableW, curY + thH);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px Inter, system-ui, sans-serif';
+        ctx.textBaseline = 'middle';
+
+        ctx.textAlign = 'center';
+        ctx.fillText('NO', colX[0] + cols[0].w / 2, curY + thH / 2);
+        ctx.textAlign = 'left';
+        ctx.fillText('URAIAN', colX[1] + 10, curY + thH / 2);
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#fcd34d';
+        ctx.fillText('MINGGU LALU', colX[2] + (cols[2].w + cols[3].w) / 2, curY + halfH / 2);
+        ctx.fillStyle = '#67e8f9';
+        ctx.fillText('MINGGU INI', colX[4] + (cols[4].w + cols[5].w) / 2, curY + halfH / 2);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText('PIUTANG', colX[6] + cols[6].w / 2, curY + thH / 2);
+        ctx.fillText('% PIUTANG', colX[7] + cols[7].w / 2, curY + thH / 2);
+
+        ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
+        ctx.fillText('JML PO', colX[2] + cols[2].w / 2, curY + halfH + halfH / 2);
+        ctx.fillText('TOTAL BOQ FINAL', colX[3] + cols[3].w / 2, curY + halfH + halfH / 2);
+        ctx.fillText('JML PO', colX[4] + cols[4].w / 2, curY + halfH + halfH / 2);
+        ctx.fillText('TOTAL BOQ FINAL', colX[5] + cols[5].w / 2, curY + halfH + halfH / 2);
+
+        curY += thH;
+
+        // Data Rows
+        rows.forEach((r) => {
+            let bg = '#ffffff';
+            if (r.type === 'section') bg = '#dbeafe';
+            else if (r.type === 'total') bg = '#f1f5f9';
+            else if (r.type === 'subtotal') bg = '#f8fafc';
+            else if (r.type === 'warn') bg = '#fef9c3';
+
+            ctx.fillStyle = bg;
+            ctx.fillRect(padX, curY, tableW, rowH);
+
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.moveTo(padX, curY + rowH);
+            ctx.lineTo(padX + tableW, curY + rowH);
+            for (let i = 0; i <= cols.length; i++) {
+                const x = i < cols.length ? colX[i] : padX + tableW;
+                ctx.moveTo(x, curY);
+                ctx.lineTo(x, curY + rowH);
+            }
+            ctx.stroke();
+
+            const isBold = r.type === 'section' || r.type === 'total' || r.type === 'subtotal';
+            ctx.font = (isBold ? 'bold ' : '500 ') + '11px Inter, system-ui, sans-serif';
+            ctx.fillStyle = '#0f172a';
+            const midY = curY + rowH / 2;
+
+            if (r.no) {
+                ctx.textAlign = 'center';
+                ctx.fillText(r.no, colX[0] + cols[0].w / 2, midY);
+            }
+            if (r.label) {
+                ctx.textAlign = 'left';
+                ctx.fillText(r.label, colX[1] + 10, midY);
+            }
+
+            const vals = [null, null, r.pCnt, r.pVal, r.cCnt, r.cVal, r.piutang, r.pct];
+            for (let ci = 2; ci < cols.length; ci++) {
+                const txt = vals[ci];
+                if (!txt) continue;
+                const isBlueLink = r.linkCurr && (ci === 4 || ci === 5) && txt !== '-';
+                ctx.fillStyle = isBlueLink ? '#1d4ed8' : '#0f172a';
+                ctx.textAlign = 'right';
+                const tx = colX[ci] + cols[ci].w - 10;
+                ctx.fillText(txt, tx, midY);
+
+                if (isBlueLink) {
+                    const tw = ctx.measureText(txt).width;
+                    ctx.strokeStyle = '#1d4ed8';
+                    ctx.lineWidth = 0.8;
+                    ctx.beginPath();
+                    ctx.moveTo(tx - tw, midY + 6);
+                    ctx.lineTo(tx, midY + 6);
+                    ctx.stroke();
+                }
+            }
+
+            curY += rowH;
+        });
+
+        const safeReg = regLabel.replace(/[^a-zA-Z0-9_-]/g, '_');
+        const filename = `Status_Document_Control_DC_${safeReg}_${now.toISOString().split('T')[0]}.png`;
+
+        const triggerDownload = (href, revokeLater = false) => {
+            const a = document.createElement('a');
+            a.href = href;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            if (revokeLater) {
+                setTimeout(() => URL.revokeObjectURL(href), 1500);
+            }
+            this.showToast('PNG "' + filename + '" berhasil diunduh.');
+        };
+
+        if (typeof canvas.toBlob === 'function') {
+            canvas.toBlob((blob) => {
+                if (blob) {
+                    triggerDownload(URL.createObjectURL(blob), true);
+                } else {
+                    triggerDownload(canvas.toDataURL('image/png'), false);
+                }
+            }, 'image/png');
+        } else {
+            triggerDownload(canvas.toDataURL('image/png'), false);
+        }
+    },
+
     showToast(msg) {
         this.toast.message = msg;
         this.toast.show = true;
