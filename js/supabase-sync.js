@@ -66,6 +66,8 @@ window.ACM_SupabaseSync = {
                 'acc-subcont-pay': ['subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
                 'acc-rekap-bulanan': ['client_invoices', 'subcont_invoices'],
                 'doccontrol': ['project_doc_status', 'project_doc_logs', 'client_invoices'],
+                'doccontrol_doc': ['project_doc_status', 'project_doc_logs', 'client_invoices'],
+                'doccontrol_po': ['project_doc_status', 'project_doc_logs', 'client_invoices'],
                 'wh-master': ['warehouses', 'master_barang', 'warehouse_transactions'],
                 'wh-mutasi': ['warehouses', 'master_barang', 'warehouse_transactions', 'rekon_materials', 'subcont_boq_lines'],
                 'wh-rekap-tx': ['warehouses', 'master_barang', 'warehouse_transactions'],
