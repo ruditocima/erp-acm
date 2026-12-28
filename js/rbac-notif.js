@@ -109,7 +109,8 @@ window.ACM_RbacNotif = {
             warehouse_rekap:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', WSP: 'R', SM: 'R', WH: 'CRUD' },
             warehouse_price:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'CRU' },
             rekon_client:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SM: 'CRU', SPV: 'R', WSP: 'R' },
-            pekerjaan_tk_client:   { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SM: 'CRU' }
+            pekerjaan_tk_client:   { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SM: 'CRU' },
+            ba_rekon_client_approve: { SUPER_ADMIN: 'CRUD', BOD: 'CRU', PM: 'CRU' }
         };
     },
     getAllMenuDefinitions() {
@@ -194,6 +195,7 @@ window.ACM_RbacNotif = {
             snd_update: ['prj-snd'],
             rekon_client: ['prj-rekon-client'],
             pekerjaan_tk_client: ['prj-rekon-client'],
+            ba_rekon_client_approve: ['prj-rekon-client'],
             subcont_data: ['prj-subcont'],
             subcont_boq_spk: ['prj-boq'],
             spk_create: ['prj-boq'],
@@ -641,6 +643,9 @@ window.ACM_RbacNotif = {
         if (t === 'BAREKON_L1_APPROVED') return ['ACC', 'BOD', 'SUPER_ADMIN'];
         if (t === 'BAREKON_APPROVED') return ['PM', 'SM', 'SPV', 'WSP', 'WH', 'DC', 'SUPER_ADMIN'];
         if (t === 'BAREKON_REJECTED') return ['SPV', 'WSP', 'SM', 'PM', 'WH', 'SUPER_ADMIN'];
+        if (t === 'CLIENT_BAREKON_SUBMITTED') return ['PM', 'BOD', 'SUPER_ADMIN'];
+        if (t === 'CLIENT_BAREKON_APPROVED') return ['SM', 'PM', 'ACC', 'DC', 'BOD', 'SUPER_ADMIN'];
+        if (t === 'CLIENT_BAREKON_REJECTED') return ['SM', 'PM', 'SUPER_ADMIN'];
         if (t === 'WH_BAST_SUBMITTED') return ['PM', 'SUPER_ADMIN'];
         if (t === 'WH_BAST_APPROVED') return ['WH', 'SM', 'SPV', 'WSP', 'PM', 'SUPER_ADMIN'];
         if (t === 'WH_BAST_REJECTED') return ['WH', 'SM', 'SPV', 'WSP', 'SUPER_ADMIN'];
@@ -769,6 +774,10 @@ window.ACM_RbacNotif = {
         } else if (t.startsWith('BAREKON_')) {
             if (this.canAccessTab('prj-rekon')) this.switchTab('prj-rekon');
             else if (this.canAccessTab('doccontrol')) this.switchTab('doccontrol');
+            else this.switchTab('dashboard');
+        } else if (t.startsWith('CLIENT_BAREKON_')) {
+            if (this.canAccessTab('prj-rekon-client')) this.switchTab('prj-rekon-client');
+            else if (this.canAccessTab('prj-keuangan')) this.switchTab('prj-keuangan');
             else this.switchTab('dashboard');
         } else if (t.startsWith('WH_')) {
             if (this.canAccessTab('wh-mutasi')) this.switchTab('wh-mutasi');
