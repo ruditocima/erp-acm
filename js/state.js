@@ -331,21 +331,23 @@ window.ACM_State = {
     notifications: [],
     subcontInvoices: [],
 
-    docStatusOptions: ['IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING', 'UPLOAD', 'RFSC', 'RECON ACM-YOFC', 'VERIF PUSAT', 'PAC | BAST I', 'FAC | BAST FINAL', 'CLOSED DC', 'CLOSED PO'],
+    docStatusOptions: ['IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING', 'UPLOAD', 'RFSC', 'RECON ACM-YOFC', 'VERIF PUSAT', 'PAC | BAST I', 'FAC | BAST FINAL', 'CLOSED DC'],
+    docPoStatusOptions: ['Belum PO', 'Sudah PO', 'Closed PO'],
     projectDocStatus: [],
     docLogs: [],
     docFilterStatus: 'ALL',
+    docFilterPoStatus: 'ALL',
     docDisplayLimit: 40,
     docStatusModal: { title: '', statusKey: '', search: '', projects: [] },
     docForm: {
         tanggal: new Date().toISOString().split('T')[0],
         kodeProject: '',
-        status: 'IMPLEMENTASI',
+        status: '',
+        statusPo: '',
         keterangan: '',
         attachmentUrl: '',
         attachmentName: ''
     },
-
     // --- 4. DATA TRANSAKSI KEUANGAN TERINTEGRASI ---
     financeTransactions: [],
     finTxFilter: { project: 'ALL', jenis: 'ALL', kategori: 'ALL', dateFrom: '', dateTo: '', search: '' },
