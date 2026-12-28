@@ -332,14 +332,15 @@ window.ACM_State = {
     notifications: [],
     subcontInvoices: [],
 
-    docStatusOptions: ['BELUM LENGKAP', 'IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING', 'UPLOAD', 'RFSC', 'RECON ACM-YOFC', 'VERIF PUSAT', 'PAC | BAST I', 'FAC | BAST FINAL', 'CLOSED DC'],
+    docStatusOptions: ['BELUM LENGKAP', 'PERMIT', 'SURVEY', 'DESIGN', 'DRM', 'DELIVERY', 'IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING', 'MENUNGGU FORM OPNAME', 'TTD KLIEN', 'RFSC', 'RECON ACM YOFC', 'VERIF PUSAT', 'PAC |BAST I', 'FAC |BAST FINAL', 'CLOSED DOCUMENT'],
     docPoStatusOptions: ['Belum PO', 'Sudah PO', 'Closed PO'],
     projectDocStatus: [],
     docLogs: [],
     docFilterStatus: 'ALL',
     docFilterPoStatus: 'ALL',
     docDisplayLimit: 40,
-    docStatusModal: { title: '', statusKey: '', search: '', projects: [] },
+    dcReportFilter: { region: 'ALL', month: 'ALL', year: 'ALL' },
+    docStatusModal: { title: '', statusKey: '', search: '', showFinanceCols: false, projects: [] },
     docForm: {
         tanggal: new Date().toISOString().split('T')[0],
         kodeProject: '',
