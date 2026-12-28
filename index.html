@@ -22,7 +22,7 @@
 </head>
 <body class="antialiased selection:bg-cyan-500 selection:text-slate-950"
       :class="printMode === 'spk' ? 'printing-spk' : (printMode === 'rekon' ? 'printing-rekon' : (printMode === 'client-rekon' ? 'printing-client-rekon' : (printMode === 'kwitansi' ? 'printing-kwitansi' : (printMode === 'bast' ? 'printing-bast' : (printMode === 'subcont-inv' ? 'printing-subcont-inv' : '')))))"
-      @keydown.escape.window="if (confirmDialog.show) { closeConfirmModal(); } else if (['notif-inbox','attachment-preview','project-subcont-payments','profile-settings','wh-adss-drums','wh-bast-preview','client-rekon-preview','finance-tx'].includes(activeModal)) { activeModal = ''; }"
+      @keydown.escape.window="if (confirmDialog.show) { closeConfirmModal(); } else if (['notif-inbox','attachment-preview','project-subcont-payments','profile-settings','wh-adss-drums','wh-bast-preview','client-rekon-preview','finance-tx','doc-status-projects'].includes(activeModal)) { activeModal = ''; }"
       x-data="acmErpApp()">
 
     <!-- ==================== 1. LOGIN SCREEN ==================== -->
@@ -779,11 +779,54 @@
                             </div>
 
                             <div class="grid grid-cols-2 lg:grid-cols-5 gap-2.5">
-                                <div class="acm-card p-3"><span class="text-[10px] font-semibold text-slate-400 uppercase block">Total Project</span><div class="text-base font-bold font-mono text-white mt-0.5" x-text="getDocSummaryStats().total"></div></div>
-                                <div class="acm-card p-3"><span class="text-[10px] font-semibold text-rose-400 uppercase block">Belum / Impl / ATP</span><div class="text-base font-bold font-mono text-rose-400 mt-0.5" x-text="getDocSummaryStats().belumImpl"></div></div>
-                                <div class="acm-card p-3"><span class="text-[10px] font-semibold text-amber-400 uppercase block">Ongoing / RFSC</span><div class="text-base font-bold font-mono text-amber-300 mt-0.5" x-text="getDocSummaryStats().ongoingUpload"></div></div>
-                                <div class="acm-card p-3"><span class="text-[10px] font-semibold text-sky-400 uppercase block">Recon / Verif / PAC</span><div class="text-base font-bold font-mono text-sky-300 mt-0.5" x-text="getDocSummaryStats().reconVerifPac"></div></div>
-                                <div class="col-span-2 lg:col-span-1 acm-card p-3"><span class="text-[10px] font-semibold text-emerald-400 uppercase block">FAC / Closed DC / Closed PO</span><div class="text-base font-bold font-mono text-emerald-400 mt-0.5" x-text="getDocSummaryStats().facClosed"></div></div>
+                                <div class="acm-card p-3">
+                                    <span class="text-[10px] font-semibold text-slate-400 uppercase block">Total Project</span>
+                                    <div class="mt-1">
+                                        <button type="button" @click="openDocStatusProjectsModal('ALL', 'Semua Project')" class="text-base font-bold font-mono text-white hover:text-cyan-300 hover:underline transition cursor-pointer" title="Klik untuk lihat daftar project" x-text="getDocSummaryStats().total"></button>
+                                    </div>
+                                </div>
+                                <div class="acm-card p-3">
+                                    <span class="text-[10px] font-semibold text-rose-400 uppercase block">Belum / Impl / Pra ATP / ATP</span>
+                                    <div class="mt-1 flex flex-wrap items-center gap-1 font-mono text-sm sm:text-base font-bold text-rose-400">
+                                        <button type="button" @click="openDocStatusProjectsModal('belum', 'BELUM LENGKAP')" class="hover:text-white hover:underline transition cursor-pointer" title="Klik untuk lihat project BELUM LENGKAP" x-text="getDocSummaryStats().belum"></button>
+                                        <span class="text-slate-600 font-normal">/</span>
+                                        <button type="button" @click="openDocStatusProjectsModal('impl', 'IMPLEMENTASI')" class="hover:text-white hover:underline transition cursor-pointer" title="Klik untuk lihat project IMPLEMENTASI" x-text="getDocSummaryStats().impl"></button>
+                                        <span class="text-slate-600 font-normal">/</span>
+                                        <button type="button" @click="openDocStatusProjectsModal('praAtp', 'PRA ATP')" class="hover:text-white hover:underline transition cursor-pointer" title="Klik untuk lihat project PRA ATP" x-text="getDocSummaryStats().praAtp"></button>
+                                        <span class="text-slate-600 font-normal">/</span>
+                                        <button type="button" @click="openDocStatusProjectsModal('atp', 'ATP')" class="hover:text-white hover:underline transition cursor-pointer" title="Klik untuk lihat project ATP" x-text="getDocSummaryStats().atp"></button>
+                                    </div>
+                                </div>
+                                <div class="acm-card p-3">
+                                    <span class="text-[10px] font-semibold text-amber-400 uppercase block">Ongoing / Upload / RFSC</span>
+                                    <div class="mt-1 flex flex-wrap items-center gap-1 font-mono text-sm sm:text-base font-bold text-amber-300">
+                                        <button type="button" @click="openDocStatusProjectsModal('ongoing', 'ONGOING')" class="hover:text-white hover:underline transition cursor-pointer" title="Klik untuk lihat project ONGOING" x-text="getDocSummaryStats().ongoing"></button>
+                                        <span class="text-slate-600 font-normal">/</span>
+                                        <button type="button" @click="openDocStatusProjectsModal('upload', 'UPLOAD')" class="hover:text-white hover:underline transition cursor-pointer" title="Klik untuk lihat project UPLOAD" x-text="getDocSummaryStats().upload"></button>
+                                        <span class="text-slate-600 font-normal">/</span>
+                                        <button type="button" @click="openDocStatusProjectsModal('rfsc', 'RFSC')" class="hover:text-white hover:underline transition cursor-pointer" title="Klik untuk lihat project RFSC" x-text="getDocSummaryStats().rfsc"></button>
+                                    </div>
+                                </div>
+                                <div class="acm-card p-3">
+                                    <span class="text-[10px] font-semibold text-sky-400 uppercase block">Recon / Verif / PAC</span>
+                                    <div class="mt-1 flex flex-wrap items-center gap-1 font-mono text-sm sm:text-base font-bold text-sky-300">
+                                        <button type="button" @click="openDocStatusProjectsModal('recon', 'RECON ACM-YOFC')" class="hover:text-white hover:underline transition cursor-pointer" title="Klik untuk lihat project RECON ACM-YOFC" x-text="getDocSummaryStats().recon"></button>
+                                        <span class="text-slate-600 font-normal">/</span>
+                                        <button type="button" @click="openDocStatusProjectsModal('verif', 'VERIF PUSAT')" class="hover:text-white hover:underline transition cursor-pointer" title="Klik untuk lihat project VERIF PUSAT" x-text="getDocSummaryStats().verif"></button>
+                                        <span class="text-slate-600 font-normal">/</span>
+                                        <button type="button" @click="openDocStatusProjectsModal('pac', 'PAC | BAST I')" class="hover:text-white hover:underline transition cursor-pointer" title="Klik untuk lihat project PAC | BAST I" x-text="getDocSummaryStats().pac"></button>
+                                    </div>
+                                </div>
+                                <div class="col-span-2 lg:col-span-1 acm-card p-3">
+                                    <span class="text-[10px] font-semibold text-emerald-400 uppercase block">FAC / Closed DC / Closed PO</span>
+                                    <div class="mt-1 flex flex-wrap items-center gap-1 font-mono text-sm sm:text-base font-bold text-emerald-400">
+                                        <button type="button" @click="openDocStatusProjectsModal('fac', 'FAC | BAST FINAL')" class="hover:text-white hover:underline transition cursor-pointer" title="Klik untuk lihat project FAC | BAST FINAL" x-text="getDocSummaryStats().fac"></button>
+                                        <span class="text-slate-600 font-normal">/</span>
+                                        <button type="button" @click="openDocStatusProjectsModal('closedDc', 'CLOSED DC')" class="hover:text-white hover:underline transition cursor-pointer" title="Klik untuk lihat project CLOSED DC" x-text="getDocSummaryStats().closedDc"></button>
+                                        <span class="text-slate-600 font-normal">/</span>
+                                        <button type="button" @click="openDocStatusProjectsModal('closedPo', 'CLOSED PO')" class="hover:text-white hover:underline transition cursor-pointer" title="Klik untuk lihat project CLOSED PO" x-text="getDocSummaryStats().closedPo"></button>
+                                    </div>
+                                </div>
                             </div>
 
                             <div class="acm-card p-4">
@@ -1306,7 +1349,7 @@
     <template x-if="activeModal !== ''">
         <div class="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md px-3 sm:px-4 print:hidden">
             <div class="w-full bg-[#0f1628] border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-2xl transition-all"
-                 :class="(activeModal === 'spk-preview' || activeModal === 'rekon-preview' || activeModal === 'client-rekon-preview' || activeModal === 'project-subcont-payments' || activeModal === 'wh-bast-preview') ? 'max-w-4xl max-h-[92dvh] flex flex-col' : (activeModal === 'boq-khs' || activeModal === 'boq-subcont' || activeModal === 'subcont-rate' || activeModal === 'wh-tx' || activeModal === 'wh-adss-drums' || activeModal === 'client-rekon-adjust' || activeModal === 'rekon-adjust' || activeModal === 'rekon-material' || activeModal === 'client-inv' || activeModal === 'finance-tx') ? 'max-w-3xl max-h-[92dvh] overflow-y-auto' : 'max-w-lg max-h-[92dvh] overflow-y-auto'">
+                 :class="(activeModal === 'spk-preview' || activeModal === 'rekon-preview' || activeModal === 'client-rekon-preview' || activeModal === 'project-subcont-payments' || activeModal === 'wh-bast-preview') ? 'max-w-4xl max-h-[92dvh] flex flex-col' : (activeModal === 'boq-khs' || activeModal === 'boq-subcont' || activeModal === 'subcont-rate' || activeModal === 'wh-tx' || activeModal === 'wh-adss-drums' || activeModal === 'client-rekon-adjust' || activeModal === 'rekon-adjust' || activeModal === 'rekon-material' || activeModal === 'client-inv' || activeModal === 'finance-tx' || activeModal === 'doc-status-projects') ? 'max-w-3xl max-h-[92dvh] flex flex-col' : 'max-w-lg max-h-[92dvh] overflow-y-auto'">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4 shrink-0">
                     <h3 class="text-xs sm:text-sm font-semibold text-white pr-2 truncate" x-text="modalTitle"></h3>
                     <button type="button" @click="activeModal = ''" class="text-slate-400 hover:text-white p-1"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -1520,7 +1563,48 @@
                         </div>
                     </div>
                 </template>
+                <!-- MODAL: DAFTAR PROJECT PER STATUS DOC CONTROL -->
+                <template x-if="activeModal === 'doc-status-projects'">
+                    <div class="flex-1 flex flex-col overflow-hidden space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
+                            <input type="text" x-model.debounce.150ms="docStatusModal.search" placeholder="Cari area, kode, atau nama project..." class="flex-1 min-w-[200px] bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none">
+                            <span class="text-[11px] font-mono text-sky-300" x-text="getFilteredDocStatusModalProjects().length + ' Project'"></span>
+                        </div>
+                        <div class="flex-1 overflow-y-auto rounded-lg border border-slate-800 max-h-[60dvh]">
+                            <table class="acm-table">
+                                <thead>
+                                    <tr>
+                                        <th class="w-14 text-center">No</th>
+                                        <th class="w-36">Area</th>
+                                        <th>Project</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-xs">
+                                    <template x-for="(p, idx) in getFilteredDocStatusModalProjects()" :key="'doc-st-row-' + p.kodeProject">
+                                        <tr @click="selectProjectForDoc(p); activeModal = ''" class="cursor-pointer hover:bg-sky-500/10 transition">
+                                            <td class="text-center font-mono text-slate-400" x-text="idx + 1"></td>
+                                            <td class="font-medium text-cyan-300" x-text="p.region || '-'"></td>
+                                            <td>
+                                                <span class="font-mono font-semibold text-sky-300 mr-1.5" x-text="p.kodeProject"></span>
+                                                <span class="text-white" x-text="p.projectName"></span>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                    <tr x-show="getFilteredDocStatusModalProjects().length === 0">
+                                        <td colspan="3" class="p-6 text-center text-slate-500 text-xs">Tidak ada project dengan status ini.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800 shrink-0">
+                            <span class="text-[10.5px] text-slate-400">Klik baris project untuk memilihnya di Document Control.</span>
+                            <button type="button" @click="activeModal = ''" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs">Tutup</button>
+                        </div>
+                    </div>
+                </template>
 
+                <!-- MODAL: LAMPIRAN, REKON ADJUST, REKON MAT, MASTER & INVOICE -->
+                <template x-if="activeModal === 'attachment-preview'">
                 <!-- MODAL: LAMPIRAN, REKON ADJUST, REKON MAT, MASTER & INVOICE -->
                 <template x-if="activeModal === 'attachment-preview'"><div class="space-y-3"><div class="text-xs text-slate-300" x-text="previewAttachment.name"></div><div class="rounded-lg bg-slate-950 border border-slate-800 p-3 flex flex-col items-center justify-center min-h-[200px] max-h-[60dvh] overflow-auto"><template x-if="isSafeUrl(previewAttachment.url) && isImageUrl(previewAttachment.url)"><img :src="previewAttachment.url" alt="Bukti" class="max-w-full max-h-[50dvh] rounded object-contain"></template><template x-if="isSafeUrl(previewAttachment.url) && !isImageUrl(previewAttachment.url)"><a :href="previewAttachment.url" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-lg bg-cyan-600 text-white text-xs font-semibold">Buka Dokumen</a></template><template x-if="!isSafeUrl(previewAttachment.url)"><div class="text-xs text-rose-400">Tautan tidak valid.</div></template></div><div class="flex justify-end"><button type="button" @click="activeModal = ''" class="px-4 py-1.5 bg-slate-800 rounded-lg text-xs">Tutup</button></div></div></template>
 
@@ -1698,13 +1782,13 @@ do $$ begin alter publication supabase_realtime add table public.client_ba_rekon
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
 <script defer src="js/config.js?v=6.9"></script>
-<script defer src="js/state.js?v=7.6"></script>
+<script defer src="js/state.js?v=7.7"></script>
 <script defer src="js/helpers.js?v=7.6"></script>
 <script defer src="js/rbac-notif.js?v=7.6"></script>
 <script defer src="js/auth.js?v=7.6"></script>
 <script defer src="js/supabase-mappers.js?v=7.6"></script>
 <script defer src="js/supabase-sync.js?v=7.6"></script>
-<script defer src="js/modules-project-master.js?v=7.6"></script>
+<script defer src="js/modules-project-master.js?v=7.7"></script>
 <script defer src="js/modules-project-boq.js?v=7.6"></script>
 <script defer src="js/modules-rekon.js?v=7.6"></script>
 <script defer src="js/modules-rekon-client.js?v=7.6"></script>
