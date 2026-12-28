@@ -108,6 +108,7 @@ window.ACM_Auth = {
         this.warehouseTransactions = [];
         this.spkDocuments = [];
         this.baRekonDocuments = [];
+        this.clientBaRekonDocuments = [];
         this.rekonMaterials = [];
         this.subcontInvoices = [];
         this.clientInvoices = [];
@@ -146,6 +147,7 @@ window.ACM_Auth = {
         this.whRekapPrjFilter = { kodeProject: '', region: 'ALL', gudangId: 'ALL', subcontId: 'ALL', search: '' };
         this.finTxFilter = { project: 'ALL', jenis: 'ALL', kategori: 'ALL', dateFrom: '', dateTo: '', search: '' };
         this.finTxLedgerSource = 'ALL';
+        this.rekapBulananFilter = { area: 'ALL', month: 'ALL', year: 'ALL' };
         this.finTxEditingId = '';
         this.formFinanceTx = {
             tanggal: new Date().toISOString().split('T')[0],
