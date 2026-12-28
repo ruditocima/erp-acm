@@ -953,7 +953,9 @@ window.ACM_ModulesFinance = {
 
         (this.clientInvoices || []).forEach(inv => {
             if (!inv) return;
+            if (this.clientInvEditingId && inv.id === this.clientInvEditingId) return;
             const status = (inv.statusPembayaran || '').trim().toUpperCase();
+            if (status === 'NON FAKTUR' || status === 'DOC INV') return;
             const hasNoInv = Boolean((inv.noInvoice || '').trim());
             if ((!status || status === 'BELUM DITAGIHKAN') && !hasNoInv) return;
 
@@ -982,8 +984,30 @@ window.ACM_ModulesFinance = {
         this.formClientInv.area = prj.region || '';
         this.formClientInv.lokasiPekerjaan = prj.projectName || '';
         this.formClientInv.noPO = prj.noPO || '';
-        const avail = this.getAvailableClientInvTerms();
-        if (!avail.includes(this.formClientInv.termInv)) {
+        const st = String(this.formClientInv.statusPembayaran || '').trim().toUpperCase();
+        if (st === 'NON FAKTUR') {
+            if (!this.formClientInv.termInv) this.formClientInv.termInv = 'Non Faktur';
+        } else if (st === 'DOC INV') {
+            if (!this.formClientInv.termInv) this.formClientInv.termInv = 'Doc Inv';
+        } else {
+            const avail = this.getAvailableClientInvTerms();
+            if (!avail.includes(this.formClientInv.termInv)) {
+                this.formClientInv.termInv = avail[0] || '';
+            }
+        }
+    },
+    onClientInvStatusChange() {
+        const st = String(this.formClientInv?.statusPembayaran || '').trim().toUpperCase();
+        if (st === 'NON FAKTUR') {
+            if (!this.formClientInv.termInv || this.formClientInv.termInv === 'Doc Inv' || this.getClientInvStandardTerms().includes(this.formClientInv.termInv)) {
+                this.formClientInv.termInv = 'Non Faktur';
+            }
+        } else if (st === 'DOC INV') {
+            if (!this.formClientInv.termInv || this.formClientInv.termInv === 'Non Faktur' || this.getClientInvStandardTerms().includes(this.formClientInv.termInv)) {
+                this.formClientInv.termInv = 'Doc Inv';
+            }
+        } else if (!this.formClientInv.termInv || ['Non Faktur', 'Doc Inv'].includes(this.formClientInv.termInv)) {
+            const avail = this.getAvailableClientInvTerms();
             this.formClientInv.termInv = avail[0] || '';
         }
     },
@@ -995,7 +1019,7 @@ window.ACM_ModulesFinance = {
         const list = (this.clientInvoices || []).filter(inv => {
             if (!inv) return false;
             const status = (inv.statusPembayaran || '').trim().toUpperCase();
-            if (!status || status === 'BELUM DITAGIHKAN') return false;
+            if (!status || status === 'BELUM DITAGIHKAN' || status === 'NON FAKTUR' || status === 'DOC INV') return false;
 
             const invPo = (inv.noPO || '').trim().toLowerCase();
             const invLok = (inv.lokasiPekerjaan || '').trim().toLowerCase();
@@ -1068,64 +1092,117 @@ window.ACM_ModulesFinance = {
         return this.calcClientInvoiceTaxes(dpp).nettTerima;
     },
 
-    openClientInvoiceModal() {
-        this.modalTitle = 'Input Invoice Klien & Rekap Cash Bank';
-        this.formClientInv = {
-            area: '',
-            noPO: '',
-            lokasiPekerjaan: '',
-            termInv: 'Term I (40%)',
-            noInvoice: '',
-            tglInvoice: new Date().toISOString().split('T')[0],
-            noFakturPajak: '',
-            nilaiDpp: 0,
-            statusPembayaran: 'OUTSTANDING',
-            tglCb: ''
-        };
+    openClientInvoiceModal(inv = null) {
+        const isEdit = Boolean(inv && inv.id);
+        if (isEdit && !this.canPerm('accounting_main', 'U')) {
+            this.showToast('Akses ditolak: Hanya Accounting / Admin yang dapat mengedit data ini.');
+            return;
+        }
+        if (isEdit) {
+            this.clientInvEditingId = inv.id;
+            this.modalTitle = 'Edit Invoice Klien / Rekap Cash Bank';
+            this.formClientInv = {
+                area: inv.area || '',
+                noPO: inv.noPO || '',
+                lokasiPekerjaan: inv.lokasiPekerjaan || '',
+                termInv: inv.termInv || '',
+                noInvoice: inv.noInvoice || '',
+                tglInvoice: inv.tglInvoice || '',
+                noFakturPajak: inv.noFakturPajak || '',
+                nilaiDpp: Number(inv.nilaiDpp) || 0,
+                statusPembayaran: inv.statusPembayaran || 'OUTSTANDING',
+                tglCb: inv.tglCb || ''
+            };
+        } else {
+            this.clientInvEditingId = '';
+            this.modalTitle = 'Input Invoice Klien & Rekap Cash Bank';
+            this.formClientInv = {
+                area: '',
+                noPO: '',
+                lokasiPekerjaan: '',
+                termInv: 'Term I (40%)',
+                noInvoice: '',
+                tglInvoice: new Date().toISOString().split('T')[0],
+                noFakturPajak: '',
+                nilaiDpp: 0,
+                statusPembayaran: 'OUTSTANDING',
+                tglCb: ''
+            };
+        }
         this.activeModal = 'client-inv';
         this.scheduleIconRefresh();
     },
 
     async saveClientInvoice() {
-        if (!this.canPerm('accounting_main', 'C')) {
-            this.showToast('Akses ditolak: Hanya Accounting / Admin yang dapat menginput invoice klien.');
+        const isEdit = Boolean(this.clientInvEditingId);
+        if (!this.canPerm('accounting_main', isEdit ? 'U' : 'C')) {
+            this.showToast('Akses ditolak: Hanya Accounting / Admin yang dapat menyimpan invoice klien.');
             return;
         }
         if (this.isSubmitting) return;
-        if (!this.formClientInv.lokasiPekerjaan || !this.formClientInv.noPO) {
+
+        const isNonInv = this.isClientNonInvoiceStatus(this.formClientInv.statusPembayaran);
+        if (!this.formClientInv.lokasiPekerjaan) {
             this.showToast('Pilih Lokasi Pekerjaan / Project terlebih dahulu.');
             return;
         }
-        const termClean = (this.formClientInv.termInv || '').trim();
-        if (!termClean) {
-            this.showToast('Pilih Term Pembayaran terlebih dahulu.');
+        if (!isNonInv && !this.formClientInv.noPO) {
+            this.showToast('No PO wajib terisi untuk status Invoice.');
             return;
         }
-        if (this.getProcessedClientInvTerms().has(termClean.toLowerCase())) {
-            this.showToast('Term "' + termClean + '" sudah pernah diproses pada project ini.');
-            return;
+
+        let termClean = (this.formClientInv.termInv || '').trim();
+        if (isNonInv) {
+            if (!termClean) {
+                termClean = String(this.formClientInv.statusPembayaran).trim().toUpperCase() === 'NON FAKTUR'
+                    ? 'Non Faktur'
+                    : 'Doc Inv';
+            }
+        } else {
+            if (!termClean) {
+                this.showToast('Pilih Term Pembayaran terlebih dahulu.');
+                return;
+            }
+            if (this.getProcessedClientInvTerms().has(termClean.toLowerCase())) {
+                this.showToast('Term "' + termClean + '" sudah pernah diproses pada project ini.');
+                return;
+            }
         }
+
         const dpp = Number(this.formClientInv.nilaiDpp) || 0;
-        const { pph175, ppn11, nettTerima } = this.calcClientInvoiceTaxes(dpp);
-        const newInv = {
-            id: 'CINV-' + Date.now(),
+        const taxes = isNonInv
+            ? { pph175: 0, ppn11: 0, nettTerima: 0 }
+            : this.calcClientInvoiceTaxes(dpp);
+
+        const rowObj = {
+            id: isEdit ? this.clientInvEditingId : ('CINV-' + Date.now()),
             ...this.formClientInv,
+            termInv: termClean,
             nilaiDpp: dpp,
-            pph175,
-            ppn11,
-            nettTerima
+            pph175: taxes.pph175,
+            ppn11: taxes.ppn11,
+            nettTerima: taxes.nettTerima
         };
 
         this.isSubmitting = true;
         try {
             if (supabaseClient) {
                 this.isLocalPushing = true;
-                await this.upsertRows('client_invoices', [this.mapClientInvToDb(newInv)], 'id');
+                await this.upsertRows('client_invoices', [this.mapClientInvToDb(rowObj)], 'id');
             }
-            this.clientInvoices.unshift(newInv);
+            if (!Array.isArray(this.clientInvoices)) this.clientInvoices = [];
+            if (isEdit) {
+                const idx = this.clientInvoices.findIndex(x => x.id === rowObj.id);
+                if (idx !== -1) this.clientInvoices[idx] = rowObj;
+                else this.clientInvoices.unshift(rowObj);
+            } else {
+                this.clientInvoices.unshift(rowObj);
+            }
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.clientInvEditingId = '';
             this.activeModal = '';
-            this.showToast('Invoice Klien & Rekap Cash Bank tersimpan di Supabase.');
+            this.showToast((isEdit ? 'Data "' : 'Data baru "') + rowObj.statusPembayaran + '" berhasil disimpan di Supabase.');
+            this.scheduleIconRefresh();
         } catch (err) {
             this.showToast('Gagal simpan invoice klien: ' + (err.message || err));
         } finally {
@@ -1133,7 +1210,6 @@ window.ACM_ModulesFinance = {
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     },
-
     openClientInvPayConfirmModal(inv) {
         if (!this.canPerm('accounting_main', 'U')) {
             this.showToast('Akses ditolak: Hanya Accounting / Admin yang dapat mengubah status lunas invoice klien.');
@@ -1439,6 +1515,7 @@ window.ACM_ModulesFinance = {
 
         return (this.clientInvoices || []).filter(inv => {
             if (!inv) return false;
+            if (this.isClientNonInvoiceStatus(inv)) return false;
             if (area !== 'all' && (inv.area || '').trim().toLowerCase() !== area) return false;
             if (month !== 'ALL' || year !== 'ALL') {
                 const parts = this.parseClientInvDateParts(inv);
@@ -1525,9 +1602,9 @@ window.ACM_ModulesFinance = {
                 .filter(i => i.statusPembayaran !== 'LUNAS' && (prjF === 'ALL' || poSet.has((i.noPO || '').trim().toLowerCase())))
                 .reduce((s, i) => s + (Number(i.nettTerima) || 0), 0);
 
-            const pendingSubcontPayable = (this.subcontInvoices || [])
-                .filter(i => i.status !== 'Paid' && (prjF === 'ALL' || codeSet.has(i.kodeProject)))
-                .reduce((s, i) => s + (Number(i.nominal) || 0), 0);
+            const pendingClientReceivable = (this.clientInvoices || [])
+                .filter(i => !this.isClientNonInvoiceStatus(i) && i.statusPembayaran !== 'LUNAS' && (prjF === 'ALL' || poSet.has((i.noPO || '').trim().toLowerCase())))
+                .reduce((s, i) => s + (Number(i.nettTerima) || 0), 0);
 
             let contractValueKlien = 0;
             let contractSpkSubcont = 0;
