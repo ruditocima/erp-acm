@@ -1130,7 +1130,7 @@
             if (latestPoLog) return latestPoLog.statusPo;
             const rawDoc = d.status || ((this.docLogs || []).find(l => l && l.kodeProject === kodeProject && l.status)?.status || '');
             if (String(rawDoc).trim().toUpperCase() === 'CLOSED PO') return 'Closed PO';
-            return 'Belum PO';
+            return '';
         },
 
         getPoStatusBadgeClass(statusPo) {
@@ -1141,7 +1141,10 @@
             if (st === 'SUDAH PO') {
                 return 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
             }
-            return 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
+            if (st === 'BELUM PO') {
+                return 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
+            }
+            return 'bg-slate-800/70 text-slate-400 border border-slate-700/60';
         },
 
         getDocStatusBadgeClass(status) {
