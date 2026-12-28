@@ -293,6 +293,149 @@
                                 </div>
                             </div>
 
+                            <!-- II. STATUS DOCUMENT CONTROL (DC) — MINGGU LALU (PER JUMAT) VS MINGGU INI -->
+                            <div x-show="getNormalizedRoleKey() !== 'MITRA'" class="acm-card overflow-hidden">
+                                <div class="px-4 py-3 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2.5">
+                                    <div>
+                                        <h3 class="text-xs sm:text-sm font-semibold text-white">II. STATUS DOCUMENT CONTROL (DC)</h3>
+                                        <p class="text-[10.5px] text-slate-400 mt-0.5">
+                                            Minggu Lalu (s.d. Jumat <strong class="text-amber-300 font-mono" x-text="getDashboardDcReport().lastFridayLabel"></strong>) vs Minggu Ini (Update Sekarang)
+                                        </p>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <select x-model="dcReportFilter.region" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-cyan-200">
+                                            <option value="ALL">Wilayah (Semua)</option>
+                                            <template x-for="r in getDcReportFilterRegions()" :key="'dc-reg-' + r"><option :value="r" x-text="r"></option></template>
+                                        </select>
+                                        <select x-model="dcReportFilter.month" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-emerald-200">
+                                            <option value="ALL">Bulan (Semua)</option>
+                                            <option value="01">Januari</option><option value="02">Februari</option><option value="03">Maret</option>
+                                            <option value="04">April</option><option value="05">Mei</option><option value="06">Juni</option>
+                                            <option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option>
+                                            <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+                                        </select>
+                                        <select x-model="dcReportFilter.year" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-amber-200 font-mono">
+                                            <option value="ALL">Tahun (Semua)</option>
+                                            <template x-for="y in getDcReportFilterYears()" :key="'dc-yr-' + y"><option :value="y" x-text="y"></option></template>
+                                        </select>
+                                        <button type="button" @click="resetDcReportFilter()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300">Reset</button>
+                                    </div>
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="acm-table">
+                                        <thead>
+                                            <tr>
+                                                <th rowspan="2" class="w-12 text-center align-middle">NO</th>
+                                                <th rowspan="2" class="align-middle min-w-[200px]">URAIAN</th>
+                                                <th colspan="2" class="text-center border-b border-slate-800 text-amber-300" x-text="'MINGGU LALU (s.d. ' + getDashboardDcReport().lastFridayLabel + ')'"></th>
+                                                <th colspan="2" class="text-center border-b border-slate-800 text-cyan-300">MINGGU INI (SEKARANG)</th>
+                                                <th rowspan="2" class="text-right align-middle">PIUTANG</th>
+                                                <th rowspan="2" class="text-right align-middle w-20">% PIUTANG</th>
+                                            </tr>
+                                            <tr>
+                                                <th class="text-right">JML PO</th>
+                                                <th class="text-right">TOTAL BOQ FINAL</th>
+                                                <th class="text-right">JML PO</th>
+                                                <th class="text-right">TOTAL BOQ FINAL</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="text-xs">
+                                            <!-- A. STATUS ADMINISTRASI -->
+                                            <tr class="bg-slate-900/80 font-semibold text-cyan-300">
+                                                <td class="text-center font-mono">A.</td>
+                                                <td colspan="7">STATUS ADMINISTRASI</td>
+                                            </tr>
+                                            <template x-for="row in getDashboardDcReport().adminRows" :key="'dc-adm-' + row.no">
+                                                <tr>
+                                                    <td class="text-center font-mono text-slate-400" x-text="row.no"></td>
+                                                    <td class="font-medium text-slate-100" x-text="row.label"></td>
+                                                    <td class="text-right font-mono text-slate-300" x-text="row.prev.count || '-'"></td>
+                                                    <td class="text-right font-mono text-slate-300" x-text="row.prev.boqFinal ? formatRupiah(row.prev.boqFinal) : '-'"></td>
+                                                    <td class="text-right font-mono">
+                                                        <button type="button" x-show="row.curr.count > 0" @click="openDcReportDrilldown(row.label, row.curr)" class="text-cyan-400 hover:underline font-semibold" x-text="row.curr.count"></button>
+                                                        <span x-show="!row.curr.count" class="text-slate-600">-</span>
+                                                    </td>
+                                                    <td class="text-right font-mono">
+                                                        <button type="button" x-show="row.curr.boqFinal > 0" @click="openDcReportDrilldown(row.label, row.curr)" class="text-cyan-400 hover:underline font-semibold" x-text="formatRupiah(row.curr.boqFinal)"></button>
+                                                        <span x-show="!row.curr.boqFinal" class="text-slate-600">-</span>
+                                                    </td>
+                                                    <td class="text-right text-slate-600"></td>
+                                                    <td class="text-right text-slate-600"></td>
+                                                </tr>
+                                            </template>
+                                            <tr class="bg-slate-900/60 font-bold">
+                                                <td></td>
+                                                <td class="text-white">TOTAL ORDER / PO (A.5 + A.6 + A.7)</td>
+                                                <td class="text-right font-mono text-white" x-text="getDashboardDcReport().totalOrderPrev.count"></td>
+                                                <td class="text-right font-mono text-white" x-text="formatRupiah(getDashboardDcReport().totalOrderPrev.boqFinal)"></td>
+                                                <td class="text-right font-mono"><button type="button" @click="openDcReportDrilldown('TOTAL ORDER / PO', getDashboardDcReport().totalOrderCurr)" class="text-cyan-300 hover:underline" x-text="getDashboardDcReport().totalOrderCurr.count"></button></td>
+                                                <td class="text-right font-mono"><button type="button" @click="openDcReportDrilldown('TOTAL ORDER / PO', getDashboardDcReport().totalOrderCurr)" class="text-cyan-300 hover:underline" x-text="formatRupiah(getDashboardDcReport().totalOrderCurr.boqFinal)"></button></td>
+                                                <td></td>
+                                                <td></td>
+                                            </tr>
+                                            <tr class="bg-slate-900/40 font-bold">
+                                                <td></td>
+                                                <td class="text-rose-300">PIUTANG (TOTAL ORDER - CASH &amp; BANK)</td>
+                                                <td class="text-right font-mono text-rose-300" x-text="getDashboardDcReport().piutangPrev.count"></td>
+                                                <td class="text-right font-mono text-rose-300" x-text="formatRupiah(getDashboardDcReport().piutangPrev.boqFinal)"></td>
+                                                <td class="text-right font-mono"><button type="button" @click="openDcReportDrilldown('PIUTANG BELUM CAIR', getDashboardDcReport().piutangCurr)" class="text-rose-300 hover:underline" x-text="getDashboardDcReport().piutangCurr.count"></button></td>
+                                                <td class="text-right font-mono"><button type="button" @click="openDcReportDrilldown('PIUTANG BELUM CAIR', getDashboardDcReport().piutangCurr)" class="text-rose-300 hover:underline" x-text="formatRupiah(getDashboardDcReport().piutangCurr.boqFinal)"></button></td>
+                                                <td></td>
+                                                <td></td>
+                                            </tr>
+
+                                            <!-- B. CIVIL WORK & DOCUMENT CONTROL -->
+                                            <tr class="bg-slate-900/80 font-semibold text-sky-300">
+                                                <td class="text-center font-mono">B.</td>
+                                                <td colspan="7">CIVIL WORK &amp; DOCUMENT CONTROL</td>
+                                            </tr>
+                                            <template x-for="row in getDashboardDcReport().cwRows" :key="'dc-cw-' + row.label">
+                                                <tr>
+                                                    <td></td>
+                                                    <td class="text-slate-200" x-text="row.label"></td>
+                                                    <td class="text-right font-mono text-slate-300" x-text="row.prev.count || '-'"></td>
+                                                    <td class="text-right font-mono text-slate-300" x-text="row.prev.boqFinal ? formatRupiah(row.prev.boqFinal) : '-'"></td>
+                                                    <td class="text-right font-mono">
+                                                        <button type="button" x-show="row.curr.count > 0" @click="openDcReportDrilldown('Status: ' + row.label, row.curr)" class="text-cyan-400 hover:underline font-semibold" x-text="row.curr.count"></button>
+                                                        <span x-show="!row.curr.count" class="text-slate-600">-</span>
+                                                    </td>
+                                                    <td class="text-right font-mono">
+                                                        <button type="button" x-show="row.curr.boqFinal > 0" @click="openDcReportDrilldown('Status: ' + row.label, row.curr)" class="text-cyan-400 hover:underline font-semibold" x-text="formatRupiah(row.curr.boqFinal)"></button>
+                                                        <span x-show="!row.curr.boqFinal" class="text-slate-600">-</span>
+                                                    </td>
+                                                    <td class="text-right font-mono text-amber-300" x-text="row.piutang > 0 ? formatRupiah(row.piutang) : '-'"></td>
+                                                    <td class="text-right font-mono text-slate-300" x-text="row.piutang > 0 ? (row.pctPiutang.toFixed(1).replace('.', ',') + '%') : '-'"></td>
+                                                </tr>
+                                            </template>
+
+                                            <!-- C. PLAN PROJECT (NON-SND / NON-PERMIT) -->
+                                            <tr class="bg-slate-900/80 font-semibold text-indigo-300">
+                                                <td class="text-center font-mono">C.</td>
+                                                <td>PLAN PROJECT (DI LUAR TOTAL ORDER)</td>
+                                                <td class="text-right font-mono text-white" x-text="getDashboardDcReport().planTotalPrev.count || '-'"></td>
+                                                <td class="text-right font-mono text-white" x-text="getDashboardDcReport().planTotalPrev.boqFinal ? formatRupiah(getDashboardDcReport().planTotalPrev.boqFinal) : '-'"></td>
+                                                <td class="text-right font-mono"><button type="button" x-show="getDashboardDcReport().planTotalCurr.count > 0" @click="openDcReportDrilldown('PLAN PROJECT', getDashboardDcReport().planTotalCurr)" class="text-cyan-300 hover:underline" x-text="getDashboardDcReport().planTotalCurr.count"></button><span x-show="!getDashboardDcReport().planTotalCurr.count">-</span></td>
+                                                <td class="text-right font-mono"><button type="button" x-show="getDashboardDcReport().planTotalCurr.boqFinal > 0" @click="openDcReportDrilldown('PLAN PROJECT', getDashboardDcReport().planTotalCurr)" class="text-cyan-300 hover:underline" x-text="formatRupiah(getDashboardDcReport().planTotalCurr.boqFinal)"></button><span x-show="!getDashboardDcReport().planTotalCurr.boqFinal">-</span></td>
+                                                <td></td>
+                                                <td></td>
+                                            </tr>
+                                            <template x-for="row in getDashboardDcReport().planRows" :key="'dc-pln-' + row.label">
+                                                <tr>
+                                                    <td></td>
+                                                    <td class="text-slate-300" x-text="row.label"></td>
+                                                    <td class="text-right font-mono text-slate-400" x-text="row.prev.count || '-'"></td>
+                                                    <td class="text-right font-mono text-slate-400" x-text="row.prev.boqFinal ? formatRupiah(row.prev.boqFinal) : '-'"></td>
+                                                    <td class="text-right font-mono"><button type="button" x-show="row.curr.count > 0" @click="openDcReportDrilldown('Plan Project: ' + row.label, row.curr)" class="text-cyan-400 hover:underline font-semibold" x-text="row.curr.count"></button><span x-show="!row.curr.count" class="text-slate-600">-</span></td>
+                                                    <td class="text-right font-mono"><button type="button" x-show="row.curr.boqFinal > 0" @click="openDcReportDrilldown('Plan Project: ' + row.label, row.curr)" class="text-cyan-400 hover:underline font-semibold" x-text="formatRupiah(row.curr.boqFinal)"></button><span x-show="!row.curr.boqFinal" class="text-slate-600">-</span></td>
+                                                    <td></td>
+                                                    <td></td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
                             <div class="acm-card overflow-hidden">
                                 <div class="px-4 py-3 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2"><div class="flex items-center gap-2"><i data-lucide="shield-check" class="w-4 h-4 text-amber-400"></i><h3 class="text-xs font-semibold text-white">Antrian Approval Dokumen</h3></div><div class="flex flex-wrap items-center gap-1.5 text-[10px]"><span class="px-2 py-0.5 rounded bg-slate-800 text-amber-300 font-medium" x-text="getPendingSpkApprovals().length + ' SPK'"></span><span class="px-2 py-0.5 rounded bg-slate-800 text-indigo-300 font-medium" x-text="getPendingBaRekonApprovals().length + ' Rekon'"></span><span class="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 font-medium" x-text="getPendingClientBaRekonApprovals().length + ' BA Klien'"></span><span class="px-2 py-0.5 rounded bg-slate-800 text-purple-300 font-medium" x-text="getPendingWarehouseBastApprovals().length + ' BAST WH'"></span></div></div>
                                 <template x-if="isMobile">
@@ -827,13 +970,15 @@
 
                             <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
                                 <div class="acm-card p-2.5">
-                                    <span class="text-[9.5px] font-semibold text-slate-400 uppercase block truncate" title="Total Project">Total Project</span>
-                                    <div class="mt-0.5">
-                                        <button type="button" @click="openDocStatusProjectsModal('ALL', 'Semua Project')" class="text-sm font-bold font-mono text-white hover:text-cyan-300 hover:underline transition cursor-pointer" title="Klik untuk lihat daftar project" x-text="getDocSummaryStats().total"></button>
+                                    <span class="text-[9.5px] font-semibold text-slate-400 uppercase block truncate" title="Total Project (Non-Plan) / Plan Project">Total / Plan</span>
+                                    <div class="mt-0.5 flex items-center gap-1 font-mono text-xs sm:text-sm font-bold">
+                                        <button type="button" @click="openDocStatusProjectsModal('ALL', 'Total Project')" class="text-white hover:text-cyan-300 hover:underline transition cursor-pointer" title="Total Project (di luar Plan Project)" x-text="getDocSummaryStats().total"></button>
+                                        <span class="text-slate-600 font-normal">/</span>
+                                        <button type="button" @click="openDocStatusProjectsModal('plan', 'Plan Project (Permit/Survey/Design/DRM/Delivery)')" class="text-indigo-300 hover:text-white hover:underline transition cursor-pointer" title="Plan Project" x-text="getDocSummaryStats().plan"></button>
                                     </div>
                                 </div>
                                 <div class="acm-card p-2.5">
-                                    <span class="text-[9.5px] font-semibold text-rose-400 uppercase block truncate" title="Belum / Impl / Pra ATP / ATP">Belum/Impl/Pra/ATP</span>
+                                    <span class="text-[9.5px] font-semibold text-rose-400 uppercase block truncate" title="Belum / Impl / Pra ATP / ATP">Blm/Impl/Pra/ATP</span>
                                     <div class="mt-0.5 flex flex-wrap items-center gap-0.5 font-mono text-xs sm:text-sm font-bold text-rose-400">
                                         <button type="button" @click="openDocStatusProjectsModal('belum', 'BELUM LENGKAP')" class="hover:text-white hover:underline transition cursor-pointer" title="BELUM LENGKAP" x-text="getDocSummaryStats().belum"></button>
                                         <span class="text-slate-600 font-normal">/</span>
@@ -845,31 +990,33 @@
                                     </div>
                                 </div>
                                 <div class="acm-card p-2.5">
-                                    <span class="text-[9.5px] font-semibold text-amber-400 uppercase block truncate" title="Ongoing / Upload / RFSC">Ongoing/Upl/RFSC</span>
+                                    <span class="text-[9.5px] font-semibold text-amber-400 uppercase block truncate" title="Ongoing / Menunggu Form Opname / TTD Klien / RFSC">Ong/Opn/TTD/RFSC</span>
                                     <div class="mt-0.5 flex flex-wrap items-center gap-0.5 font-mono text-xs sm:text-sm font-bold text-amber-300">
                                         <button type="button" @click="openDocStatusProjectsModal('ongoing', 'ONGOING')" class="hover:text-white hover:underline transition cursor-pointer" title="ONGOING" x-text="getDocSummaryStats().ongoing"></button>
                                         <span class="text-slate-600 font-normal">/</span>
-                                        <button type="button" @click="openDocStatusProjectsModal('upload', 'UPLOAD')" class="hover:text-white hover:underline transition cursor-pointer" title="UPLOAD" x-text="getDocSummaryStats().upload"></button>
+                                        <button type="button" @click="openDocStatusProjectsModal('opname', 'MENUNGGU FORM OPNAME')" class="hover:text-white hover:underline transition cursor-pointer" title="MENUNGGU FORM OPNAME" x-text="getDocSummaryStats().opname"></button>
+                                        <span class="text-slate-600 font-normal">/</span>
+                                        <button type="button" @click="openDocStatusProjectsModal('ttd', 'TTD KLIEN')" class="hover:text-white hover:underline transition cursor-pointer" title="TTD KLIEN" x-text="getDocSummaryStats().ttd"></button>
                                         <span class="text-slate-600 font-normal">/</span>
                                         <button type="button" @click="openDocStatusProjectsModal('rfsc', 'RFSC')" class="hover:text-white hover:underline transition cursor-pointer" title="RFSC" x-text="getDocSummaryStats().rfsc"></button>
                                     </div>
                                 </div>
                                 <div class="acm-card p-2.5">
-                                    <span class="text-[9.5px] font-semibold text-sky-400 uppercase block truncate" title="Recon / Verif / PAC">Recon/Verif/PAC</span>
+                                    <span class="text-[9.5px] font-semibold text-sky-400 uppercase block truncate" title="Recon ACM YOFC / Verif Pusat / PAC |BAST I">Recon/Verif/PAC</span>
                                     <div class="mt-0.5 flex flex-wrap items-center gap-0.5 font-mono text-xs sm:text-sm font-bold text-sky-300">
-                                        <button type="button" @click="openDocStatusProjectsModal('recon', 'RECON ACM-YOFC')" class="hover:text-white hover:underline transition cursor-pointer" title="RECON ACM-YOFC" x-text="getDocSummaryStats().recon"></button>
+                                        <button type="button" @click="openDocStatusProjectsModal('recon', 'RECON ACM YOFC')" class="hover:text-white hover:underline transition cursor-pointer" title="RECON ACM YOFC" x-text="getDocSummaryStats().recon"></button>
                                         <span class="text-slate-600 font-normal">/</span>
                                         <button type="button" @click="openDocStatusProjectsModal('verif', 'VERIF PUSAT')" class="hover:text-white hover:underline transition cursor-pointer" title="VERIF PUSAT" x-text="getDocSummaryStats().verif"></button>
                                         <span class="text-slate-600 font-normal">/</span>
-                                        <button type="button" @click="openDocStatusProjectsModal('pac', 'PAC | BAST I')" class="hover:text-white hover:underline transition cursor-pointer" title="PAC | BAST I" x-text="getDocSummaryStats().pac"></button>
+                                        <button type="button" @click="openDocStatusProjectsModal('pac', 'PAC |BAST I')" class="hover:text-white hover:underline transition cursor-pointer" title="PAC |BAST I" x-text="getDocSummaryStats().pac"></button>
                                     </div>
                                 </div>
                                 <div class="acm-card p-2.5">
-                                    <span class="text-[9.5px] font-semibold text-emerald-400 uppercase block truncate" title="FAC / Closed DC">FAC / Closed DC</span>
+                                    <span class="text-[9.5px] font-semibold text-emerald-400 uppercase block truncate" title="FAC |BAST FINAL / CLOSED DOCUMENT">FAC / Closed Doc</span>
                                     <div class="mt-0.5 flex flex-wrap items-center gap-0.5 font-mono text-xs sm:text-sm font-bold text-emerald-400">
-                                        <button type="button" @click="openDocStatusProjectsModal('fac', 'FAC | BAST FINAL')" class="hover:text-white hover:underline transition cursor-pointer" title="FAC | BAST FINAL" x-text="getDocSummaryStats().fac"></button>
+                                        <button type="button" @click="openDocStatusProjectsModal('fac', 'FAC |BAST FINAL')" class="hover:text-white hover:underline transition cursor-pointer" title="FAC |BAST FINAL" x-text="getDocSummaryStats().fac"></button>
                                         <span class="text-slate-600 font-normal">/</span>
-                                        <button type="button" @click="openDocStatusProjectsModal('closedDc', 'CLOSED DC')" class="hover:text-white hover:underline transition cursor-pointer" title="CLOSED DC" x-text="getDocSummaryStats().closedDc"></button>
+                                        <button type="button" @click="openDocStatusProjectsModal('closedDc', 'CLOSED DOCUMENT')" class="hover:text-white hover:underline transition cursor-pointer" title="CLOSED DOCUMENT" x-text="getDocSummaryStats().closedDc"></button>
                                     </div>
                                 </div>
                                 <div class="acm-card p-2.5 border-cyan-500/25">
@@ -1632,23 +1779,27 @@
                                 <thead>
                                     <tr>
                                         <th class="w-14 text-center">No</th>
-                                        <th class="w-36">Area</th>
+                                        <th class="w-32">Area</th>
                                         <th>Project</th>
+                                        <th x-show="docStatusModal.showFinanceCols" class="text-right w-32">BOQ Final</th>
+                                        <th x-show="docStatusModal.showFinanceCols" class="text-right w-32">Piutang</th>
                                     </tr>
                                 </thead>
                                 <tbody class="text-xs">
                                     <template x-for="(p, idx) in getFilteredDocStatusModalProjects()" :key="'doc-st-row-' + p.kodeProject">
-                                        <tr @click="selectProjectForDoc(p); activeModal = ''" class="cursor-pointer hover:bg-sky-500/10 transition">
+                                        <tr @click="if (canAccessTab('doccontrol')) { selectProjectForDoc(p); switchTab('doccontrol'); } activeModal = ''" class="cursor-pointer hover:bg-sky-500/10 transition">
                                             <td class="text-center font-mono text-slate-400" x-text="idx + 1"></td>
                                             <td class="font-medium text-cyan-300" x-text="p.region || '-'"></td>
                                             <td>
                                                 <span class="font-mono font-semibold text-sky-300 mr-1.5" x-text="p.kodeProject"></span>
                                                 <span class="text-white" x-text="p.projectName"></span>
                                             </td>
+                                            <td x-show="docStatusModal.showFinanceCols" class="text-right font-mono text-slate-200" x-text="formatRupiah(p.boqFinal || 0)"></td>
+                                            <td x-show="docStatusModal.showFinanceCols" class="text-right font-mono font-semibold text-amber-300" x-text="formatRupiah(p.piutang || 0)"></td>
                                         </tr>
                                     </template>
                                     <tr x-show="getFilteredDocStatusModalProjects().length === 0">
-                                        <td colspan="3" class="p-6 text-center text-slate-500 text-xs">Tidak ada project dengan status ini.</td>
+                                        <td :colspan="docStatusModal.showFinanceCols ? 5 : 3" class="p-6 text-center text-slate-500 text-xs">Tidak ada project dengan status ini.</td>
                                     </tr>
                                 </tbody>
                             </table>
@@ -1839,13 +1990,13 @@ alter table public.project_doc_logs add column if not exists status_po text not 
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
 <script defer src="js/config.js?v=6.9"></script>
-<script defer src="js/state.js?v=8.0"></script>
-<script defer src="js/helpers.js?v=8.2"></script>
+<script defer src="js/state.js?v=8.3"></script>
+<script defer src="js/helpers.js?v=8.3"></script>
 <script defer src="js/rbac-notif.js?v=7.9"></script>
-<script defer src="js/auth.js?v=7.9"></script>
+<script defer src="js/auth.js?v=8.3"></script>
 <script defer src="js/supabase-mappers.js?v=7.8"></script>
 <script defer src="js/supabase-sync.js?v=8.0"></script>
-<script defer src="js/modules-project-master.js?v=7.9"></script>
+<script defer src="js/modules-project-master.js?v=8.3"></script>
 <script defer src="js/modules-project-boq.js?v=7.6"></script>
 <script defer src="js/modules-rekon.js?v=7.6"></script>
 <script defer src="js/modules-rekon-client.js?v=7.6"></script>
