@@ -1738,7 +1738,11 @@
                         cwBucket.projects.push(prjRow);
                     });
 
+                    const totalPiutangCount = Math.max(0, totalOrder.count - poClosed.count);
                     const totalPiutangValue = Math.max(0, totalOrder.boqFinal - cashBankDpp);
+                    const totalPiutangProjects = totalOrder.projects.filter(
+                        x => String(x.statusPo || '').trim().toUpperCase() !== 'CLOSED PO'
+                    );
 
                     return {
                         cashBank: { count: cashBankCount, boqFinal: cashBankDpp, projects: totalOrder.projects.filter(x => x.dppLunas > 0) },
@@ -1749,7 +1753,7 @@
                         sudahPo,
                         belumPo,
                         totalOrder,
-                        piutang: { count: piutangBucket.count, boqFinal: totalPiutangValue, projects: piutangBucket.projects },
+                        piutang: { count: totalPiutangCount, boqFinal: totalPiutangValue, projects: totalPiutangProjects },
                         cwMap,
                         planMap,
                         planTotal
@@ -1758,9 +1762,7 @@
 
                 const prev = computeAtCutoff(lastFriday);
                 const curr = computeAtCutoff(null);
-                const totalPiutangDenom = curr.cwMap
-                    ? Object.values(curr.cwMap).reduce((s, b) => s + b.piutang, 0)
-                    : 0;
+                const totalPiutangDenom = Number(curr.piutang?.boqFinal) || 0;
 
                 const adminRows = [
                     { no: 'A.1', label: 'CASH & BANK (DPP LUNAS)', prev: prev.cashBank, curr: curr.cashBank },
