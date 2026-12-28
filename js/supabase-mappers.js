@@ -768,6 +768,21 @@ window.ACM_SupabaseMappers = {
     },
 
     mapRekonMaterialToDb(m) {
+        return {
+            id: m.id,
+            kode_project: m.kodeProject,
+            subcont_id: m.subcontId || null,
+            segmen: (m.segmen || '').trim(),
+            kode_barang: m.kodeBarang || null,
+            nama_barang: m.namaBarang || '',
+            satuan: m.satuan || '',
+            qty_ambil: Number(m.qtyAmbil) || 0,
+            qty_terpasang: Number(m.qtyTerpasang) || 0,
+            qty_return: Number(m.qtyReturn) || 0,
+            harga_satuan: Number(m.hargaSatuan) || 0,
+            keterangan: m.keterangan || ''
+        };
+    },
     mapRekonMaterialFromDb(r) {
         return {
             id: r.id,
