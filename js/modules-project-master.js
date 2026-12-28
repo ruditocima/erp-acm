@@ -1667,31 +1667,87 @@ window.ACM_ModulesProjectMaster = {
         });
     },
 
+    getDocStatusBucketKey(status) {
+        const raw = String(status || '').trim().toUpperCase();
+        if (raw.includes('FAC')) return 'fac';
+        if (raw.includes('CLOSED PO')) return 'closedPo';
+        if (raw.includes('CLOSED')) return 'closedDc';
+        if (raw.includes('RECON')) return 'recon';
+        if (raw.includes('VERIF')) return 'verif';
+        if (raw.includes('PAC')) return 'pac';
+        if (raw.includes('ONGOING')) return 'ongoing';
+        if (raw.includes('UPLOAD')) return 'upload';
+        if (raw.includes('RFSC')) return 'rfsc';
+        if (raw.includes('PRA ATP')) return 'praAtp';
+        if (raw.includes('ATP')) return 'atp';
+        if (raw.includes('IMPL')) return 'impl';
+        return 'belum';
+    },
+
     getDocSummaryStats() {
         return this.memoizeFrame('docTrackerStats', () => {
             const list = Array.isArray(this.masterProject) ? this.masterProject : [];
-            let belumImpl = 0;
-            let ongoingUpload = 0;
-            let reconVerifPac = 0;
-            let facClosed = 0;
+            const stats = {
+                total: list.length,
+                belum: 0,
+                impl: 0,
+                praAtp: 0,
+                atp: 0,
+                ongoing: 0,
+                upload: 0,
+                rfsc: 0,
+                recon: 0,
+                verif: 0,
+                pac: 0,
+                fac: 0,
+                closedDc: 0,
+                closedPo: 0
+            };
 
             list.forEach(p => {
-                const st = String(this.getProjectStatusDoc(p.kodeProject) || '').toUpperCase();
-                if (st.includes('FAC') || st.includes('CLOSED')) {
-                    facClosed++;
-                } else if (st.includes('RECON') || st.includes('VERIF') || st.includes('PAC')) {
-                    reconVerifPac++;
-                } else if (st.includes('ONGOING') || st.includes('UPLOAD') || st.includes('RFSC')) {
-                    ongoingUpload++;
-                } else {
-                    belumImpl++;
+                if (!p) return;
+                const key = this.getDocStatusBucketKey(this.getProjectStatusDoc(p.kodeProject));
+                if (Object.prototype.hasOwnProperty.call(stats, key)) {
+                    stats[key] += 1;
                 }
             });
 
-            return { total: list.length, belumImpl, ongoingUpload, reconVerifPac, facClosed };
+            return stats;
         });
     },
 
+    openDocStatusProjectsModal(bucketKey, statusLabel) {
+        const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+        const matched = bucketKey === 'ALL'
+            ? [...list]
+            : list.filter(p => p && this.getDocStatusBucketKey(this.getProjectStatusDoc(p.kodeProject)) === bucketKey);
+
+        this.docStatusModal = {
+            title: statusLabel || 'Semua Status',
+            statusKey: bucketKey,
+            search: '',
+            projects: matched.map(p => ({
+                kodeProject: p.kodeProject || '',
+                projectName: p.projectName || '-',
+                region: p.region || '-',
+                statusDoc: this.getProjectStatusDoc(p.kodeProject)
+            }))
+        };
+        this.modalTitle = 'Daftar Project • ' + (statusLabel || 'Semua') + ' (' + matched.length + ')';
+        this.activeModal = 'doc-status-projects';
+        this.scheduleIconRefresh();
+    },
+
+    getFilteredDocStatusModalProjects() {
+        const list = Array.isArray(this.docStatusModal?.projects) ? this.docStatusModal.projects : [];
+        const q = (this.docStatusModal?.search || '').trim().toLowerCase();
+        if (!q) return list;
+        return list.filter(p =>
+            (p.region || '').toLowerCase().includes(q)
+            || (p.kodeProject || '').toLowerCase().includes(q)
+            || (p.projectName || '').toLowerCase().includes(q)
+        );
+    },
     onDocFormProjectChange() {
         const kode = this.docForm?.kodeProject || '';
         if (!kode) return;
