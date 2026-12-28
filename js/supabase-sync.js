@@ -178,6 +178,9 @@ window.ACM_SupabaseSync = {
                 if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
                 return retry.data || [];
             }
+            if ((table === 'project_doc_status' || table === 'project_doc_logs') && (msg.includes('status_po') || msg.includes('schema cache'))) {
+                throw new Error('Kolom status_po belum dibuat di Supabase. Jalankan SQL Setup di menu Konfigurasi Cloud.');
+            }
             if ((table === 'spk_documents' || table === 'ba_rekon_documents' || table === 'client_ba_rekon_documents') && msg.includes('_jabatan')) {
                 const legacyRows = rows.map(r => {
                     const { created_by_jabatan, approved_by_jabatan, approved_l1_jabatan, approved_l2_jabatan, ...rest } = r;
@@ -416,6 +419,12 @@ window.ACM_SupabaseSync = {
         }
 
         if (resMap.project_doc_status) {
+            if (resMap.project_doc_status.length > 0 && !Object.prototype.hasOwnProperty.call(resMap.project_doc_status[0], 'status_po')) {
+                if (!Array.isArray(this.missingExtensionTables)) this.missingExtensionTables = [];
+                if (!this.missingExtensionTables.includes('project_doc_status.status_po')) {
+                    this.missingExtensionTables.push('project_doc_status.status_po');
+                }
+            }
             const list = resMap.project_doc_status.map(this.mapDocStatusFromDb);
             this.projectDocStatus = restricted ? list.filter(d => allowedProjectCodes.has(d.kodeProject)) : list;
         }
