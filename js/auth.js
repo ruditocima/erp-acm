@@ -139,6 +139,7 @@ window.ACM_Auth = {
         this.selectedFinanceProject = '';
         this.selectedDocProject = '';
         this.docFilterStatus = 'ALL';
+        this.docFilterPoStatus = 'ALL';
         this.selectedPermitProject = '';
         this.permitFilterStatus = 'ALL';
         this.selectedSndProject = '';
@@ -163,6 +164,7 @@ window.ACM_Auth = {
             tanggal: new Date().toISOString().split('T')[0],
             kodeProject: '',
             status: 'IMPLEMENTASI',
+            statusPo: 'Belum PO',
             keterangan: '',
             attachmentUrl: '',
             attachmentName: ''
