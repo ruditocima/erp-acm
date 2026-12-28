@@ -5,9 +5,11 @@
     window.ACM_Helpers = {
         invalidateMemo() {
             _frameMemo.clear();
+            this._dataRevision = (this._dataRevision || 0) + 1;
         },
 
         memoizeFrame(key, computeFn) {
+            void this._dataRevision;
             if (_frameMemo.has(key)) {
                 return _frameMemo.get(key);
             }
@@ -22,7 +24,6 @@
             }
             return value;
         },
-
         generateUuidFallback() {
             if (window.crypto && typeof window.crypto.randomUUID === 'function') {
                 return window.crypto.randomUUID();
