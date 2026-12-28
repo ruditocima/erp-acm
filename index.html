@@ -1260,16 +1260,58 @@
                         </div>
                     </template>
 
-                    <!-- ==================== MENU ACCOUNTING 2: INVOICE KLIEN (6 KOLOM RAPI) ==================== -->
+                    <!-- ==================== MENU ACCOUNTING 2: INVOICE KLIEN ==================== -->
                     <template x-if="currentTab === 'acc-client-inv'">
                         <div class="space-y-4">
                             <div class="acm-card p-2 flex flex-wrap items-center gap-1.5"><template x-for="at in getAccountingWorkflowTabs()" :key="'awf3-' + at.tab"><button type="button" @click="switchTab(at.tab)" class="px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition" :class="currentTab === at.tab ? 'bg-emerald-600 text-white font-semibold' : 'bg-slate-950/60 text-slate-300 hover:bg-slate-800'"><span x-text="at.label"></span><span x-show="at.badge" class="px-1.5 rounded-full text-[9.5px] bg-rose-500 text-white font-bold" x-text="at.badge"></span></button></template></div>
                             <div class="flex flex-wrap items-center justify-between gap-2.5">
                                 <h3 class="text-sm font-semibold text-white">Invoice Klien &amp; Rekap Cash Bank</h3>
-                                <div class="flex flex-wrap items-center gap-2"><input type="text" x-model.debounce.200ms="clientInvSearch" @input="clientInvDisplayLimit = 50" placeholder="Cari PO, Invoice, lokasi..." class="bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-lg px-3 py-1.5 text-xs text-white min-w-[190px] focus:outline-none"><button type="button" @click="exportClientInvoicesCSV()" class="bg-slate-800 text-emerald-300 text-xs px-3 py-1.5 rounded-lg">Export CSV</button><button type="button" x-show="canPerm('accounting_main', 'C')" @click="openClientInvoiceModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg">+ Input Invoice</button></div>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <select x-model="clientInvStatusFilter" @change="clientInvDisplayLimit = 50" class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-cyan-200">
+                                        <option value="ALL">Semua Status</option>
+                                        <option value="INVOICE_ONLY">Hanya Invoice (Lunas + Outst.)</option>
+                                        <option value="LUNAS">LUNAS</option>
+                                        <option value="OUTSTANDING">OUTSTANDING</option>
+                                        <option value="BELUM DITAGIHKAN">BELUM DITAGIHKAN</option>
+                                        <option value="NON FAKTUR">Non Faktur (DC A.3)</option>
+                                        <option value="DOC INV">Doc Inv (DC A.4)</option>
+                                    </select>
+                                    <input type="text" x-model.debounce.200ms="clientInvSearch" @input="clientInvDisplayLimit = 50" placeholder="Cari PO, Invoice, lokasi..." class="bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-lg px-3 py-1.5 text-xs text-white min-w-[190px] focus:outline-none">
+                                    <button type="button" @click="exportClientInvoicesCSV()" class="bg-slate-800 text-emerald-300 text-xs px-3 py-1.5 rounded-lg">Export CSV</button>
+                                    <button type="button" x-show="canPerm('accounting_main', 'C')" @click="openClientInvoiceModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg">+ Input Invoice</button>
+                                </div>
                             </div>
 
-                            <template x-if="isMobile"><div class="space-y-2.5"><template x-for="inv in getVisibleClientInvoicesList()" :key="'mob-cinv-' + inv.id"><div class="acm-card p-3.5 space-y-2"><div class="flex justify-between gap-2"><div><span class="font-mono font-bold text-white text-xs" x-text="inv.noInvoice || 'Draft'"></span><div class="text-[10px] text-cyan-400 font-mono" x-text="'PO: ' + inv.noPO + ' • ' + inv.area"></div></div><span class="px-2 py-0.5 rounded text-[10px]" :class="inv.statusPembayaran === 'LUNAS' ? 'bg-emerald-500/10 text-emerald-400' : 'bg-amber-500/10 text-amber-400'" x-text="inv.statusPembayaran"></span></div><div class="text-xs text-slate-200" x-text="inv.lokasiPekerjaan + ' (' + inv.termInv + ')'"></div><div class="flex justify-between text-xs font-mono pt-1"><span class="text-emerald-400 font-bold" x-text="formatRupiah(inv.nettTerima)"></span><button type="button" x-show="inv.statusPembayaran !== 'LUNAS' && canPerm('accounting_main', 'U')" @click="openClientInvPayConfirmModal(inv)" class="px-2.5 py-1 rounded bg-emerald-600/20 text-emerald-300 text-[10.5px]">Set LUNAS</button></div></div></template></div></template>
+                            <!-- REKAP STATUS INVOICE, NON FAKTUR & DOC INV -->
+                            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                                <button type="button" @click="clientInvStatusFilter = (clientInvStatusFilter === 'INVOICE_ONLY' ? 'ALL' : 'INVOICE_ONLY'); clientInvDisplayLimit = 50" class="acm-card p-3 text-left transition" :class="clientInvStatusFilter === 'INVOICE_ONLY' ? 'border-cyan-500/60 bg-cyan-500/10' : 'hover:border-slate-700'">
+                                    <div class="flex items-center justify-between text-[10px] font-semibold text-cyan-300 uppercase"><span>Total Invoice (DPP)</span><span class="font-mono" x-text="getClientInvoicesSummaryStats().totalInvoiceCount + ' Inv'"></span></div>
+                                    <div class="mt-1 text-sm font-bold font-mono text-white truncate" x-text="formatRupiah(getClientInvoicesSummaryStats().totalInvoiceDpp)"></div>
+                                    <div class="mt-0.5 text-[9.5px] text-slate-400 truncate">Tidak termasuk Non Faktur &amp; Doc Inv</div>
+                                </button>
+                                <button type="button" @click="clientInvStatusFilter = (clientInvStatusFilter === 'LUNAS' ? 'ALL' : 'LUNAS'); clientInvDisplayLimit = 50" class="acm-card p-3 text-left transition" :class="clientInvStatusFilter === 'LUNAS' ? 'border-emerald-500/60 bg-emerald-500/10' : 'hover:border-slate-700'">
+                                    <div class="flex items-center justify-between text-[10px] font-semibold text-emerald-400 uppercase"><span>Lunas (Nett CB)</span><span class="font-mono" x-text="getClientInvoicesSummaryStats().lunasCount + ' Inv'"></span></div>
+                                    <div class="mt-1 text-sm font-bold font-mono text-emerald-400 truncate" x-text="formatRupiah(getClientInvoicesSummaryStats().lunasNett)"></div>
+                                    <div class="mt-0.5 text-[9.5px] text-slate-400 font-mono truncate" x-text="'DPP: ' + formatRupiah(getClientInvoicesSummaryStats().lunasDpp)"></div>
+                                </button>
+                                <button type="button" @click="clientInvStatusFilter = (clientInvStatusFilter === 'OUTSTANDING' ? 'ALL' : 'OUTSTANDING'); clientInvDisplayLimit = 50" class="acm-card p-3 text-left transition" :class="clientInvStatusFilter === 'OUTSTANDING' ? 'border-amber-500/60 bg-amber-500/10' : 'hover:border-slate-700'">
+                                    <div class="flex items-center justify-between text-[10px] font-semibold text-amber-400 uppercase"><span>Outstanding</span><span class="font-mono" x-text="getClientInvoicesSummaryStats().outstandingCount + ' Inv'"></span></div>
+                                    <div class="mt-1 text-sm font-bold font-mono text-amber-300 truncate" x-text="formatRupiah(getClientInvoicesSummaryStats().outstandingNett)"></div>
+                                    <div class="mt-0.5 text-[9.5px] text-slate-400 font-mono truncate" x-text="'DPP: ' + formatRupiah(getClientInvoicesSummaryStats().outstandingDpp)"></div>
+                                </button>
+                                <button type="button" @click="clientInvStatusFilter = (clientInvStatusFilter === 'NON FAKTUR' ? 'ALL' : 'NON FAKTUR'); clientInvDisplayLimit = 50" class="acm-card p-3 text-left transition border-rose-500/25" :class="clientInvStatusFilter === 'NON FAKTUR' ? 'border-rose-500/70 bg-rose-500/10' : 'hover:border-rose-500/40'">
+                                    <div class="flex items-center justify-between text-[10px] font-semibold text-rose-300 uppercase"><span>Non Faktur (A.3)</span><span class="font-mono" x-text="getClientInvoicesSummaryStats().nonFakturCount + ' Data'"></span></div>
+                                    <div class="mt-1 text-sm font-bold font-mono text-rose-300 truncate" x-text="formatRupiah(getClientInvoicesSummaryStats().nonFakturDpp)"></div>
+                                    <div class="mt-0.5 text-[9.5px] text-slate-400 truncate">Masuk DC A.3 Belum Faktur</div>
+                                </button>
+                                <button type="button" @click="clientInvStatusFilter = (clientInvStatusFilter === 'DOC INV' ? 'ALL' : 'DOC INV'); clientInvDisplayLimit = 50" class="col-span-2 sm:col-span-1 acm-card p-3 text-left transition border-indigo-500/25" :class="clientInvStatusFilter === 'DOC INV' ? 'border-indigo-500/70 bg-indigo-500/10' : 'hover:border-indigo-500/40'">
+                                    <div class="flex items-center justify-between text-[10px] font-semibold text-indigo-300 uppercase"><span>Doc Inv (A.4)</span><span class="font-mono" x-text="getClientInvoicesSummaryStats().docInvCount + ' Data'"></span></div>
+                                    <div class="mt-1 text-sm font-bold font-mono text-indigo-300 truncate" x-text="formatRupiah(getClientInvoicesSummaryStats().docInvDpp)"></div>
+                                    <div class="mt-0.5 text-[9.5px] text-slate-400 truncate">Masuk DC A.4 Persiapan Inv</div>
+                                </button>
+                            </div>
+
+                            <template x-if="isMobile"><div class="space-y-2.5"><template x-for="inv in getVisibleClientInvoicesList()" :key="'mob-cinv-' + inv.id"><div class="acm-card p-3.5 space-y-2"><div class="flex justify-between gap-2"><div><span class="font-mono font-bold text-white text-xs" x-text="inv.noInvoice || (isClientNonInvoiceStatus(inv) ? inv.statusPembayaran : 'Draft')"></span><div class="text-[10px] text-cyan-400 font-mono" x-text="'PO: ' + (inv.noPO || '-') + ' • ' + inv.area"></div></div><span class="px-2 py-0.5 rounded text-[10px] font-semibold" :class="inv.statusPembayaran === 'LUNAS' ? 'bg-emerald-500/10 text-emerald-400' : inv.statusPembayaran === 'OUTSTANDING' ? 'bg-amber-500/10 text-amber-400' : inv.statusPembayaran === 'NON FAKTUR' ? 'bg-rose-500/15 text-rose-300' : inv.statusPembayaran === 'DOC INV' ? 'bg-indigo-500/15 text-indigo-300' : 'bg-slate-800 text-slate-400'" x-text="inv.statusPembayaran"></span></div><div class="text-xs text-slate-200" x-text="inv.lokasiPekerjaan + (inv.termInv ? ' (' + inv.termInv + ')' : '')"></div><div class="flex justify-between items-center text-xs font-mono pt-1"><span class="font-bold" :class="isClientNonInvoiceStatus(inv) ? 'text-indigo-300' : 'text-emerald-400'" x-text="isClientNonInvoiceStatus(inv) ? ('BOQ: ' + formatRupiah(inv.nilaiDpp)) : formatRupiah(inv.nettTerima)"></span><div class="flex items-center gap-1.5"><button type="button" x-show="canPerm('accounting_main', 'U')" @click="openClientInvoiceModal(inv)" class="px-2.5 py-1 rounded bg-slate-800 text-amber-300 text-[10.5px]">Edit</button><button type="button" x-show="!isClientNonInvoiceStatus(inv) && inv.statusPembayaran !== 'LUNAS' && canPerm('accounting_main', 'U')" @click="openClientInvPayConfirmModal(inv)" class="px-2.5 py-1 rounded bg-emerald-600/20 text-emerald-300 text-[10.5px]">Set LUNAS</button></div></div></div></template><div x-show="getFilteredClientInvoicesList().length === 0" class="acm-card p-6 text-center text-slate-500 text-xs">Belum ada data invoice / rekap klien.</div></div></template>
 
                             <template x-if="!isMobile">
                                 <div class="acm-card overflow-x-auto">
@@ -1278,12 +1320,12 @@
                                         <tbody class="text-xs">
                                             <template x-for="(inv, idx) in getVisibleClientInvoicesList()" :key="inv.id">
                                                 <tr>
-                                                    <td class="max-w-[230px]"><div class="flex items-center gap-1.5"><span class="font-semibold text-white" x-text="inv.area"></span><span class="font-mono text-[10.5px] text-cyan-400" x-text="'• ' + inv.noPO"></span></div><div class="text-slate-300 text-[11px] truncate" x-text="inv.lokasiPekerjaan" :title="inv.lokasiPekerjaan"></div></td>
-                                                    <td><div class="text-indigo-300 font-medium" x-text="inv.termInv"></div><div class="font-mono text-[11px] text-white" x-text="(inv.noInvoice || '-') + (inv.tglInvoice ? ' • ' + inv.tglInvoice : '')"></div><div class="font-mono text-[10px] text-slate-400" x-text="'FP: ' + (inv.noFakturPajak || '-')"></div></td>
-                                                    <td class="text-right font-mono"><div class="text-slate-200" x-text="formatRupiah(inv.nilaiDpp)"></div><div class="text-[10px] text-slate-400"><span class="text-rose-400" x-text="'PPh -' + formatRupiah(inv.pph175)"></span> • <span class="text-cyan-400" x-text="'PPN +' + formatRupiah(inv.ppn11)"></span></div></td>
-                                                    <td class="text-right font-mono"><div class="font-semibold text-emerald-400" x-text="formatRupiah(inv.nettTerima)"></div><div class="text-[10px] text-slate-400" x-text="inv.tglCb ? 'CB: ' + inv.tglCb : 'Belum Cair'"></div></td>
-                                                    <td class="text-center"><span class="px-2 py-0.5 rounded text-[10px] font-semibold" :class="inv.statusPembayaran === 'LUNAS' ? 'bg-emerald-500/10 text-emerald-400' : inv.statusPembayaran === 'OUTSTANDING' ? 'bg-amber-500/10 text-amber-400' : 'bg-slate-800 text-slate-400'" x-text="inv.statusPembayaran"></span></td>
-                                                    <td class="text-right"><button type="button" x-show="inv.statusPembayaran !== 'LUNAS' && canPerm('accounting_main', 'U')" @click="openClientInvPayConfirmModal(inv)" :disabled="isSubmitting" class="bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 px-2.5 py-1 rounded text-[10.5px] font-medium">Set LUNAS</button><span x-show="inv.statusPembayaran === 'LUNAS'" class="text-[10px] text-slate-500">Selesai</span></td>
+                                                    <td class="max-w-[230px]"><div class="flex items-center gap-1.5"><span class="font-semibold text-white" x-text="inv.area || '-'"></span><span class="font-mono text-[10.5px] text-cyan-400" x-text="'• ' + (inv.noPO || '-')"></span></div><div class="text-slate-300 text-[11px] truncate" x-text="inv.lokasiPekerjaan" :title="inv.lokasiPekerjaan"></div></td>
+                                                    <td><div class="text-indigo-300 font-medium" x-text="inv.termInv || '-'"></div><div class="font-mono text-[11px] text-white" x-text="(inv.noInvoice || '-') + (inv.tglInvoice ? ' • ' + inv.tglInvoice : '')"></div><div class="font-mono text-[10px] text-slate-400" x-text="'FP: ' + (inv.noFakturPajak || '-')"></div></td>
+                                                    <td class="text-right font-mono"><div class="text-slate-200" x-text="formatRupiah(inv.nilaiDpp)"></div><div x-show="!isClientNonInvoiceStatus(inv)" class="text-[10px] text-slate-400"><span class="text-rose-400" x-text="'PPh -' + formatRupiah(inv.pph175)"></span> • <span class="text-cyan-400" x-text="'PPN +' + formatRupiah(inv.ppn11)"></span></div><div x-show="isClientNonInvoiceStatus(inv)" class="text-[10px] font-sans text-slate-500">Non-Invoice (Rekap DC)</div></td>
+                                                    <td class="text-right font-mono"><div x-show="!isClientNonInvoiceStatus(inv)" class="font-semibold text-emerald-400" x-text="formatRupiah(inv.nettTerima)"></div><div x-show="isClientNonInvoiceStatus(inv)" class="text-slate-500">-</div><div class="text-[10px] text-slate-400" x-text="isClientNonInvoiceStatus(inv) ? 'Rekap DC' : (inv.tglCb ? 'CB: ' + inv.tglCb : 'Belum Cair')"></div></td>
+                                                    <td class="text-center"><span class="px-2 py-0.5 rounded text-[10px] font-semibold" :class="inv.statusPembayaran === 'LUNAS' ? 'bg-emerald-500/10 text-emerald-400' : inv.statusPembayaran === 'OUTSTANDING' ? 'bg-amber-500/10 text-amber-400' : inv.statusPembayaran === 'NON FAKTUR' ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30' : inv.statusPembayaran === 'DOC INV' ? 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30' : 'bg-slate-800 text-slate-400'" x-text="inv.statusPembayaran"></span></td>
+                                                    <td class="text-right whitespace-nowrap space-x-1"><button type="button" x-show="canPerm('accounting_main', 'U')" @click="openClientInvoiceModal(inv)" class="bg-slate-800 hover:bg-slate-700 text-amber-300 px-2.5 py-1 rounded text-[10.5px] font-medium">Edit</button><button type="button" x-show="!isClientNonInvoiceStatus(inv) && inv.statusPembayaran !== 'LUNAS' && canPerm('accounting_main', 'U')" @click="openClientInvPayConfirmModal(inv)" :disabled="isSubmitting" class="bg-emerald-600/20 hover:bg-emerald-600/40 text-emerald-300 px-2.5 py-1 rounded text-[10.5px] font-medium">Set LUNAS</button></td>
                                                 </tr>
                                             </template>
                                             <tr x-show="getFilteredClientInvoicesList().length === 0"><td colspan="6" class="p-6 text-center text-slate-500 text-xs">Belum ada data invoice klien.</td></tr>
@@ -1796,7 +1838,7 @@
                                 </thead>
                                 <tbody class="text-xs">
                                     <template x-for="(p, idx) in getFilteredDocStatusModalProjects()" :key="'doc-st-row-' + p.kodeProject">
-                                        <tr @click="if (canAccessTab('doccontrol')) { selectProjectForDoc(p); switchTab('doccontrol'); } activeModal = ''" class="cursor-pointer hover:bg-sky-500/10 transition">
+                                        <tr @click="if (p.kodeProject && p.kodeProject !== '-' && canAccessTab('doccontrol')) { selectProjectForDoc(p); switchTab('doccontrol'); } activeModal = ''" class="cursor-pointer hover:bg-sky-500/10 transition">
                                             <td class="text-center font-mono text-slate-400" x-text="idx + 1"></td>
                                             <td class="font-medium text-cyan-300" x-text="p.region || '-'"></td>
                                             <td>
@@ -1927,11 +1969,44 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"><input type="text" x-model="formClientInv.noPO" readonly required placeholder="No PO" class="bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-cyan-400 font-mono"><input type="text" :value="getLastProcessedClientInvInfo()?.termInv || 'Belum ada inv'" readonly class="bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-amber-300"><select x-model="formClientInv.termInv" required class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"><option value="" x-show="getAvailableClientInvTerms().length === 0">-- Semua Term Sudah Diproses --</option><template x-for="t in getAvailableClientInvTerms()" :key="'cinv-term-' + t"><option :value="t" x-text="t"></option></template></select></div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"><input type="text" x-model="formClientInv.noInvoice" placeholder="No Invoice" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono"><input type="date" x-model="formClientInv.tglInvoice" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"><input type="text" x-model="formClientInv.noFakturPajak" placeholder="No Faktur Pajak" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono"></div>
-                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"><input type="number" step="any" x-model.number="formClientInv.nilaiDpp" required placeholder="Nilai DPP (Rp)" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono font-bold text-emerald-400"><select x-model="formClientInv.statusPembayaran" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"><option value="OUTSTANDING">OUTSTANDING</option><option value="LUNAS">LUNAS</option><option value="BELUM DITAGIHKAN">BELUM DITAGIHKAN</option></select><input type="date" x-model="formClientInv.tglCb" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"></div>
-                        <div class="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono"><div><span class="block text-[9px] text-slate-400">PPh 1.75%</span><span class="text-rose-400" x-text="formatRupiah(calcClientInvoiceTaxes(formClientInv.nilaiDpp).pph175)"></span></div><div><span class="block text-[9px] text-slate-400">PPN 11%</span><span class="text-cyan-400" x-text="formatRupiah(calcClientInvoiceTaxes(formClientInv.nilaiDpp).ppn11)"></span></div><div><span class="block text-[9px] text-slate-400">Nett CB</span><span class="text-emerald-400 font-bold" x-text="formatRupiah(calcClientInvoiceTaxes(formClientInv.nilaiDpp).nettTerima)"></span></div></div>
-                        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800"><button type="button" @click="activeModal = ''" class="px-4 py-1.5 bg-slate-800 rounded-lg text-xs">Batal</button><button type="submit" :disabled="isSubmitting" class="px-4 py-1.5 bg-emerald-600 text-white font-semibold rounded-lg text-xs">Simpan Invoice</button></div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <input type="text" x-model="formClientInv.noPO" readonly :required="!isClientNonInvoiceStatus(formClientInv.statusPembayaran)" placeholder="No PO" class="bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-cyan-400 font-mono">
+                            <input type="text" :value="getLastProcessedClientInvInfo()?.termInv || 'Belum ada inv'" readonly class="bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-amber-300">
+                            <select x-model="formClientInv.termInv" :required="!isClientNonInvoiceStatus(formClientInv.statusPembayaran)" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                                <option value="" x-show="getAvailableClientInvTerms().length === 0 && !isClientNonInvoiceStatus(formClientInv.statusPembayaran)">-- Semua Term Sudah Diproses --</option>
+                                <option value="Non Faktur" x-show="formClientInv.statusPembayaran === 'NON FAKTUR'">Non Faktur</option>
+                                <option value="Doc Inv" x-show="formClientInv.statusPembayaran === 'DOC INV'">Doc Inv</option>
+                                <template x-if="formClientInv.termInv && !['Non Faktur','Doc Inv'].includes(formClientInv.termInv) && !getAvailableClientInvTerms().includes(formClientInv.termInv)">
+                                    <option :value="formClientInv.termInv" x-text="formClientInv.termInv"></option>
+                                </template>
+                                <template x-for="t in getAvailableClientInvTerms()" :key="'cinv-term-' + t"><option :value="t" x-text="t"></option></template>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <input type="text" x-model="formClientInv.noInvoice" placeholder="No Invoice" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
+                            <input type="date" x-model="formClientInv.tglInvoice" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                            <input type="text" x-model="formClientInv.noFakturPajak" placeholder="No Faktur Pajak" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <input type="number" step="any" x-model.number="formClientInv.nilaiDpp" required placeholder="Nilai DPP / BOQ Final (Rp)" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono font-bold text-emerald-400">
+                            <select x-model="formClientInv.statusPembayaran" @change="onClientInvStatusChange()" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                                <option value="OUTSTANDING">OUTSTANDING</option>
+                                <option value="LUNAS">LUNAS</option>
+                                <option value="BELUM DITAGIHKAN">BELUM DITAGIHKAN</option>
+                                <option value="NON FAKTUR">Non Faktur</option>
+                                <option value="DOC INV">Doc Inv</option>
+                            </select>
+                            <input type="date" x-model="formClientInv.tglCb" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                        </div>
+                        <div x-show="!isClientNonInvoiceStatus(formClientInv.statusPembayaran)" class="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-xs font-mono"><div><span class="block text-[9px] text-slate-400">PPh 1.75%</span><span class="text-rose-400" x-text="formatRupiah(calcClientInvoiceTaxes(formClientInv.nilaiDpp).pph175)"></span></div><div><span class="block text-[9px] text-slate-400">PPN 11%</span><span class="text-cyan-400" x-text="formatRupiah(calcClientInvoiceTaxes(formClientInv.nilaiDpp).ppn11)"></span></div><div><span class="block text-[9px] text-slate-400">Nett CB</span><span class="text-emerald-400 font-bold" x-text="formatRupiah(calcClientInvoiceTaxes(formClientInv.nilaiDpp).nettTerima)"></span></div></div>
+                        <div x-show="isClientNonInvoiceStatus(formClientInv.statusPembayaran)" class="p-2.5 rounded-lg bg-indigo-950/30 border border-indigo-500/30 text-[11px] text-indigo-200">
+                            <strong x-text="formClientInv.statusPembayaran === 'NON FAKTUR' ? 'Mode Non Faktur (DC A.3):' : 'Mode Doc Inv (DC A.4):'"></strong>
+                            <span>Tidak masuk perhitungan Invoice, Master Project, maupun Dokumen Project. Hanya dihitung pada rekap Invoice Klien &amp; tabel II. STATUS DOCUMENT CONTROL (DC).</span>
+                        </div>
+                        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                            <button type="button" @click="activeModal = ''" class="px-4 py-1.5 bg-slate-800 rounded-lg text-xs">Batal</button>
+                            <button type="submit" :disabled="isSubmitting" class="px-4 py-1.5 bg-emerald-600 text-white font-semibold rounded-lg text-xs" x-text="isSubmitting ? 'Menyimpan...' : (clientInvEditingId ? 'Update Data' : 'Simpan Invoice')"></button>
+                        </div>
                     </form>
                 </template>
 
@@ -1999,20 +2074,20 @@ alter table public.project_doc_logs add column if not exists status_po text not 
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
 <script defer src="js/config.js?v=6.9"></script>
-<script defer src="js/state.js?v=8.3"></script>
-<script defer src="js/helpers.js?v=8.5"></script>
+<script defer src="js/state.js?v=8.4"></script>
+<script defer src="js/helpers.js?v=8.6"></script>
 <script defer src="js/rbac-notif.js?v=7.9"></script>
-<script defer src="js/auth.js?v=8.3"></script>
+<script defer src="js/auth.js?v=8.4"></script>
 <script defer src="js/supabase-mappers.js?v=7.8"></script>
 <script defer src="js/supabase-sync.js?v=8.0"></script>
 <script defer src="js/modules-project-master.js?v=8.3"></script>
 <script defer src="js/modules-project-boq.js?v=7.6"></script>
 <script defer src="js/modules-rekon.js?v=7.6"></script>
-<script defer src="js/modules-rekon-client.js?v=7.6"></script>
+<script defer src="js/modules-rekon-client.js?v=7.7"></script>
 <script defer src="js/modules-documents.js?v=7.6"></script>
-<script defer src="js/modules-finance.js?v=7.6"></script>
+<script defer src="js/modules-finance.js?v=7.7"></script>
 <script defer src="js/modules-warehouse.js?v=7.6"></script>
-<script defer src="js/export-pdf.js?v=8.4"></script>
+<script defer src="js/export-pdf.js?v=8.5"></script>
 <script defer src="js/app.js?v=6.9"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
 <script>
