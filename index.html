@@ -226,55 +226,70 @@
                     <!-- ==================== TAB: DASHBOARD UTAMA ==================== -->
                     <template x-if="currentTab === 'dashboard'">
                         <div class="space-y-3">
+                            <template x-if="getNormalizedRoleKey() !== 'MITRA'">
+                                <div class="space-y-2.5">
+                                    <!-- Baris 1: Total Site - Total PO Awal - Total PO Akhir - Sudah Cair -->
+                                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                                        <div class="acm-card p-3">
+                                            <div class="flex items-center justify-between text-slate-400 text-[10px] font-semibold uppercase"><span>Total Site</span><i data-lucide="map-pin" class="w-3.5 h-3.5 text-cyan-400 shrink-0"></i></div>
+                                            <div class="mt-1 text-sm sm:text-base font-bold text-white font-mono truncate" x-text="getDashboardKpiStats().totalSite"></div>
+                                            <div class="mt-0.5 text-[10px] text-slate-400 truncate" x-text="getDashboardKpiStats().sudahPoCount + ' Sudah PO'"></div>
+                                        </div>
+                                        <div class="acm-card p-3">
+                                            <div class="flex items-center justify-between text-slate-400 text-[10px] font-semibold uppercase"><span>Total PO Awal</span><i data-lucide="briefcase" class="w-3.5 h-3.5 text-cyan-400 shrink-0"></i></div>
+                                            <div class="mt-1 text-sm sm:text-base font-bold text-white font-mono truncate" :title="formatRupiah(getDashboardKpiStats().totalPoAwal)" x-text="formatRupiah(getDashboardKpiStats().totalPoAwal)"></div>
+                                            <div class="mt-0.5 text-[10px] text-slate-400 truncate">Nilai Kontrak Awal</div>
+                                        </div>
+                                        <div class="acm-card p-3">
+                                            <div class="flex items-center justify-between text-cyan-400 text-[10px] font-semibold uppercase"><span>Total PO Akhir</span><i data-lucide="file-check-2" class="w-3.5 h-3.5 text-cyan-400 shrink-0"></i></div>
+                                            <div class="mt-1 text-sm sm:text-base font-bold text-cyan-300 font-mono truncate" :title="formatRupiah(getDashboardKpiStats().totalPoAkhir)" x-text="formatRupiah(getDashboardKpiStats().totalPoAkhir)"></div>
+                                            <div class="mt-0.5 text-[10px] text-slate-400 truncate" x-text="getDashboardKpiStats().rekonDoneCount + ' Site Sudah Rekon'"></div>
+                                        </div>
+                                        <div class="acm-card p-3 border-emerald-500/25">
+                                            <div class="flex items-center justify-between text-emerald-400 text-[10px] font-semibold uppercase"><span>Sudah Cair</span><i data-lucide="landmark" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i></div>
+                                            <div class="mt-1 text-sm sm:text-base font-bold text-emerald-400 font-mono truncate" :title="formatRupiah(getDashboardKpiStats().sudahCair)" x-text="formatRupiah(getDashboardKpiStats().sudahCair)"></div>
+                                            <div class="mt-0.5 text-[10px] text-slate-400 truncate" x-text="'DPP: ' + formatRupiah(getDashboardKpiStats().sudahCairDpp)"></div>
+                                        </div>
+                                    </div>
+
+                                    <!-- Baris 2: Sudah Faktur - Belum Faktur - Persiapan Inv - Sisa Piutang - % Cair -->
+                                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+                                        <div class="acm-card p-3">
+                                            <div class="flex items-center justify-between text-sky-400 text-[10px] font-semibold uppercase"><span>Sudah Faktur</span><i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-sky-400 shrink-0"></i></div>
+                                            <div class="mt-1 text-sm font-bold text-sky-300 font-mono truncate" :title="formatRupiah(getDashboardKpiStats().sudahFaktur)" x-text="formatRupiah(getDashboardKpiStats().sudahFaktur)"></div>
+                                            <div class="mt-0.5 text-[10px] text-slate-400 truncate" x-text="getDashboardKpiStats().sudahFakturCount + ' Invoice Terbit'"></div>
+                                        </div>
+                                        <div class="acm-card p-3">
+                                            <div class="flex items-center justify-between text-amber-400 text-[10px] font-semibold uppercase"><span>Belum Faktur</span><i data-lucide="clock" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i></div>
+                                            <div class="mt-1 text-sm font-bold text-amber-300 font-mono truncate" :title="formatRupiah(getDashboardKpiStats().belumFaktur)" x-text="formatRupiah(getDashboardKpiStats().belumFaktur)"></div>
+                                            <div class="mt-0.5 text-[10px] text-slate-400 truncate">PO Akhir - Sudah Faktur</div>
+                                        </div>
+                                        <div class="acm-card p-3">
+                                            <div class="flex items-center justify-between text-indigo-300 text-[10px] font-semibold uppercase"><span>Persiapan Inv</span><i data-lucide="file-plus-2" class="w-3.5 h-3.5 text-indigo-400 shrink-0"></i></div>
+                                            <div class="mt-1 text-sm font-bold text-indigo-300 font-mono truncate" :title="formatRupiah(getDashboardKpiStats().persiapanInv)" x-text="formatRupiah(getDashboardKpiStats().persiapanInv)"></div>
+                                            <div class="mt-0.5 text-[10px] text-slate-400 truncate" x-text="getDashboardKpiStats().persiapanInvCount + ' Siap Ditagihkan'"></div>
+                                        </div>
+                                        <div class="acm-card p-3">
+                                            <div class="flex items-center justify-between text-rose-400 text-[10px] font-semibold uppercase"><span>Sisa Piutang</span><i data-lucide="wallet" class="w-3.5 h-3.5 text-rose-400 shrink-0"></i></div>
+                                            <div class="mt-1 text-sm font-bold text-rose-300 font-mono truncate" :title="formatRupiah(getDashboardKpiStats().sisaPiutang)" x-text="formatRupiah(getDashboardKpiStats().sisaPiutang)"></div>
+                                            <div class="mt-0.5 text-[10px] text-slate-400 truncate" x-text="'Outst: ' + formatRupiah(getDashboardKpiStats().outstandingNett)"></div>
+                                        </div>
+                                        <div class="col-span-2 sm:col-span-1 acm-card p-3">
+                                            <div class="flex items-center justify-between text-emerald-300 text-[10px] font-semibold uppercase"><span>% Cair</span><i data-lucide="percent" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i></div>
+                                            <div class="mt-1 text-sm sm:text-base font-bold text-emerald-400 font-mono truncate" x-text="getDashboardKpiStats().persenCair + '%'"></div>
+                                            <div class="w-full bg-slate-800 rounded-full h-1.5 mt-1.5"><div class="bg-emerald-500 h-1.5 rounded-full transition-all" :style="'width:' + getDashboardKpiStats().persenCair + '%'"></div></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <!-- Tugas & Approval Menunggu Tindakan Anda (di bawah kedua baris KPI) -->
                             <div x-show="getMyRoleActionItems().length > 0" class="acm-card p-3.5 space-y-2.5 border-cyan-500/25">
                                 <div class="flex items-center justify-between"><div class="flex items-center gap-2"><i data-lucide="zap" class="w-4 h-4 text-cyan-400"></i><h3 class="text-xs font-semibold text-white">Tugas &amp; Approval Menunggu Tindakan Anda</h3></div><span class="text-[10px] text-cyan-300 font-medium" x-text="getMyRoleActionItems().length + ' Item'"></span></div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                                     <template x-for="act in getMyRoleActionItems()" :key="act.id">
                                         <div class="p-3 rounded-lg bg-slate-950/60 border border-slate-800/80 flex items-center justify-between gap-2.5"><div class="min-w-0"><span class="px-1.5 py-0.5 rounded text-[9px] font-semibold" :class="act.badgeClass" x-text="act.badge"></span><div class="text-xs font-semibold text-white mt-1 truncate" x-text="act.title"></div><div class="text-[10px] text-slate-400 truncate mt-0.5" x-text="act.subtitle"></div></div><button type="button" @click="act.onClick()" class="px-2.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-[10px] font-semibold shrink-0" x-text="act.actionLabel"></button></div>
                                     </template>
-                                </div>
-                            </div>
-
-                            <div x-show="getNormalizedRoleKey() !== 'MITRA'" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-1.5">
-                                <div class="acm-card px-2.5 py-2">
-                                    <div class="text-[9px] font-semibold text-slate-400 uppercase tracking-tight truncate">Total Site</div>
-                                    <div class="mt-0.5 text-xs xl:text-sm font-bold text-white font-mono truncate" x-text="getDashboardKpiStats().totalSite"></div>
-                                    <div class="text-[9px] text-slate-400 truncate" x-text="getDashboardKpiStats().sudahPoCount + ' Sudah PO'"></div>
-                                </div>
-                                <div class="acm-card px-2.5 py-2">
-                                    <div class="text-[9px] font-semibold text-slate-400 uppercase tracking-tight truncate">Total PO Awal</div>
-                                    <div class="mt-0.5 text-[11px] xl:text-xs font-bold text-white font-mono tracking-tight truncate" :title="formatRupiah(getDashboardKpiStats().totalPoAwal)" x-text="formatRupiah(getDashboardKpiStats().totalPoAwal)"></div>
-                                    <div class="text-[9px] text-slate-400 truncate">Kontrak Awal</div>
-                                </div>
-                                <div class="acm-card px-2.5 py-2">
-                                    <div class="text-[9px] font-semibold text-cyan-400 uppercase tracking-tight truncate">Total PO Akhir</div>
-                                    <div class="mt-0.5 text-[11px] xl:text-xs font-bold text-cyan-300 font-mono tracking-tight truncate" :title="formatRupiah(getDashboardKpiStats().totalPoAkhir)" x-text="formatRupiah(getDashboardKpiStats().totalPoAkhir)"></div>
-                                    <div class="text-[9px] text-slate-400 truncate" x-text="getDashboardKpiStats().rekonDoneCount + ' Site Rekon'"></div>
-                                </div>
-                                <div class="acm-card px-2.5 py-2 border-emerald-500/25">
-                                    <div class="text-[9px] font-semibold text-emerald-400 uppercase tracking-tight truncate">Sudah Cair</div>
-                                    <div class="mt-0.5 text-[11px] xl:text-xs font-bold text-emerald-400 font-mono tracking-tight truncate" :title="formatRupiah(getDashboardKpiStats().sudahCair)" x-text="formatRupiah(getDashboardKpiStats().sudahCair)"></div>
-                                    <div class="text-[9px] text-slate-400 truncate" x-text="'DPP: ' + formatRupiah(getDashboardKpiStats().sudahCairDpp)"></div>
-                                </div>
-                                <div class="acm-card px-2.5 py-2">
-                                    <div class="text-[9px] font-semibold text-sky-400 uppercase tracking-tight truncate">Sudah Faktur</div>
-                                    <div class="mt-0.5 text-[11px] xl:text-xs font-bold text-sky-300 font-mono tracking-tight truncate" :title="formatRupiah(getDashboardKpiStats().sudahFaktur)" x-text="formatRupiah(getDashboardKpiStats().sudahFaktur)"></div>
-                                    <div class="text-[9px] text-slate-400 truncate" x-text="getDashboardKpiStats().sudahFakturCount + ' Inv Terbit'"></div>
-                                </div>
-                                <div class="acm-card px-2.5 py-2">
-                                    <div class="text-[9px] font-semibold text-amber-400 uppercase tracking-tight truncate">Belum Faktur</div>
-                                    <div class="mt-0.5 text-[11px] xl:text-xs font-bold text-amber-300 font-mono tracking-tight truncate" :title="formatRupiah(getDashboardKpiStats().belumFaktur)" x-text="formatRupiah(getDashboardKpiStats().belumFaktur)"></div>
-                                    <div class="text-[9px] text-slate-400 truncate">Sisa Blm Faktur</div>
-                                </div>
-                                <div class="acm-card px-2.5 py-2">
-                                    <div class="text-[9px] font-semibold text-rose-400 uppercase tracking-tight truncate">Sisa Piutang</div>
-                                    <div class="mt-0.5 text-[11px] xl:text-xs font-bold text-rose-300 font-mono tracking-tight truncate" :title="formatRupiah(getDashboardKpiStats().sisaPiutang)" x-text="formatRupiah(getDashboardKpiStats().sisaPiutang)"></div>
-                                    <div class="text-[9px] text-slate-400 truncate" x-text="'Outst: ' + formatRupiah(getDashboardKpiStats().outstandingNett)"></div>
-                                </div>
-                                <div class="acm-card px-2.5 py-2">
-                                    <div class="text-[9px] font-semibold text-emerald-300 uppercase tracking-tight truncate">% Cair</div>
-                                    <div class="mt-0.5 text-xs xl:text-sm font-bold text-emerald-400 font-mono truncate" x-text="getDashboardKpiStats().persenCair + '%'"></div>
-                                    <div class="w-full bg-slate-800 rounded-full h-1 mt-1"><div class="bg-emerald-500 h-1 rounded-full" :style="'width:' + getDashboardKpiStats().persenCair + '%'"></div></div>
                                 </div>
                             </div>
 
@@ -1825,7 +1840,7 @@ alter table public.project_doc_logs add column if not exists status_po text not 
 <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
 <script defer src="js/config.js?v=6.9"></script>
 <script defer src="js/state.js?v=8.0"></script>
-<script defer src="js/helpers.js?v=8.1"></script>
+<script defer src="js/helpers.js?v=8.2"></script>
 <script defer src="js/rbac-notif.js?v=7.9"></script>
 <script defer src="js/auth.js?v=7.9"></script>
 <script defer src="js/supabase-mappers.js?v=7.8"></script>
