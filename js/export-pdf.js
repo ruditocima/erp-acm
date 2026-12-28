@@ -1654,7 +1654,7 @@ window.ACM_ExportPdf = {
     exportProjectsCSV() {
         const headers = [
             'Masa', 'Tipe', 'Kode Project', 'No PO Klien', 'Klien', 'Region', 'Nama Project',
-            'Tim Subcont', 'Titik / Segmen', 'Status Inv', 'Status Permit', 'Status SND', 'Status Doc',
+            'Tim Subcont', 'Titik / Segmen', 'Status Inv', 'Status Permit', 'Status SND', 'Status Doc', 'Status PO',
             'BoQ Klien Awal', 'BoQ Klien Akhir (Rekon Klien)', 'Total BoQ Subcont Awal',
             'Progress Fisik (%)', 'Cair Klien', 'Bayar Subcont Cair'
         ];
@@ -1672,6 +1672,7 @@ window.ACM_ExportPdf = {
             this.getProjectStatusPermit(p),
             this.getProjectStatusSnd(p),
             this.getProjectStatusDoc(p.kodeProject),
+            this.getProjectStatusPo(p.kodeProject),
             this.getProjectBoqTotal(p.kodeProject, 'awal'),
             this.getProjectBoqTotal(p.kodeProject, 'akhir'),
             this.getAllSubcontsProjectBoqTotal(p.kodeProject, 'awal'),
