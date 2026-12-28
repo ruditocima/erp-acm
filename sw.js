@@ -1,4 +1,4 @@
-const CACHE_NAME = 'acm-erp-v7.9';
+const CACHE_NAME = 'acm-erp-v8.0';
 const STATIC_ASSETS = [
   './',
   './index.html',
