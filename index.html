@@ -319,6 +319,7 @@
                                             <template x-for="y in getDcReportFilterYears()" :key="'dc-yr-' + y"><option :value="y" x-text="y"></option></template>
                                         </select>
                                         <button type="button" @click="resetDcReportFilter()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300">Reset</button>
+                                        <button type="button" @click="exportDcReportPNG()" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300 inline-flex items-center gap-1"><i data-lucide="image" class="w-3.5 h-3.5"></i><span>Export PNG</span></button>
                                     </div>
                                 </div>
                                 <div class="overflow-x-auto">
@@ -2003,7 +2004,7 @@ alter table public.project_doc_logs add column if not exists status_po text not 
 <script defer src="js/modules-documents.js?v=7.6"></script>
 <script defer src="js/modules-finance.js?v=7.6"></script>
 <script defer src="js/modules-warehouse.js?v=7.6"></script>
-<script defer src="js/export-pdf.js?v=7.8"></script>
+<script defer src="js/export-pdf.js?v=8.4"></script>
 <script defer src="js/app.js?v=6.9"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
 <script>
