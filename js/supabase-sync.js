@@ -542,6 +542,7 @@ window.ACM_SupabaseSync = {
         this.reconcileProjectPermitSndFromLogs();
         this.reconcileProjectDocFromLogs();
         this.reconcileActiveSelections();
+        if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
     },
 
     applyRealtimePayload(tbl, payload) {
