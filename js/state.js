@@ -331,7 +331,7 @@ window.ACM_State = {
     notifications: [],
     subcontInvoices: [],
 
-    docStatusOptions: ['IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING', 'UPLOAD', 'RFSC', 'RECON ACM-YOFC', 'VERIF PUSAT', 'PAC | BAST I', 'FAC | BAST FINAL', 'CLOSED DC'],
+    docStatusOptions: ['BELUM LENGKAP', 'IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING', 'UPLOAD', 'RFSC', 'RECON ACM-YOFC', 'VERIF PUSAT', 'PAC | BAST I', 'FAC | BAST FINAL', 'CLOSED DC'],
     docPoStatusOptions: ['Belum PO', 'Sudah PO', 'Closed PO'],
     projectDocStatus: [],
     docLogs: [],
@@ -342,7 +342,7 @@ window.ACM_State = {
     docForm: {
         tanggal: new Date().toISOString().split('T')[0],
         kodeProject: '',
-        status: '',
+        status: 'BELUM LENGKAP',
         statusPo: '',
         keterangan: '',
         attachmentUrl: '',
