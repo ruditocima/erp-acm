@@ -932,13 +932,61 @@ window.ACM_ModulesFinance = {
         return list;
     },
 
+    getClientInvStandardTerms() {
+        return [
+            'Term I (40%)',
+            'Term II (30%)',
+            'Term III (25%)',
+            'Term IV (5%)',
+            'Term I (80%)',
+            'Term II (20%)',
+            'Term (100%)',
+            'Term Final Rekon'
+        ];
+    },
+
+    getProcessedClientInvTerms() {
+        const targetPO = (this.formClientInv?.noPO || '').trim().toLowerCase();
+        const targetLok = (this.formClientInv?.lokasiPekerjaan || '').trim().toLowerCase();
+        const used = new Set();
+        if (!targetPO && !targetLok) return used;
+
+        (this.clientInvoices || []).forEach(inv => {
+            if (!inv) return;
+            const status = (inv.statusPembayaran || '').trim().toUpperCase();
+            const hasNoInv = Boolean((inv.noInvoice || '').trim());
+            if ((!status || status === 'BELUM DITAGIHKAN') && !hasNoInv) return;
+
+            const invPo = (inv.noPO || '').trim().toLowerCase();
+            const invLok = (inv.lokasiPekerjaan || '').trim().toLowerCase();
+            const isSameProject = (targetPO && invPo) ? (invPo === targetPO) : (Boolean(targetLok && invLok) && invLok === targetLok);
+            if (!isSameProject) return;
+
+            const termKey = (inv.termInv || '').trim().toLowerCase();
+            if (termKey) used.add(termKey);
+        });
+        return used;
+    },
+
+    getAvailableClientInvTerms() {
+        const used = this.getProcessedClientInvTerms();
+        return this.getClientInvStandardTerms().filter(t => !used.has(t.trim().toLowerCase()));
+    },
+
     selectClientInvProject(prj) {
-        if (!prj) return;
+        if (!prj) {
+            this.formClientInv.lokasiPekerjaan = '';
+            this.formClientInv.noPO = '';
+            return;
+        }
         this.formClientInv.area = prj.region || '';
         this.formClientInv.lokasiPekerjaan = prj.projectName || '';
         this.formClientInv.noPO = prj.noPO || '';
+        const avail = this.getAvailableClientInvTerms();
+        if (!avail.includes(this.formClientInv.termInv)) {
+            this.formClientInv.termInv = avail[0] || '';
+        }
     },
-
     getLastProcessedClientInvInfo() {
         const targetPO = (this.formClientInv?.noPO || '').trim().toLowerCase();
         const targetLok = (this.formClientInv?.lokasiPekerjaan || '').trim().toLowerCase();
@@ -983,11 +1031,14 @@ window.ACM_ModulesFinance = {
     },
 
     onClientInvAreaChange() {
-        const projects = this.getProjectsByRegion(this.formClientInv.area);
-        if (projects.length > 0) {
-            this.formClientInv.lokasiPekerjaan = projects[0].projectName;
-            this.formClientInv.noPO = projects[0].noPO || '';
-        } else {
+        const area = (this.formClientInv?.area || '').trim().toLowerCase();
+        if (!area) return;
+        const curLok = (this.formClientInv?.lokasiPekerjaan || '').trim();
+        if (!curLok) return;
+        const matched = (this.masterProject || []).find(
+            p => (p.projectName || '').trim() === curLok && (p.region || '').trim().toLowerCase() === area
+        );
+        if (!matched) {
             this.formClientInv.lokasiPekerjaan = '';
             this.formClientInv.noPO = '';
         }
@@ -1019,16 +1070,10 @@ window.ACM_ModulesFinance = {
 
     openClientInvoiceModal() {
         this.modalTitle = 'Input Invoice Klien & Rekap Cash Bank';
-        const regions = this.getUniqueProjectRegions();
-        const defaultArea = regions.length > 0 ? regions[0] : '';
-        const areaProjects = this.getProjectsByRegion(defaultArea);
-        const defaultLokasi = areaProjects.length > 0 ? areaProjects[0].projectName : '';
-        const defaultNoPO = areaProjects.length > 0 ? (areaProjects[0].noPO || '') : '';
-
         this.formClientInv = {
-            area: defaultArea,
-            noPO: defaultNoPO,
-            lokasiPekerjaan: defaultLokasi,
+            area: '',
+            noPO: '',
+            lokasiPekerjaan: '',
             termInv: 'Term I (40%)',
             noInvoice: '',
             tglInvoice: new Date().toISOString().split('T')[0],
@@ -1049,6 +1094,15 @@ window.ACM_ModulesFinance = {
         if (this.isSubmitting) return;
         if (!this.formClientInv.lokasiPekerjaan || !this.formClientInv.noPO) {
             this.showToast('Pilih Lokasi Pekerjaan / Project terlebih dahulu.');
+            return;
+        }
+        const termClean = (this.formClientInv.termInv || '').trim();
+        if (!termClean) {
+            this.showToast('Pilih Term Pembayaran terlebih dahulu.');
+            return;
+        }
+        if (this.getProcessedClientInvTerms().has(termClean.toLowerCase())) {
+            this.showToast('Term "' + termClean + '" sudah pernah diproses pada project ini.');
             return;
         }
         const dpp = Number(this.formClientInv.nilaiDpp) || 0;
@@ -1322,12 +1376,111 @@ window.ACM_ModulesFinance = {
         this.scheduleIconRefresh();
     },
 
+    getFinTxProjectFilterLabel() {
+        const val = this.finTxFilter?.project || 'ALL';
+        if (val === 'ALL') return 'Semua Project & Umum';
+        if (val === 'GENERAL') return 'Umum / Non-Project';
+        return this.getProjectSelectLabel(val, 'Semua Project & Umum');
+    },
+
     resetFinTxFilters() {
         this.finTxFilter = { project: 'ALL', jenis: 'ALL', kategori: 'ALL', dateFrom: '', dateTo: '', search: '' };
         this.finTxLedgerSource = 'ALL';
         this.finTxDisplayLimit = 50;
     },
+    // --- REKAP BULANAN & CASH BANK FILTER (AREA, BULAN, TAHUN) ---
+    parseClientInvDateParts(inv) {
+        if (!inv) return { year: '', month: '' };
+        const raw = (inv.statusPembayaran === 'LUNAS'
+            ? (inv.tglCb || inv.tglInvoice)
+            : (inv.tglInvoice || inv.tglCb)
+        ) || '';
+        const s = String(raw).trim();
+        if (!s) return { year: '', month: '' };
 
+        let m = s.match(/^(\d{4})[\/\-](\d{1,2})(?:[\/\-]\d{1,2})?/);
+        if (m) {
+            return { year: m[1], month: m[2].padStart(2, '0') };
+        }
+        m = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})/);
+        if (m) {
+            return { year: m[3], month: m[2].padStart(2, '0') };
+        }
+        return { year: '', month: '' };
+    },
+
+    getRekapBulananAreas() {
+        const set = new Set();
+        (this.clientInvoices || []).forEach(inv => {
+            const a = (inv?.area || '').trim();
+            if (a && (!this.isRegionRestricted() || this.isRegionAllowed(a))) set.add(a);
+        });
+        (this.masterProject || []).forEach(p => {
+            const a = (p?.region || '').trim();
+            if (a && (!this.isRegionRestricted() || this.isRegionAllowed(a))) set.add(a);
+        });
+        return Array.from(set).sort();
+    },
+
+    getRekapBulananYears() {
+        const set = new Set([String(new Date().getFullYear())]);
+        (this.clientInvoices || []).forEach(inv => {
+            const { year } = this.parseClientInvDateParts(inv);
+            if (year && /^\d{4}$/.test(year)) set.add(year);
+        });
+        return Array.from(set).sort((a, b) => b.localeCompare(a));
+    },
+
+    getFilteredRekapBulananInvoices() {
+        const f = this.rekapBulananFilter || {};
+        const area = (f.area || 'ALL').trim().toLowerCase();
+        const month = f.month || 'ALL';
+        const year = f.year || 'ALL';
+
+        return (this.clientInvoices || []).filter(inv => {
+            if (!inv) return false;
+            if (area !== 'all' && (inv.area || '').trim().toLowerCase() !== area) return false;
+            if (month !== 'ALL' || year !== 'ALL') {
+                const parts = this.parseClientInvDateParts(inv);
+                if (year !== 'ALL' && parts.year !== year) return false;
+                if (month !== 'ALL' && parts.month !== month) return false;
+            }
+            return true;
+        });
+    },
+
+    getRekapBulananSummary() {
+        const list = this.getFilteredRekapBulananInvoices();
+        let totalDpp = 0;
+        let totalCair = 0;
+        let totalOutstanding = 0;
+        let countLunas = 0;
+        let countOutstanding = 0;
+
+        list.forEach(inv => {
+            totalDpp += Number(inv.nilaiDpp) || 0;
+            if (inv.statusPembayaran === 'LUNAS') {
+                totalCair += Number(inv.nettTerima) || 0;
+                countLunas++;
+            } else {
+                totalOutstanding += Number(inv.nettTerima) || 0;
+                countOutstanding++;
+            }
+        });
+
+        return {
+            countAll: list.length,
+            countLunas,
+            countOutstanding,
+            totalDpp,
+            totalCair,
+            totalOutstanding
+        };
+    },
+
+    resetRekapBulananFilter() {
+        this.rekapBulananFilter = { area: 'ALL', month: 'ALL', year: 'ALL' };
+    },
     getFinanceTurnoverSummary() {
         const f = this.finTxFilter || {};
         const key = 'finTurnSum:' + (f.project || 'ALL') + ':' + (f.jenis || 'ALL') + ':' + (f.kategori || 'ALL') + ':' + (f.dateFrom || '') + ':' + (f.dateTo || '') + ':' + (f.search || '');
