@@ -7,7 +7,7 @@ window.ACM_SupabaseSync = {
         'project_permit_logs', 'project_snd_logs',
         'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses',
         'master_barang', 'warehouse_transactions', 'spk_documents',
-        'ba_rekon_documents', 'rekon_materials', 'subcont_invoices',
+        'ba_rekon_documents', 'client_ba_rekon_documents', 'rekon_materials', 'subcont_invoices',
         'client_invoices', 'finance_transactions', 'notifications'
     ],
 
@@ -31,6 +31,7 @@ window.ACM_SupabaseSync = {
         warehouse_transactions: { prop: 'warehouseTransactions', pkDb: 'id', pkApp: 'id', mapper: 'mapWarehouseTxFromDb', scope: 'warehouse_tx', prepend: true },
         spk_documents:          { prop: 'spkDocuments', pkDb: 'id', pkApp: 'id', mapper: 'mapSpkDocFromDb', scope: 'project', prepend: true },
         ba_rekon_documents:     { prop: 'baRekonDocuments', pkDb: 'id', pkApp: 'id', mapper: 'mapBaRekonDocFromDb', scope: 'project', prepend: true },
+        client_ba_rekon_documents: { prop: 'clientBaRekonDocuments', pkDb: 'id', pkApp: 'id', mapper: 'mapClientBaRekonDocFromDb', scope: 'project', prepend: true },
         rekon_materials:        { prop: 'rekonMaterials', pkDb: 'id', pkApp: 'id', mapper: 'mapRekonMaterialFromDb', scope: 'project' },
         subcont_invoices:       { prop: 'subcontInvoices', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontInvFromDb', scope: 'project', prepend: true },
         client_invoices:        { prop: 'clientInvoices', pkDb: 'id', pkApp: 'id', mapper: 'mapClientInvFromDb', scope: 'client_inv', prepend: true },
@@ -47,19 +48,19 @@ window.ACM_SupabaseSync = {
         if (Array.isArray(this.userAllowedMenus)) {
             const set = new Set(['clients', 'subconts', 'master_projects', 'notifications']);
             const tabTablesMap = {
-                'dashboard': ['spk_documents', 'ba_rekon_documents', 'warehouse_transactions', 'warehouses', 'project_boq_lines', 'subcont_boq_lines', 'subcont_invoices', 'client_invoices', 'finance_transactions', 'project_doc_status'],
+                'dashboard': ['spk_documents', 'ba_rekon_documents', 'client_ba_rekon_documents', 'warehouse_transactions', 'warehouses', 'project_boq_lines', 'subcont_boq_lines', 'subcont_invoices', 'client_invoices', 'finance_transactions', 'project_doc_status'],
                 'prj-khs': ['khs_versions', 'khs_items'],
-                'prj-list': ['khs_versions', 'project_doc_status', 'project_doc_logs', 'project_permit_logs', 'project_snd_logs', 'project_boq_lines', 'subcont_boq_lines', 'spk_documents', 'client_invoices'],
+                'prj-list': ['khs_versions', 'project_doc_status', 'project_doc_logs', 'project_permit_logs', 'project_snd_logs', 'project_boq_lines', 'subcont_boq_lines', 'spk_documents', 'client_ba_rekon_documents', 'client_invoices'],
                 'prj-permit': ['project_permit_logs'],
                 'prj-snd': ['project_snd_logs'],
                 'prj-keuangan': ['project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'subcont_invoices', 'client_invoices'],
-                'prj-rekon-client': ['khs_versions', 'khs_items', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'client_invoices'],
+                'prj-rekon-client': ['khs_versions', 'khs_items', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'client_invoices', 'client_ba_rekon_documents'],
                 'prj-subcont': ['subcont_rates', 'subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
                 'prj-boq': ['khs_versions', 'khs_items', 'subcont_rates', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'spk_documents'],
                 'prj-subcont-inv': ['subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
                 'prj-rekon': ['subcont_boq_lines', 'ba_rekon_documents', 'rekon_materials', 'subcont_invoices', 'master_barang', 'warehouse_transactions'],
                 'waspang-daily': ['project_boq_lines', 'subcont_boq_lines', 'waspang_logs'],
-                'acc-notif': ['khs_versions', 'khs_items', 'subcont_rates', 'project_boq_lines', 'subcont_boq_lines', 'spk_documents', 'ba_rekon_documents', 'subcont_invoices', 'client_invoices'],
+                'acc-notif': ['khs_versions', 'khs_items', 'subcont_rates', 'project_boq_lines', 'subcont_boq_lines', 'spk_documents', 'ba_rekon_documents', 'client_ba_rekon_documents', 'subcont_invoices', 'client_invoices'],
                 'acc-transaksi': ['finance_transactions', 'project_boq_lines', 'subcont_boq_lines', 'warehouses', 'master_barang', 'warehouse_transactions', 'client_invoices', 'subcont_invoices'],
                 'acc-client-inv': ['client_invoices'],
                 'acc-subcont-pay': ['subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
@@ -121,7 +122,7 @@ window.ACM_SupabaseSync = {
                 'project_doc_status', 'project_doc_logs', 'project_permit_logs', 'project_snd_logs',
                 'project_boq_lines', 'subcont_boq_lines',
                 'adendum_logs', 'warehouses', 'spk_documents',
-                'ba_rekon_documents', 'subcont_invoices', 'client_invoices', 'notifications'
+                'ba_rekon_documents', 'client_ba_rekon_documents', 'subcont_invoices', 'client_invoices', 'notifications'
             ];
         }
         return [...this.ALL_SYNC_TABLES];
@@ -499,6 +500,12 @@ window.ACM_SupabaseSync = {
                 .sort((a, b) => (b.seqPeriod || '').localeCompare(a.seqPeriod || '') || (b.seqNumber || 0) - (a.seqNumber || 0));
             this.baRekonDocuments = restricted ? list.filter(d => allowedProjectCodes.has(d.kodeProject)) : list;
         }
+        if (resMap.client_ba_rekon_documents) {
+            const list = resMap.client_ba_rekon_documents
+                .map(this.mapClientBaRekonDocFromDb)
+                .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
+            this.clientBaRekonDocuments = restricted ? list.filter(d => allowedProjectCodes.has(d.kodeProject)) : list;
+        }
         if (resMap.rekon_materials) {
             const list = resMap.rekon_materials.map(this.mapRekonMaterialFromDb);
             this.rekonMaterials = restricted ? list.filter(m => allowedProjectCodes.has(m.kodeProject)) : list;
@@ -758,7 +765,7 @@ window.ACM_SupabaseSync = {
                 });
 
                 if (isFullPull) {
-                    const extTables = ['warehouses', 'warehouse_transactions', 'spk_documents', 'ba_rekon_documents', 'project_permit_logs', 'project_snd_logs', 'project_doc_logs', 'finance_transactions'];
+                    const extTables = ['warehouses', 'warehouse_transactions', 'spk_documents', 'ba_rekon_documents', 'client_ba_rekon_documents', 'project_permit_logs', 'project_snd_logs', 'project_doc_logs', 'finance_transactions'];
                     this.missingExtensionTables = failedTables
                         .filter(f => extTables.includes(f.table))
                         .map(f => f.table);
