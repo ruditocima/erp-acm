@@ -163,8 +163,8 @@ window.ACM_Auth = {
         this.docForm = {
             tanggal: new Date().toISOString().split('T')[0],
             kodeProject: '',
-            status: 'IMPLEMENTASI',
-            statusPo: 'Belum PO',
+            status: 'BELUM LENGKAP',
+            statusPo: '',
             keterangan: '',
             attachmentUrl: '',
             attachmentName: ''
