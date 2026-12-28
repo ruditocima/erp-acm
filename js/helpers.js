@@ -1117,11 +1117,35 @@
             return (this.projectDocStatus || []).find(x => x.kodeProject === kodeProject) || {};
         },
 
+        normalizeDocStatus(rawStatus) {
+            const st = String(rawStatus || '').trim().toUpperCase();
+            if (!st || st === 'BELUM LENGKAP') return 'BELUM LENGKAP';
+            if (st === 'CLOSED DC' || st === 'CLOSED PO' || st === 'CLOSED DOCUMENT') return 'CLOSED DOCUMENT';
+            if (st === 'FAC | BAST FINAL' || st === 'FAC |BAST FINAL') return 'FAC |BAST FINAL';
+            if (st === 'PAC | BAST I' || st === 'PAC |BAST I') return 'PAC |BAST I';
+            if (st === 'RECON ACM-YOFC' || st === 'RECON ACM YOFC') return 'RECON ACM YOFC';
+            if (st === 'RFS CERTIFICATE' || st === 'RFSC') return 'RFSC';
+            if (st === 'TANDA TANGAN DOC YOFC-EMR' || st === 'TTD KLIEN') return 'TTD KLIEN';
+            if (st === 'ONGOING DOCUMENT' || st === 'ONGOING') return 'ONGOING';
+            if (st === 'UPLOAD') return 'MENUNGGU FORM OPNAME';
+            return st;
+        },
+
+        isPlanProjectStatus(statusDoc) {
+            const st = this.normalizeDocStatus(statusDoc);
+            return ['PERMIT', 'SURVEY', 'DESIGN', 'DRM', 'DELIVERY'].includes(st);
+        },
+
+        isProjectExcludedFromTotalByPlan(prj, statusDoc) {
+            if (!this.isPlanProjectStatus(statusDoc)) return false;
+            const tipe = String(prj?.tipe || '').trim().toUpperCase();
+            return tipe !== 'SND' && tipe !== 'S&D' && tipe !== 'PERMIT';
+        },
+
         getProjectStatusDoc(kodeProject) {
             const d = this.getProjectDocMeta(kodeProject);
             const raw = d.status || ((this.docLogs || []).find(l => l && l.kodeProject === kodeProject && l.status)?.status || '');
-            if (!raw) return 'BELUM LENGKAP';
-            return String(raw).trim().toUpperCase() === 'CLOSED PO' ? 'CLOSED DC' : raw;
+            return this.normalizeDocStatus(raw);
         },
 
         getProjectStatusPo(kodeProject) {
@@ -1149,19 +1173,21 @@
         },
 
         getDocStatusBadgeClass(status) {
-            const st = String(status || '').toUpperCase();
-            if (st.includes('CLOSED') || st.includes('FAC') || st.includes('PAC')) {
+            const st = this.normalizeDocStatus(status);
+            if (st === 'CLOSED DOCUMENT' || st === 'FAC |BAST FINAL' || st === 'PAC |BAST I') {
                 return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
             }
-            if (st.includes('RECON') || st.includes('VERIF') || st.includes('RFSC') || st.includes('UPLOAD')) {
+            if (st === 'VERIF PUSAT' || st === 'RECON ACM YOFC' || st === 'RFSC' || st === 'TTD KLIEN' || st === 'MENUNGGU FORM OPNAME') {
                 return 'bg-sky-500/15 text-sky-300 border border-sky-500/30';
             }
-            if (st === '' || st.includes('BELUM LENGKAP')) {
+            if (['PERMIT', 'SURVEY', 'DESIGN', 'DRM', 'DELIVERY'].includes(st)) {
+                return 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30';
+            }
+            if (st === '' || st === 'BELUM LENGKAP') {
                 return 'bg-rose-500/15 text-rose-300 border border-rose-500/30';
             }
             return 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
         },
-
         async setProjectDocStatus(prj, status) {
             if (!this.canPerm('doc_control', 'U')) {
                 this.showToast('Akses ditolak: Anda tidak memiliki izin mengubah status dokumen.');
@@ -1259,7 +1285,8 @@
 
         getDashboardKpiStats() {
             return this.memoizeFrame('dashKpiStats', () => {
-                const projects = Array.isArray(this.masterProject) ? this.masterProject : [];
+                const allProjects = Array.isArray(this.masterProject) ? this.masterProject : [];
+                const projects = allProjects.filter(p => !this.isProjectExcludedFromTotalByPlan(p, this.getProjectStatusDoc(p.kodeProject)));
                 const validCodes = new Set(projects.map(p => p.kodeProject).filter(Boolean));
                 const invs = Array.isArray(this.clientInvoices) ? this.clientInvoices : [];
 
@@ -1313,7 +1340,6 @@
                         rekonDoneCount++;
                     }
                 });
-
                 let sudahCair = 0;
                 let sudahCairDpp = 0;
                 let sudahFaktur = 0;
@@ -1359,7 +1385,7 @@
 
                 const belumFaktur = Math.max(0, totalPoAkhir - sudahFaktur);
 
-                const readyDocStatuses = new Set(['RECON ACM-YOFC', 'VERIF PUSAT', 'PAC | BAST I', 'FAC | BAST FINAL', 'CLOSED DC']);
+                const readyDocStatuses = new Set(['RFSC', 'RECON ACM YOFC', 'VERIF PUSAT', 'PAC |BAST I', 'FAC |BAST FINAL', 'CLOSED DOCUMENT']);
                 let persiapanInvRaw = orphanDraftInv;
                 let persiapanInvCount = orphanDraftCount;
 
@@ -1418,6 +1444,378 @@
             });
         },
 
+        // --- II. STATUS DOCUMENT CONTROL (DC): MINGGU LALU (PER JUMAT) VS MINGGU INI ---
+        getLastFridayCutoffDateStr(refDate = new Date()) {
+            const d = new Date(refDate.getTime());
+            const day = d.getDay(); // 0=Min..5=Jum..6=Sab
+            const diff = ((day - 5 + 7) % 7) || 7;
+            d.setDate(d.getDate() - diff);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const dd = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${dd}`;
+        },
+
+        formatDateShortId(isoDate) {
+            if (!isoDate || !/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return isoDate || '-';
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+            const [y, m, d] = isoDate.split('-');
+            return `${parseInt(d, 10)} ${months[parseInt(m, 10) - 1] || m} ${y}`;
+        },
+
+        getDcReportFilterRegions() {
+            const set = new Set();
+            (this.masterProject || []).forEach(p => {
+                const r = (p?.region || '').trim();
+                if (r) set.add(r);
+            });
+            return Array.from(set).sort();
+        },
+
+        getDcReportFilterYears() {
+            const set = new Set([String(new Date().getFullYear())]);
+            (this.masterProject || []).forEach(p => {
+                if (p?.masa && /^\d{4}/.test(p.masa)) set.add(p.masa.slice(0, 4));
+            });
+            return Array.from(set).sort((a, b) => b.localeCompare(a));
+        },
+
+        resetDcReportFilter() {
+            this.dcReportFilter = { region: 'ALL', month: 'ALL', year: 'ALL' };
+        },
+
+        getDashboardDcReport() {
+            const f = this.dcReportFilter || {};
+            const regF = (f.region || 'ALL').trim();
+            const monF = f.month || 'ALL';
+            const yrF = f.year || 'ALL';
+
+            return this.memoizeFrame('dashDcReport:' + regF + ':' + monF + ':' + yrF, () => {
+                const lastFriday = this.getLastFridayCutoffDateStr();
+                const allProjects = Array.isArray(this.masterProject) ? this.masterProject : [];
+                const allInvs = Array.isArray(this.clientInvoices) ? this.clientInvoices : [];
+
+                const filteredProjects = allProjects.filter(p => {
+                    if (!p) return false;
+                    if (regF !== 'ALL' && (p.region || '').trim().toLowerCase() !== regF.toLowerCase()) return false;
+                    const masaStr = String(p.masa || '');
+                    if (yrF !== 'ALL' && masaStr.slice(0, 4) !== yrF) return false;
+                    if (monF !== 'ALL' && masaStr.slice(5, 7) !== monF) return false;
+                    return true;
+                });
+
+                const filteredPoSet = new Set(filteredProjects.map(p => (p.noPO || '').trim().toLowerCase()).filter(Boolean));
+                const filteredInvs = allInvs.filter(inv => {
+                    if (!inv) return false;
+                    const poKey = (inv.noPO || '').trim().toLowerCase();
+                    if (monF !== 'ALL' || yrF !== 'ALL') {
+                        return poKey && filteredPoSet.has(poKey);
+                    }
+                    if (regF !== 'ALL') {
+                        const areaMatch = (inv.area || '').trim().toLowerCase() === regF.toLowerCase();
+                        return areaMatch || (poKey && filteredPoSet.has(poKey));
+                    }
+                    return true;
+                });
+
+                const boqByProject = new Map();
+                (this.projectBoqLines || []).forEach(l => {
+                    if (!l) return;
+                    let entry = boqByProject.get(l.kodeProject);
+                    if (!entry) {
+                        entry = { awal: 0, akhir: 0, hasRekon: false };
+                        boqByProject.set(l.kodeProject, entry);
+                    }
+                    const unit = (l.isClientMaterial ? 0 : (Number(l.hargaMaterial) || 0)) + (Number(l.hargaJasa) || 0);
+                    entry.awal += (Number(l.volAwal) || 0) * unit;
+                    const vk = Number(l.volAkhir) || 0;
+                    entry.akhir += vk * unit;
+                    if (vk > 0) entry.hasRekon = true;
+                });
+
+                const logsByProject = new Map();
+                (this.docLogs || []).forEach(l => {
+                    if (!l || !l.kodeProject) return;
+                    let arr = logsByProject.get(l.kodeProject);
+                    if (!arr) {
+                        arr = [];
+                        logsByProject.set(l.kodeProject, arr);
+                    }
+                    arr.push(l);
+                });
+                logsByProject.forEach(arr => {
+                    arr.sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
+                });
+
+                const cwStatuses = [
+                    'CLOSED DOCUMENT',
+                    'FAC |BAST FINAL',
+                    'PAC |BAST I',
+                    'VERIF PUSAT',
+                    'RECON ACM YOFC',
+                    'RFSC',
+                    'TTD KLIEN',
+                    'MENUNGGU FORM OPNAME',
+                    'ONGOING',
+                    'ATP',
+                    'PRA ATP',
+                    'IMPLEMENTASI',
+                    'BELUM LENGKAP',
+                    'PERMIT / SND (ORDER)'
+                ];
+                const planStatuses = ['DELIVERY', 'DRM', 'DESIGN', 'SURVEY', 'PERMIT'];
+                const readyInvStatuses = new Set(['RFSC', 'TTD KLIEN', 'RECON ACM YOFC', 'VERIF PUSAT', 'PAC |BAST I', 'FAC |BAST FINAL', 'CLOSED DOCUMENT']);
+
+                const computeAtCutoff = (cutoffStr) => {
+                    const invByPo = new Map();
+                    let cashBankCount = 0;
+                    let cashBankDpp = 0;
+                    let sudahFakturCount = 0;
+                    let sudahFakturDpp = 0;
+                    let orphanDraftCount = 0;
+                    let orphanDraftDpp = 0;
+
+                    filteredInvs.forEach(inv => {
+                        const st = String(inv.statusPembayaran || '').trim().toUpperCase();
+                        const dpp = Number(inv.nilaiDpp) || 0;
+                        const fp = String(inv.noFakturPajak || '').trim();
+                        const hasFaktur = Boolean(fp && fp !== '-');
+                        const poKey = (inv.noPO || '').trim().toLowerCase();
+                        const tglCb = (inv.tglCb || inv.tglInvoice || '').slice(0, 10);
+                        const tglInv = (inv.tglInvoice || inv.tglCb || '').slice(0, 10);
+
+                        const isLunasAt = st === 'LUNAS' && (!cutoffStr || !tglCb || tglCb <= cutoffStr);
+                        const isFakturAt = (hasFaktur || st === 'LUNAS' || st === 'OUTSTANDING') && (!cutoffStr || !tglInv || tglInv <= cutoffStr);
+                        const isDraftAt = st === 'BELUM DITAGIHKAN' && !hasFaktur && (!cutoffStr || !tglInv || tglInv <= cutoffStr);
+
+                        if (isLunasAt) {
+                            cashBankCount++;
+                            cashBankDpp += dpp;
+                            if (poKey) {
+                                const cur = invByPo.get(poKey) || { lunas: 0, faktur: 0, draft: 0 };
+                                cur.lunas += dpp;
+                                invByPo.set(poKey, cur);
+                            }
+                        }
+                        if (isFakturAt) {
+                            sudahFakturCount++;
+                            sudahFakturDpp += dpp;
+                            if (poKey) {
+                                const cur = invByPo.get(poKey) || { lunas: 0, faktur: 0, draft: 0 };
+                                cur.faktur += dpp;
+                                invByPo.set(poKey, cur);
+                            }
+                        } else if (isDraftAt && dpp > 0) {
+                            if (poKey && filteredPoSet.has(poKey)) {
+                                const cur = invByPo.get(poKey) || { lunas: 0, faktur: 0, draft: 0 };
+                                cur.draft += dpp;
+                                invByPo.set(poKey, cur);
+                            } else {
+                                orphanDraftCount++;
+                                orphanDraftDpp += dpp;
+                            }
+                        }
+                    });
+
+                    const makeBucket = () => ({ count: 0, boqFinal: 0, piutang: 0, projects: [] });
+                    const poClosed = makeBucket();
+                    const sudahPo = makeBucket();
+                    const belumPo = makeBucket();
+                    const totalOrder = makeBucket();
+                    const piutangBucket = makeBucket();
+                    const belumFakturBucket = makeBucket();
+                    const persiapanBucket = { count: orphanDraftCount, boqFinal: orphanDraftDpp, projects: [] };
+                    const cwMap = {};
+                    cwStatuses.forEach(s => { cwMap[s] = makeBucket(); });
+                    const planMap = {};
+                    planStatuses.forEach(s => { planMap[s] = makeBucket(); });
+                    const planTotal = makeBucket();
+
+                    filteredProjects.forEach(p => {
+                        if (cutoffStr && p.masa && p.masa > cutoffStr) return;
+
+                        const prjLogs = logsByProject.get(p.kodeProject) || [];
+                        let statusDoc = 'BELUM LENGKAP';
+                        let statusPo = '';
+
+                        if (!cutoffStr) {
+                            statusDoc = this.getProjectStatusDoc(p.kodeProject);
+                            statusPo = this.getProjectStatusPo(p.kodeProject);
+                        } else if (prjLogs.length === 0) {
+                            statusDoc = this.getProjectStatusDoc(p.kodeProject);
+                            statusPo = this.getProjectStatusPo(p.kodeProject);
+                        } else {
+                            const pastLog = prjLogs.find(l => !l.tanggal || l.tanggal <= cutoffStr);
+                            if (pastLog) {
+                                statusDoc = this.normalizeDocStatus(pastLog.status);
+                                statusPo = pastLog.statusPo || '';
+                            } else {
+                                statusDoc = 'BELUM LENGKAP';
+                                statusPo = '';
+                            }
+                        }
+
+                        const approvedBa = typeof this.getApprovedClientBaRekonDoc === 'function'
+                            ? this.getApprovedClientBaRekonDoc(p.kodeProject)
+                            : null;
+                        const b = boqByProject.get(p.kodeProject);
+                        let boqFinal = 0;
+                        if (approvedBa && approvedBa.summary && approvedBa.summary.totalNilaiAkhirKlien !== undefined) {
+                            const appDate = (approvedBa.tanggal || '').slice(0, 10);
+                            if (!cutoffStr || !appDate || appDate <= cutoffStr) {
+                                boqFinal = Number(approvedBa.summary.totalNilaiAkhirKlien) || 0;
+                            } else if (b) {
+                                boqFinal = b.awal;
+                            }
+                        } else if (b) {
+                            boqFinal = (b.hasRekon || b.akhir > 0) ? b.akhir : b.awal;
+                        }
+
+                        const poKey = (p.noPO || '').trim().toLowerCase();
+                        const poInv = poKey ? (invByPo.get(poKey) || { lunas: 0, faktur: 0, draft: 0 }) : { lunas: 0, faktur: 0, draft: 0 };
+                        const piutang = Math.max(0, boqFinal - poInv.lunas);
+                        const prjRow = {
+                            kodeProject: p.kodeProject,
+                            projectName: p.projectName,
+                            region: p.region || '-',
+                            noPO: p.noPO || '-',
+                            boqFinal,
+                            dppLunas: poInv.lunas,
+                            piutang,
+                            statusDoc,
+                            statusPo: statusPo || '-'
+                        };
+
+                        if (this.isProjectExcludedFromTotalByPlan(p, statusDoc)) {
+                            const bucket = planMap[statusDoc] || planMap['PERMIT'];
+                            bucket.count++;
+                            bucket.boqFinal += boqFinal;
+                            bucket.projects.push(prjRow);
+                            planTotal.count++;
+                            planTotal.boqFinal += boqFinal;
+                            planTotal.projects.push(prjRow);
+                            return;
+                        }
+
+                        totalOrder.count++;
+                        totalOrder.boqFinal += boqFinal;
+                        totalOrder.piutang += piutang;
+                        totalOrder.projects.push(prjRow);
+
+                        if (piutang > 0) {
+                            piutangBucket.count++;
+                            piutangBucket.boqFinal += piutang;
+                            piutangBucket.projects.push(prjRow);
+                        }
+
+                        const poUpper = String(statusPo || '').trim().toUpperCase();
+                        const targetPoBucket = poUpper === 'CLOSED PO' ? poClosed : (poUpper === 'SUDAH PO' ? sudahPo : belumPo);
+                        targetPoBucket.count++;
+                        targetPoBucket.boqFinal += boqFinal;
+                        targetPoBucket.projects.push(prjRow);
+
+                        if (boqFinal - poInv.faktur > 0) {
+                            belumFakturBucket.count++;
+                            belumFakturBucket.boqFinal += Math.max(0, boqFinal - poInv.faktur);
+                            belumFakturBucket.projects.push(prjRow);
+                        }
+
+                        if (poInv.draft > 0) {
+                            persiapanBucket.count++;
+                            persiapanBucket.boqFinal += poInv.draft;
+                            persiapanBucket.projects.push(prjRow);
+                        } else if (readyInvStatuses.has(statusDoc) && (boqFinal - poInv.faktur) > 0) {
+                            persiapanBucket.count++;
+                            persiapanBucket.boqFinal += Math.max(0, boqFinal - poInv.faktur);
+                            persiapanBucket.projects.push(prjRow);
+                        }
+
+                        const cwKey = cwMap[statusDoc] ? statusDoc : (this.isPlanProjectStatus(statusDoc) ? 'PERMIT / SND (ORDER)' : 'BELUM LENGKAP');
+                        const cwBucket = cwMap[cwKey];
+                        cwBucket.count++;
+                        cwBucket.boqFinal += boqFinal;
+                        cwBucket.piutang += piutang;
+                        cwBucket.projects.push(prjRow);
+                    });
+
+                    const totalPiutangValue = Math.max(0, totalOrder.boqFinal - cashBankDpp);
+
+                    return {
+                        cashBank: { count: cashBankCount, boqFinal: cashBankDpp, projects: totalOrder.projects.filter(x => x.dppLunas > 0) },
+                        sudahFaktur: { count: sudahFakturCount, boqFinal: sudahFakturDpp, projects: totalOrder.projects.filter(x => !belumFakturBucket.projects.includes(x)) },
+                        belumFaktur: { count: belumFakturBucket.count, boqFinal: Math.max(0, totalOrder.boqFinal - sudahFakturDpp), projects: belumFakturBucket.projects },
+                        persiapanInv: persiapanBucket,
+                        poClosed,
+                        sudahPo,
+                        belumPo,
+                        totalOrder,
+                        piutang: { count: piutangBucket.count, boqFinal: totalPiutangValue, projects: piutangBucket.projects },
+                        cwMap,
+                        planMap,
+                        planTotal
+                    };
+                };
+
+                const prev = computeAtCutoff(lastFriday);
+                const curr = computeAtCutoff(null);
+                const totalPiutangDenom = curr.cwMap
+                    ? Object.values(curr.cwMap).reduce((s, b) => s + b.piutang, 0)
+                    : 0;
+
+                const adminRows = [
+                    { no: 'A.1', label: 'CASH & BANK (DPP LUNAS)', prev: prev.cashBank, curr: curr.cashBank },
+                    { no: 'A.2', label: 'SUDAH FAKTUR', prev: prev.sudahFaktur, curr: curr.sudahFaktur },
+                    { no: 'A.3', label: 'BELUM FAKTUR', prev: prev.belumFaktur, curr: curr.belumFaktur },
+                    { no: 'A.4', label: 'PERSIAPAN DOKUMEN INV', prev: prev.persiapanInv, curr: curr.persiapanInv },
+                    { no: 'A.5', label: 'PO CLOSED', prev: prev.poClosed, curr: curr.poClosed },
+                    { no: 'A.6', label: 'SUDAH PO', prev: prev.sudahPo, curr: curr.sudahPo },
+                    { no: 'A.7', label: 'BELUM PO', prev: prev.belumPo, curr: curr.belumPo }
+                ];
+
+                const cwRows = cwStatuses
+                    .filter(s => s !== 'PERMIT / SND (ORDER)' || curr.cwMap[s].count > 0 || prev.cwMap[s].count > 0)
+                    .map(s => {
+                        const c = curr.cwMap[s];
+                        const p = prev.cwMap[s];
+                        const pct = totalPiutangDenom > 0 ? Math.round((c.piutang / totalPiutangDenom) * 1000) / 10 : 0;
+                        return { label: s, prev: p, curr: c, piutang: c.piutang, pctPiutang: pct };
+                    });
+
+                const planRows = planStatuses.map(s => ({
+                    label: s,
+                    prev: prev.planMap[s],
+                    curr: curr.planMap[s]
+                }));
+
+                return {
+                    lastFriday,
+                    lastFridayLabel: this.formatDateShortId(lastFriday),
+                    adminRows,
+                    totalOrderPrev: prev.totalOrder,
+                    totalOrderCurr: curr.totalOrder,
+                    piutangPrev: prev.piutang,
+                    piutangCurr: curr.piutang,
+                    cwRows,
+                    planTotalPrev: prev.planTotal,
+                    planTotalCurr: curr.planTotal,
+                    planRows
+                };
+            });
+        },
+
+        openDcReportDrilldown(title, bucket) {
+            const list = Array.isArray(bucket?.projects) ? bucket.projects : [];
+            this.docStatusModal = {
+                title: title || 'Daftar Project',
+                statusKey: 'DC_REPORT',
+                search: '',
+                showFinanceCols: true,
+                projects: list
+            };
+            this.modalTitle = title + ' (' + list.length + ' Project)';
+            this.activeModal = 'doc-status-projects';
+            this.scheduleIconRefresh();
+        },
         unreadNotificationsCount() {
             if (typeof this.getMyNotifications === 'function' && typeof this.isNotificationReadByMe === 'function') {
                 return this.getMyNotifications(false).filter(n => !this.isNotificationReadByMe(n)).length;
