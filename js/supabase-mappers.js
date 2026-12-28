@@ -191,6 +191,7 @@ window.ACM_SupabaseMappers = {
         return {
             kode_project: d.kodeProject,
             status: d.status || 'BELUM LENGKAP',
+            status_po: d.statusPo || 'Belum PO',
             updated_by: d.updatedBy || '',
             updated_at: d.updatedAt || ''
         };
@@ -199,6 +200,7 @@ window.ACM_SupabaseMappers = {
         return {
             kodeProject: r.kode_project,
             status: r.status || 'BELUM LENGKAP',
+            statusPo: (r.status_po || '').trim(),
             updatedBy: r.updated_by || '',
             updatedAt: r.updated_at || ''
         };
@@ -211,6 +213,7 @@ window.ACM_SupabaseMappers = {
             kode_project: d.kodeProject,
             project_name: d.projectName || '',
             status: d.status || 'IMPLEMENTASI',
+            status_po: d.statusPo || '',
             keterangan: d.keterangan || '',
             attachment_url: d.attachmentUrl || '',
             attachment_name: d.attachmentName || '',
@@ -225,6 +228,7 @@ window.ACM_SupabaseMappers = {
             kodeProject: r.kode_project || '',
             projectName: r.project_name || '',
             status: r.status || 'IMPLEMENTASI',
+            statusPo: (r.status_po || '').trim(),
             keterangan: r.keterangan || '',
             attachmentUrl: r.attachment_url || '',
             attachmentName: r.attachment_name || '',
@@ -232,7 +236,6 @@ window.ACM_SupabaseMappers = {
             updatedAt: r.updated_at || ''
         };
     },
-
     mapProjectBoqToDb(l) {
         return {
             id: l.id,
