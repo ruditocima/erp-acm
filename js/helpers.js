@@ -1257,6 +1257,114 @@
             );
         },
 
+        getDashboardKpiStats() {
+            return this.memoizeFrame('dashKpiStats', () => {
+                const projects = Array.isArray(this.masterProject) ? this.masterProject : [];
+                const validCodes = new Set(projects.map(p => p.kodeProject).filter(Boolean));
+                const invs = Array.isArray(this.clientInvoices) ? this.clientInvoices : [];
+
+                const totalSite = projects.length;
+                let sudahPoCount = 0;
+                let rekonDoneCount = 0;
+
+                const boqByProject = new Map();
+                (this.projectBoqLines || []).forEach(l => {
+                    if (!l || !validCodes.has(l.kodeProject)) return;
+                    let entry = boqByProject.get(l.kodeProject);
+                    if (!entry) {
+                        entry = { awal: 0, akhir: 0, hasRekon: false };
+                        boqByProject.set(l.kodeProject, entry);
+                    }
+                    const unit = (l.isClientMaterial ? 0 : (Number(l.hargaMaterial) || 0)) + (Number(l.hargaJasa) || 0);
+                    const va = Number(l.volAwal) || 0;
+                    const vk = Number(l.volAkhir) || 0;
+                    entry.awal += va * unit;
+                    entry.akhir += vk * unit;
+                    if (vk > 0) entry.hasRekon = true;
+                });
+
+                let totalPoAwal = 0;
+                let totalPoAkhir = 0;
+
+                projects.forEach(p => {
+                    const stPo = typeof this.getProjectStatusPo === 'function'
+                        ? String(this.getProjectStatusPo(p.kodeProject) || '').toUpperCase()
+                        : '';
+                    if (stPo === 'SUDAH PO' || stPo === 'CLOSED PO') sudahPoCount++;
+
+                    const approvedBa = typeof this.getApprovedClientBaRekonDoc === 'function'
+                        ? this.getApprovedClientBaRekonDoc(p.kodeProject)
+                        : null;
+                    const b = boqByProject.get(p.kodeProject);
+
+                    if (b) {
+                        totalPoAwal += b.awal;
+                        if (approvedBa && approvedBa.summary && approvedBa.summary.totalNilaiAkhirKlien !== undefined) {
+                            totalPoAkhir += Number(approvedBa.summary.totalNilaiAkhirKlien) || 0;
+                            rekonDoneCount++;
+                        } else if (b.hasRekon || b.akhir > 0) {
+                            totalPoAkhir += b.akhir;
+                            rekonDoneCount++;
+                        } else {
+                            totalPoAkhir += b.awal;
+                        }
+                    } else if (approvedBa && approvedBa.summary && approvedBa.summary.totalNilaiAkhirKlien !== undefined) {
+                        totalPoAkhir += Number(approvedBa.summary.totalNilaiAkhirKlien) || 0;
+                        rekonDoneCount++;
+                    }
+                });
+
+                let sudahCair = 0;
+                let sudahCairDpp = 0;
+                let sudahFaktur = 0;
+                let sudahFakturCount = 0;
+                let outstandingNett = 0;
+
+                invs.forEach(inv => {
+                    if (!inv) return;
+                    const st = String(inv.statusPembayaran || '').trim().toUpperCase();
+                    const dpp = Number(inv.nilaiDpp) || 0;
+                    const nett = Number(inv.nettTerima) || 0;
+                    const fp = String(inv.noFakturPajak || '').trim();
+                    const hasFaktur = Boolean(fp && fp !== '-');
+
+                    if (st === 'LUNAS') {
+                        sudahCair += nett;
+                        sudahCairDpp += dpp;
+                    } else if (st === 'OUTSTANDING') {
+                        outstandingNett += nett;
+                    }
+
+                    if (hasFaktur || st === 'LUNAS' || st === 'OUTSTANDING') {
+                        sudahFaktur += dpp;
+                        sudahFakturCount++;
+                    }
+                });
+
+                const belumFaktur = Math.max(0, totalPoAkhir - sudahFaktur);
+                const sisaPiutang = Math.max(0, totalPoAkhir - sudahCairDpp);
+                const persenCair = totalPoAkhir > 0
+                    ? Math.min(100, Math.max(0, Math.round((sudahCairDpp / totalPoAkhir) * 1000) / 10))
+                    : 0;
+
+                return {
+                    totalSite,
+                    sudahPoCount,
+                    rekonDoneCount,
+                    totalPoAwal,
+                    totalPoAkhir,
+                    sudahCair,
+                    sudahCairDpp,
+                    sudahFaktur,
+                    sudahFakturCount,
+                    belumFaktur,
+                    sisaPiutang,
+                    outstandingNett,
+                    persenCair
+                };
+            });
+        },
+
         unreadNotificationsCount() {
             if (typeof this.getMyNotifications === 'function' && typeof this.isNotificationReadByMe === 'function') {
                 return this.getMyNotifications(false).filter(n => !this.isNotificationReadByMe(n)).length;
