@@ -336,6 +336,7 @@ window.ACM_State = {
     docLogs: [],
     docFilterStatus: 'ALL',
     docDisplayLimit: 40,
+    docStatusModal: { title: '', statusKey: '', search: '', projects: [] },
     docForm: {
         tanggal: new Date().toISOString().split('T')[0],
         kodeProject: '',
