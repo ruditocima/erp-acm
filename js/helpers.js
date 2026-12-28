@@ -1319,6 +1319,11 @@
                 let sudahFaktur = 0;
                 let sudahFakturCount = 0;
                 let outstandingNett = 0;
+                const billedByPo = new Map();
+                const draftByPo = new Map();
+                let orphanDraftInv = 0;
+                let orphanDraftCount = 0;
+                const projectPoSet = new Set(projects.map(p => (p.noPO || '').trim().toLowerCase()).filter(Boolean));
 
                 invs.forEach(inv => {
                     if (!inv) return;
@@ -1327,6 +1332,7 @@
                     const nett = Number(inv.nettTerima) || 0;
                     const fp = String(inv.noFakturPajak || '').trim();
                     const hasFaktur = Boolean(fp && fp !== '-');
+                    const poKey = (inv.noPO || '').trim().toLowerCase();
 
                     if (st === 'LUNAS') {
                         sudahCair += nett;
@@ -1338,10 +1344,55 @@
                     if (hasFaktur || st === 'LUNAS' || st === 'OUTSTANDING') {
                         sudahFaktur += dpp;
                         sudahFakturCount++;
+                        if (poKey) {
+                            billedByPo.set(poKey, (billedByPo.get(poKey) || 0) + dpp);
+                        }
+                    } else if (st === 'BELUM DITAGIHKAN' && dpp > 0) {
+                        if (poKey && projectPoSet.has(poKey)) {
+                            draftByPo.set(poKey, (draftByPo.get(poKey) || 0) + dpp);
+                        } else {
+                            orphanDraftInv += dpp;
+                            orphanDraftCount++;
+                        }
                     }
                 });
 
                 const belumFaktur = Math.max(0, totalPoAkhir - sudahFaktur);
+
+                const readyDocStatuses = new Set(['RECON ACM-YOFC', 'VERIF PUSAT', 'PAC | BAST I', 'FAC | BAST FINAL', 'CLOSED DC']);
+                let persiapanInvRaw = orphanDraftInv;
+                let persiapanInvCount = orphanDraftCount;
+
+                projects.forEach(p => {
+                    const poKey = (p.noPO || '').trim().toLowerCase();
+                    const draftDpp = poKey ? (draftByPo.get(poKey) || 0) : 0;
+                    if (draftDpp > 0) {
+                        persiapanInvRaw += draftDpp;
+                        persiapanInvCount++;
+                        return;
+                    }
+                    const docSt = String(this.getProjectStatusDoc(p.kodeProject) || '').trim().toUpperCase();
+                    if (!readyDocStatuses.has(docSt)) return;
+
+                    const approvedBa = typeof this.getApprovedClientBaRekonDoc === 'function'
+                        ? this.getApprovedClientBaRekonDoc(p.kodeProject)
+                        : null;
+                    const b = boqByProject.get(p.kodeProject);
+                    let prjPoAkhir = 0;
+                    if (approvedBa && approvedBa.summary && approvedBa.summary.totalNilaiAkhirKlien !== undefined) {
+                        prjPoAkhir = Number(approvedBa.summary.totalNilaiAkhirKlien) || 0;
+                    } else if (b) {
+                        prjPoAkhir = (b.hasRekon || b.akhir > 0) ? b.akhir : b.awal;
+                    }
+                    const prjBilled = poKey ? (billedByPo.get(poKey) || 0) : 0;
+                    const sisaReady = Math.max(0, prjPoAkhir - prjBilled);
+                    if (sisaReady > 0) {
+                        persiapanInvRaw += sisaReady;
+                        persiapanInvCount++;
+                    }
+                });
+
+                const persiapanInv = Math.min(belumFaktur, Math.max(0, persiapanInvRaw));
                 const sisaPiutang = Math.max(0, totalPoAkhir - sudahCairDpp);
                 const persenCair = totalPoAkhir > 0
                     ? Math.min(100, Math.max(0, Math.round((sudahCairDpp / totalPoAkhir) * 1000) / 10))
@@ -1358,6 +1409,8 @@
                     sudahFaktur,
                     sudahFakturCount,
                     belumFaktur,
+                    persiapanInv,
+                    persiapanInvCount,
                     sisaPiutang,
                     outstandingNett,
                     persenCair
