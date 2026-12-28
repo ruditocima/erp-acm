@@ -1840,7 +1840,7 @@ window.ACM_ExportPdf = {
 
     exportClientInvoicesCSV() {
         const headers = ['No', 'Area', 'No PO', 'Lokasi Pekerjaan', 'Term Inv', 'No Invoice', 'Tgl Invoice', 'No Faktur Pajak', 'Nilai DPP', 'PPh 1.75%', 'PPN 11%', 'Nett Terima CB', 'Tgl CB', 'Status Pembayaran'];
-        const rows = (this.clientInvoices || []).map((inv, i) => [
+        const rows = this.getFilteredClientInvoicesList().map((inv, i) => [
             i + 1,
             inv.area,
             inv.noPO,
