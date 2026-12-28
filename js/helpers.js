@@ -1277,6 +1277,20 @@
                     });
                 }
 
+                const clientRekonActionable = (typeof this.getPendingClientBaRekonApprovals === 'function' ? this.getPendingClientBaRekonApprovals() : [])
+                    .filter(d => this.canApproveClientBaRekon(d));
+                if (clientRekonActionable.length > 0) {
+                    items.push({
+                        id: 'act-client-rekon',
+                        badge: 'BA REKON KLIEN',
+                        badgeClass: 'bg-emerald-500/20 text-emerald-300',
+                        title: clientRekonActionable.length + ' BA Rekon Klien Menunggu Persetujuan PM',
+                        subtitle: 'Contoh: ' + clientRekonActionable[0].noBaRekonKlien + ' (' + clientRekonActionable[0].kodeProject + ')',
+                        actionLabel: 'Review BA Klien →',
+                        onClick: () => this.openClientRekonPdfFromQueue(clientRekonActionable[0])
+                    });
+                }
+
                 const bastActionable = (typeof this.getPendingWarehouseBastApprovals === 'function' ? this.getPendingWarehouseBastApprovals() : [])
                     .filter(d => this.canApproveWarehouseBast(d));
                 if (bastActionable.length > 0) {
