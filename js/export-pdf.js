@@ -532,7 +532,17 @@ window.ACM_ExportPdf = {
         doc.setLineWidth(0.7);
         doc.line(margin, 26, pageW - margin, 26);
 
-        let y = 31;
+        let y = 29;
+        if (d.status && d.status !== 'Approved') {
+            doc.setFillColor(254, 243, 199);
+            doc.setDrawColor(180, 83, 9);
+            doc.rect(margin, y, contentW, 5.8, 'FD');
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(7.4);
+            doc.setTextColor(120, 53, 15);
+            doc.text('DOKUMEN DRAFT / MENUNGGU PERSETUJUAN PM (' + d.status + ')', pageW / 2, y + 4, { align: 'center' });
+            y += 8;
+        }
         doc.setFontSize(8);
         doc.setTextColor(15, 23, 42);
         doc.setFont('helvetica', 'normal');
@@ -656,19 +666,40 @@ window.ACM_ExportPdf = {
             doc.addPage();
             y = 20;
         }
-        const sigW = contentW / 2;
+        const isSubmitted = d.status === 'Pending Approval' || d.status === 'Approved';
+        const sigW = contentW / 3;
         [
-            ['Disetujui Oleh Pihak Klien,', d.clientName || 'Klien', d.picKlien || '( .............................. )'],
-            ['Diajukan Oleh Pelaksana,', 'PT ACERO CETHA METALINDO', d.picAcm || '( .............................. )']
+            ['Diajukan Oleh,', 'Operasional / Site', d.createdBy || d.picAcm || '( ........................ )', isSubmitted ? 'SUBMIT' : '', d.createdAt || ''],
+            ['Disetujui Oleh,', 'Project Manager', d.status === 'Approved' ? (d.approvedBy || 'PM') : '( Menunggu PM )', d.status === 'Approved' ? 'APPROVED' : '', d.approvedAt || ''],
+            ['Disetujui Pihak Klien,', d.clientName || 'Klien', d.picKlien || '( ........................ )', '', '']
         ].forEach((st, idx) => {
             const sx = margin + sigW * (idx + 0.5);
             doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8);
+            doc.setFontSize(7.8);
+            doc.setTextColor(15, 23, 42);
             doc.text(st[0], sx, y, { align: 'center' });
             doc.setFont('helvetica', 'bold');
-            doc.text(st[1], sx, y + 4.2, { align: 'center' });
-            doc.text(st[2], sx, y + 22, { align: 'center' });
-            doc.line(sx - 25, y + 23, sx + 25, y + 23);
+            doc.text(doc.splitTextToSize(st[1], sigW - 4), sx, y + 4, { align: 'center' });
+            if (st[3]) {
+                const isApp = st[3] === 'APPROVED';
+                doc.setDrawColor(isApp ? 4 : 14, isApp ? 120 : 116, isApp ? 87 : 144);
+                doc.setTextColor(isApp ? 4 : 14, isApp ? 120 : 116, isApp ? 87 : 144);
+                doc.setFontSize(6.8);
+                doc.rect(sx - 12, y + 9.5, 24, 5);
+                doc.text(st[3], sx, y + 13, { align: 'center' });
+            }
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(7.8);
+            doc.setTextColor(15, 23, 42);
+            doc.text(doc.splitTextToSize(st[2], sigW - 4), sx, y + 21, { align: 'center' });
+            doc.setDrawColor(100, 116, 139);
+            doc.line(sx - 21, y + 22.5, sx + 21, y + 22.5);
+            if (st[4]) {
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(6.6);
+                doc.setTextColor(71, 85, 105);
+                doc.text(String(st[4]), sx, y + 26, { align: 'center' });
+            }
         });
 
         doc.save(safeBase + '.pdf');
