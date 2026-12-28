@@ -1672,18 +1672,22 @@ window.ACM_ModulesProjectMaster = {
     },
 
     getDocStatusBucketKey(status) {
-        const raw = String(status || '').trim().toUpperCase();
-        if (raw.includes('FAC')) return 'fac';
-        if (raw.includes('CLOSED')) return 'closedDc';
-        if (raw.includes('RECON')) return 'recon';
-        if (raw.includes('VERIF')) return 'verif';
-        if (raw.includes('PAC')) return 'pac';
-        if (raw.includes('ONGOING')) return 'ongoing';
-        if (raw.includes('UPLOAD')) return 'upload';
-        if (raw.includes('RFSC')) return 'rfsc';
-        if (raw.includes('PRA ATP')) return 'praAtp';
-        if (raw.includes('ATP')) return 'atp';
-        if (raw.includes('IMPL')) return 'impl';
+        const norm = typeof this.normalizeDocStatus === 'function'
+            ? this.normalizeDocStatus(status)
+            : String(status || '').trim().toUpperCase();
+        if (['PERMIT', 'SURVEY', 'DESIGN', 'DRM', 'DELIVERY'].includes(norm)) return 'plan';
+        if (norm === 'FAC |BAST FINAL') return 'fac';
+        if (norm === 'CLOSED DOCUMENT') return 'closedDc';
+        if (norm === 'RECON ACM YOFC') return 'recon';
+        if (norm === 'VERIF PUSAT') return 'verif';
+        if (norm === 'PAC |BAST I') return 'pac';
+        if (norm === 'ONGOING') return 'ongoing';
+        if (norm === 'MENUNGGU FORM OPNAME') return 'opname';
+        if (norm === 'TTD KLIEN') return 'ttd';
+        if (norm === 'RFSC') return 'rfsc';
+        if (norm === 'PRA ATP') return 'praAtp';
+        if (norm === 'ATP') return 'atp';
+        if (norm === 'IMPLEMENTASI') return 'impl';
         return 'belum';
     },
 
@@ -1699,13 +1703,15 @@ window.ACM_ModulesProjectMaster = {
         return this.memoizeFrame('docTrackerStats', () => {
             const list = Array.isArray(this.masterProject) ? this.masterProject : [];
             const stats = {
-                total: list.length,
+                total: 0,
+                plan: 0,
                 belum: 0,
                 impl: 0,
                 praAtp: 0,
                 atp: 0,
                 ongoing: 0,
-                upload: 0,
+                opname: 0,
+                ttd: 0,
                 rfsc: 0,
                 recon: 0,
                 verif: 0,
@@ -1719,30 +1725,45 @@ window.ACM_ModulesProjectMaster = {
 
             list.forEach(p => {
                 if (!p) return;
-                const key = this.getDocStatusBucketKey(this.getProjectStatusDoc(p.kodeProject));
+                const stDoc = this.getProjectStatusDoc(p.kodeProject);
+                const isPlanExcluded = typeof this.isProjectExcludedFromTotalByPlan === 'function'
+                    && this.isProjectExcludedFromTotalByPlan(p, stDoc);
+                if (isPlanExcluded) {
+                    stats.plan += 1;
+                    return;
+                }
+                stats.total += 1;
+                const key = this.getDocStatusBucketKey(stDoc);
                 if (Object.prototype.hasOwnProperty.call(stats, key)) {
                     stats[key] += 1;
                 }
                 const poKey = this.getDocPoStatusBucketKey(this.getProjectStatusPo(p.kodeProject));
                 if (poKey === 'closedPo') stats.poClosed += 1;
                 else if (poKey === 'sudahPo') stats.poSudah += 1;
-                else stats.poBelum += 1;
+                else if (poKey === 'belumPo') stats.poBelum += 1;
             });
 
             return stats;
         });
     },
-
     openDocStatusProjectsModal(bucketKey, statusLabel) {
         const list = Array.isArray(this.masterProject) ? this.masterProject : [];
-        const matched = bucketKey === 'ALL'
-            ? [...list]
-            : list.filter(p => p && this.getDocStatusBucketKey(this.getProjectStatusDoc(p.kodeProject)) === bucketKey);
+        const matched = list.filter(p => {
+            if (!p) return false;
+            const stDoc = this.getProjectStatusDoc(p.kodeProject);
+            const isPlanExcl = typeof this.isProjectExcludedFromTotalByPlan === 'function'
+                && this.isProjectExcludedFromTotalByPlan(p, stDoc);
+            if (bucketKey === 'plan') return isPlanExcl;
+            if (isPlanExcl) return false;
+            if (bucketKey === 'ALL') return true;
+            return this.getDocStatusBucketKey(stDoc) === bucketKey;
+        });
 
         this.docStatusModal = {
             title: statusLabel || 'Semua Status',
             statusKey: bucketKey,
             search: '',
+            showFinanceCols: false,
             projects: matched.map(p => ({
                 kodeProject: p.kodeProject || '',
                 projectName: p.projectName || '-',
@@ -1757,12 +1778,20 @@ window.ACM_ModulesProjectMaster = {
 
     openDocPoProjectsModal(poBucketKey, poLabel) {
         const list = Array.isArray(this.masterProject) ? this.masterProject : [];
-        const matched = list.filter(p => p && this.getDocPoStatusBucketKey(this.getProjectStatusPo(p.kodeProject)) === poBucketKey);
+        const matched = list.filter(p => {
+            if (!p) return false;
+            const stDoc = this.getProjectStatusDoc(p.kodeProject);
+            if (typeof this.isProjectExcludedFromTotalByPlan === 'function' && this.isProjectExcludedFromTotalByPlan(p, stDoc)) {
+                return false;
+            }
+            return this.getDocPoStatusBucketKey(this.getProjectStatusPo(p.kodeProject)) === poBucketKey;
+        });
 
         this.docStatusModal = {
             title: 'Status PO: ' + (poLabel || ''),
             statusKey: poBucketKey,
             search: '',
+            showFinanceCols: false,
             projects: matched.map(p => ({
                 kodeProject: p.kodeProject || '',
                 projectName: p.projectName || '-',
@@ -1774,7 +1803,6 @@ window.ACM_ModulesProjectMaster = {
         this.activeModal = 'doc-status-projects';
         this.scheduleIconRefresh();
     },
-
     getFilteredDocStatusModalProjects() {
         const list = Array.isArray(this.docStatusModal?.projects) ? this.docStatusModal.projects : [];
         const q = (this.docStatusModal?.search || '').trim().toLowerCase();
