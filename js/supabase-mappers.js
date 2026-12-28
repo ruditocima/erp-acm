@@ -694,22 +694,80 @@ window.ACM_SupabaseMappers = {
         };
     },
 
-    mapRekonMaterialToDb(m) {
+    mapClientBaRekonDocToDb(doc) {
         return {
-            id: m.id,
-            kode_project: m.kodeProject,
-            subcont_id: m.subcontId || null,
-            segmen: (m.segmen || '').trim(),
-            kode_barang: m.kodeBarang || null,
-            nama_barang: m.namaBarang || '',
-            satuan: m.satuan || '',
-            qty_ambil: Number(m.qtyAmbil) || 0,
-            qty_terpasang: Number(m.qtyTerpasang) || 0,
-            qty_return: Number(m.qtyReturn) || 0,
-            harga_satuan: Number(m.hargaSatuan) || 0,
-            keterangan: m.keterangan || ''
+            id: doc.id,
+            no_ba_rekon_klien: doc.noBaRekonKlien,
+            kode_project: doc.kodeProject,
+            project_name: doc.projectName || '',
+            no_po: doc.noPO || '',
+            client_name: doc.clientName || '',
+            region: doc.region || '',
+            tanggal: doc.tanggal || '',
+            pic_klien: doc.picKlien || '',
+            pic_acm: doc.picAcm || '',
+            notes: doc.notes || '',
+            rows_json: Array.isArray(doc.rows) ? doc.rows : [],
+            summary_json: doc.summary || {},
+            status: doc.status || 'Draft',
+            created_by: doc.createdBy || '',
+            created_by_id: doc.createdById || '',
+            created_by_role: doc.createdByRole || '',
+            created_by_jabatan: doc.createdByJabatan || '',
+            created_at: doc.createdAt || '',
+            approved_by: doc.approvedBy || '',
+            approved_by_id: doc.approvedById || '',
+            approved_by_role: doc.approvedByRole || '',
+            approved_by_jabatan: doc.approvedByJabatan || '',
+            approved_at: doc.approvedAt || '',
+            rejected_by: doc.rejectedBy || '',
+            rejected_reason: doc.rejectedReason || ''
         };
     },
+    mapClientBaRekonDocFromDb(r) {
+        const parseArr = (v) => {
+            if (Array.isArray(v)) return v;
+            if (typeof v === 'string' && v.trim()) {
+                try { const p = JSON.parse(v); return Array.isArray(p) ? p : []; } catch { return []; }
+            }
+            return [];
+        };
+        let summary = {};
+        if (r.summary_json && typeof r.summary_json === 'object') summary = r.summary_json;
+        else if (typeof r.summary_json === 'string' && r.summary_json.trim()) {
+            try { summary = JSON.parse(r.summary_json); } catch { summary = {}; }
+        }
+        return {
+            id: r.id,
+            noBaRekonKlien: r.no_ba_rekon_klien || '',
+            kodeProject: r.kode_project || '',
+            projectName: r.project_name || '',
+            noPO: r.no_po || '',
+            clientName: r.client_name || '',
+            region: r.region || '',
+            tanggal: r.tanggal || '',
+            picKlien: r.pic_klien || '',
+            picAcm: r.pic_acm || '',
+            notes: r.notes || '',
+            rows: parseArr(r.rows_json),
+            summary,
+            status: r.status || 'Draft',
+            createdBy: r.created_by || '',
+            createdById: r.created_by_id || '',
+            createdByRole: r.created_by_role || '',
+            createdByJabatan: r.created_by_jabatan || '',
+            createdAt: r.created_at || '',
+            approvedBy: r.approved_by || '',
+            approvedById: r.approved_by_id || '',
+            approvedByRole: r.approved_by_role || '',
+            approvedByJabatan: r.approved_by_jabatan || '',
+            approvedAt: r.approved_at || '',
+            rejectedBy: r.rejected_by || '',
+            rejectedReason: r.rejected_reason || ''
+        };
+    },
+
+    mapRekonMaterialToDb(m) {
     mapRekonMaterialFromDb(r) {
         return {
             id: r.id,
