@@ -12,31 +12,31 @@ window.ACM_SupabaseSync = {
     ],
 
     TABLE_SYNC_META: {
-        clients:                { prop: 'clients', pkDb: 'id', pkApp: 'id', mapper: 'mapClientFromDb', scope: 'global' },
-        khs_versions:           { prop: 'khsVersions', pkDb: 'id', pkApp: 'id', mapper: 'mapKhsVersionFromDb', scope: 'global' },
-        khs_items:              { prop: 'khsItems', pkDb: 'id', pkApp: 'id', mapper: 'mapKhsItemFromDb', scope: 'global' },
-        subconts:               { prop: 'subconts', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontFromDb', scope: 'subcont' },
-        subcont_rates:          { prop: 'subcontRates', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontRateFromDb', scope: 'subcont_rate' },
-        master_projects:        { prop: 'masterProject', pkDb: 'id', pkApp: 'id', altPkDb: 'kode_project', altPkApp: 'kodeProject', mapper: 'mapProjectFromDb', scope: 'project_master', prepend: true },
-        project_doc_status:     { prop: 'projectDocStatus', pkDb: 'kode_project', pkApp: 'kodeProject', mapper: 'mapDocStatusFromDb', scope: 'project' },
-        project_doc_logs:       { prop: 'docLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapDocLogFromDb', scope: 'project', prepend: true },
-        project_permit_logs:    { prop: 'permitLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapPermitLogFromDb', scope: 'project', prepend: true },
-        project_snd_logs:       { prop: 'sndLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapSndLogFromDb', scope: 'project', prepend: true },
-        project_boq_lines:      { prop: 'projectBoqLines', pkDb: 'id', pkApp: 'id', mapper: 'mapProjectBoqFromDb', scope: 'project' },
-        subcont_boq_lines:      { prop: 'subcontBoqLines', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontBoqFromDb', scope: 'project' },
-        adendum_logs:           { prop: 'adendumLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapAdendumFromDb', scope: 'project', prepend: true },
-        waspang_logs:           { prop: 'waspangLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapWaspangFromDb', scope: 'project', prepend: true },
-        warehouses:             { prop: 'warehouses', pkDb: 'id', pkApp: 'id', mapper: 'mapWarehouseFromDb', scope: 'warehouse' },
-        master_barang:          { prop: 'masterBarang', pkDb: 'kode_barang', pkApp: 'kodeBarang', mapper: 'mapBarangFromDb', scope: 'global' },
-        warehouse_transactions: { prop: 'warehouseTransactions', pkDb: 'id', pkApp: 'id', mapper: 'mapWarehouseTxFromDb', scope: 'warehouse_tx', prepend: true },
-        spk_documents:          { prop: 'spkDocuments', pkDb: 'id', pkApp: 'id', mapper: 'mapSpkDocFromDb', scope: 'project', prepend: true },
-        ba_rekon_documents:     { prop: 'baRekonDocuments', pkDb: 'id', pkApp: 'id', mapper: 'mapBaRekonDocFromDb', scope: 'project', prepend: true },
+        clients:                   { prop: 'clients', pkDb: 'id', pkApp: 'id', mapper: 'mapClientFromDb', scope: 'global' },
+        khs_versions:              { prop: 'khsVersions', pkDb: 'id', pkApp: 'id', mapper: 'mapKhsVersionFromDb', scope: 'global' },
+        khs_items:                 { prop: 'khsItems', pkDb: 'id', pkApp: 'id', mapper: 'mapKhsItemFromDb', scope: 'global' },
+        subconts:                  { prop: 'subconts', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontFromDb', scope: 'subcont' },
+        subcont_rates:             { prop: 'subcontRates', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontRateFromDb', scope: 'subcont_rate' },
+        master_projects:           { prop: 'masterProject', pkDb: 'id', pkApp: 'id', altPkDb: 'kode_project', altPkApp: 'kodeProject', mapper: 'mapProjectFromDb', scope: 'project_master', prepend: true },
+        project_doc_status:        { prop: 'projectDocStatus', pkDb: 'kode_project', pkApp: 'kodeProject', mapper: 'mapDocStatusFromDb', scope: 'project' },
+        project_doc_logs:          { prop: 'docLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapDocLogFromDb', scope: 'project', prepend: true },
+        project_permit_logs:       { prop: 'permitLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapPermitLogFromDb', scope: 'project', prepend: true },
+        project_snd_logs:          { prop: 'sndLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapSndLogFromDb', scope: 'project', prepend: true },
+        project_boq_lines:         { prop: 'projectBoqLines', pkDb: 'id', pkApp: 'id', mapper: 'mapProjectBoqFromDb', scope: 'project' },
+        subcont_boq_lines:         { prop: 'subcontBoqLines', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontBoqFromDb', scope: 'project' },
+        adendum_logs:              { prop: 'adendumLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapAdendumFromDb', scope: 'project', prepend: true },
+        waspang_logs:              { prop: 'waspangLogs', pkDb: 'id', pkApp: 'id', mapper: 'mapWaspangFromDb', scope: 'project', prepend: true },
+        warehouses:                { prop: 'warehouses', pkDb: 'id', pkApp: 'id', mapper: 'mapWarehouseFromDb', scope: 'warehouse' },
+        master_barang:             { prop: 'masterBarang', pkDb: 'kode_barang', pkApp: 'kodeBarang', mapper: 'mapBarangFromDb', scope: 'global' },
+        warehouse_transactions:    { prop: 'warehouseTransactions', pkDb: 'id', pkApp: 'id', mapper: 'mapWarehouseTxFromDb', scope: 'warehouse_tx', prepend: true },
+        spk_documents:             { prop: 'spkDocuments', pkDb: 'id', pkApp: 'id', mapper: 'mapSpkDocFromDb', scope: 'project', prepend: true },
+        ba_rekon_documents:        { prop: 'baRekonDocuments', pkDb: 'id', pkApp: 'id', mapper: 'mapBaRekonDocFromDb', scope: 'project', prepend: true },
         client_ba_rekon_documents: { prop: 'clientBaRekonDocuments', pkDb: 'id', pkApp: 'id', mapper: 'mapClientBaRekonDocFromDb', scope: 'project', prepend: true },
-        rekon_materials:        { prop: 'rekonMaterials', pkDb: 'id', pkApp: 'id', mapper: 'mapRekonMaterialFromDb', scope: 'project' },
-        subcont_invoices:       { prop: 'subcontInvoices', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontInvFromDb', scope: 'project', prepend: true },
-        client_invoices:        { prop: 'clientInvoices', pkDb: 'id', pkApp: 'id', mapper: 'mapClientInvFromDb', scope: 'client_inv', prepend: true },
-        finance_transactions:   { prop: 'financeTransactions', pkDb: 'id', pkApp: 'id', mapper: 'mapFinanceTxFromDb', scope: 'finance_tx', prepend: true },
-        notifications:          { prop: 'notifications', pkDb: 'id', pkApp: 'id', mapper: 'mapNotificationFromDb', scope: 'global', prepend: true }
+        rekon_materials:           { prop: 'rekonMaterials', pkDb: 'id', pkApp: 'id', mapper: 'mapRekonMaterialFromDb', scope: 'project' },
+        subcont_invoices:          { prop: 'subcontInvoices', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontInvFromDb', scope: 'project', prepend: true },
+        client_invoices:           { prop: 'clientInvoices', pkDb: 'id', pkApp: 'id', mapper: 'mapClientInvFromDb', scope: 'client_inv', prepend: true },
+        finance_transactions:      { prop: 'financeTransactions', pkDb: 'id', pkApp: 'id', mapper: 'mapFinanceTxFromDb', scope: 'finance_tx', prepend: true },
+        notifications:             { prop: 'notifications', pkDb: 'id', pkApp: 'id', mapper: 'mapNotificationFromDb', scope: 'global', prepend: true }
     },
 
     getRequiredSyncTablesForRole() {
@@ -83,7 +83,7 @@ window.ACM_SupabaseSync = {
         if (roleKey === 'MITRA') {
             return ['clients', 'subconts', 'master_projects', 'project_boq_lines', 'subcont_boq_lines', 'waspang_logs', 'notifications'];
         }
-        if (roleKey === 'SPV') {
+        if (roleKey === 'SPV' || roleKey === 'WSP') {
             return [
                 'clients', 'subconts', 'master_projects', 'project_doc_status', 'project_doc_logs',
                 'project_permit_logs', 'project_snd_logs',
@@ -99,15 +99,6 @@ window.ACM_SupabaseSync = {
                 'subcont_boq_lines', 'warehouses', 'master_barang',
                 'warehouse_transactions', 'spk_documents', 'ba_rekon_documents',
                 'rekon_materials', 'notifications'
-            ];
-        }
-        if (roleKey === 'SPV' || roleKey === 'WSP') {
-            return [
-                'clients', 'subconts', 'master_projects', 'project_doc_status', 'project_doc_logs',
-                'project_permit_logs', 'project_snd_logs',
-                'project_boq_lines', 'subcont_boq_lines', 'waspang_logs',
-                'warehouses', 'master_barang', 'warehouse_transactions',
-                'spk_documents', 'ba_rekon_documents', 'rekon_materials', 'notifications'
             ];
         }
         if (roleKey === 'SND') {
@@ -187,7 +178,7 @@ window.ACM_SupabaseSync = {
                 if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
                 return retry.data || [];
             }
-            if ((table === 'spk_documents' || table === 'ba_rekon_documents') && msg.includes('_jabatan')) {
+            if ((table === 'spk_documents' || table === 'ba_rekon_documents' || table === 'client_ba_rekon_documents') && msg.includes('_jabatan')) {
                 const legacyRows = rows.map(r => {
                     const { created_by_jabatan, approved_by_jabatan, approved_l1_jabatan, approved_l2_jabatan, ...rest } = r;
                     return rest;
