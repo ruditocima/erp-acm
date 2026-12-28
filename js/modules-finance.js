@@ -412,6 +412,7 @@ window.ACM_ModulesFinance = {
         }
         return this.getSubcontPhysicalProgress(spk.kodeProject, spk.subcontId, seg);
     },
+
     generateSubcontInvoiceNumber(kodeProject, subcontId, noSpk, extraList = null) {
         const cleanSpk = (noSpk || '').trim();
         if (!cleanSpk) return '';
@@ -996,6 +997,7 @@ window.ACM_ModulesFinance = {
             }
         }
     },
+
     onClientInvStatusChange() {
         const st = String(this.formClientInv?.statusPembayaran || '').trim().toUpperCase();
         if (st === 'NON FAKTUR') {
@@ -1011,6 +1013,7 @@ window.ACM_ModulesFinance = {
             this.formClientInv.termInv = avail[0] || '';
         }
     },
+
     getLastProcessedClientInvInfo() {
         const targetPO = (this.formClientInv?.noPO || '').trim().toLowerCase();
         const targetLok = (this.formClientInv?.lokasiPekerjaan || '').trim().toLowerCase();
@@ -1210,6 +1213,7 @@ window.ACM_ModulesFinance = {
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
     },
+
     openClientInvPayConfirmModal(inv) {
         if (!this.canPerm('accounting_main', 'U')) {
             this.showToast('Akses ditolak: Hanya Accounting / Admin yang dapat mengubah status lunas invoice klien.');
@@ -1464,6 +1468,7 @@ window.ACM_ModulesFinance = {
         this.finTxLedgerSource = 'ALL';
         this.finTxDisplayLimit = 50;
     },
+
     // --- REKAP BULANAN & CASH BANK FILTER (AREA, BULAN, TAHUN) ---
     parseClientInvDateParts(inv) {
         if (!inv) return { year: '', month: '' };
@@ -1488,6 +1493,7 @@ window.ACM_ModulesFinance = {
     getRekapBulananAreas() {
         const set = new Set();
         (this.clientInvoices || []).forEach(inv => {
+            if (!inv || this.isClientNonInvoiceStatus(inv)) return;
             const a = (inv?.area || '').trim();
             if (a && (!this.isRegionRestricted() || this.isRegionAllowed(a))) set.add(a);
         });
@@ -1501,6 +1507,7 @@ window.ACM_ModulesFinance = {
     getRekapBulananYears() {
         const set = new Set([String(new Date().getFullYear())]);
         (this.clientInvoices || []).forEach(inv => {
+            if (!inv || this.isClientNonInvoiceStatus(inv)) return;
             const { year } = this.parseClientInvDateParts(inv);
             if (year && /^\d{4}$/.test(year)) set.add(year);
         });
@@ -1558,6 +1565,7 @@ window.ACM_ModulesFinance = {
     resetRekapBulananFilter() {
         this.rekapBulananFilter = { area: 'ALL', month: 'ALL', year: 'ALL' };
     },
+
     getFinanceTurnoverSummary() {
         const f = this.finTxFilter || {};
         const key = 'finTurnSum:' + (f.project || 'ALL') + ':' + (f.jenis || 'ALL') + ':' + (f.kategori || 'ALL') + ':' + (f.dateFrom || '') + ':' + (f.dateTo || '') + ':' + (f.search || '');
@@ -1599,12 +1607,12 @@ window.ACM_ModulesFinance = {
             const codeSet = new Set(projectsScope.map(p => p.kodeProject));
 
             const pendingClientReceivable = (this.clientInvoices || [])
-                .filter(i => i.statusPembayaran !== 'LUNAS' && (prjF === 'ALL' || poSet.has((i.noPO || '').trim().toLowerCase())))
-                .reduce((s, i) => s + (Number(i.nettTerima) || 0), 0);
-
-            const pendingClientReceivable = (this.clientInvoices || [])
                 .filter(i => !this.isClientNonInvoiceStatus(i) && i.statusPembayaran !== 'LUNAS' && (prjF === 'ALL' || poSet.has((i.noPO || '').trim().toLowerCase())))
                 .reduce((s, i) => s + (Number(i.nettTerima) || 0), 0);
+
+            const pendingSubcontPayable = (this.subcontInvoices || [])
+                .filter(i => i.status !== 'Paid' && (prjF === 'ALL' || codeSet.has(i.kodeProject)))
+                .reduce((s, i) => s + (Number(i.nominal) || 0), 0);
 
             let contractValueKlien = 0;
             let contractSpkSubcont = 0;
