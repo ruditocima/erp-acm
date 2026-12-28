@@ -1118,9 +1118,30 @@
 
         getProjectStatusDoc(kodeProject) {
             const d = this.getProjectDocMeta(kodeProject);
-            if (d.status) return d.status;
-            const latestLog = (this.docLogs || []).find(l => l && l.kodeProject === kodeProject && l.status);
-            return latestLog ? latestLog.status : 'BELUM LENGKAP';
+            const raw = d.status || ((this.docLogs || []).find(l => l && l.kodeProject === kodeProject && l.status)?.status || '');
+            if (!raw) return 'BELUM LENGKAP';
+            return String(raw).trim().toUpperCase() === 'CLOSED PO' ? 'CLOSED DC' : raw;
+        },
+
+        getProjectStatusPo(kodeProject) {
+            const d = this.getProjectDocMeta(kodeProject);
+            if (d.statusPo) return d.statusPo;
+            const latestPoLog = (this.docLogs || []).find(l => l && l.kodeProject === kodeProject && l.statusPo);
+            if (latestPoLog) return latestPoLog.statusPo;
+            const rawDoc = d.status || ((this.docLogs || []).find(l => l && l.kodeProject === kodeProject && l.status)?.status || '');
+            if (String(rawDoc).trim().toUpperCase() === 'CLOSED PO') return 'Closed PO';
+            return 'Belum PO';
+        },
+
+        getPoStatusBadgeClass(statusPo) {
+            const st = String(statusPo || '').trim().toUpperCase();
+            if (st === 'CLOSED PO') {
+                return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+            }
+            if (st === 'SUDAH PO') {
+                return 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
+            }
+            return 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
         },
 
         getDocStatusBadgeClass(status) {
@@ -1185,7 +1206,7 @@
                         stats['ONGOING'] += 1;
                     } else if (['RECON ACM-YOFC', 'VERIF PUSAT', 'PAC | BAST I'].includes(st)) {
                         stats['LENGKAP (Siap Dibayar)'] += 1;
-                    } else if (['FAC | BAST FINAL', 'CLOSED DC', 'CLOSED PO'].includes(st)) {
+                    } else if (['FAC | BAST FINAL', 'CLOSED DC'].includes(st)) {
                         stats['TERKIRIM KE KLIEN'] += 1;
                     } else {
                         stats['BELUM LENGKAP'] += 1;
