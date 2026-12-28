@@ -370,13 +370,13 @@
             const tipe = String(prj.tipe || '').trim().toUpperCase();
             return tipe === 'PERMIT' || tipe === 'SND' || tipe === 'S&D';
         },
-        
+
         isProgressExcludedDesignator(designator) {
             const norm = String(designator || '').trim().toUpperCase();
             if (!norm) return false;
             return ['SURVEY', 'APD', 'ABD', 'DOC', 'PERMIT'].includes(norm);
         },
-        
+
         filterProjectsByQuery(query) {
             const list = Array.isArray(this.masterProject) ? this.masterProject : [];
             const q = (query || '').trim().toLowerCase();
@@ -719,17 +719,101 @@
             });
         },
 
+        // --- HELPER INVOICE KLIEN & STATUS NON-INVOICE (NON FAKTUR & DOC INV) ---
+        isClientNonInvoiceStatus(statusOrInv) {
+            const raw = (statusOrInv && typeof statusOrInv === 'object')
+                ? statusOrInv.statusPembayaran
+                : statusOrInv;
+            const st = String(raw || '').trim().toUpperCase();
+            return st === 'NON FAKTUR' || st === 'DOC INV';
+        },
+
+        getClientInvoicesSummaryStats() {
+            return this.memoizeFrame('clientInvSumStats', () => {
+                const list = Array.isArray(this.clientInvoices) ? this.clientInvoices : [];
+                let totalInvoiceCount = 0;
+                let totalInvoiceDpp = 0;
+                let lunasCount = 0;
+                let lunasDpp = 0;
+                let lunasNett = 0;
+                let outstandingCount = 0;
+                let outstandingDpp = 0;
+                let outstandingNett = 0;
+                let nonFakturCount = 0;
+                let nonFakturDpp = 0;
+                let docInvCount = 0;
+                let docInvDpp = 0;
+
+                list.forEach(inv => {
+                    if (!inv) return;
+                    const st = String(inv.statusPembayaran || '').trim().toUpperCase();
+                    const dpp = Number(inv.nilaiDpp) || 0;
+                    const nett = Number(inv.nettTerima) || 0;
+
+                    if (st === 'NON FAKTUR') {
+                        nonFakturCount++;
+                        nonFakturDpp += dpp;
+                        return;
+                    }
+                    if (st === 'DOC INV') {
+                        docInvCount++;
+                        docInvDpp += dpp;
+                        return;
+                    }
+
+                    totalInvoiceCount++;
+                    totalInvoiceDpp += dpp;
+                    if (st === 'LUNAS') {
+                        lunasCount++;
+                        lunasDpp += dpp;
+                        lunasNett += nett;
+                    } else {
+                        outstandingCount++;
+                        outstandingDpp += dpp;
+                        outstandingNett += nett;
+                    }
+                });
+
+                return {
+                    totalAllCount: list.length,
+                    totalInvoiceCount,
+                    totalInvoiceDpp,
+                    lunasCount,
+                    lunasDpp,
+                    lunasNett,
+                    outstandingCount,
+                    outstandingDpp,
+                    outstandingNett,
+                    nonFakturCount,
+                    nonFakturDpp,
+                    docInvCount,
+                    docInvDpp
+                };
+            });
+        },
+
         getFilteredClientInvoicesList() {
             const q = (this.clientInvSearch || '').trim().toLowerCase();
+            const stFilter = (this.clientInvStatusFilter || 'ALL').trim().toUpperCase();
             const list = Array.isArray(this.clientInvoices) ? this.clientInvoices : [];
-            if (!q) return list;
-            return list.filter(inv =>
-                (inv.area || '').toLowerCase().includes(q)
-                || (inv.noPO || '').toLowerCase().includes(q)
-                || (inv.lokasiPekerjaan || '').toLowerCase().includes(q)
-                || (inv.noInvoice || '').toLowerCase().includes(q)
-                || (inv.statusPembayaran || '').toLowerCase().includes(q)
-            );
+
+            return list.filter(inv => {
+                if (!inv) return false;
+                const st = String(inv.statusPembayaran || '').trim().toUpperCase();
+                if (stFilter === 'INVOICE_ONLY') {
+                    if (st === 'NON FAKTUR' || st === 'DOC INV') return false;
+                } else if (stFilter !== 'ALL' && st !== stFilter) {
+                    return false;
+                }
+                if (q) {
+                    return (inv.area || '').toLowerCase().includes(q)
+                        || (inv.noPO || '').toLowerCase().includes(q)
+                        || (inv.lokasiPekerjaan || '').toLowerCase().includes(q)
+                        || (inv.noInvoice || '').toLowerCase().includes(q)
+                        || (inv.statusPembayaran || '').toLowerCase().includes(q);
+                }
+                return true;
+            });
         },
 
         getVisibleClientInvoicesList() {
@@ -1082,7 +1166,7 @@
             const target = (noPO || '').trim().toLowerCase();
             if (!target) return 0;
             return (this.clientInvoices || [])
-                .filter(i => (i.noPO || '').trim().toLowerCase() === target)
+                .filter(i => !this.isClientNonInvoiceStatus(i) && (i.noPO || '').trim().toLowerCase() === target)
                 .reduce((s, i) => s + (Number(i.nilaiDpp) || 0), 0);
         },
 
@@ -1249,7 +1333,9 @@
         getProjectFinanceStatusText(prj) {
             const target = (prj?.noPO || '').trim().toLowerCase();
             if (!target) return 'Belum Ada Invoice Klien';
-            const invs = (this.clientInvoices || []).filter(i => (i.noPO || '').trim().toLowerCase() === target);
+            const invs = (this.clientInvoices || []).filter(
+                i => !this.isClientNonInvoiceStatus(i) && (i.noPO || '').trim().toLowerCase() === target
+            );
             if (!invs.length) return 'Belum Ada Invoice Klien';
             const lunasCount = invs.filter(i => i.statusPembayaran === 'LUNAS').length;
             return lunasCount + '/' + invs.length + ' Term Cair Klien';
@@ -1354,6 +1440,8 @@
                 invs.forEach(inv => {
                     if (!inv) return;
                     const st = String(inv.statusPembayaran || '').trim().toUpperCase();
+                    if (st === 'NON FAKTUR' || st === 'DOC INV') return;
+
                     const dpp = Number(inv.nilaiDpp) || 0;
                     const nett = Number(inv.nettTerima) || 0;
                     const fp = String(inv.noFakturPajak || '').trim();
@@ -1504,16 +1592,29 @@
                     return true;
                 });
 
+                const projectByPo = new Map();
+                const projectByName = new Map();
+                allProjects.forEach(p => {
+                    if (!p) return;
+                    const pk = (p.noPO || '').trim().toLowerCase();
+                    const nk = (p.projectName || '').trim().toLowerCase();
+                    if (pk && !projectByPo.has(pk)) projectByPo.set(pk, p);
+                    if (nk && !projectByName.has(nk)) projectByName.set(nk, p);
+                });
+
                 const filteredPoSet = new Set(filteredProjects.map(p => (p.noPO || '').trim().toLowerCase()).filter(Boolean));
+                const filteredNameSet = new Set(filteredProjects.map(p => (p.projectName || '').trim().toLowerCase()).filter(Boolean));
                 const filteredInvs = allInvs.filter(inv => {
                     if (!inv) return false;
                     const poKey = (inv.noPO || '').trim().toLowerCase();
+                    const lokKey = (inv.lokasiPekerjaan || '').trim().toLowerCase();
+                    const matchesPrj = (poKey && filteredPoSet.has(poKey)) || (!poKey && lokKey && filteredNameSet.has(lokKey));
                     if (monF !== 'ALL' || yrF !== 'ALL') {
-                        return poKey && filteredPoSet.has(poKey);
+                        return matchesPrj;
                     }
                     if (regF !== 'ALL') {
                         const areaMatch = (inv.area || '').trim().toLowerCase() === regF.toLowerCase();
-                        return areaMatch || (poKey && filteredPoSet.has(poKey));
+                        return areaMatch || matchesPrj;
                     }
                     return true;
                 });
@@ -1564,16 +1665,16 @@
                     'PERMIT / SND (ORDER)'
                 ];
                 const planStatuses = ['DELIVERY', 'DRM', 'DESIGN', 'SURVEY', 'PERMIT'];
-                const readyInvStatuses = new Set(['RFSC', 'TTD KLIEN', 'RECON ACM YOFC', 'VERIF PUSAT', 'PAC |BAST I', 'FAC |BAST FINAL', 'CLOSED DOCUMENT']);
 
                 const computeAtCutoff = (cutoffStr) => {
+                    const makeBucket = () => ({ count: 0, boqFinal: 0, piutang: 0, projects: [] });
                     const invByPo = new Map();
                     let cashBankCount = 0;
                     let cashBankDpp = 0;
                     let sudahFakturCount = 0;
                     let sudahFakturDpp = 0;
-                    let orphanDraftCount = 0;
-                    let orphanDraftDpp = 0;
+                    const nonFakturBucket = makeBucket();
+                    const docInvBucket = makeBucket();
 
                     filteredInvs.forEach(inv => {
                         const st = String(inv.statusPembayaran || '').trim().toUpperCase();
@@ -1581,18 +1682,58 @@
                         const fp = String(inv.noFakturPajak || '').trim();
                         const hasFaktur = Boolean(fp && fp !== '-');
                         const poKey = (inv.noPO || '').trim().toLowerCase();
+                        const lokKey = (inv.lokasiPekerjaan || '').trim().toLowerCase();
                         const tglCb = (inv.tglCb || inv.tglInvoice || '').slice(0, 10);
                         const tglInv = (inv.tglInvoice || inv.tglCb || '').slice(0, 10);
 
+                        if (st === 'NON FAKTUR') {
+                            if (!cutoffStr || !tglInv || tglInv <= cutoffStr) {
+                                const matchedPrj = (poKey && projectByPo.get(poKey)) || (lokKey && projectByName.get(lokKey)) || null;
+                                nonFakturBucket.count++;
+                                nonFakturBucket.boqFinal += dpp;
+                                nonFakturBucket.projects.push({
+                                    kodeProject: matchedPrj?.kodeProject || '-',
+                                    projectName: inv.lokasiPekerjaan || matchedPrj?.projectName || '-',
+                                    region: inv.area || matchedPrj?.region || '-',
+                                    noPO: inv.noPO || matchedPrj?.noPO || '-',
+                                    boqFinal: dpp,
+                                    dppLunas: 0,
+                                    piutang: dpp,
+                                    statusDoc: matchedPrj ? this.getProjectStatusDoc(matchedPrj.kodeProject) : '-',
+                                    statusPo: matchedPrj ? (this.getProjectStatusPo(matchedPrj.kodeProject) || '-') : '-'
+                                });
+                            }
+                            return;
+                        }
+
+                        if (st === 'DOC INV') {
+                            if (!cutoffStr || !tglInv || tglInv <= cutoffStr) {
+                                const matchedPrj = (poKey && projectByPo.get(poKey)) || (lokKey && projectByName.get(lokKey)) || null;
+                                docInvBucket.count++;
+                                docInvBucket.boqFinal += dpp;
+                                docInvBucket.projects.push({
+                                    kodeProject: matchedPrj?.kodeProject || '-',
+                                    projectName: inv.lokasiPekerjaan || matchedPrj?.projectName || '-',
+                                    region: inv.area || matchedPrj?.region || '-',
+                                    noPO: inv.noPO || matchedPrj?.noPO || '-',
+                                    boqFinal: dpp,
+                                    dppLunas: 0,
+                                    piutang: dpp,
+                                    statusDoc: matchedPrj ? this.getProjectStatusDoc(matchedPrj.kodeProject) : '-',
+                                    statusPo: matchedPrj ? (this.getProjectStatusPo(matchedPrj.kodeProject) || '-') : '-'
+                                });
+                            }
+                            return;
+                        }
+
                         const isLunasAt = st === 'LUNAS' && (!cutoffStr || !tglCb || tglCb <= cutoffStr);
                         const isFakturAt = (hasFaktur || st === 'LUNAS' || st === 'OUTSTANDING') && (!cutoffStr || !tglInv || tglInv <= cutoffStr);
-                        const isDraftAt = st === 'BELUM DITAGIHKAN' && !hasFaktur && (!cutoffStr || !tglInv || tglInv <= cutoffStr);
 
                         if (isLunasAt) {
                             cashBankCount++;
                             cashBankDpp += dpp;
                             if (poKey) {
-                                const cur = invByPo.get(poKey) || { lunas: 0, faktur: 0, draft: 0 };
+                                const cur = invByPo.get(poKey) || { lunas: 0, faktur: 0 };
                                 cur.lunas += dpp;
                                 invByPo.set(poKey, cur);
                             }
@@ -1601,30 +1742,18 @@
                             sudahFakturCount++;
                             sudahFakturDpp += dpp;
                             if (poKey) {
-                                const cur = invByPo.get(poKey) || { lunas: 0, faktur: 0, draft: 0 };
+                                const cur = invByPo.get(poKey) || { lunas: 0, faktur: 0 };
                                 cur.faktur += dpp;
                                 invByPo.set(poKey, cur);
-                            }
-                        } else if (isDraftAt && dpp > 0) {
-                            if (poKey && filteredPoSet.has(poKey)) {
-                                const cur = invByPo.get(poKey) || { lunas: 0, faktur: 0, draft: 0 };
-                                cur.draft += dpp;
-                                invByPo.set(poKey, cur);
-                            } else {
-                                orphanDraftCount++;
-                                orphanDraftDpp += dpp;
                             }
                         }
                     });
 
-                    const makeBucket = () => ({ count: 0, boqFinal: 0, piutang: 0, projects: [] });
                     const poClosed = makeBucket();
                     const sudahPo = makeBucket();
                     const belumPo = makeBucket();
                     const totalOrder = makeBucket();
                     const piutangBucket = makeBucket();
-                    const belumFakturBucket = makeBucket();
-                    const persiapanBucket = { count: orphanDraftCount, boqFinal: orphanDraftDpp, projects: [] };
                     const cwMap = {};
                     cwStatuses.forEach(s => { cwMap[s] = makeBucket(); });
                     const planMap = {};
@@ -1672,7 +1801,7 @@
                         }
 
                         const poKey = (p.noPO || '').trim().toLowerCase();
-                        const poInv = poKey ? (invByPo.get(poKey) || { lunas: 0, faktur: 0, draft: 0 }) : { lunas: 0, faktur: 0, draft: 0 };
+                        const poInv = poKey ? (invByPo.get(poKey) || { lunas: 0, faktur: 0 }) : { lunas: 0, faktur: 0 };
                         const piutang = Math.max(0, boqFinal - poInv.lunas);
                         const prjRow = {
                             kodeProject: p.kodeProject,
@@ -1681,6 +1810,7 @@
                             noPO: p.noPO || '-',
                             boqFinal,
                             dppLunas: poInv.lunas,
+                            dppFaktur: poInv.faktur,
                             piutang,
                             statusDoc,
                             statusPo: statusPo || '-'
@@ -1714,22 +1844,6 @@
                         targetPoBucket.boqFinal += boqFinal;
                         targetPoBucket.projects.push(prjRow);
 
-                        if (boqFinal - poInv.faktur > 0) {
-                            belumFakturBucket.count++;
-                            belumFakturBucket.boqFinal += Math.max(0, boqFinal - poInv.faktur);
-                            belumFakturBucket.projects.push(prjRow);
-                        }
-
-                        if (poInv.draft > 0) {
-                            persiapanBucket.count++;
-                            persiapanBucket.boqFinal += poInv.draft;
-                            persiapanBucket.projects.push(prjRow);
-                        } else if (readyInvStatuses.has(statusDoc) && (boqFinal - poInv.faktur) > 0) {
-                            persiapanBucket.count++;
-                            persiapanBucket.boqFinal += Math.max(0, boqFinal - poInv.faktur);
-                            persiapanBucket.projects.push(prjRow);
-                        }
-
                         const cwKey = cwMap[statusDoc] ? statusDoc : (this.isPlanProjectStatus(statusDoc) ? 'PERMIT / SND (ORDER)' : 'BELUM LENGKAP');
                         const cwBucket = cwMap[cwKey];
                         cwBucket.count++;
@@ -1746,9 +1860,9 @@
 
                     return {
                         cashBank: { count: cashBankCount, boqFinal: cashBankDpp, projects: totalOrder.projects.filter(x => x.dppLunas > 0) },
-                        sudahFaktur: { count: sudahFakturCount, boqFinal: sudahFakturDpp, projects: totalOrder.projects.filter(x => !belumFakturBucket.projects.includes(x)) },
-                        belumFaktur: { count: belumFakturBucket.count, boqFinal: Math.max(0, totalOrder.boqFinal - sudahFakturDpp), projects: belumFakturBucket.projects },
-                        persiapanInv: persiapanBucket,
+                        sudahFaktur: { count: sudahFakturCount, boqFinal: sudahFakturDpp, projects: totalOrder.projects.filter(x => (x.boqFinal - x.dppFaktur) <= 0) },
+                        belumFaktur: nonFakturBucket,
+                        persiapanInv: docInvBucket,
                         poClosed,
                         sudahPo,
                         belumPo,
