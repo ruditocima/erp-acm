@@ -29,6 +29,7 @@ window.ACM_State = {
     _allProjectMetaMap: {},
     _frameMemo: null,
     _memoFlushScheduled: false,
+    _dataRevision: 0,
     supaConfigForm: {
         url: typeof SUPABASE_URL !== 'undefined' && !SUPABASE_URL.includes('YOUR_PROJECT_ID') ? SUPABASE_URL : '',
         anonKey: typeof SUPABASE_ANON_KEY !== 'undefined' && SUPABASE_ANON_KEY !== 'YOUR_SUPABASE_ANON_KEY' ? SUPABASE_ANON_KEY : '',
