@@ -878,6 +878,9 @@ window.ACM_ModulesFinance = {
             this.showToast(newStatus === 'Paid'
                 ? ('Tagihan ' + inv.noInvoice + ' LUNAS (' + inv.noKwitansi + ') & tersimpan di Supabase!')
                 : ('Status tagihan ' + inv.noInvoice + ' diperbarui menjadi ' + newStatus));
+            if (newStatus === 'Paid' && typeof this.sendSubcontPaidTelegramNotif === 'function') {
+                this.sendSubcontPaidTelegramNotif(inv);
+            }
             return true;
         } catch (err) {
             inv.status = prevStatus;
