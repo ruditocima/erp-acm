@@ -771,376 +771,406 @@ window.ACM_ExportPdf = {
         };
     },
 
-    async downloadBastBarangPdf(txOrDocNo) {
+    async buildBastBarangPdfDoc(txOrDocNo) {
         const payload = this.buildBastDocumentPayload(txOrDocNo);
-        if (!payload) {
-            this.showToast('Data dokumen BAST Barang tidak ditemukan.');
-            return;
-        }
+        if (!payload) return null;
 
         const safeBase = 'BAST_' + String(payload.noDokumen || 'Material').replace(/[\\/?%*:|"<>]/g, '-');
         const loaded = await this.ensureJsPdfLoaded();
+        if (!loaded || !window.jspdf || !window.jspdf.jsPDF) {
+            return { doc: null, payload, safeBase };
+        }
 
-        if (loaded && window.jspdf && window.jspdf.jsPDF) {
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-            const pageW = doc.internal.pageSize.getWidth();
-            const pageH = doc.internal.pageSize.getHeight();
-            const margin = 14;
-            const contentW = pageW - margin * 2;
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+        const pageW = doc.internal.pageSize.getWidth();
+        const pageH = doc.internal.pageSize.getHeight();
+        const margin = 14;
+        const contentW = pageW - margin * 2;
 
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(12.5);
+        doc.setTextColor(15, 23, 42);
+        doc.text('PT ACERO CETHA METALINDO', margin, 14);
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.8);
+        doc.setTextColor(71, 85, 105);
+        doc.text('Telecommunication Infrastructure, FTTH Rollout & Engineering Services', margin, 18);
+        doc.text('Divisi Warehouse & Logistik • Sumatera Region', margin, 21.5);
+
+        doc.setFont('courier', 'bold');
+        doc.setFontSize(9.2);
+        doc.setTextColor(15, 23, 42);
+        doc.text('No: ' + payload.noDokumen, pageW - margin, 15, { align: 'right' });
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.8);
+        doc.text('Tanggal: ' + payload.tanggal, pageW - margin, 19.5, { align: 'right' });
+
+        doc.setDrawColor(15, 23, 42);
+        doc.setLineWidth(0.65);
+        doc.line(margin, 24.5, pageW - margin, 24.5);
+
+        let yOffset = 27;
+        if (payload.status !== 'Approved') {
+            doc.setFillColor(254, 243, 199);
+            doc.setDrawColor(180, 83, 9);
+            doc.setLineWidth(0.4);
+            doc.rect(margin, yOffset, contentW, 5.5, 'FD');
             doc.setFont('helvetica', 'bold');
-            doc.setFontSize(12.5);
-            doc.setTextColor(15, 23, 42);
-            doc.text('PT ACERO CETHA METALINDO', margin, 14);
+            doc.setFontSize(7.5);
+            doc.setTextColor(120, 53, 15);
+            const bannerText = payload.status === 'Rejected'
+                ? 'DOKUMEN DITOLAK — STOK TIDAK BERUBAH'
+                : 'STATUS: MENUNGGU APPROVAL — STOK BELUM TERUPDATE';
+            doc.text(bannerText, pageW / 2, yOffset + 3.8, { align: 'center' });
+            yOffset += 7;
+        }
 
+        doc.setFillColor(241, 245, 249);
+        doc.setDrawColor(148, 163, 184);
+        doc.setLineWidth(0.35);
+        doc.rect(margin, yOffset, contentW, 7.5, 'FD');
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        doc.setTextColor(15, 23, 42);
+        doc.text(payload.docTitle, pageW / 2, yOffset + 5, { align: 'center' });
+
+        let y = yOffset + 11;
+        doc.setFontSize(8);
+        const leftX = margin;
+        const rightX = margin + 93;
+
+        const drawMeta = (x, rowY, label, val, maxW = 60) => {
             doc.setFont('helvetica', 'normal');
-            doc.setFontSize(7.8);
             doc.setTextColor(71, 85, 105);
-            doc.text('Telecommunication Infrastructure, FTTH Rollout & Engineering Services', margin, 18);
-            doc.text('Divisi Warehouse & Logistik • Sumatera Region', margin, 21.5);
-
-            doc.setFont('courier', 'bold');
-            doc.setFontSize(9.2);
+            doc.text(label, x, rowY);
+            doc.text(':', x + 27, rowY);
+            doc.setFont('helvetica', 'bold');
             doc.setTextColor(15, 23, 42);
-            doc.text('No: ' + payload.noDokumen, pageW - margin, 15, { align: 'right' });
+            const lines = doc.splitTextToSize(String(val || '-'), maxW);
+            doc.text(lines, x + 29.5, rowY);
+            return Math.max(4.4, lines.length * 3.6 + 0.8);
+        };
+
+        let yL = y;
+        yL += drawMeta(leftX, yL, 'Jenis Transaksi', payload.jenisLabel, 60);
+        yL += drawMeta(leftX, yL, 'Gudang Asal', payload.gudangLabel, 60);
+        if (payload.targetGudangLabel) {
+            yL += drawMeta(leftX, yL, 'Gudang Tujuan', payload.targetGudangLabel, 60);
+        }
+        yL += drawMeta(leftX, yL, 'Dicatat Oleh', payload.createdBy, 60);
+        if (payload.subcontName) {
+            yL += drawMeta(leftX, yL, 'Tim Subcont', payload.subcontName, 59);
+        }
+        yL += drawMeta(leftX, yL, 'Status Approval', payload.status, 59);
+
+        let yR = y;
+        if (payload.kodeProject) {
+            yR += drawMeta(rightX, yR, 'Kode Project', payload.kodeProject, 59);
+            yR += drawMeta(rightX, yR, 'Nama Project', payload.projectName, 59);
+        }
+        yR += drawMeta(rightX, yR, 'Keterangan', payload.keterangan, 59);
+
+        y = Math.max(yL, yR) + 2;
+
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8.2);
+        doc.setTextColor(30, 41, 59);
+        const introText = payload.jenisTx === 'KELUAR_SUBCONT'
+            ? 'Pada hari ini dilakukan penyerahan material proyek dari Gudang PT Acero Cetha Metalindo kepada Tim Subcont pelaksana dengan rincian material sebagai berikut:'
+            : payload.jenisTx === 'RETURN_SUBCONT'
+            ? 'Pada hari ini dilakukan pengembalian (return) sisa material proyek dari Tim Subcont ke Gudang PT Acero Cetha Metalindo dengan rincian sebagai berikut:'
+            : payload.jenisTx === 'TRANSFER'
+            ? 'Pada hari ini dilakukan pengiriman/transfer material antar gudang PT Acero Cetha Metalindo dengan rincian sebagai berikut:'
+            : 'Berikut adalah rincian catatan material pada transaksi gudang PT Acero Cetha Metalindo:';
+        const introLines = doc.splitTextToSize(introText, contentW);
+        doc.text(introLines, margin, y);
+        y += introLines.length * 3.6 + 2;
+
+        const cols = [
+            { label: 'No', w: 10, align: 'center' },
+            { label: 'Kode Barang', w: 32, align: 'left' },
+            { label: 'Nama Material', w: 68, align: 'left' },
+            { label: 'ID Drum', w: 24, align: 'center' },
+            { label: 'Satuan', w: 18, align: 'center' },
+            { label: 'Qty', w: 30, align: 'right' }
+        ];
+
+        const drawTableHeader = (startY) => {
+            doc.setLineWidth(0.3);
+            let cx = margin;
+            cols.forEach(c => {
+                doc.setFillColor(226, 232, 240);
+                doc.setDrawColor(15, 23, 42);
+                doc.rect(cx, startY, c.w, 6, 'FD');
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(7.8);
+                doc.setTextColor(15, 23, 42);
+                const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 2 : cx + 2);
+                doc.text(c.label, tx, startY + 4.2, { align: c.align });
+                cx += c.w;
+            });
+            return startY + 6;
+        };
+
+        y = drawTableHeader(y);
+
+        payload.items.forEach((it, idx) => {
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(7.8);
-            doc.text('Tanggal: ' + payload.tanggal, pageW - margin, 19.5, { align: 'right' });
+            const nameLines = doc.splitTextToSize(String(it.namaBarang || '-'), cols[2].w - 4);
+            const rowH = Math.max(5.5, nameLines.length * 3.5 + 2);
 
-            doc.setDrawColor(15, 23, 42);
-            doc.setLineWidth(0.65);
-            doc.line(margin, 24.5, pageW - margin, 24.5);
-
-            let yOffset = 27;
-            if (payload.status !== 'Approved') {
-                doc.setFillColor(254, 243, 199);
-                doc.setDrawColor(180, 83, 9);
-                doc.setLineWidth(0.4);
-                doc.rect(margin, yOffset, contentW, 5.5, 'FD');
-                doc.setFont('helvetica', 'bold');
-                doc.setFontSize(7.5);
-                doc.setTextColor(120, 53, 15);
-                const bannerText = payload.status === 'Rejected'
-                    ? 'DOKUMEN DITOLAK — STOK TIDAK BERUBAH'
-                    : 'STATUS: MENUNGGU APPROVAL — STOK BELUM TERUPDATE';
-                doc.text(bannerText, pageW / 2, yOffset + 3.8, { align: 'center' });
-                yOffset += 7;
+            if (y + rowH > pageH - 46) {
+                doc.addPage();
+                y = drawTableHeader(14);
             }
 
-            doc.setFillColor(241, 245, 249);
-            doc.setDrawColor(148, 163, 184);
-            doc.setLineWidth(0.35);
-            doc.rect(margin, yOffset, contentW, 7.5, 'FD');
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(10);
-            doc.setTextColor(15, 23, 42);
-            doc.text(payload.docTitle, pageW / 2, yOffset + 5, { align: 'center' });
-
-            let y = yOffset + 11;
-            doc.setFontSize(8);
-            const leftX = margin;
-            const rightX = margin + 93;
-
-            const drawMeta = (x, rowY, label, val, maxW = 60) => {
-                doc.setFont('helvetica', 'normal');
-                doc.setTextColor(71, 85, 105);
-                doc.text(label, x, rowY);
-                doc.text(':', x + 27, rowY);
-                doc.setFont('helvetica', 'bold');
-                doc.setTextColor(15, 23, 42);
-                const lines = doc.splitTextToSize(String(val || '-'), maxW);
-                doc.text(lines, x + 29.5, rowY);
-                return Math.max(4.4, lines.length * 3.6 + 0.8);
-            };
-
-            let yL = y;
-            yL += drawMeta(leftX, yL, 'Jenis Transaksi', payload.jenisLabel, 60);
-            yL += drawMeta(leftX, yL, 'Gudang Asal', payload.gudangLabel, 60);
-            if (payload.targetGudangLabel) {
-                yL += drawMeta(leftX, yL, 'Gudang Tujuan', payload.targetGudangLabel, 60);
-            }
-            yL += drawMeta(leftX, yL, 'Dicatat Oleh', payload.createdBy, 60);
-            if (payload.subcontName) {
-                yL += drawMeta(leftX, yL, 'Tim Subcont', payload.subcontName, 59);
-            }
-            yL += drawMeta(leftX, yL, 'Status Approval', payload.status, 59);
-
-            let yR = y;
-            if (payload.kodeProject) {
-                yR += drawMeta(rightX, yR, 'Kode Project', payload.kodeProject, 59);
-                yR += drawMeta(rightX, yR, 'Nama Project', payload.projectName, 59);
-            }
-
-            yR += drawMeta(rightX, yR, 'Keterangan', payload.keterangan, 59);
-
-            y = Math.max(yL, yR) + 2;
-
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8.2);
-            doc.setTextColor(30, 41, 59);
-            const introText = payload.jenisTx === 'KELUAR_SUBCONT'
-                ? 'Pada hari ini dilakukan penyerahan material proyek dari Gudang PT Acero Cetha Metalindo kepada Tim Subcont pelaksana dengan rincian material sebagai berikut:'
-                : payload.jenisTx === 'RETURN_SUBCONT'
-                ? 'Pada hari ini dilakukan pengembalian (return) sisa material proyek dari Tim Subcont ke Gudang PT Acero Cetha Metalindo dengan rincian sebagai berikut:'
-                : payload.jenisTx === 'TRANSFER'
-                ? 'Pada hari ini dilakukan pengiriman/transfer material antar gudang PT Acero Cetha Metalindo dengan rincian sebagai berikut:'
-                : 'Berikut adalah rincian catatan material pada transaksi gudang PT Acero Cetha Metalindo:';
-            const introLines = doc.splitTextToSize(introText, contentW);
-            doc.text(introLines, margin, y);
-            y += introLines.length * 3.6 + 2;
-
-            const cols = [
-                { label: 'No', w: 10, align: 'center' },
-                { label: 'Kode Barang', w: 32, align: 'left' },
-                { label: 'Nama Material', w: 68, align: 'left' },
-                { label: 'ID Drum', w: 24, align: 'center' },
-                { label: 'Satuan', w: 18, align: 'center' },
-                { label: 'Qty', w: 30, align: 'right' }
+            const vals = [
+                String(idx + 1),
+                String(it.kodeBarang || '-'),
+                nameLines,
+                String(it.drumId || '-'),
+                String(it.satuan || '-'),
+                (Number(it.qty) || 0).toLocaleString('id-ID')
             ];
 
-            const drawTableHeader = (startY) => {
-                doc.setLineWidth(0.3);
-                let cx = margin;
-                cols.forEach(c => {
-                    doc.setFillColor(226, 232, 240);
-                    doc.setDrawColor(15, 23, 42);
-                    doc.rect(cx, startY, c.w, 6, 'FD');
-                    doc.setFont('helvetica', 'bold');
-                    doc.setFontSize(7.8);
-                    doc.setTextColor(15, 23, 42);
-                    const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 2 : cx + 2);
-                    doc.text(c.label, tx, startY + 4.2, { align: c.align });
-                    cx += c.w;
-                });
-                return startY + 6;
-            };
+            let cx = margin;
+            cols.forEach((c, ci) => {
+                doc.setDrawColor(100, 116, 139);
+                doc.setLineWidth(0.2);
+                doc.rect(cx, y, c.w, rowH);
+                doc.setTextColor(15, 23, 42);
+                if (ci === 1 || ci === 3 || ci === 5) doc.setFont('courier', ci === 5 ? 'bold' : 'normal');
+                else doc.setFont('helvetica', 'normal');
 
-            y = drawTableHeader(y);
-
-            payload.items.forEach((it, idx) => {
-                doc.setFont('helvetica', 'normal');
-                doc.setFontSize(7.8);
-                const nameLines = doc.splitTextToSize(String(it.namaBarang || '-'), cols[2].w - 4);
-                const rowH = Math.max(5.5, nameLines.length * 3.5 + 2);
-
-                if (y + rowH > pageH - 46) {
-                    doc.addPage();
-                    y = drawTableHeader(14);
-                }
-
-                const vals = [
-                    String(idx + 1),
-                    String(it.kodeBarang || '-'),
-                    nameLines,
-                    String(it.drumId || '-'),
-                    String(it.satuan || '-'),
-                    (Number(it.qty) || 0).toLocaleString('id-ID')
-                ];
-
-                let cx = margin;
-                cols.forEach((c, ci) => {
-                    doc.setDrawColor(100, 116, 139);
-                    doc.setLineWidth(0.2);
-                    doc.rect(cx, y, c.w, rowH);
-                    doc.setTextColor(15, 23, 42);
-                    if (ci === 1 || ci === 3 || ci === 5) doc.setFont('courier', ci === 5 ? 'bold' : 'normal');
-                    else doc.setFont('helvetica', 'normal');
-
-                    const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 2 : cx + 2);
-                    doc.text(vals[ci], tx, y + 3.8, { align: c.align });
-                    cx += c.w;
-                });
-                y += rowH;
+                const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 2 : cx + 2);
+                doc.text(vals[ci], tx, y + 3.8, { align: c.align });
+                cx += c.w;
             });
+            y += rowH;
+        });
 
-            y += 4.5;
-            if (y + 38 > pageH - 10) {
-                doc.addPage();
-                y = 16;
-            }
+        y += 4.5;
+        if (y + 38 > pageH - 10) {
+            doc.addPage();
+            y = 16;
+        }
 
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(7.8);
-            doc.setTextColor(51, 65, 85);
-            const closing = 'Demikian Berita Acara ini dibuat dengan sebenar-benarnya untuk dipergunakan sebagaimana mestinya. Material yang telah diserahterimakan menjadi tanggung jawab pihak penerima.';
-            const closingLines = doc.splitTextToSize(closing, contentW);
-            doc.text(closingLines, margin, y);
-            y += closingLines.length * 3.6 + 4.5;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.8);
+        doc.setTextColor(51, 65, 85);
+        const closing = 'Demikian Berita Acara ini dibuat dengan sebenar-benarnya untuk dipergunakan sebagaimana mestinya. Material yang telah diserahterimakan menjadi tanggung jawab pihak penerima.';
+        const closingLines = doc.splitTextToSize(closing, contentW);
+        doc.text(closingLines, margin, y);
+        y += closingLines.length * 3.6 + 4.5;
 
-            const formatBastTimestamp = (raw, fallbackDate = '') => {
-                const str = String(raw || '').trim();
-                if (str) {
-                    if (/^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}/.test(str)) {
-                        const dt = new Date(str);
-                        if (!isNaN(dt.getTime())) {
-                            const dd = String(dt.getDate()).padStart(2, '0');
-                            const mm = String(dt.getMonth() + 1).padStart(2, '0');
-                            const yyyy = dt.getFullYear();
-                            const hh = String(dt.getHours()).padStart(2, '0');
-                            const mi = String(dt.getMinutes()).padStart(2, '0');
-                            return `${dd}/${mm}/${yyyy}, ${hh}.${mi}`;
-                        }
+        const formatBastTimestamp = (raw, fallbackDate = '') => {
+            const str = String(raw || '').trim();
+            if (str) {
+                if (/^\d{4}-\d{2}-\d{2}[T\s]\d{2}:\d{2}/.test(str)) {
+                    const dt = new Date(str);
+                    if (!isNaN(dt.getTime())) {
+                        const dd = String(dt.getDate()).padStart(2, '0');
+                        const mm = String(dt.getMonth() + 1).padStart(2, '0');
+                        const yyyy = dt.getFullYear();
+                        const hh = String(dt.getHours()).padStart(2, '0');
+                        const mi = String(dt.getMinutes()).padStart(2, '0');
+                        return `${dd}/${mm}/${yyyy}, ${hh}.${mi}`;
                     }
-                    return str;
                 }
-                return fallbackDate ? String(fallbackDate).trim() : '';
-            };
-
-            const sigW = contentW / 3;
-            const sigCenters = [margin + sigW * 0.5, margin + sigW * 1.5, margin + sigW * 2.5];
-            const isInboundOrReturn = payload.jenisTx === 'MASUK' || payload.jenisTx === 'RETURN_SUBCONT';
-            const submitterIdx = isInboundOrReturn ? 2 : 0;
-
-            const giverRole = payload.jenisTx === 'RETURN_SUBCONT'
-                ? (payload.subcontName || 'Subcont / Pelaksana')
-                : 'Supplier / Pengirim';
-            const receiverRole = payload.jenisTx === 'KELUAR_SUBCONT'
-                ? (payload.subcontName || 'Other Subcont')
-                : payload.jenisTx === 'TRANSFER'
-                ? 'Kepala Gudang Tujuan'
-                : 'Kepala Gudang / Logistik';
-
-            const pmApproverName = payload.status === 'Approved'
-                ? (payload.approvedBy || 'Project Manager')
-                : '(Menunggu Approval)';
-
-            const sigHeaders = isInboundOrReturn
-                ? [
-                    ['Diserahkan Oleh,', giverRole],
-                    ['Mengetahui / Menyetujui,', 'Project Manager'],
-                    ['Diterima Oleh,', 'Adm Gudang / PIC Area']
-                ]
-                : [
-                    ['Diserahkan Oleh,', 'Adm Gudang / PIC Area'],
-                    ['Mengetahui / Menyetujui,', 'Project Manager'],
-                    ['Diterima Oleh,', receiverRole]
-                ];
-            const sigNames = isInboundOrReturn
-                ? [
-                    '( ........................................ )',
-                    pmApproverName,
-                    payload.createdBy || 'Warehouse / Logistik'
-                ]
-                : [
-                    payload.createdBy || 'Warehouse / Logistik',
-                    pmApproverName,
-                    '( ........................................ )'
-                ];
-
-            const submitTs = formatBastTimestamp(payload.createdAt, payload.tanggal !== '-' ? payload.tanggal : '');
-            const approveTs = payload.status === 'Approved' ? formatBastTimestamp(payload.approvedAt) : '';
-
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(8);
-            const wrappedHeaderRoles = sigHeaders.map(h => doc.splitTextToSize(String(h[1] || '-'), sigW - 4));
-            const maxHeaderLines = Math.max(...wrappedHeaderRoles.map(l => l.length));
-            const wrappedSigNames = sigNames.map(n => doc.splitTextToSize(String(n || '-'), sigW - 4));
-            const maxSigNameLines = Math.max(...wrappedSigNames.map(l => l.length));
-
-            const stampY = y + 3.8 + (maxHeaderLines - 1) * 3.4 + 3.2;
-            const nameY = stampY + 5.2 + 5.0;
-            const lineY = nameY + (maxSigNameLines - 1) * 3.5 + 1.2;
-            const tsY = lineY + 3.5;
-
-            if (tsY + 4 > pageH - 10) {
-                doc.addPage();
-                const newY = 18;
-                const delta = newY - y;
-                y = newY;
-                sigCenters.forEach((sx, si) => {
-                    doc.setFont('helvetica', 'normal');
-                    doc.setFontSize(8);
-                    doc.setTextColor(15, 23, 42);
-                    doc.text(sigHeaders[si][0], sx, y, { align: 'center' });
-                    doc.setFont('helvetica', 'bold');
-                    doc.text(wrappedHeaderRoles[si], sx, y + 3.8, { align: 'center' });
-
-                    if (si === submitterIdx) {
-                        doc.setDrawColor(14, 116, 144);
-                        doc.setTextColor(14, 116, 144);
-                        doc.setFont('helvetica', 'bold');
-                        doc.setFontSize(6.8);
-                        doc.rect(sx - 13, stampY + delta, 26, 5.2, 'D');
-                        doc.text('SUBMIT', sx, stampY + delta + 3.7, { align: 'center' });
-                    } else if (si === 1 && payload.status === 'Approved') {
-                        doc.setDrawColor(4, 120, 87);
-                        doc.setTextColor(4, 120, 87);
-                        doc.setFont('helvetica', 'bold');
-                        doc.setFontSize(6.8);
-                        doc.rect(sx - 13, stampY + delta, 26, 5.2, 'D');
-                        doc.text('APPROVED', sx, stampY + delta + 3.7, { align: 'center' });
-                    }
-
-                    doc.setFont('helvetica', 'bold');
-                    doc.setFontSize(8);
-                    doc.setTextColor(15, 23, 42);
-                    doc.text(wrappedSigNames[si], sx, nameY + delta, { align: 'center' });
-                    doc.setDrawColor(100, 116, 139);
-                    doc.line(sx - 22, lineY + delta, sx + 22, lineY + delta);
-
-                    const tsText = si === submitterIdx
-                        ? submitTs
-                        : (si === 1 && payload.status === 'Approved' ? approveTs : '');
-                    if (tsText) {
-                        doc.setFont('helvetica', 'normal');
-                        doc.setFontSize(6.8);
-                        doc.setTextColor(71, 85, 105);
-                        doc.text(tsText, sx, tsY + delta, { align: 'center' });
-                    }
-                });
-            } else {
-                sigCenters.forEach((sx, si) => {
-                    doc.setFont('helvetica', 'normal');
-                    doc.setFontSize(8);
-                    doc.setTextColor(15, 23, 42);
-                    doc.text(sigHeaders[si][0], sx, y, { align: 'center' });
-                    doc.setFont('helvetica', 'bold');
-                    doc.text(wrappedHeaderRoles[si], sx, y + 3.8, { align: 'center' });
-
-                    if (si === submitterIdx) {
-                        doc.setDrawColor(14, 116, 144);
-                        doc.setTextColor(14, 116, 144);
-                        doc.setFont('helvetica', 'bold');
-                        doc.setFontSize(6.8);
-                        doc.rect(sx - 13, stampY, 26, 5.2, 'D');
-                        doc.text('SUBMIT', sx, stampY + 3.7, { align: 'center' });
-                    } else if (si === 1 && payload.status === 'Approved') {
-                        doc.setDrawColor(4, 120, 87);
-                        doc.setTextColor(4, 120, 87);
-                        doc.setFont('helvetica', 'bold');
-                        doc.setFontSize(6.8);
-                        doc.rect(sx - 13, stampY, 26, 5.2, 'D');
-                        doc.text('APPROVED', sx, stampY + 3.7, { align: 'center' });
-                    }
-
-                    doc.setFont('helvetica', 'bold');
-                    doc.setFontSize(8);
-                    doc.setTextColor(15, 23, 42);
-                    doc.text(wrappedSigNames[si], sx, nameY, { align: 'center' });
-                    doc.setDrawColor(100, 116, 139);
-                    doc.line(sx - 22, lineY, sx + 22, lineY);
-
-                    const tsText = si === submitterIdx
-                        ? submitTs
-                        : (si === 1 && payload.status === 'Approved' ? approveTs : '');
-                    if (tsText) {
-                        doc.setFont('helvetica', 'normal');
-                        doc.setFontSize(6.8);
-                        doc.setTextColor(71, 85, 105);
-                        doc.text(tsText, sx, tsY, { align: 'center' });
-                    }
-                });
+                return str;
             }
+            return fallbackDate ? String(fallbackDate).trim() : '';
+        };
 
-            doc.save(safeBase + '.pdf');
-            this.showToast('BAST PDF "' + safeBase + '.pdf" berhasil diunduh.');
+        const sigW = contentW / 3;
+        const sigCenters = [margin + sigW * 0.5, margin + sigW * 1.5, margin + sigW * 2.5];
+        const isInboundOrReturn = payload.jenisTx === 'MASUK' || payload.jenisTx === 'RETURN_SUBCONT';
+        const submitterIdx = isInboundOrReturn ? 2 : 0;
+
+        const giverRole = payload.jenisTx === 'RETURN_SUBCONT'
+            ? (payload.subcontName || 'Subcont / Pelaksana')
+            : 'Supplier / Pengirim';
+        const receiverRole = payload.jenisTx === 'KELUAR_SUBCONT'
+            ? (payload.subcontName || 'Other Subcont')
+            : payload.jenisTx === 'TRANSFER'
+            ? 'Kepala Gudang Tujuan'
+            : 'Kepala Gudang / Logistik';
+
+        const pmApproverName = payload.status === 'Approved'
+            ? (payload.approvedBy || 'Project Manager')
+            : '(Menunggu Approval)';
+
+        const sigHeaders = isInboundOrReturn
+            ? [
+                ['Diserahkan Oleh,', giverRole],
+                ['Mengetahui / Menyetujui,', 'Project Manager'],
+                ['Diterima Oleh,', 'Adm Gudang / PIC Area']
+            ]
+            : [
+                ['Diserahkan Oleh,', 'Adm Gudang / PIC Area'],
+                ['Mengetahui / Menyetujui,', 'Project Manager'],
+                ['Diterima Oleh,', receiverRole]
+            ];
+        const sigNames = isInboundOrReturn
+            ? [
+                '( ........................................ )',
+                pmApproverName,
+                payload.createdBy || 'Warehouse / Logistik'
+            ]
+            : [
+                payload.createdBy || 'Warehouse / Logistik',
+                pmApproverName,
+                '( ........................................ )'
+            ];
+
+        const submitTs = formatBastTimestamp(payload.createdAt, payload.tanggal !== '-' ? payload.tanggal : '');
+        const approveTs = payload.status === 'Approved' ? formatBastTimestamp(payload.approvedAt) : '';
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        const wrappedHeaderRoles = sigHeaders.map(h => doc.splitTextToSize(String(h[1] || '-'), sigW - 4));
+        const maxHeaderLines = Math.max(...wrappedHeaderRoles.map(l => l.length));
+        const wrappedSigNames = sigNames.map(n => doc.splitTextToSize(String(n || '-'), sigW - 4));
+        const maxSigNameLines = Math.max(...wrappedSigNames.map(l => l.length));
+
+        const stampY = y + 3.8 + (maxHeaderLines - 1) * 3.4 + 3.2;
+        const nameY = stampY + 5.2 + 5.0;
+        const lineY = nameY + (maxSigNameLines - 1) * 3.5 + 1.2;
+        const tsY = lineY + 3.5;
+
+        const renderSignatures = (deltaY) => {
+            sigCenters.forEach((sx, si) => {
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(8);
+                doc.setTextColor(15, 23, 42);
+                doc.text(sigHeaders[si][0], sx, y + deltaY, { align: 'center' });
+                doc.setFont('helvetica', 'bold');
+                doc.text(wrappedHeaderRoles[si], sx, y + 3.8 + deltaY, { align: 'center' });
+
+                if (si === submitterIdx) {
+                    doc.setDrawColor(14, 116, 144);
+                    doc.setTextColor(14, 116, 144);
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(6.8);
+                    doc.rect(sx - 13, stampY + deltaY, 26, 5.2, 'D');
+                    doc.text('SUBMIT', sx, stampY + deltaY + 3.7, { align: 'center' });
+                } else if (si === 1 && payload.status === 'Approved') {
+                    doc.setDrawColor(4, 120, 87);
+                    doc.setTextColor(4, 120, 87);
+                    doc.setFont('helvetica', 'bold');
+                    doc.setFontSize(6.8);
+                    doc.rect(sx - 13, stampY + deltaY, 26, 5.2, 'D');
+                    doc.text('APPROVED', sx, stampY + deltaY + 3.7, { align: 'center' });
+                }
+
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(8);
+                doc.setTextColor(15, 23, 42);
+                doc.text(wrappedSigNames[si], sx, nameY + deltaY, { align: 'center' });
+                doc.setDrawColor(100, 116, 139);
+                doc.line(sx - 22, lineY + deltaY, sx + 22, lineY + deltaY);
+
+                const tsText = si === submitterIdx
+                    ? submitTs
+                    : (si === 1 && payload.status === 'Approved' ? approveTs : '');
+                if (tsText) {
+                    doc.setFont('helvetica', 'normal');
+                    doc.setFontSize(6.8);
+                    doc.setTextColor(71, 85, 105);
+                    doc.text(tsText, sx, tsY + deltaY, { align: 'center' });
+                }
+            });
+        };
+
+        if (tsY + 4 > pageH - 10) {
+            doc.addPage();
+            const newY = 18;
+            renderSignatures(newY - y);
         } else {
-            this.bastPrintData = payload;
-            this._fallbackPrint('bast', safeBase);
+            renderSignatures(0);
+        }
+
+        return { doc, payload, safeBase };
+    },
+
+    async downloadBastBarangPdf(txOrDocNo) {
+        const res = await this.buildBastBarangPdfDoc(txOrDocNo);
+        if (!res) {
+            this.showToast('Data dokumen BAST Barang tidak ditemukan.');
+            return;
+        }
+        if (res.doc) {
+            res.doc.save(res.safeBase + '.pdf');
+            this.showToast('BAST PDF "' + res.safeBase + '.pdf" berhasil diunduh.');
+        } else {
+            this.bastPrintData = res.payload;
+            this._fallbackPrint('bast', res.safeBase);
         }
     },
 
+    async sendBastPdfToTelegram(txOrDocNo, stage = 'SUBMITTED') {
+        if (!supabaseClient) return false;
+        try {
+            const res = await this.buildBastBarangPdfDoc(txOrDocNo);
+            if (!res || !res.doc || !res.payload) return false;
+
+            const bytes = new Uint8Array(res.doc.output('arraybuffer'));
+            let binary = '';
+            const chunkSize = 0x8000;
+            for (let i = 0; i < bytes.length; i += chunkSize) {
+                binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+            }
+            const pdfBase64 = btoa(binary);
+
+            const p = res.payload;
+            const esc = (v) => String(v ?? '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const isApproved = stage === 'APPROVED' || p.status === 'Approved';
+            const suffix = isApproved ? '_APPROVED' : '_PENDING';
+            const fileName = res.safeBase + suffix + '.pdf';
+            const jenisUpper = String(p.jenisLabel || 'Mutasi Material').toUpperCase();
+
+            const captionLines = [
+                isApproved
+                    ? `✅ <b>BAST MUTASI MATERIAL APPROVED (${esc(jenisUpper)})</b>`
+                    : `📦 <b>PENGAJUAN BAST MUTASI MATERIAL (${esc(jenisUpper)})</b>`,
+                '',
+                `• <b>No Dokumen:</b> <code>${esc(p.noDokumen)}</code>`,
+                `• <b>Tanggal:</b> ${esc(p.tanggal)}`,
+                `• <b>Jenis Mutasi:</b> ${esc(p.jenisLabel)}`,
+                `• <b>Gudang Asal:</b> ${esc(p.gudangLabel)}`,
+                p.targetGudangLabel ? `• <b>Gudang Tujuan:</b> ${esc(p.targetGudangLabel)}` : '',
+                p.kodeProject ? `• <b>Project:</b> <code>${esc(p.kodeProject)}</code> — ${esc(p.projectName)}` : '',
+                p.subcontName ? `• <b>Tim Subcont:</b> ${esc(p.subcontName)}` : '',
+                `• <b>Jumlah Material:</b> ${p.items.length} Baris (Total Qty: ${Number(p.totalQty || 0).toLocaleString('id-ID')})`,
+                `• <b>Dicatat Oleh:</b> ${esc(p.createdBy)}`,
+                isApproved
+                    ? `• <b>Disetujui PM:</b> ${esc(p.approvedBy || '-')} (${esc(p.approvedAt || '-')})`
+                    : '• <b>Status:</b> Pending Approval PM (Stok belum terupdate)',
+                p.keterangan && p.keterangan !== '-' ? `• <b>Keterangan:</b> ${esc(p.keterangan)}` : ''
+            ].filter(Boolean).join('\n');
+
+            const { data, error } = await supabaseClient.functions.invoke('send-telegram-bast-pdf', {
+                body: {
+                    fileName,
+                    pdfBase64,
+                    caption: captionLines
+                }
+            });
+
+            if (error || (data && data.ok === false)) {
+                throw new Error(error?.message || data?.error || 'Gagal mengirim ke Edge Function');
+            }
+            this.showToast('BAST PDF "' + fileName + '" terkirim ke Telegram!');
+            return true;
+        } catch (err) {
+            console.warn('sendBastPdfToTelegram error:', err);
+            this.showToast('BAST tersimpan, namun gagal kirim PDF ke Telegram: ' + (err.message || err));
+            return false;
+        }
+    },
     async downloadSubcontInvSubmissionPdf(inv, isAuto = false) {
         if (!inv) return;
 
