@@ -778,6 +778,9 @@ window.ACM_ModulesWarehouse = {
             }
             this.rejectDocBox = { show: false, type: '', reason: '' };
             this.showToast('BAST "' + cleanDocNo + '" resmi APPROVED! Stok barang gudang telah terupdate.');
+            if (typeof this.sendBastPdfToTelegram === 'function') {
+             this.sendBastPdfToTelegram(cleanDocNo, 'APPROVED');
+         }
         } catch (err) {
             prevStates.forEach(p => {
                 p.row.status = p.status;
