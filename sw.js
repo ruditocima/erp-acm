@@ -1,4 +1,4 @@
-const CACHE_NAME = 'acm-erp-v1.0';
+const CACHE_NAME = 'acm-erp-v1.1';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -7,9 +7,9 @@ const STATIC_ASSETS = [
   './icons/icon-512.png',
   './icons/icon-512-maskable.png',
   './icons/apple-touch-icon.png',
+  './css/tailwind.min.css',
   './css/theme.css',
   './css/print.css',
-  './js/tailwind-config.js',
   './js/config.js',
   './js/state.js',
   './js/helpers.js',
@@ -29,7 +29,6 @@ const STATIC_ASSETS = [
 ];
 
 const CACHEABLE_CDN_HOSTS = [
-  'cdn.tailwindcss.com',
   'cdn.jsdelivr.net',
   'cdnjs.cloudflare.com',
   'fonts.googleapis.com',
