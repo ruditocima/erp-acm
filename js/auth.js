@@ -438,7 +438,7 @@ window.ACM_Auth = {
 
             this.subscribeSupabaseRealtime();
             this.loginForm.password = '';
-            this.showToast('Login berhasil • Area: ' + this.userRegion() + ' • Role: ' + this.currentRole);
+            this.showToast('Login berhasil');
         } catch (err) {
             this.loginError = err.message || 'Gagal login ke sistem.';
             this.showToast(this.loginError);
