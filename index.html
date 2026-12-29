@@ -1776,7 +1776,138 @@
                 </template>
 
                 <!-- MODAL: REKON KLIEN ADJUST & PREVIEW -->
-                <template x-if="activeModal === 'client-rekon-adjust'"><form novalidate @submit.prevent="saveClientRekonAdjust()" class="space-y-3"><select x-model="formClientRekonAdjust.mode" @change="onClientRekonAdjustModeChange()" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"><option value="existing">Update Volume BoQ Klien</option><option value="new-extra">Tambah Pekerjaan Tambah Baru</option></select><template x-if="formClientRekonAdjust.mode === 'existing'"><div class="space-y-2.5"><div class="relative w-full" @click.outside="formClientRekonAdjust.dropdownOpen = false"><div class="relative flex items-center"><input type="text" x-model="formClientRekonAdjust.searchQuery" @focus="formClientRekonAdjust.dropdownOpen = true" @input="formClientRekonAdjust.dropdownOpen = true" placeholder="Ketik designator / pekerjaan BoQ Klien..." class="w-full bg-slate-950 border border-slate-800 rounded-lg pl-3 pr-24 py-2 text-xs text-white"><button type="button" @click="formClientRekonAdjust.dropdownOpen = !formClientRekonAdjust.dropdownOpen" class="absolute right-1.5 px-2.5 py-1 rounded bg-slate-800 text-[10px] text-emerald-300">Daftar</button></div><div x-show="formClientRekonAdjust.dropdownOpen" class="absolute left-0 right-0 mt-1 z-[60] bg-[#0f1628] border border-slate-700 rounded-xl shadow-2xl max-h-52 overflow-y-auto divide-y divide-slate-800/50"><div class="px-3 py-1.5 bg-slate-900 flex justify-between text-[10px]"><button type="button" @click="selectAllFilteredBoqForClientRekon()" class="text-amber-300">+ Pilih Semua</button><button type="button" @click="formClientRekonAdjust.dropdownOpen = false" class="text-emerald-400">Selesai ✓</button></div><template x-for="line in getFilteredBoqLinesForClientRekonModal()" :key="'crk-pick-' + line.id"><button type="button" @click="toggleBoqLineInClientRekonModal(line)" class="w-full text-left px-3 py-2 text-xs hover:bg-emerald-500/10 flex justify-between" :class="isBoqLineSelectedInClientRekonModal(line.id) ? 'bg-emerald-500/15' : ''"><div><span class="font-mono font-semibold text-cyan-400" x-text="line.designator"></span> <span class="text-slate-200" x-text="line.namaPekerjaan"></span></div><span class="font-mono text-[10px] text-slate-400" x-text="line.volAwal + ' → ' + line.volAkhir"></span></button></template></div></div><div class="max-h-56 overflow-y-auto space-y-2"><template x-for="it in (formClientRekonAdjust.items || [])" :key="'crk-sel-' + it.boqLineId"><div class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-2"><div class="flex justify-between text-xs"><span class="font-mono text-cyan-400 font-semibold" x-text="it.designator + ' — ' + it.namaPekerjaan"></span><button type="button" @click="removeBoqLineFromClientRekonModal(it.boqLineId)" class="text-rose-400">✕</button></div><div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs"><input type="text" :value="'Awal: ' + it.volAwalRef" readonly class="bg-slate-900 border border-slate-800 rounded px-2 py-1 text-slate-400 font-mono"><div class="flex gap-1"><input type="text" :value="'Lap: ' + it.fieldRealisasiRef" readonly class="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-cyan-300 font-mono"><button type="button" @click="it.volAkhirBaru = it.fieldRealisasiRef" class="px-1.5 rounded bg-cyan-600/20 text-cyan-300 text-[10px]">Pakai</button></div><input type="number" step="any" min="0" x-model="it.volAkhirBaru" placeholder="Vol Akhir" class="bg-slate-900 border border-emerald-500/40 rounded px-2 py-1 text-emerald-300 font-mono font-bold"><input type="number" step="any" min="0" x-model="it.hargaJasa" placeholder="Jasa" class="bg-slate-900 border border-slate-800 rounded px-2 py-1 text-white font-mono"></div></div></template></div></div></template><template x-if="formClientRekonAdjust.mode === 'new-extra'"><div class="space-y-2.5"><div class="flex justify-between items-center"><input type="text" x-model="formClientRekonAdjust.extraSearchQuery" @focus="formClientRekonAdjust.extraDropdownOpen = true" placeholder="Cari KHS..." class="w-60 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white"><button type="button" @click="addManualExtraItemToClientRekon()" class="px-2.5 py-1 rounded bg-indigo-600/25 text-indigo-200 text-xs">+ Baris Manual</button></div><div x-show="formClientRekonAdjust.extraDropdownOpen" @click.outside="formClientRekonAdjust.extraDropdownOpen = false" class="bg-[#0f1628] border border-slate-700 rounded-xl max-h-40 overflow-y-auto divide-y divide-slate-800/50"><template x-for="k in getAvailableKhsForClientRekon()" :key="'crk-khs-' + k.id"><button type="button" @click="toggleKhsInClientRekonExtraModal(k)" class="w-full text-left px-3 py-1.5 text-xs hover:bg-indigo-500/15 flex justify-between"><span class="font-mono text-cyan-400" x-text="k.designator + ' — ' + k.namaPekerjaan"></span><span class="font-mono text-emerald-400" x-text="formatRupiah((k.isClientMaterial ? 0 : k.hargaMaterial) + k.hargaJasa)"></span></button></template></div><div class="max-h-52 overflow-y-auto space-y-2"><template x-for="it in (formClientRekonAdjust.extraItems || [])" :key="it.rowKey"><div class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs"><input type="text" x-model="it.designator" placeholder="Designator" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-cyan-300 font-mono"><input type="text" x-model="it.namaPekerjaan" placeholder="Uraian" class="sm:col-span-2 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white"><input type="number" step="any" min="0.01" x-model="it.volAkhirBaru" placeholder="Vol" class="bg-slate-900 border border-emerald-500/40 rounded px-2 py-1 text-emerald-300 font-mono"><div class="flex gap-1"><input type="number" step="any" min="0" x-model="it.hargaJasa" placeholder="Jasa" class="w-full bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white font-mono"><button type="button" @click="removeExtraItemFromClientRekonModal(it.rowKey)" class="text-rose-400 px-1">✕</button></div></div></template></div></div></template><input type="text" x-model="formClientRekonAdjust.alasan" placeholder="Keterangan / No. BA Opname..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"><div class="flex justify-end gap-2 pt-2 border-t border-slate-800"><button type="button" @click="activeModal = ''" class="px-4 py-1.5 bg-slate-800 rounded-lg text-xs">Batal</button><button type="button" @click.prevent="saveClientRekonAdjust()" :disabled="isSubmitting" class="px-4 py-1.5 bg-emerald-600 text-white font-semibold rounded-lg text-xs">Simpan</button></div></form></template>
+                <template x-if="activeModal === 'client-rekon-adjust'">
+                    <form novalidate @submit.prevent="saveClientRekonAdjust()" class="space-y-3">
+                        <select x-model="formClientRekonAdjust.mode" @change="onClientRekonAdjustModeChange()" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                            <option value="existing">Update Volume BoQ Klien</option>
+                            <option value="new-extra">Tambah Pekerjaan Tambah Baru</option>
+                        </select>
+                        <template x-if="formClientRekonAdjust.mode === 'existing'">
+                            <div class="space-y-2.5">
+                                <div class="relative w-full" @click.outside="formClientRekonAdjust.dropdownOpen = false">
+                                    <div class="relative flex items-center">
+                                        <input type="text" x-model="formClientRekonAdjust.searchQuery" @focus="formClientRekonAdjust.dropdownOpen = true" @input="formClientRekonAdjust.dropdownOpen = true" placeholder="Ketik designator / pekerjaan BoQ Klien..." class="w-full bg-slate-950 border border-slate-800 rounded-lg pl-3 pr-24 py-2 text-xs text-white">
+                                        <button type="button" @click="formClientRekonAdjust.dropdownOpen = !formClientRekonAdjust.dropdownOpen" class="absolute right-1.5 px-2.5 py-1 rounded bg-slate-800 text-[10px] text-emerald-300">Daftar</button>
+                                    </div>
+                                    <div x-show="formClientRekonAdjust.dropdownOpen" class="absolute left-0 right-0 mt-1 z-[60] bg-[#0f1628] border border-slate-700 rounded-xl shadow-2xl max-h-52 overflow-y-auto divide-y divide-slate-800/50">
+                                        <div class="px-3 py-1.5 bg-slate-900 flex justify-between text-[10px]">
+                                            <button type="button" @click="selectAllFilteredBoqForClientRekon()" class="text-amber-300">+ Pilih Semua</button>
+                                            <button type="button" @click="formClientRekonAdjust.dropdownOpen = false" class="text-emerald-400">Selesai ✓</button>
+                                        </div>
+                                        <template x-for="line in getFilteredBoqLinesForClientRekonModal()" :key="'crk-pick-' + line.id">
+                                            <button type="button" @click="toggleBoqLineInClientRekonModal(line)" class="w-full text-left px-3 py-2 text-xs hover:bg-emerald-500/10 flex justify-between" :class="isBoqLineSelectedInClientRekonModal(line.id) ? 'bg-emerald-500/15' : ''">
+                                                <div><span class="font-mono font-semibold text-cyan-400" x-text="line.designator"></span> <span class="text-slate-200" x-text="line.namaPekerjaan"></span></div>
+                                                <span class="font-mono text-[10px] text-slate-400" x-text="line.volAwal + ' → ' + line.volAkhir"></span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </div>
+                                <div class="max-h-56 overflow-y-auto space-y-2">
+                                    <template x-for="it in (formClientRekonAdjust.items || [])" :key="'crk-sel-' + it.boqLineId">
+                                        <div class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-2">
+                                            <div class="flex justify-between text-xs">
+                                                <span class="font-mono text-cyan-400 font-semibold" x-text="it.designator + ' — ' + it.namaPekerjaan"></span>
+                                                <button type="button" @click="removeBoqLineFromClientRekonModal(it.boqLineId)" class="text-rose-400">✕</button>
+                                            </div>
+                                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                                                <input type="text" :value="'Awal: ' + it.volAwalRef" readonly class="bg-slate-900 border border-slate-800 rounded px-2 py-1 text-slate-400 font-mono">
+                                                <div class="flex gap-1">
+                                                    <input type="text" :value="'Lap: ' + it.fieldRealisasiRef" readonly class="w-full bg-slate-900 border border-slate-800 rounded px-2 py-1 text-cyan-300 font-mono">
+                                                    <button type="button" @click="it.volAkhirBaru = it.fieldRealisasiRef" class="px-1.5 rounded bg-cyan-600/20 text-cyan-300 text-[10px]">Pakai</button>
+                                                </div>
+                                                <input type="number" step="any" min="0" x-model="it.volAkhirBaru" placeholder="Vol Akhir" class="bg-slate-900 border border-emerald-500/40 rounded px-2 py-1 text-emerald-300 font-mono font-bold">
+                                                <input type="number" step="any" min="0" x-model="it.hargaJasa" placeholder="Jasa" class="bg-slate-900 border border-slate-800 rounded px-2 py-1 text-white font-mono">
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                        <template x-if="formClientRekonAdjust.mode === 'new-extra'">
+                            <div class="space-y-2.5">
+                                <div class="flex flex-wrap items-start gap-2">
+                                    <div class="relative flex-1 min-w-[230px]" @click.outside="formClientRekonAdjust.extraDropdownOpen = false">
+                                        <div class="relative flex items-center">
+                                            <input type="text"
+                                                   x-model="formClientRekonAdjust.extraSearchQuery"
+                                                   @focus="formClientRekonAdjust.extraDropdownOpen = true"
+                                                   @input="formClientRekonAdjust.extraDropdownOpen = true"
+                                                   @keydown.escape.stop="formClientRekonAdjust.extraDropdownOpen = false"
+                                                   @keydown.enter.prevent="const res = getAvailableKhsForClientRekon(); if (res.length) { toggleKhsInClientRekonExtraModal(res[0]); }"
+                                                   placeholder="Ketik designator / pekerjaan Master KHS..."
+                                                   class="w-full bg-slate-950 border border-slate-800 focus:border-indigo-500 rounded-lg pl-3 pr-28 py-2 text-xs text-white placeholder-slate-500 focus:outline-none">
+                                            <button type="button"
+                                                    x-show="formClientRekonAdjust.extraSearchQuery"
+                                                    @click="formClientRekonAdjust.extraSearchQuery = ''; formClientRekonAdjust.extraDropdownOpen = true"
+                                                    class="absolute right-24 text-slate-400 hover:text-white text-[10px] font-bold px-1">✕</button>
+                                            <button type="button"
+                                                    @click="formClientRekonAdjust.extraDropdownOpen = !formClientRekonAdjust.extraDropdownOpen"
+                                                    class="absolute right-1.5 px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-indigo-300 inline-flex items-center gap-1">
+                                                <span>Daftar KHS</span>
+                                                <i data-lucide="chevron-down" class="w-3 h-3 transition-transform" :class="formClientRekonAdjust.extraDropdownOpen ? 'rotate-180' : ''"></i>
+                                            </button>
+                                        </div>
+                                        <div x-show="formClientRekonAdjust.extraDropdownOpen"
+                                             x-transition.opacity.duration.100ms
+                                             class="mt-1.5 bg-[#0f1628] border border-slate-700 rounded-xl shadow-2xl max-h-52 overflow-y-auto divide-y divide-slate-800/50">
+                                            <div class="px-3 py-1.5 bg-slate-900 sticky top-0 z-10 flex items-center justify-between text-[10px] border-b border-slate-800">
+                                                <button type="button" @click="selectAllFilteredKhsForClientRekonExtra()" class="text-amber-300 hover:underline font-medium">+ Pilih Semua Hasil</button>
+                                                <button type="button" @click="formClientRekonAdjust.extraDropdownOpen = false" class="text-indigo-300 hover:underline font-semibold">Selesai ✓</button>
+                                            </div>
+                                            <template x-for="k in getAvailableKhsForClientRekon()" :key="'crk-khs-' + k.id">
+                                                <button type="button"
+                                                        @click="toggleKhsInClientRekonExtraModal(k)"
+                                                        class="w-full text-left px-3 py-2 text-xs hover:bg-indigo-500/15 flex items-center justify-between gap-2 transition"
+                                                        :class="isKhsSelectedInClientRekonExtraModal(k.id) ? 'bg-indigo-500/20' : ''">
+                                                    <div class="min-w-0 flex-1">
+                                                        <div class="flex items-center gap-1.5">
+                                                            <span class="font-mono font-semibold text-cyan-400" x-text="k.designator"></span>
+                                                            <span class="text-[10px] text-slate-400" x-text="'(' + (k.satuan || 'Unit') + ')'"></span>
+                                                            <span x-show="k.isClientMaterial" class="px-1 rounded bg-amber-500/15 text-amber-300 text-[9px]">Mat Klien</span>
+                                                        </div>
+                                                        <div class="text-[11px] text-slate-200 truncate" x-text="k.namaPekerjaan" :title="k.namaPekerjaan"></div>
+                                                    </div>
+                                                    <div class="text-right shrink-0 flex items-center gap-2">
+                                                        <span class="font-mono text-[11px] text-emerald-400" x-text="formatRupiah((k.isClientMaterial ? 0 : k.hargaMaterial) + k.hargaJasa)"></span>
+                                                        <span x-show="isKhsSelectedInClientRekonExtraModal(k.id)" class="text-emerald-400 font-bold text-xs">✓</span>
+                                                    </div>
+                                                </button>
+                                            </template>
+                                            <div x-show="getAvailableKhsForClientRekon().length === 0" class="px-3 py-4 text-center text-[11px] text-slate-500">
+                                                Tidak ada item Master KHS yang cocok.
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <button type="button" @click="addManualExtraItemToClientRekon()" class="px-3 py-2 rounded-lg bg-indigo-600/25 hover:bg-indigo-600/40 text-indigo-200 text-xs font-medium shrink-0">+ Baris Manual</button>
+                                </div>
+                                <div class="max-h-52 overflow-y-auto space-y-2">
+                                    <template x-for="it in (formClientRekonAdjust.extraItems || [])" :key="it.rowKey">
+                                        <div class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 space-y-2 text-xs">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <div class="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                                                    <input type="text" x-model="it.designator" placeholder="Designator" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-cyan-300 font-mono">
+                                                    <input type="text" x-model="it.namaPekerjaan" placeholder="Uraian Pekerjaan" class="sm:col-span-2 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white">
+                                                </div>
+                                                <button type="button" @click="removeExtraItemFromClientRekonModal(it.rowKey)" class="text-rose-400 hover:text-rose-300 px-1.5 py-1">✕</button>
+                                            </div>
+                                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                                                <input type="text" x-model="it.satuan" placeholder="Satuan" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-300">
+                                                <input type="number" step="any" min="0.01" x-model="it.volAkhirBaru" placeholder="Vol Tambah" class="bg-slate-900 border border-emerald-500/40 rounded px-2 py-1 text-emerald-300 font-mono font-bold">
+                                                <input type="number" step="any" min="0" x-model="it.hargaMaterial" :disabled="it.isClientMaterial" placeholder="Hrg Material" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-200 font-mono disabled:opacity-40">
+                                                <input type="number" step="any" min="0" x-model="it.hargaJasa" placeholder="Hrg Jasa" class="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-white font-mono">
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </div>
+                        </template>
+                        <input type="text" x-model="formClientRekonAdjust.alasan" placeholder="Keterangan / No. BA Opname..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                        <div class="flex justify-end gap-2 pt-2 border-t border-slate-800">
+                            <button type="button" @click="activeModal = ''" class="px-4 py-1.5 bg-slate-800 rounded-lg text-xs">Batal</button>
+                            <button type="button" @click.prevent="saveClientRekonAdjust()" :disabled="isSubmitting" class="px-4 py-1.5 bg-emerald-600 text-white font-semibold rounded-lg text-xs">Simpan</button>
+                        </div>
+                    </form>
+                </template>
 
                 <template x-if="activeModal === 'client-rekon-preview'">
                     <div class="flex-1 flex flex-col overflow-hidden space-y-3">
