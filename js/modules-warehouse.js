@@ -779,8 +779,8 @@ window.ACM_ModulesWarehouse = {
             this.rejectDocBox = { show: false, type: '', reason: '' };
             this.showToast('BAST "' + cleanDocNo + '" resmi APPROVED! Stok barang gudang telah terupdate.');
             if (typeof this.sendBastPdfToTelegram === 'function') {
-             this.sendBastPdfToTelegram(cleanDocNo, 'APPROVED');
-         }
+                this.sendBastPdfToTelegram(cleanDocNo, 'APPROVED');
+            }
         } catch (err) {
             prevStates.forEach(p => {
                 p.row.status = p.status;
@@ -1337,6 +1337,9 @@ window.ACM_ModulesWarehouse = {
                     }
                     if (!Array.isArray(this.notifications)) this.notifications = [];
                     this.notifications.unshift(notif);
+                    if (typeof this.sendBastPdfToTelegram === 'function') {
+                        this.sendBastPdfToTelegram(docNo, 'SUBMITTED');
+                    }
                 }
             }
 
@@ -1965,19 +1968,14 @@ window.ACM_ModulesWarehouse = {
             this.showToast(
                 'BAST "' + cleanDocNo + '" disimpan (Pending Approval PM). Stok akan terupdate setelah disetujui Project Manager.'
             );
+            if (typeof this.sendBastPdfToTelegram === 'function') {
+                this.sendBastPdfToTelegram(cleanDocNo, 'SUBMITTED');
+            }
 
             if (downloadPdfAfter && typeof this.downloadBastBarangPdf === 'function') {
                 await this.downloadBastBarangPdf(cleanDocNo);
             }
         } catch (err) {
-            this.warehouseFormError = 'Gagal simpan ke Supabase: ' + (err.message || err);
-        } finally {
-            this.isSavingWarehouse = false;
-            setTimeout(() => { this.isLocalPushing = false; }, 1000);
-            this.scheduleIconRefresh();
-        }
-    },
-
     async deleteWarehouseTx(id) {
         if (!this.canPerm('warehouse_mutasi', 'D')) {
             this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus mutasi gudang.');
