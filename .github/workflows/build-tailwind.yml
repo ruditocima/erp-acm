@@ -1,0 +1,46 @@
+name: Build Static Tailwind CSS
+
+on:
+  push:
+    branches:
+      - main
+      - master
+    paths:
+      - 'index.html'
+      - 'js/**/*.js'
+      - 'css/input.css'
+      - 'tailwind.config.js'
+      - '.github/workflows/build-tailwind.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-css:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Build Static Tailwind CSS
+        run: |
+          npm install --no-save --no-package-lock tailwindcss@3
+          npx tailwindcss -i ./css/input.css -o ./css/tailwind.min.css --minify
+
+      - name: Commit css/tailwind.min.css
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add css/tailwind.min.css
+          if git diff --staged --quiet; then
+            echo "Tidak ada perubahan pada css/tailwind.min.css"
+          else
+            git commit -m "chore: build static tailwind.min.css"
+            git push
+          fi
