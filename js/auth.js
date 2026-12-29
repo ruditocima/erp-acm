@@ -1,4 +1,12 @@
 window.ACM_Auth = {
+    idleTimeoutMs: 10 * 60 * 1000, // 10 menit tanpa aktivitas -> otomatis logout
+    idleWarningMs: 9 * 60 * 1000, // Peringatan 1 menit sebelum logout otomatis
+    _lastActivityAt: 0,
+    _idleInterval: null,
+    _idleWarned: false,
+    _activityListenersBound: false,
+    _isLoggingOut: false,
+
     scheduleIconRefresh() {
         if (this._iconTimer) clearTimeout(this._iconTimer);
         this._iconTimer = setTimeout(() => {
@@ -16,7 +24,85 @@ window.ACM_Auth = {
         }, 65);
     },
 
+    clearLegacyPersistedAuth() {
+        try {
+            [window.localStorage, window.sessionStorage].forEach((store) => {
+                if (!store) return;
+                const keysToRemove = [];
+                for (let i = 0; i < store.length; i++) {
+                    const k = store.key(i);
+                    if (k && k.startsWith('sb-') && k.endsWith('-auth-token')) {
+                        keysToRemove.push(k);
+                    }
+                }
+                keysToRemove.forEach((k) => store.removeItem(k));
+            });
+        } catch (_) {}
+    },
+
+    startIdleMonitor() {
+        this._lastActivityAt = Date.now();
+        this._idleWarned = false;
+
+        if (!this._activityListenersBound) {
+            this._activityListenersBound = true;
+            let lastTouch = 0;
+            const markActivity = () => {
+                if (!this.isLoggedIn) return;
+                const now = Date.now();
+                if (now - lastTouch < 1000) return;
+                lastTouch = now;
+                this._lastActivityAt = now;
+                if (this._idleWarned) {
+                    this._idleWarned = false;
+                }
+            };
+
+            ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click', 'input'].forEach((evt) => {
+                window.addEventListener(evt, markActivity, { passive: true, capture: true });
+            });
+
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible' && this.isLoggedIn) {
+                    this.checkIdleTimeout();
+                }
+            });
+            window.addEventListener('focus', () => {
+                if (this.isLoggedIn) {
+                    this.checkIdleTimeout();
+                }
+            });
+        }
+
+        if (this._idleInterval) clearInterval(this._idleInterval);
+        this._idleInterval = setInterval(() => {
+            this.checkIdleTimeout();
+        }, 10000);
+    },
+
+    stopIdleMonitor() {
+        if (this._idleInterval) {
+            clearInterval(this._idleInterval);
+            this._idleInterval = null;
+        }
+        this._idleWarned = false;
+    },
+
+    async checkIdleTimeout() {
+        if (!this.isLoggedIn || this._isLoggingOut) return;
+        const elapsed = Date.now() - (this._lastActivityAt || Date.now());
+        if (elapsed >= this.idleTimeoutMs) {
+            await this.logout('idle');
+        } else if (elapsed >= this.idleWarningMs && !this._idleWarned) {
+            this._idleWarned = true;
+            const sisaDetik = Math.max(10, Math.ceil((this.idleTimeoutMs - elapsed) / 1000));
+            this.showToast('Tidak ada aktivitas. Sistem akan logout otomatis dalam ' + sisaDetik + ' detik.');
+        }
+    },
+
     async init() {
+        this.clearLegacyPersistedAuth();
+
         if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
             const mq = window.matchMedia('(max-width: 767px)');
             this.isMobile = mq.matches;
@@ -39,6 +125,16 @@ window.ACM_Auth = {
             this.$watch('isMobile', refresh);
         }
 
+        window.addEventListener('pagehide', () => {
+            this.stopIdleMonitor();
+            if (this.supabaseRealtimeChannel && supabaseClient) {
+                try {
+                    supabaseClient.removeChannel(this.supabaseRealtimeChannel);
+                } catch (_) {}
+                this.supabaseRealtimeChannel = null;
+            }
+        });
+
         if (!supabaseClient && this.supaConfigForm.url && this.supaConfigForm.anonKey) {
             supabaseClient = createSupabaseInstance(this.supaConfigForm.url, this.supaConfigForm.anonKey);
         }
@@ -46,16 +142,17 @@ window.ACM_Auth = {
         if (supabaseClient) {
             this.supabaseReady = true;
 
-            const { data: { session } } = await supabaseClient.auth.getSession();
-            if (session?.user) {
-                await this.hydrateUserProfileAndRole(session.user);
-                this.subscribeSupabaseRealtime();
-            }
+            try {
+                await supabaseClient.auth.signOut({ scope: 'local' });
+            } catch (_) {}
 
             supabaseClient.auth.onAuthStateChange(async (event, session) => {
                 if (event === 'SIGNED_OUT' || !session?.user) {
                     this.clearSessionState();
                 } else if (session?.user) {
+                    if (session.access_token && supabaseClient.realtime) {
+                        supabaseClient.realtime.setAuth(session.access_token);
+                    }
                     if (this._isLoggingIn || this._isHydratingAuth) return;
                     if (this.currentUserId !== session.user.id || !this.isLoggedIn) {
                         await this.hydrateUserProfileAndRole(session.user);
@@ -69,6 +166,7 @@ window.ACM_Auth = {
     },
 
     clearSessionState() {
+        this.stopIdleMonitor();
         if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
         this.isLoggedIn = false;
         this.currentUserId = '';
@@ -136,9 +234,6 @@ window.ACM_Auth = {
         this.selectedRekonSegmen = 'ALL';
         this.selectedClientRekonProject = '';
         this.clientRekonSearch = '';
-        this.clientInvSearch = '';
-        this.clientInvStatusFilter = 'ALL';
-        this.clientInvEditingId = '';
         this.selectedFinanceProject = '';
         this.selectedDocProject = '';
         this.docFilterStatus = 'ALL';
@@ -263,6 +358,7 @@ window.ACM_Auth = {
 
             this.redirectDefaultTabByRole();
             this.isLoggedIn = true;
+            this.startIdleMonitor();
 
             await this.pullFromSupabase(false);
             if (this.getNormalizedRoleKey() === 'SUPER_ADMIN' && typeof this.loadUsersList === 'function') {
@@ -331,6 +427,10 @@ window.ACM_Auth = {
                 throw new Error('Email atau Password tidak valid.');
             }
 
+            if (authData?.session?.access_token && supabaseClient.realtime) {
+                supabaseClient.realtime.setAuth(authData.session.access_token);
+            }
+
             const ok = await this.hydrateUserProfileAndRole(authData.user);
             if (!ok) {
                 throw new Error(this.loginError || 'Role akun belum terdaftar.');
@@ -343,14 +443,19 @@ window.ACM_Auth = {
             this.loginError = err.message || 'Gagal login ke sistem.';
             this.showToast(this.loginError);
         } finally {
+            this._isLoggingOut = false;
             this._isLoggingIn = false;
             this.isLoading = false;
             this.scheduleIconRefresh();
         }
     },
 
-    async logout() {
+    async logout(reason = 'manual') {
+        if (this._isLoggingOut) return;
+        this._isLoggingOut = true;
+        const isIdleLogout = reason === 'idle';
         try {
+            this.stopIdleMonitor();
             if (this.supabaseRealtimeChannel && supabaseClient) {
                 supabaseClient.removeChannel(this.supabaseRealtimeChannel);
                 this.supabaseRealtimeChannel = null;
@@ -361,11 +466,19 @@ window.ACM_Auth = {
         } catch (err) {
             console.warn('Logout warning:', err);
         } finally {
+            this.clearLegacyPersistedAuth();
             this.clearSessionState();
             this.activeModal = '';
             this.closeConfirmModal();
             this.loginForm.password = '';
-            this.showToast('Anda telah keluar dari sistem.');
+            if (isIdleLogout) {
+                this.loginError = 'Sesi Anda berakhir otomatis karena tidak ada aktivitas selama 15 menit.';
+                this.showToast('Sesi berakhir otomatis karena tidak ada aktivitas.');
+            } else {
+                this.loginError = '';
+                this.showToast('Anda telah keluar dari sistem.');
+            }
+            this._isLoggingOut = false;
         }
     },
 
