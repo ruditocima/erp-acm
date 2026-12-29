@@ -1976,6 +1976,16 @@ window.ACM_ModulesWarehouse = {
                 await this.downloadBastBarangPdf(cleanDocNo);
             }
         } catch (err) {
+            const errMsg = 'Gagal simpan mutasi gudang ke Supabase: ' + (err.message || err);
+            this.warehouseFormError = errMsg;
+            this.showToast(errMsg);
+        } finally {
+            this.isSavingWarehouse = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+            this.scheduleIconRefresh();
+        }
+    },
+
     async deleteWarehouseTx(id) {
         if (!this.canPerm('warehouse_mutasi', 'D')) {
             this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus mutasi gudang.');
