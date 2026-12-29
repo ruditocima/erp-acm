@@ -472,7 +472,7 @@ window.ACM_Auth = {
             this.closeConfirmModal();
             this.loginForm.password = '';
             if (isIdleLogout) {
-                this.loginError = 'Sesi Anda berakhir otomatis karena tidak ada aktivitas selama 15 menit.';
+                this.loginError = 'Sesi Anda berakhir otomatis karena tidak ada aktivitas selama 10 menit.';
                 this.showToast('Sesi berakhir otomatis karena tidak ada aktivitas.');
             } else {
                 this.loginError = '';
