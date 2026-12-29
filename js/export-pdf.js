@@ -1115,7 +1115,10 @@ window.ACM_ExportPdf = {
         if (!supabaseClient) return false;
         try {
             const res = await this.buildBastBarangPdfDoc(txOrDocNo);
-            if (!res || !res.doc || !res.payload) return false;
+            if (!res || !res.doc || !res.payload) {
+                this.showToast('BAST tersimpan, namun gagal membuat PDF untuk Telegram.');
+                return false;
+            }
 
             const bytes = new Uint8Array(res.doc.output('arraybuffer'));
             let binary = '';
@@ -1127,6 +1130,10 @@ window.ACM_ExportPdf = {
 
             const p = res.payload;
             const esc = (v) => String(v ?? '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const clip = (v, max = 160) => {
+                const s = String(v ?? '-').trim();
+                return s.length > max ? (s.slice(0, max - 3) + '...') : s;
+            };
             const isApproved = stage === 'APPROVED' || p.status === 'Approved';
             const suffix = isApproved ? '_APPROVED' : '_PENDING';
             const fileName = res.safeBase + suffix + '.pdf';
@@ -1140,16 +1147,16 @@ window.ACM_ExportPdf = {
                 `• <b>No Dokumen:</b> <code>${esc(p.noDokumen)}</code>`,
                 `• <b>Tanggal:</b> ${esc(p.tanggal)}`,
                 `• <b>Jenis Mutasi:</b> ${esc(p.jenisLabel)}`,
-                `• <b>Gudang Asal:</b> ${esc(p.gudangLabel)}`,
-                p.targetGudangLabel ? `• <b>Gudang Tujuan:</b> ${esc(p.targetGudangLabel)}` : '',
-                p.kodeProject ? `• <b>Project:</b> <code>${esc(p.kodeProject)}</code> — ${esc(p.projectName)}` : '',
-                p.subcontName ? `• <b>Tim Subcont:</b> ${esc(p.subcontName)}` : '',
+                `• <b>Gudang Asal:</b> ${esc(clip(p.gudangLabel, 100))}`,
+                p.targetGudangLabel ? `• <b>Gudang Tujuan:</b> ${esc(clip(p.targetGudangLabel, 100))}` : '',
+                p.kodeProject ? `• <b>Project:</b> <code>${esc(p.kodeProject)}</code> — ${esc(clip(p.projectName, 120))}` : '',
+                p.subcontName ? `• <b>Tim Subcont:</b> ${esc(clip(p.subcontName, 80))}` : '',
                 `• <b>Jumlah Material:</b> ${p.items.length} Baris (Total Qty: ${Number(p.totalQty || 0).toLocaleString('id-ID')})`,
                 `• <b>Dicatat Oleh:</b> ${esc(p.createdBy)}`,
                 isApproved
                     ? `• <b>Disetujui PM:</b> ${esc(p.approvedBy || '-')} (${esc(p.approvedAt || '-')})`
                     : '• <b>Status:</b> Pending Approval PM (Stok belum terupdate)',
-                p.keterangan && p.keterangan !== '-' ? `• <b>Keterangan:</b> ${esc(p.keterangan)}` : ''
+                p.keterangan && p.keterangan !== '-' ? `• <b>Keterangan:</b> ${esc(clip(p.keterangan, 180))}` : ''
             ].filter(Boolean).join('\n');
 
             const { data, error } = await supabaseClient.functions.invoke('send-telegram-bast-pdf', {
@@ -1171,6 +1178,57 @@ window.ACM_ExportPdf = {
             return false;
         }
     },
+
+    async sendSubcontPaidTelegramNotif(inv) {
+        if (!supabaseClient || !inv) return false;
+        try {
+            const esc = (v) => String(v ?? '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const clip = (v, max = 160) => {
+                const s = String(v ?? '-').trim();
+                return s.length > max ? (s.slice(0, max - 3) + '...') : s;
+            };
+            const prj = typeof this.getProjectByCode === 'function' ? this.getProjectByCode(inv.kodeProject) : null;
+            const spk = typeof this.resolveSpkForSubcontInvoice === 'function' ? this.resolveSpkForSubcontInvoice(inv) : null;
+            const noSpk = spk?.noSpk || ((inv.noInvoice || '').match(/^INV-(.+)-(\d+)$/i)?.[1]) || '';
+
+            const messageLines = [
+                '💰 <b>INVOICE SUBCONT LUNAS / DICAIRKAN</b>',
+                '',
+                `• <b>No. Kwitansi:</b> <code>${esc(inv.noKwitansi || '-')}</code>`,
+                `• <b>No. Invoice:</b> <code>${esc(inv.noInvoice || '-')}</code>`,
+                noSpk ? `• <b>Ref. SPK:</b> <code>${esc(noSpk)}</code>` : '',
+                `• <b>Subcont:</b> ${esc(clip(inv.subcontName || '-', 100))}`,
+                `• <b>Project:</b> <code>${esc(inv.kodeProject || '-')}</code> — ${esc(clip(inv.projectName || '-', 140))}`,
+                prj?.region ? `• <b>Area / Region:</b> ${esc(prj.region)}` : '',
+                inv.segmen ? `• <b>Segmen:</b> ${esc(inv.segmen)}` : '',
+                `• <b>Termin:</b> ${esc(clip(inv.termin || '-', 100))}`,
+                `• <b>Nominal Cair:</b> <b>${esc(this.formatRupiah(inv.nominal))}</b>`,
+                `• <b>Tanggal Cair:</b> ${esc(inv.tanggalBayar || '-')}`,
+                inv.catatanBayar ? `• <b>Ref. Transfer / Catatan:</b> ${esc(clip(inv.catatanBayar, 180))}` : '',
+                `• <b>Diproses Oleh:</b> ${esc(inv.paidBy || this.currentUser || 'Finance & Accounting')}`,
+                '• <b>Status:</b> ✅ LUNAS (PAID)'
+            ].filter(Boolean).join('\n');
+
+            const { data, error } = await supabaseClient.functions.invoke('send-telegram-bast-pdf', {
+                body: {
+                    type: 'SUBCONT_PAID',
+                    message: messageLines,
+                    parseMode: 'HTML'
+                }
+            });
+
+            if (error || (data && data.ok === false)) {
+                throw new Error(error?.message || data?.error || 'Gagal mengirim ke Edge Function');
+            }
+            this.showToast('Notifikasi pelunasan "' + (inv.noInvoice || '-') + '" terkirim ke Telegram!');
+            return true;
+        } catch (err) {
+            console.warn('sendSubcontPaidTelegramNotif error:', err);
+            this.showToast('Pembayaran tersimpan, namun gagal kirim notif ke Telegram: ' + (err.message || err));
+            return false;
+        }
+    },
+
     async downloadSubcontInvSubmissionPdf(inv, isAuto = false) {
         if (!inv) return;
 
