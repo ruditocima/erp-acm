@@ -16,7 +16,7 @@ function createSupabaseInstance(customUrl = '', customKey = '') {
     try {
         return window.supabase.createClient(finalUrl, finalKey, {
             auth: {
-                persistSession: true,
+                persistSession: false,
                 autoRefreshToken: true,
                 detectSessionInUrl: false,
                 lock: noOpLock
