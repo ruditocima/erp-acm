@@ -406,6 +406,9 @@ window.ACM_ModulesProjectBoq = {
             if (!Array.isArray(this.projectBoqLines)) this.projectBoqLines = [];
             this.projectBoqLines.push(...newLines);
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            if (typeof this.autoClosePoStatusIfMatched === 'function') {
+                await this.autoClosePoStatusIfMatched([this.selectedBoqProject]);
+            }
             this.showBoqBagianA = true;
             this.boqFormError = '';
             this.activeModal = '';
@@ -480,6 +483,9 @@ window.ACM_ModulesProjectBoq = {
             if (!Array.isArray(this.adendumLogs)) this.adendumLogs = [];
             this.adendumLogs.unshift(newLog);
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            if (typeof this.autoClosePoStatusIfMatched === 'function') {
+                await this.autoClosePoStatusIfMatched([line.kodeProject]);
+            }
             this.activeModal = '';
             this.showToast('Revisi / Adendum BoQ tersimpan ke Supabase.');
         } catch (err) {
