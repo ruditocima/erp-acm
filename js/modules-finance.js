@@ -1654,9 +1654,15 @@ window.ACM_ModulesFinance = {
                 this.clientInvoices.unshift(rowObj);
             }
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            const closedCodes = typeof this.autoClosePoStatusIfMatched === 'function'
+                ? await this.autoClosePoStatusIfMatched(this.findProjectCodesForClientInvoice(rowObj))
+                : [];
             this.clientInvEditingId = '';
             this.activeModal = '';
-            this.showToast((isEdit ? 'Data "' : 'Data baru "') + rowObj.statusPembayaran + '" berhasil disimpan di Supabase.');
+            this.showToast(
+                (isEdit ? 'Data "' : 'Data baru "') + rowObj.statusPembayaran + '" berhasil disimpan di Supabase.'
+                + (closedCodes.length ? (' Status PO ' + closedCodes.join(', ') + ' otomatis Closed PO!') : '')
+            );
             this.scheduleIconRefresh();
         } catch (err) {
             this.showToast('Gagal simpan invoice klien: ' + (err.message || err));
@@ -1743,7 +1749,13 @@ window.ACM_ModulesFinance = {
             }
             this.notifications.unshift(notif);
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
-            this.showToast('Invoice ' + (inv.noInvoice || inv.noPO) + ' ditandai LUNAS (Tgl CB: ' + inv.tglCb + ') & tersimpan!');
+            const closedCodes = typeof this.autoClosePoStatusIfMatched === 'function'
+                ? await this.autoClosePoStatusIfMatched(this.findProjectCodesForClientInvoice(inv))
+                : [];
+            this.showToast(
+                'Invoice ' + (inv.noInvoice || inv.noPO) + ' ditandai LUNAS (Tgl CB: ' + inv.tglCb + ') & tersimpan!'
+                + (closedCodes.length ? (' Status PO ' + closedCodes.join(', ') + ' otomatis Closed PO!') : '')
+            );
             return true;
         } catch (err) {
             inv.statusPembayaran = prevStatus;
@@ -2849,8 +2861,16 @@ window.ACM_ModulesFinance = {
             if (!Array.isArray(this.notifications)) this.notifications = [];
             this.notifications.unshift(notif);
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            let closedCodes = [];
+            if (typeof this.autoClosePoStatusIfMatched === 'function') {
+                const affectedCodes = [...new Set(combo.items.flatMap(i => this.findProjectCodesForClientInvoice(i)))];
+                closedCodes = await this.autoClosePoStatusIfMatched(affectedCodes);
+            }
             this.activeModal = '';
-            this.showToast(combo.items.length + ' Invoice Klien resmi ditandai LUNAS (Tgl CB: ' + tglCb + ')!');
+            this.showToast(
+                combo.items.length + ' Invoice Klien resmi ditandai LUNAS (Tgl CB: ' + tglCb + ')!'
+                + (closedCodes.length ? (' Status PO ' + closedCodes.join(', ') + ' otomatis Closed PO!') : '')
+            );
             this.scheduleIconRefresh();
         } catch (err) {
             prevSnap.forEach(s => {
