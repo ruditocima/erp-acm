@@ -290,6 +290,14 @@
             return (this.masterProject || []).find(p => p.kodeProject === kodeProject);
         },
 
+        getProjectEffectiveMasa(prj) {
+            if (!prj) return '';
+            const start = String(prj.startDate || '').trim();
+            if (start) return start.slice(0, 10);
+            const masa = String(prj.masa || '').trim();
+            return masa ? masa.slice(0, 10) : '';
+        },
+
         // --- HELPER STATUS PERMIT & SND ---
         getProjectStatusPermit(prj) {
             const kode = typeof prj === 'string' ? prj : (prj?.kodeProject || '');
@@ -1465,7 +1473,7 @@
                 const filteredProjectsAll = allProjects.filter(p => {
                     if (!p) return false;
                     if (regF !== 'ALL' && (p.region || '').trim().toLowerCase() !== regF.toLowerCase()) return false;
-                    const masaStr = String(p.masa || '');
+                    const masaStr = this.getProjectEffectiveMasa(p);
                     if (yrF !== 'ALL' && masaStr.slice(0, 4) !== yrF) return false;
                     if (monF !== 'ALL' && masaStr.slice(5, 7) !== monF) return false;
                     return true;
@@ -1633,7 +1641,8 @@
         getDcReportFilterYears() {
             const set = new Set([String(new Date().getFullYear())]);
             (this.masterProject || []).forEach(p => {
-                if (p?.masa && /^\d{4}/.test(p.masa)) set.add(p.masa.slice(0, 4));
+                const effMasa = this.getProjectEffectiveMasa(p);
+                if (effMasa && /^\d{4}/.test(effMasa)) set.add(effMasa.slice(0, 4));
             });
             return Array.from(set).sort((a, b) => b.localeCompare(a));
         },
@@ -1656,7 +1665,7 @@
                 const filteredProjects = allProjects.filter(p => {
                     if (!p) return false;
                     if (regF !== 'ALL' && (p.region || '').trim().toLowerCase() !== regF.toLowerCase()) return false;
-                    const masaStr = String(p.masa || '');
+                    const masaStr = this.getProjectEffectiveMasa(p);
                     if (yrF !== 'ALL' && masaStr.slice(0, 4) !== yrF) return false;
                     if (monF !== 'ALL' && masaStr.slice(5, 7) !== monF) return false;
                     return true;
@@ -1852,7 +1861,8 @@
                     const planTotal = makeBucket();
 
                     filteredProjects.forEach(p => {
-                        if (cutoffStr && p.masa && p.masa > cutoffStr) return;
+                        const effMasa = this.getProjectEffectiveMasa(p);
+                        if (cutoffStr && effMasa && effMasa > cutoffStr) return;
 
                         const prjLogs = logsByProject.get(p.kodeProject) || [];
                         let statusDoc = 'BELUM LENGKAP';
