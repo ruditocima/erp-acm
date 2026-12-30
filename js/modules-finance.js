@@ -65,10 +65,75 @@ window.ACM_ModulesFinance = {
         return url.startsWith('data:image/') || /\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i.test(url) || url.includes('placehold.co');
     },
 
-    // --- ACTIONS: WASPANG HARIAN (INTERNAL, SUBCONT & SEGMEN/FDT) ---
+    // --- ACTIONS: WASPANG HARIAN (INTERNAL, SUBCONT, SPLIT KEGIATAN ADSS/PU-S & AUTO PC-TT-POLE) ---
     getSelectedWaspangBoqLine() {
         if (!this.waspangForm.subcontBoqLineId) return null;
         return (this.subcontBoqLines || []).find(x => x.id === this.waspangForm.subcontBoqLineId) || null;
+    },
+
+    getSelectedWaspangItemMeta() {
+        const kodeProject = this.waspangForm?.kodeProject;
+        const pelaksana = this.waspangForm?.subcontId;
+        const itemId = this.waspangForm?.subcontBoqLineId;
+        if (!kodeProject || !pelaksana || !itemId) return null;
+
+        if (pelaksana === 'INTERNAL') {
+            const line = (this.projectBoqLines || []).find(b => b.id === itemId && b.kodeProject === kodeProject);
+            if (!line) return null;
+            return {
+                isInternal: true,
+                line,
+                designator: line.designator,
+                satuan: line.satuan || '',
+                segmen: '',
+                targetVol: this.getInternalBoqTarget(kodeProject, line),
+                currentVolAkhir: 0
+            };
+        }
+        const sline = this.getSelectedWaspangBoqLine();
+        if (!sline) return null;
+        return {
+            isInternal: false,
+            line: sline,
+            designator: sline.designator,
+            satuan: sline.satuan || '',
+            segmen: sline.segmen || '',
+            targetVol: Number(sline.volAwal) || 0,
+            currentVolAkhir: Number(sline.volAkhir) || 0
+        };
+    },
+
+    getWaspangKegiatanForSelectedItem() {
+        const meta = this.getSelectedWaspangItemMeta();
+        if (!meta) return [];
+        const stats = this.getWaspangSplitStatsForItem(
+            this.waspangForm.kodeProject,
+            this.waspangForm.subcontId,
+            meta.designator,
+            meta.targetVol,
+            meta.currentVolAkhir,
+            meta.segmen
+        );
+        return stats ? stats.breakdown : [];
+    },
+
+    onWaspangItemChange() {
+        const breakdown = this.getWaspangKegiatanForSelectedItem();
+        if (breakdown.length > 0) {
+            const firstWithRemaining = breakdown.find(b => b.sisa > 0) || breakdown[0];
+            this.waspangForm.kegiatan = firstWithRemaining.key;
+        } else {
+            this.waspangForm.kegiatan = '';
+        }
+        this.scheduleIconRefresh();
+    },
+
+    getWaspangKegiatanLabel(log) {
+        if (!log || !log.kegiatan) return '';
+        const opts = this.getWaspangKegiatanOptions(log.designator);
+        const found = opts.find(o => o.key === String(log.kegiatan).toUpperCase());
+        if (found) return found.shortLabel;
+        return log.kegiatan + (log.kegiatanBobot ? (' ' + log.kegiatanBobot + '%') : '');
     },
 
     getWaspangSelectableItems() {
@@ -129,30 +194,167 @@ window.ACM_ModulesFinance = {
     },
 
     getWaspangRemainingInfo() {
-        if (!this.waspangForm?.kodeProject || !this.waspangForm?.subcontId || !this.waspangForm?.subcontBoqLineId) {
-            return null;
-        }
-        if (this.waspangForm.subcontId === 'INTERNAL') {
-            const line = (this.projectBoqLines || []).find(
-                b => b.id === this.waspangForm.subcontBoqLineId && b.kodeProject === this.waspangForm.kodeProject
-            );
-            if (!line) return null;
-            const target = this.getInternalBoqTarget(this.waspangForm.kodeProject, line);
-            const realisasi = this.getInternalBoqRealisasi(this.waspangForm.kodeProject, line);
+        const meta = this.getSelectedWaspangItemMeta();
+        if (!meta) return null;
+
+        const stats = this.getWaspangSplitStatsForItem(
+            this.waspangForm.kodeProject,
+            this.waspangForm.subcontId,
+            meta.designator,
+            meta.targetVol,
+            meta.currentVolAkhir,
+            meta.segmen
+        );
+        if (stats) {
+            const activeOpt = stats.breakdown.find(b => b.key === this.waspangForm.kegiatan) || stats.breakdown[0];
             return {
-                label: 'Sisa Target Internal',
-                sisa: Math.max(0, target - realisasi),
-                satuan: line.satuan || ''
+                label: 'Sisa ' + activeOpt.shortLabel,
+                sisa: activeOpt.sisa,
+                satuan: meta.satuan,
+                pct: stats.pct,
+                breakdownText: stats.breakdown.map(b => b.shortLabel + ': ' + b.done + '/' + stats.target).join(' • ')
             };
         }
-        const sline = this.getSelectedWaspangBoqLine();
-        if (!sline) return null;
-        const segTxt = (sline.segmen || '').trim() ? (' (' + sline.segmen.trim() + ')') : '';
+
+        if (meta.isInternal) {
+            const realisasi = this.getInternalBoqRealisasi(this.waspangForm.kodeProject, meta.line);
+            return {
+                label: 'Sisa Target Internal',
+                sisa: Math.max(0, meta.targetVol - realisasi),
+                satuan: meta.satuan
+            };
+        }
+        const segTxt = meta.segmen.trim() ? (' (' + meta.segmen.trim() + ')') : '';
         return {
             label: 'Sisa Target Subcont' + segTxt,
-            sisa: Math.max(0, (Number(sline.volAwal) || 0) - (Number(sline.volAkhir) || 0)),
-            satuan: sline.satuan || ''
+            sisa: Math.max(0, meta.targetVol - meta.currentVolAkhir),
+            satuan: meta.satuan
         };
+    },
+
+    async _autoUpdatePcTtPoleAfterCor({ prj, subId, subName, segmen, addVol, tanggal, sourceDesignator, baseKeterangan }) {
+        const kodeProject = prj.kodeProject;
+        const cleanSeg = (segmen || '').trim();
+        let updatedMsg = '';
+
+        // 1. Jika pelaksana Subcont & PC-TT-POLE ada pada SPK Subcont tersebut, update SPK Subcont dulu
+        if (subId) {
+            const candidates = (this.subcontBoqLines || []).filter(s =>
+                s.kodeProject === kodeProject
+                && s.subcontId === subId
+                && String(s.designator || '').trim().toUpperCase() === 'PC-TT-POLE'
+            );
+            const pcSub = candidates.find(s => (s.segmen || '').trim() === cleanSeg && ((Number(s.volAwal) || 0) - (Number(s.volAkhir) || 0)) > 0)
+                || candidates.find(s => ((Number(s.volAwal) || 0) - (Number(s.volAkhir) || 0)) > 0);
+
+            if (pcSub && !(typeof this.isBaRekonApproved === 'function' && this.isBaRekonApproved(kodeProject, subId, pcSub.segmen || ''))) {
+                const sisaSub = Math.max(0, (Number(pcSub.volAwal) || 0) - (Number(pcSub.volAkhir) || 0));
+                const addPc = Math.min(addVol, sisaSub);
+                if (addPc > 0) {
+                    const prevPcVol = Number(pcSub.volAkhir) || 0;
+                    pcSub.volAkhir = Math.min(Number(pcSub.volAwal) || (prevPcVol + addPc), Math.round((prevPcVol + addPc) * 10000) / 10000);
+                    const autoLog = {
+                        id: 'WSP-' + (Date.now() + 1) + '-PCTT',
+                        tanggal,
+                        kodeProject,
+                        projectName: prj.projectName,
+                        subcontId: subId,
+                        subcontName: subName,
+                        segmen: (pcSub.segmen || cleanSeg || '').toUpperCase(),
+                        designator: pcSub.designator,
+                        namaPekerjaan: pcSub.namaPekerjaan,
+                        volume: addPc,
+                        kegiatan: '',
+                        kegiatanBobot: 0,
+                        keterangan: '[AUTO Cor Tiang ' + sourceDesignator + ']' + (baseKeterangan ? ' ' + baseKeterangan : ''),
+                        waspangName: this.currentUser + ' (Waspang)',
+                        attachmentUrl: '',
+                        attachmentName: ''
+                    };
+                    if (supabaseClient) {
+                        await this.upsertRows('waspang_logs', [this.mapWaspangToDb(autoLog)], 'id');
+                        await this.upsertRows('subcont_boq_lines', [this.mapSubcontBoqToDb(pcSub)], 'id');
+                    }
+                    this.waspangLogs.unshift(autoLog);
+                    updatedMsg = 'PC-TT-POLE (+' + addPc + ')';
+                }
+            }
+        }
+
+        // 2. Update item BoQ Klien (PC-TT-POLE) secara langsung bila belum ter-handle penuh oleh SPK Subcont (atau mode Internal)
+        if (!updatedMsg) {
+            const pcMainBoq = (this.projectBoqLines || []).find(b =>
+                b.kodeProject === kodeProject && String(b.designator || '').trim().toUpperCase() === 'PC-TT-POLE'
+            );
+            if (pcMainBoq) {
+                const targetInt = this.getInternalBoqTarget(kodeProject, pcMainBoq);
+                const realInt = this.getInternalBoqRealisasi(kodeProject, pcMainBoq);
+                const sisaInt = Math.max(0, targetInt - realInt);
+                const addPcInt = Math.min(addVol, sisaInt);
+
+                if (addPcInt > 0) {
+                    const autoIntLog = {
+                        id: 'WSP-' + (Date.now() + 2) + '-PCTT',
+                        tanggal,
+                        kodeProject,
+                        projectName: prj.projectName,
+                        subcontId: '',
+                        subcontName: 'Tim Internal ACM',
+                        segmen: cleanSeg.toUpperCase(),
+                        designator: pcMainBoq.designator,
+                        namaPekerjaan: pcMainBoq.namaPekerjaan,
+                        volume: addPcInt,
+                        kegiatan: '',
+                        kegiatanBobot: 0,
+                        keterangan: '[AUTO Cor Tiang ' + sourceDesignator + ']' + (baseKeterangan ? ' ' + baseKeterangan : ''),
+                        waspangName: this.currentUser + ' (Waspang)',
+                        attachmentUrl: '',
+                        attachmentName: ''
+                    };
+                    if (supabaseClient) {
+                        await this.upsertRows('waspang_logs', [this.mapWaspangToDb(autoIntLog)], 'id');
+                    }
+                    this.waspangLogs.unshift(autoIntLog);
+                    updatedMsg = 'BoQ Klien PC-TT-POLE (+' + addPcInt + ')';
+                }
+
+                // Sinkronkan juga kolom volAkhir BoQ Klien bila BA Rekon Klien belum terkunci Approved
+                const isClientLocked = typeof this.isClientBaRekonApproved === 'function' && this.isClientBaRekonApproved(kodeProject);
+                if (!isClientLocked) {
+                    const totalFieldPc = typeof this.getProjectFieldRealisasiForDesignator === 'function'
+                        ? this.getProjectFieldRealisasiForDesignator(kodeProject, pcMainBoq.designator)
+                        : ((Number(pcMainBoq.volAkhir) || 0) + addVol);
+                    const nextBoqAkhir = Math.min(Number(pcMainBoq.volAwal) || totalFieldPc, Math.round(totalFieldPc * 10000) / 10000);
+                    if (nextBoqAkhir > (Number(pcMainBoq.volAkhir) || 0)) {
+                        pcMainBoq.volAkhir = nextBoqAkhir;
+                        if (supabaseClient) {
+                            await this.upsertRows('project_boq_lines', [this.mapProjectBoqToDb(pcMainBoq)], 'id');
+                        }
+                        if (!updatedMsg) updatedMsg = 'BoQ Klien PC-TT-POLE (' + nextBoqAkhir + ')';
+                    }
+                }
+            }
+        } else {
+            // Jika PC-TT-POLE diupdate lewat SPK Subcont, tetap sinkronkan volAkhir item BoQ Klien bila belum Approved
+            const pcMainBoq = (this.projectBoqLines || []).find(b =>
+                b.kodeProject === kodeProject && String(b.designator || '').trim().toUpperCase() === 'PC-TT-POLE'
+            );
+            const isClientLocked = typeof this.isClientBaRekonApproved === 'function' && this.isClientBaRekonApproved(kodeProject);
+            if (pcMainBoq && !isClientLocked) {
+                const totalFieldPc = typeof this.getProjectFieldRealisasiForDesignator === 'function'
+                    ? this.getProjectFieldRealisasiForDesignator(kodeProject, pcMainBoq.designator)
+                    : 0;
+                const nextBoqAkhir = Math.min(Number(pcMainBoq.volAwal) || totalFieldPc, Math.round(totalFieldPc * 10000) / 10000);
+                if (nextBoqAkhir > (Number(pcMainBoq.volAkhir) || 0)) {
+                    pcMainBoq.volAkhir = nextBoqAkhir;
+                    if (supabaseClient) {
+                        await this.upsertRows('project_boq_lines', [this.mapProjectBoqToDb(pcMainBoq)], 'id');
+                    }
+                }
+            }
+        }
+
+        return updatedMsg;
     },
 
     async submitWaspangDaily() {
@@ -191,18 +393,33 @@ window.ACM_ModulesFinance = {
                 }
 
                 const targetInternal = this.getInternalBoqTarget(this.waspangForm.kodeProject, mainBoq);
-                const realisasiInternal = this.getInternalBoqRealisasi(this.waspangForm.kodeProject, mainBoq);
-                const maxRemaining = Math.max(0, targetInternal - realisasiInternal);
+                const splitOpts = this.getWaspangKegiatanOptions(mainBoq.designator);
+                let chosenOpt = null;
+                let maxRemaining = 0;
+
+                if (splitOpts.length > 0) {
+                    const stats = this.getWaspangSplitStatsForItem(this.waspangForm.kodeProject, 'INTERNAL', mainBoq.designator, targetInternal, 0, '');
+                    chosenOpt = stats.breakdown.find(b => b.key === this.waspangForm.kegiatan) || null;
+                    if (!chosenOpt) {
+                        this.showToast('Pilih Jenis Kegiatan terlebih dahulu.');
+                        return;
+                    }
+                    maxRemaining = chosenOpt.sisa;
+                } else {
+                    const realisasiInternal = this.getInternalBoqRealisasi(this.waspangForm.kodeProject, mainBoq);
+                    maxRemaining = Math.max(0, targetInternal - realisasiInternal);
+                }
 
                 if (addVol > maxRemaining + 1e-6) {
                     this.showToast(
                         maxRemaining <= 1e-6
-                            ? 'Sisa target internal untuk item ini sudah 0 (terpenuhi atau sudah dialokasikan ke SPK Subcont).'
-                            : 'Validasi Ditolak: Volume (' + addVol + ') melebihi sisa target internal (' + maxRemaining + ').'
+                            ? ('Sisa target ' + (chosenOpt ? chosenOpt.shortLabel : 'internal') + ' untuk item ini sudah 0.')
+                            : ('Validasi Ditolak: Volume (' + addVol + ') melebihi sisa kuota (' + maxRemaining + ').')
                     );
                     return;
                 }
 
+                const cleanKet = (this.waspangForm.keterangan || '').trim();
                 const newLog = {
                     id: 'WSP-' + Date.now(),
                     tanggal: this.waspangForm.tanggal,
@@ -214,7 +431,9 @@ window.ACM_ModulesFinance = {
                     designator: mainBoq.designator,
                     namaPekerjaan: mainBoq.namaPekerjaan,
                     volume: addVol,
-                    keterangan: (this.waspangForm.keterangan || '').trim(),
+                    kegiatan: chosenOpt ? chosenOpt.key : '',
+                    kegiatanBobot: chosenOpt ? chosenOpt.bobot : 0,
+                    keterangan: cleanKet,
                     waspangName: this.currentUser + ' (Waspang)',
                     attachmentUrl: this.waspangForm.attachmentUrl || '',
                     attachmentName: this.waspangForm.attachmentName || ''
@@ -225,12 +444,31 @@ window.ACM_ModulesFinance = {
                     await this.upsertRows('waspang_logs', [this.mapWaspangToDb(newLog)], 'id');
                 }
                 this.waspangLogs.unshift(newLog);
+
+                let pcAutoMsg = '';
+                if (chosenOpt && chosenOpt.key === 'COR') {
+                    pcAutoMsg = await this._autoUpdatePcTtPoleAfterCor({
+                        prj,
+                        subId: '',
+                        subName: 'Tim Internal ACM',
+                        segmen: newLog.segmen,
+                        addVol,
+                        tanggal: newLog.tanggal,
+                        sourceDesignator: mainBoq.designator,
+                        baseKeterangan: cleanKet
+                    });
+                }
+
                 if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
                 this.waspangForm.volume = '';
                 this.waspangForm.keterangan = '';
                 this.waspangForm.attachmentUrl = '';
                 this.waspangForm.attachmentName = '';
-                this.showToast('Progress Waspang untuk Tim Internal ACM tersimpan (+' + addVol + ')!');
+                this.onWaspangItemChange();
+                this.showToast(
+                    'Progress Waspang Internal' + (chosenOpt ? (' [' + chosenOpt.shortLabel + ']') : '') + ' tersimpan (+' + addVol + ')'
+                    + (pcAutoMsg ? (' & otomatis update ' + pcAutoMsg) : '') + '!'
+                );
                 this.scheduleIconRefresh();
                 return;
             }
@@ -248,17 +486,42 @@ window.ACM_ModulesFinance = {
                 return;
             }
 
-            const maxRemaining = Math.max(0, (Number(sline.volAwal) || 0) - (Number(sline.volAkhir) || 0));
+            const splitOpts = this.getWaspangKegiatanOptions(sline.designator);
+            let chosenOpt = null;
+            let maxRemaining = 0;
+
+            if (splitOpts.length > 0) {
+                const stats = this.getWaspangSplitStatsForItem(
+                    this.waspangForm.kodeProject,
+                    subId,
+                    sline.designator,
+                    sline.volAwal,
+                    sline.volAkhir,
+                    sline.segmen || ''
+                );
+                chosenOpt = stats.breakdown.find(b => b.key === this.waspangForm.kegiatan) || null;
+                if (!chosenOpt) {
+                    this.showToast('Pilih Jenis Kegiatan terlebih dahulu.');
+                    return;
+                }
+                maxRemaining = chosenOpt.sisa;
+            } else {
+                maxRemaining = Math.max(0, (Number(sline.volAwal) || 0) - (Number(sline.volAkhir) || 0));
+            }
+
             if (addVol > maxRemaining + 1e-6) {
-                this.showToast('Validasi Ditolak: Volume (' + addVol + ') melebihi sisa target SPK subcont (' + maxRemaining + ').');
+                this.showToast(
+                    maxRemaining <= 1e-6
+                        ? ('Sisa kuota ' + (chosenOpt ? chosenOpt.shortLabel : 'SPK') + ' untuk item ini sudah 0.')
+                        : ('Validasi Ditolak: Volume (' + addVol + ') melebihi sisa kuota (' + maxRemaining + ').')
+                );
                 return;
             }
 
             const prevSlineVol = Number(sline.volAkhir) || 0;
-            sline.volAkhir = Math.min(Number(sline.volAwal) || (prevSlineVol + addVol), Math.round((prevSlineVol + addVol) * 10000) / 10000);
-
             const subName = this.getSubcontName(subId);
             const logSegmen = (sline.segmen || this.waspangForm.segmen || '').trim().toUpperCase();
+            const cleanKet = (this.waspangForm.keterangan || '').trim();
             const newLog = {
                 id: 'WSP-' + Date.now(),
                 tanggal: this.waspangForm.tanggal,
@@ -270,11 +533,28 @@ window.ACM_ModulesFinance = {
                 designator: sline.designator,
                 namaPekerjaan: sline.namaPekerjaan,
                 volume: addVol,
-                keterangan: (this.waspangForm.keterangan || '').trim(),
+                kegiatan: chosenOpt ? chosenOpt.key : '',
+                kegiatanBobot: chosenOpt ? chosenOpt.bobot : 0,
+                keterangan: cleanKet,
                 waspangName: this.currentUser + ' (Waspang)',
                 attachmentUrl: this.waspangForm.attachmentUrl || '',
                 attachmentName: this.waspangForm.attachmentName || ''
             };
+
+            this.waspangLogs.unshift(newLog);
+            if (chosenOpt) {
+                const afterStats = this.getWaspangSplitStatsForItem(
+                    this.waspangForm.kodeProject,
+                    subId,
+                    sline.designator,
+                    sline.volAwal,
+                    prevSlineVol,
+                    sline.segmen || ''
+                );
+                sline.volAkhir = afterStats ? afterStats.effectiveVol : prevSlineVol;
+            } else {
+                sline.volAkhir = Math.min(Number(sline.volAwal) || (prevSlineVol + addVol), Math.round((prevSlineVol + addVol) * 10000) / 10000);
+            }
 
             if (supabaseClient) {
                 this.isLocalPushing = true;
@@ -283,18 +563,36 @@ window.ACM_ModulesFinance = {
                     await this.upsertRows('subcont_boq_lines', [this.mapSubcontBoqToDb(sline)], 'id');
                 } catch (dbErr) {
                     sline.volAkhir = prevSlineVol;
+                    this.waspangLogs = (this.waspangLogs || []).filter(l => l.id !== newLog.id);
                     await this.deleteRowDirect('waspang_logs', 'id', newLog.id).catch(() => {});
                     throw dbErr;
                 }
             }
 
-            this.waspangLogs.unshift(newLog);
+            let pcAutoMsg = '';
+            if (chosenOpt && chosenOpt.key === 'COR') {
+                pcAutoMsg = await this._autoUpdatePcTtPoleAfterCor({
+                    prj,
+                    subId,
+                    subName,
+                    segmen: logSegmen,
+                    addVol,
+                    tanggal: newLog.tanggal,
+                    sourceDesignator: sline.designator,
+                    baseKeterangan: cleanKet
+                });
+            }
+
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
             this.waspangForm.volume = '';
             this.waspangForm.keterangan = '';
             this.waspangForm.attachmentUrl = '';
             this.waspangForm.attachmentName = '';
-            this.showToast('Progress Waspang untuk ' + subName + (logSegmen ? ' (' + logSegmen + ')' : '') + ' tersimpan (+' + addVol + ')!');
+            this.onWaspangItemChange();
+            this.showToast(
+                'Progress Waspang untuk ' + subName + (chosenOpt ? (' [' + chosenOpt.shortLabel + ']') : '') + ' tersimpan (+' + addVol + ')'
+                + (pcAutoMsg ? (' & otomatis update ' + pcAutoMsg) : '') + '!'
+            );
             this.scheduleIconRefresh();
         } catch (err) {
             this.showToast('Gagal simpan Waspang ke Supabase: ' + (err.message || err));
