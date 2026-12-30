@@ -11,24 +11,71 @@ window.ACM_ModulesFinance = {
 
     _readFileAsBase64Payload(file) {
         return new Promise((resolve, reject) => {
-            if (file.type && file.type.startsWith('image/')) {
+            const isImg = (file.type && file.type.startsWith('image/'))
+                || /\.(jpe?g|png|webp|gif|bmp)$/i.test(file.name || '');
+
+            if (isImg) {
                 const reader = new FileReader();
                 reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
                 reader.onload = (e) => {
                     const img = new Image();
-                    img.onerror = () => reject(new Error('Format gambar tidak valid.'));
+                    img.onerror = () => reject(new Error('Format gambar tidak valid / tidak didukung browser.'));
                     img.onload = () => {
+                        const TARGET_MAX_BYTES = 45 * 1024; // Target maksimal ~45 KB
+                        const MAX_SIDE_START = 720;
+
                         const canvas = document.createElement('canvas');
-                        const maxW = 1280;
-                        const scale = img.width > maxW ? maxW / img.width : 1;
-                        canvas.width = Math.round(img.width * scale);
-                        canvas.height = Math.round(img.height * scale);
                         const ctx = canvas.getContext('2d');
-                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
-                        const base64 = dataUrl.split(',')[1] || '';
-                        const jpgName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
-                        resolve({ base64, mimeType: 'image/jpeg', fileName: jpgName });
+
+                        const encodeAt = (maxSide, mime, q) => {
+                            const longest = Math.max(img.width, img.height) || 1;
+                            const scale = longest > maxSide ? (maxSide / longest) : 1;
+                            canvas.width = Math.max(1, Math.round(img.width * scale));
+                            canvas.height = Math.max(1, Math.round(img.height * scale));
+                            ctx.fillStyle = '#ffffff';
+                            ctx.fillRect(0, 0, canvas.width, canvas.height);
+                            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                            const dataUrl = canvas.toDataURL(mime, q);
+                            const actualMime = (dataUrl.match(/^data:([^;]+);/) || [])[1] || mime;
+                            const base64 = dataUrl.split(',')[1] || '';
+                            const byteSize = Math.round((base64.length * 3) / 4);
+                            return { base64, mimeType: actualMime, byteSize };
+                        };
+
+                        // Uji WebP (ukuran paling kecil), fallback ke JPEG jika tidak didukung
+                        const probeWebp = encodeAt(MAX_SIDE_START, 'image/webp', 0.45);
+                        const preferredMime = probeWebp.mimeType === 'image/webp' ? 'image/webp' : 'image/jpeg';
+
+                        let best = preferredMime === 'image/webp'
+                            ? probeWebp
+                            : encodeAt(MAX_SIDE_START, 'image/jpeg', 0.45);
+
+                        const steps = [
+                            { side: 720, q: 0.35 },
+                            { side: 640, q: 0.28 },
+                            { side: 540, q: 0.22 },
+                            { side: 480, q: 0.18 }
+                        ];
+
+                        for (const step of steps) {
+                            if (best.byteSize <= TARGET_MAX_BYTES) break;
+                            const res = encodeAt(step.side, preferredMime, step.q);
+                            if (res.byteSize < best.byteSize) {
+                                best = res;
+                            }
+                        }
+
+                        canvas.width = 0;
+                        canvas.height = 0;
+
+                        const ext = best.mimeType === 'image/webp' ? '.webp' : '.jpg';
+                        const outName = (file.name || 'foto').replace(/\.[^.]+$/, '') + ext;
+                        resolve({
+                            base64: best.base64,
+                            mimeType: best.mimeType,
+                            fileName: outName,
+                            byteSize: best.byteSize
+                        });
                     };
                     img.src = e.target.result;
                 };
@@ -42,7 +89,8 @@ window.ACM_ModulesFinance = {
                     resolve({
                         base64,
                         mimeType: file.type || 'application/pdf',
-                        fileName: file.name
+                        fileName: file.name,
+                        byteSize: Math.round((base64.length * 3) / 4)
                     });
                 };
                 reader.readAsDataURL(file);
@@ -88,10 +136,12 @@ window.ACM_ModulesFinance = {
         };
 
         this.isUploadingAttachment = true;
-        this.showToast('Mengunggah "' + file.name + '" ke Google Drive...');
+        this.showToast('Mengompres & menyiapkan "' + file.name + '"...');
 
         try {
             const payloadFile = await this._readFileAsBase64Payload(file);
+            const sizeKb = Math.max(1, Math.round((payloadFile.byteSize || file.size) / 1024));
+            this.showToast('Mengunggah "' + payloadFile.fileName + '" (' + sizeKb + ' KB) ke Google Drive...');
             const ctx = this._getUploadContextForTarget(target);
             const datePrefix = new Date().toISOString().split('T')[0];
             const finalName = datePrefix + '_' + payloadFile.fileName;
