@@ -26,7 +26,7 @@
 </head>
 <body class="antialiased selection:bg-cyan-500 selection:text-slate-950"
       :class="printMode === 'spk' ? 'printing-spk' : (printMode === 'rekon' ? 'printing-rekon' : (printMode === 'client-rekon' ? 'printing-client-rekon' : (printMode === 'kwitansi' ? 'printing-kwitansi' : (printMode === 'bast' ? 'printing-bast' : (printMode === 'subcont-inv' ? 'printing-subcont-inv' : '')))))"
-      @keydown.escape.window="if (confirmDialog.show) { closeConfirmModal(); } else if (['notif-inbox','attachment-preview','project-subcont-payments','profile-settings','wh-adss-drums','wh-bast-preview','client-rekon-preview','finance-tx','doc-status-projects'].includes(activeModal)) { activeModal = ''; }"
+      @keydown.escape.window="if (confirmDialog.show) { closeConfirmModal(); } else if (['notif-inbox','attachment-preview','project-subcont-payments','profile-settings','wh-adss-drums','wh-bast-preview','client-rekon-preview','finance-tx','doc-status-projects','client-inv-reconcile'].includes(activeModal)) { activeModal = ''; }"
       x-data="acmErpApp()">
 
     <!-- ==================== 1. LOGIN SCREEN ==================== -->
@@ -1285,6 +1285,7 @@
                                         <option value="DOC INV">Doc Inv (DC A.4)</option>
                                     </select>
                                     <input type="text" x-model.debounce.200ms="clientInvSearch" @input="clientInvDisplayLimit = 50" placeholder="Cari PO, Invoice, lokasi..." class="bg-slate-950 border border-slate-800 focus:border-emerald-500 rounded-lg px-3 py-1.5 text-xs text-white min-w-[190px] focus:outline-none">
+                                    <button type="button" @click="openClientInvReconcileModal()" class="bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-500/30 text-cyan-300 text-xs font-semibold px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5"><i data-lucide="calculator" class="w-3.5 h-3.5"></i><span>Analisa Bayar CB</span></button>
                                     <button type="button" @click="exportClientInvoicesCSV()" class="bg-slate-800 text-emerald-300 text-xs px-3 py-1.5 rounded-lg">Export CSV</button>
                                     <button type="button" x-show="canPerm('accounting_main', 'C')" @click="openClientInvoiceModal()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3.5 py-1.5 rounded-lg">+ Input Invoice</button>
                                 </div>
@@ -1612,7 +1613,7 @@
     <template x-if="activeModal !== ''">
         <div class="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md px-3 sm:px-4 print:hidden">
             <div class="w-full bg-[#0f1628] border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-2xl transition-all"
-                 :class="(activeModal === 'spk-preview' || activeModal === 'rekon-preview' || activeModal === 'client-rekon-preview' || activeModal === 'project-subcont-payments' || activeModal === 'wh-bast-preview') ? 'max-w-4xl max-h-[92dvh] flex flex-col' : activeModal === 'doc-status-projects' ? 'max-w-3xl max-h-[92dvh] flex flex-col' : (activeModal === 'boq-khs' || activeModal === 'boq-subcont' || activeModal === 'subcont-rate' || activeModal === 'wh-tx' || activeModal === 'wh-adss-drums' || activeModal === 'client-rekon-adjust' || activeModal === 'rekon-adjust' || activeModal === 'rekon-material' || activeModal === 'client-inv' || activeModal === 'finance-tx') ? 'max-w-3xl max-h-[92dvh] overflow-y-auto' : 'max-w-lg max-h-[92dvh] overflow-y-auto'">
+                 :class="(activeModal === 'spk-preview' || activeModal === 'rekon-preview' || activeModal === 'client-rekon-preview' || activeModal === 'project-subcont-payments' || activeModal === 'wh-bast-preview' || activeModal === 'client-inv-reconcile') ? 'max-w-4xl max-h-[92dvh] flex flex-col' : activeModal === 'doc-status-projects' ? 'max-w-3xl max-h-[92dvh] flex flex-col' : (activeModal === 'boq-khs' || activeModal === 'boq-subcont' || activeModal === 'subcont-rate' || activeModal === 'wh-tx' || activeModal === 'wh-adss-drums' || activeModal === 'client-rekon-adjust' || activeModal === 'rekon-adjust' || activeModal === 'rekon-material' || activeModal === 'client-inv' || activeModal === 'finance-tx') ? 'max-w-3xl max-h-[92dvh] overflow-y-auto' : 'max-w-lg max-h-[92dvh] overflow-y-auto'">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4 shrink-0">
                     <h3 class="text-xs sm:text-sm font-semibold text-white pr-2 truncate" x-text="modalTitle"></h3>
                     <button type="button" @click="activeModal = ''" class="text-slate-400 hover:text-white p-1"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -2149,6 +2150,154 @@
                     </form>
                 </template>
 
+                <!-- MODAL: ANALISA ESTIMASI PEMBAYARAN KLIEN (PER KELOMPOK / TERM) -->
+                <template x-if="activeModal === 'client-inv-reconcile'">
+                    <div class="flex-1 flex flex-col overflow-hidden space-y-3">
+                        <form @submit.prevent="runClientInvReconcileSearch()" class="p-3 rounded-xl bg-slate-950 border border-slate-800 space-y-2.5 shrink-0">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
+                                <div class="lg:col-span-2">
+                                    <label class="block text-[10px] text-cyan-400 uppercase font-semibold mb-1">Nominal Pembayaran Masuk (Rp)</label>
+                                    <input type="text" x-model="clientInvReconcile.targetAmount" required placeholder="Misal: 125.000.000" class="w-full bg-slate-900 border border-cyan-500/40 focus:border-cyan-400 rounded-lg px-3 py-1.5 text-xs text-emerald-300 font-mono font-bold focus:outline-none">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Toleransi (Rp)</label>
+                                    <input type="number" min="0" step="100" x-model.number="clientInvReconcile.tolerance" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-amber-300 font-mono">
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Filter Area</label>
+                                    <select x-model="clientInvReconcile.areaFilter" @change="clientInvReconcile.termFilter = 'ALL'" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-white">
+                                        <option value="ALL">Semua Area</option>
+                                        <template x-for="reg in getUniqueProjectRegions()" :key="'rec-reg-' + reg"><option :value="reg" x-text="reg"></option></template>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] text-indigo-300 uppercase mb-1">Filter Term</label>
+                                    <select x-model="clientInvReconcile.termFilter" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2 py-1.5 text-xs text-indigo-200">
+                                        <option value="ALL">Semua Term</option>
+                                        <template x-for="t in getOutstandingClientInvTermsForReconcile()" :key="'rec-trm-' + t"><option :value="t" x-text="t"></option></template>
+                                    </select>
+                                </div>
+                                <div>
+                                    <button type="submit" class="w-full bg-cyan-600 hover:bg-cyan-500 text-white font-semibold py-1.5 px-3 rounded-lg text-xs inline-flex items-center justify-center gap-1"><i data-lucide="search" class="w-3.5 h-3.5"></i><span>Analisa</span></button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs items-end">
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Tanggal CB / Mutasi</label>
+                                    <input type="date" x-model="clientInvReconcile.tglCb" class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white font-mono">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Catatan (Opsional untuk Telegram)</label>
+                                    <input type="text" x-model="clientInvReconcile.notes" placeholder="Misal: Mutasi Bank Mandiri YOFC tgl..." class="w-full bg-slate-900 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white">
+                                </div>
+                                <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] text-cyan-200 cursor-pointer">
+                                    <input type="checkbox" x-model="clientInvReconcile.prioritizeGroup" class="rounded bg-slate-950 border-slate-700 text-cyan-500">
+                                    <span>Utamakan Per Kelompok/Term</span>
+                                </label>
+                            </div>
+                            <div class="text-[10.5px] text-slate-400 flex flex-wrap justify-between gap-2">
+                                <span>Kandidat dianalisa: <strong class="text-amber-300 font-mono" x-text="getOutstandingClientInvoicesForReconcile().length"></strong> Invoice OUTSTANDING</span>
+                                <span>Total Net CB Outstanding: <strong class="text-white font-mono" x-text="formatRupiah(getOutstandingClientInvoicesForReconcile().reduce((s, i) => s + (Number(i.nettTerima)||0), 0))"></strong></span>
+                            </div>
+                        </form>
+
+                        <div class="flex-1 overflow-y-auto space-y-3 pr-0.5">
+                            <div x-show="clientInvReconcile.hasSearched && clientInvReconcile.results.length === 0" class="p-6 rounded-xl bg-slate-950 border border-slate-800 text-center text-xs text-slate-400">
+                                Tidak ada kombinasi invoice OUTSTANDING yang sesuai dengan nominal tersebut.
+                            </div>
+
+                            <div x-show="clientInvReconcile.results.length > 0" class="space-y-2">
+                                <div class="text-[10.5px] font-semibold text-cyan-400 uppercase">Kandidat Kombinasi Terbaik (Diurutkan Per Kelompok / Term)</div>
+                                <div class="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                    <template x-for="(combo, idx) in clientInvReconcile.results" :key="'rec-cmb-' + combo.key">
+                                        <button type="button" @click="selectClientInvReconcileCombo(idx)"
+                                                class="p-2.5 rounded-xl border text-left transition space-y-1"
+                                                :class="clientInvReconcile.selectedComboIdx === idx ? 'bg-cyan-500/15 border-cyan-500/60' : 'bg-slate-950/70 border-slate-800 hover:border-slate-700'">
+                                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                                <div class="flex items-center gap-1.5 flex-wrap">
+                                                    <span class="font-mono font-bold text-xs text-white" x-text="'#' + (idx + 1) + ' (' + combo.count + ' Inv)'"></span>
+                                                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-500/20 text-indigo-300" x-text="combo.groupBadge"></span>
+                                                    <span class="px-1.5 py-0.5 rounded text-[9px] font-bold"
+                                                          :class="combo.isExact ? 'bg-emerald-500/20 text-emerald-300' : (combo.matchType === 'WITHIN_TOLERANCE' ? 'bg-amber-500/20 text-amber-300' : 'bg-rose-500/20 text-rose-300')"
+                                                          x-text="combo.isExact ? 'COCOK PERSIS' : (combo.matchType === 'WITHIN_TOLERANCE' ? 'MENDEKATI' : 'TERDEKAT')"></span>
+                                                </div>
+                                                <span class="font-mono text-[10.5px] text-cyan-300 font-semibold" x-text="combo.accuracyPct + '%'"></span>
+                                            </div>
+                                            <div class="text-[10.5px] text-slate-300 truncate" x-text="combo.groupDetail" :title="combo.groupDetail"></div>
+                                            <div class="flex items-center justify-between text-xs font-mono">
+                                                <span class="text-emerald-400 font-bold" x-text="formatRupiah(combo.totalNetCb)"></span>
+                                                <span class="text-[10.5px]" :class="combo.isExact ? 'text-emerald-300' : 'text-amber-300'"
+                                                      x-text="combo.isExact ? 'Selisih: Rp 0' : ((combo.signedDiff > 0 ? 'Lebih: +' : 'Kurang: -') + formatRupiah(combo.diffAbs))"></span>
+                                            </div>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
+
+                            <template x-if="getSelectedClientInvReconcileCombo()">
+                                <div class="rounded-xl border border-slate-800 bg-slate-950/80 overflow-hidden">
+                                    <div class="px-3.5 py-2 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                                        <div class="text-xs font-semibold text-emerald-300">
+                                            <span x-text="getSelectedClientInvReconcileCombo().groupDetail"></span>
+                                            <span class="text-slate-400 font-normal" x-text="'(' + getSelectedClientInvReconcileCombo().count + ' Invoice)'"></span>
+                                        </div>
+                                        <span class="font-mono text-xs font-bold text-white" x-text="'Total Net CB: ' + formatRupiah(getSelectedClientInvReconcileCombo().totalNetCb)"></span>
+                                    </div>
+                                    <div class="overflow-x-auto">
+                                        <table class="acm-table">
+                                            <thead>
+                                                <tr>
+                                                    <th class="w-10 text-center">No</th>
+                                                    <th>Lokasi / Project</th>
+                                                    <th>Term &amp; Invoice</th>
+                                                    <th class="text-right">Net CB</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody class="text-xs">
+                                                <template x-for="(inv, iIdx) in getSelectedClientInvReconcileCombo().items" :key="'rec-it-' + inv.id">
+                                                    <tr>
+                                                        <td class="text-center font-mono text-slate-400" x-text="iIdx + 1"></td>
+                                                        <td>
+                                                            <div class="text-white font-medium" x-text="inv.lokasiPekerjaan || '-'"></div>
+                                                            <div class="text-[10px] text-slate-400 font-mono" x-text="(inv.area || '-') + ' • PO: ' + (inv.noPO || '-')"></div>
+                                                        </td>
+                                                        <td>
+                                                            <div class="text-indigo-300 font-medium" x-text="inv.termInv || '-'"></div>
+                                                            <div class="text-[10px] text-cyan-400 font-mono" x-text="(inv.noInvoice || '-') + (inv.tglInvoice ? ' • ' + inv.tglInvoice : '')"></div>
+                                                        </td>
+                                                        <td class="text-right font-mono font-semibold text-emerald-400" x-text="formatRupiah(inv.nettTerima)"></td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800 shrink-0">
+                            <div class="flex flex-wrap gap-2">
+                                <button type="button"
+                                        x-show="getSelectedClientInvReconcileCombo()"
+                                        @click="sendSelectedClientReconcileTelegram()"
+                                        :disabled="clientInvReconcile.isSendingTelegram"
+                                        class="px-3.5 py-1.5 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-semibold rounded-lg text-xs inline-flex items-center gap-1.5">
+                                    <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                                    <span x-text="clientInvReconcile.isSendingTelegram ? 'Mengirim...' : 'Kirim Estimasi ke Telegram'"></span>
+                                </button>
+                                <button type="button"
+                                        x-show="getSelectedClientInvReconcileCombo() && canPerm('accounting_main', 'U')"
+                                        @click="openConfirmModal('Lunaskan Batch Invoice Klien', 'Tandai ' + getSelectedClientInvReconcileCombo().count + ' invoice terpilih (' + getSelectedClientInvReconcileCombo().groupDetail + ') sebagai LUNAS pada Tgl CB ' + (clientInvReconcile.tglCb || '-') + '?', () => markSelectedReconcileComboPaid(), 'Ya, Set LUNAS')"
+                                        :disabled="isSubmitting"
+                                        class="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 text-white font-semibold rounded-lg text-xs">
+                                    Set Terpilih LUNAS
+                                </button>
+                            </div>
+                            <button type="button" @click="activeModal = ''" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-lg text-xs ml-auto">Tutup</button>
+                        </div>
+                    </div>
+                </template>
+
                 <template x-if="activeModal === 'supabase-config'">
                     <div class="space-y-4">
                         <div class="p-3 rounded-xl border text-xs flex items-center justify-between" :class="supabaseReady ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200' : 'bg-amber-500/10 border-amber-500/30 text-amber-200'"><div><div class="font-bold" x-text="supabaseReady ? 'Status: Terhubung ke Supabase' : 'Status: Mode Lokal'"></div><div class="text-[10px] opacity-80" x-text="supabaseReady ? ('Sync: ' + (lastSupabaseSync || 'Aktif')) : 'Masukkan URL & Anon Key.'"></div></div><button type="button" x-show="supabaseReady && canPerm('admin_config', 'R')" @click="manualSyncSupabase()" class="px-2.5 py-1 rounded bg-emerald-600 text-white text-[10px] font-semibold">Sync</button></div>
@@ -2213,7 +2362,7 @@ alter table public.project_doc_logs add column if not exists status_po text not 
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
 <script defer src="js/config.js?v=1.0"></script>
-<script defer src="js/state.js?v=1.0"></script>
+<script defer src="js/state.js?v=1.1"></script>
 <script defer src="js/helpers.js?v=1.0"></script>
 <script defer src="js/rbac-notif.js?v=1.0"></script>
 <script defer src="js/auth.js?v=1.0"></script>
