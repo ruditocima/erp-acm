@@ -326,7 +326,7 @@ window.ACM_State = {
         totalQty: 0
     },
 
-    waspangForm: { tanggal: new Date().toISOString().split('T')[0], kodeProject: '', subcontId: '', subcontBoqLineId: '', segmen: '', volume: '', keterangan: '', attachmentUrl: '', attachmentName: '' },
+    waspangForm: { tanggal: new Date().toISOString().split('T')[0], kodeProject: '', subcontId: '', subcontBoqLineId: '', kegiatan: '', segmen: '', volume: '', keterangan: '', attachmentUrl: '', attachmentName: '' },
     waspangLogs: [],
     waspangDisplayLimit: 40,
     notifications: [],
