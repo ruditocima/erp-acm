@@ -1003,9 +1003,88 @@
             return Math.max(0, (Number(boqLine.volAwal) || 0) - allocatedSub);
         },
 
+        getWaspangKegiatanOptions(designator) {
+            const norm = String(designator || '').trim().toUpperCase();
+            if (!norm) return [];
+            if (norm.startsWith('ADSS') && !norm.includes('ACC')) {
+                return [
+                    { key: 'PENARIKAN', label: 'Penarikan Kabel (70%)', shortLabel: 'Penarikan 70%', bobot: 70, weight: 0.70 },
+                    { key: 'ACCESSORIES', label: 'Pasang Accessories (30%)', shortLabel: 'Accessories 30%', bobot: 30, weight: 0.30 }
+                ];
+            }
+            if (norm.startsWith('PU-S')) {
+                return [
+                    { key: 'GALI', label: 'Gali Lubang (30%)', shortLabel: 'Gali 30%', bobot: 30, weight: 0.30 },
+                    { key: 'TANAM', label: 'Tanam Tiang (25%)', shortLabel: 'Tanam 25%', bobot: 25, weight: 0.25 },
+                    { key: 'COR', label: 'Cor Tiang (45%)', shortLabel: 'Cor 45%', bobot: 45, weight: 0.45 }
+                ];
+            }
+            return [];
+        },
+
+        getWaspangSplitStatsForItem(kodeProject, pelaksanaKey, designator, targetVol, currentLineVolAkhir = 0, segmen = '') {
+            const options = this.getWaspangKegiatanOptions(designator);
+            const target = Math.max(0, Number(targetVol) || 0);
+            if (!options.length) return null;
+
+            const normDes = String(designator || '').trim().toUpperCase();
+            const isInternal = !pelaksanaKey || pelaksanaKey === 'INTERNAL';
+            const cleanSeg = String(segmen || '').trim();
+
+            const logs = (this.waspangLogs || []).filter(w => {
+                if (!w || w.kodeProject !== kodeProject) return false;
+                if (String(w.designator || '').trim().toUpperCase() !== normDes) return false;
+                if (isInternal) return !w.subcontId;
+                if (w.subcontId !== pelaksanaKey) return false;
+                if (cleanSeg && (w.segmen || '').trim() && (w.segmen || '').trim() !== cleanSeg) return false;
+                return true;
+            });
+
+            const validKeys = new Set(options.map(o => o.key));
+            const byKey = {};
+            options.forEach(o => { byKey[o.key] = 0; });
+            let legacyLogVol = 0;
+            let hasTagged = false;
+
+            logs.forEach(w => {
+                const v = Math.max(0, Number(w.volume) || 0);
+                const k = String(w.kegiatan || '').trim().toUpperCase();
+                if (k && validKeys.has(k)) {
+                    byKey[k] += v;
+                    hasTagged = true;
+                } else {
+                    legacyLogVol += v;
+                }
+            });
+
+            // Proteksi data lama sebelum fitur split aktif
+            const baseLegacy = !hasTagged
+                ? (isInternal ? legacyLogVol : Math.max(legacyLogVol, Number(currentLineVolAkhir) || 0))
+                : legacyLogVol;
+
+            let effectiveVol = 0;
+            const breakdown = options.map(opt => {
+                const done = Math.min(target, Math.round((baseLegacy + (byKey[opt.key] || 0)) * 10000) / 10000);
+                const sisa = Math.max(0, Math.round((target - done) * 10000) / 10000);
+                effectiveVol += done * opt.weight;
+                return { ...opt, done, sisa };
+            });
+
+            effectiveVol = Math.min(target, Math.round(effectiveVol * 10000) / 10000);
+            const pct = target > 0 ? Math.min(100, Math.round((effectiveVol / target) * 100)) : 0;
+
+            return { target, effectiveVol, pct, breakdown };
+        },
+
         getInternalBoqRealisasi(kodeProject, boqLine) {
             if (!kodeProject || !boqLine) return 0;
             const norm = String(boqLine.designator || '').trim().toUpperCase();
+            const splitOpts = this.getWaspangKegiatanOptions(norm);
+            if (splitOpts.length > 0) {
+                const targetInt = this.getInternalBoqTarget(kodeProject, boqLine);
+                const st = this.getWaspangSplitStatsForItem(kodeProject, 'INTERNAL', norm, targetInt, 0, '');
+                return st ? st.effectiveVol : 0;
+            }
             return (this.waspangLogs || [])
                 .filter(w => w.kodeProject === kodeProject && !w.subcontId && String(w.designator || '').trim().toUpperCase() === norm)
                 .reduce((sum, w) => sum + (Number(w.volume) || 0), 0);
