@@ -83,6 +83,8 @@ window.ACM_SupabaseMappers = {
     mapProjectToDb(p, includeId = true) {
         const row = {
             masa: p.masa || null,
+            start_date: p.startDate || null,
+            finish_date: p.finishDate || null,
             tipe: (p.tipe || '').trim(),
             kode_project: p.kodeProject,
             no_po: p.noPO || null,
@@ -112,9 +114,13 @@ window.ACM_SupabaseMappers = {
             return [];
         };
         const rawMasa = r.masa ? String(r.masa).slice(0, 10) : '';
+        const rawStart = r.start_date ? String(r.start_date).slice(0, 10) : '';
+        const rawFinish = r.finish_date ? String(r.finish_date).slice(0, 10) : '';
         return {
             id: r.id || '',
             masa: rawMasa,
+            startDate: rawStart,
+            finishDate: rawFinish,
             tipe: (r.tipe || '').trim(),
             kodeProject: r.kode_project || '',
             noPO: r.no_po || '',
