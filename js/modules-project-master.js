@@ -1227,50 +1227,56 @@ window.ACM_ModulesProjectMaster = {
     },
 
     getFilteredMasterProjects() {
-        const list = Array.isArray(this.masterProject) ? [...this.masterProject] : [];
         const queryName = (this.masterProjectSearchName || '').trim().toLowerCase();
         const selMonth = this.masterProjectFilterMonth || 'ALL';
         const selYear = this.masterProjectFilterYear || 'ALL';
         const sortMode = this.masterProjectSortMasa || 'NONE';
+        const regKey = this.userRegionName || '';
+        const cacheKey = 'filtMPrj:' + queryName + ':' + selMonth + ':' + selYear + ':' + sortMode + ':' + regKey;
 
-        const filtered = list.filter(prj => {
-            if (!prj) return false;
-            if (this.isRegionRestricted() && !this.isRegionAllowed(prj.region)) return false;
+        return this.memoizeFrame(cacheKey, () => {
+            const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+            const restricted = this.isRegionRestricted();
 
-            if (queryName) {
-                const nameMatch = (prj.projectName || '').toLowerCase().includes(queryName)
-                    || (prj.kodeProject || '').toLowerCase().includes(queryName)
-                    || (prj.noPO || '').toLowerCase().includes(queryName)
-                    || (prj.tipe || '').toLowerCase().includes(queryName);
-                if (!nameMatch) return false;
+            const filtered = list.filter(prj => {
+                if (!prj) return false;
+                if (restricted && !this.isRegionAllowed(prj.region)) return false;
+
+                if (queryName) {
+                    const nameMatch = (prj.projectName || '').toLowerCase().includes(queryName)
+                        || (prj.kodeProject || '').toLowerCase().includes(queryName)
+                        || (prj.noPO || '').toLowerCase().includes(queryName)
+                        || (prj.tipe || '').toLowerCase().includes(queryName);
+                    if (!nameMatch) return false;
+                }
+
+                if (selYear !== 'ALL' || selMonth !== 'ALL') {
+                    const masaStr = this.getProjectEffectiveMasa(prj);
+                    const prjYear = masaStr.slice(0, 4);
+                    const prjMonth = masaStr.slice(5, 7);
+                    if (selYear !== 'ALL' && prjYear !== selYear) return false;
+                    if (selMonth !== 'ALL' && prjMonth !== selMonth) return false;
+                }
+                return true;
+            });
+
+            if (sortMode === 'ASC' || sortMode === 'DESC') {
+                return [...filtered].sort((a, b) => {
+                    const ma = this.getProjectEffectiveMasa(a);
+                    const mb = this.getProjectEffectiveMasa(b);
+                    if (!ma && !mb) return 0;
+                    if (!ma) return 1;
+                    if (!mb) return -1;
+
+                    const ymA = ma.slice(0, 7);
+                    const ymB = mb.slice(0, 7);
+                    const cmp = ymA !== ymB ? ymA.localeCompare(ymB) : ma.localeCompare(mb);
+                    return sortMode === 'ASC' ? cmp : -cmp;
+                });
             }
 
-            const masaStr = this.getProjectEffectiveMasa(prj);
-            const parts = masaStr.split('-');
-            const prjYear = parts[0] || '';
-            const prjMonth = parts[1] || '';
-
-            if (selYear !== 'ALL' && prjYear !== selYear) return false;
-            if (selMonth !== 'ALL' && prjMonth !== selMonth) return false;
-            return true;
+            return filtered;
         });
-
-        if (sortMode === 'ASC' || sortMode === 'DESC') {
-            filtered.sort((a, b) => {
-                const ma = this.getProjectEffectiveMasa(a);
-                const mb = this.getProjectEffectiveMasa(b);
-                if (!ma && !mb) return 0;
-                if (!ma) return 1;
-                if (!mb) return -1;
-
-                const ymA = ma.slice(0, 7);
-                const ymB = mb.slice(0, 7);
-                const cmp = ymA !== ymB ? ymA.localeCompare(ymB) : ma.localeCompare(mb);
-                return sortMode === 'ASC' ? cmp : -cmp;
-            });
-        }
-
-        return filtered;
     },
 
     getVisibleMasterProjects() {
