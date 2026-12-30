@@ -239,6 +239,7 @@ window.ACM_Auth = {
         this.docFilterStatus = 'ALL';
         this.docFilterPoStatus = 'ALL';
         this.dcReportFilter = { region: 'ALL', month: 'ALL', year: 'ALL' };
+        this.dashKpiFilter = { region: 'ALL', month: 'ALL', year: 'ALL' };
         this.selectedPermitProject = '';
         this.permitFilterStatus = 'ALL';
         this.selectedSndProject = '';
