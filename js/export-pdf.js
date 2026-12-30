@@ -1844,21 +1844,22 @@ window.ACM_ExportPdf = {
     },
 
     downloadProjectTemplateCSV() {
-        const headers = ['Masa', 'Tipe', 'Kode Project', 'No PO', 'Klien', 'Region', 'Nama Project'];
+        const headers = ['Masa', 'Start', 'Finish', 'Tipe', 'Kode Project', 'No PO', 'Klien', 'Region', 'Nama Project'];
         const sampleRows = [
-            ['2026-03-01', 'FTTH', 'PRJ-PLB-001', 'PO-2026-0001', 'YOFC', 'Palembang', 'FTTH Rollout Cluster Sukarami']
+            ['2026-03-01', '2026-03-05', '2026-04-30', 'Distribusi', 'PRJ-PLB-001', 'PO-2026-0001', 'YOFC', 'Palembang', 'FTTH Rollout Cluster Sukarami']
         ];
         this.downloadCSV('Template_Import_Master_Project_ACM.csv', headers, sampleRows);
     },
 
     exportProjectsCSV() {
         const headers = [
-            'Masa', 'Tipe', 'Kode Project', 'No PO Klien', 'Klien', 'Region', 'Nama Project',
-            'Tim Subcont', 'Titik / Segmen', 'Status Inv', 'Status Permit', 'Status SND', 'Status Doc', 'Status PO',
+            'Masa Efektif', 'Masa Input', 'Tipe', 'Kode Project', 'No PO Klien', 'Klien', 'Region', 'Nama Project',
+            'Tim Subcont', 'Titik / Segmen', 'Status Inv', 'Status Permit', 'Status SND', 'Status Doc', 'Status PO', 'Start', 'Finish',
             'BoQ Klien Awal', 'BoQ Klien Akhir (Rekon Klien)', 'Total BoQ Subcont Awal',
             'Progress Fisik (%)', 'Cair Klien', 'Bayar Subcont Cair'
         ];
         const rows = (this.masterProject || []).map(p => [
+            this.getProjectEffectiveMasa(p) || '-',
             p.masa || '-',
             p.tipe || '-',
             p.kodeProject,
@@ -1873,6 +1874,8 @@ window.ACM_ExportPdf = {
             this.getProjectStatusSnd(p),
             this.getProjectStatusDoc(p.kodeProject),
             this.getProjectStatusPo(p.kodeProject),
+			p.startDate || '-',
+            p.finishDate || '-',
             this.getProjectBoqTotal(p.kodeProject, 'awal'),
             this.getProjectBoqTotal(p.kodeProject, 'akhir'),
             this.getAllSubcontsProjectBoqTotal(p.kodeProject, 'awal'),
