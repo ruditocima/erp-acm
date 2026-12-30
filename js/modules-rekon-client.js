@@ -546,6 +546,9 @@ window.ACM_ModulesRekonClient = {
                     this.adendumLogs.unshift(newLogs[i]);
                 }
                 if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+                if (typeof this.autoClosePoStatusIfMatched === 'function') {
+                    await this.autoClosePoStatusIfMatched([this.selectedClientRekonProject]);
+                }
                 this.activeModal = '';
                 this.showToast(updatedLines.length + ' item Rekon Klien berhasil diperbarui.');
                 this.scheduleIconRefresh();
@@ -641,6 +644,9 @@ window.ACM_ModulesRekonClient = {
             }
 
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            if (typeof this.autoClosePoStatusIfMatched === 'function') {
+                await this.autoClosePoStatusIfMatched([this.selectedClientRekonProject]);
+            }
             this.activeModal = '';
             this.showToast(newLines.length + ' Item Pekerjaan Tambah Baru Klien berhasil disimpan.');
             this.scheduleIconRefresh();
@@ -672,6 +678,9 @@ window.ACM_ModulesRekonClient = {
             }
             this.projectBoqLines = (this.projectBoqLines || []).filter(x => x.id !== line.id);
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            if (typeof this.autoClosePoStatusIfMatched === 'function') {
+                await this.autoClosePoStatusIfMatched([this.selectedClientRekonProject]);
+            }
             this.showToast('Item kerja tambah "' + line.designator + '" dihapus.');
         } catch (err) {
             this.showToast('Gagal hapus item: ' + (err.message || err));
@@ -723,6 +732,9 @@ window.ACM_ModulesRekonClient = {
                 await this.upsertRows('project_boq_lines', updated.map(l => this.mapProjectBoqToDb(l)), 'id');
             }
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            if (typeof this.autoClosePoStatusIfMatched === 'function') {
+                await this.autoClosePoStatusIfMatched([this.selectedClientRekonProject]);
+            }
             this.showToast(updated.length + ' item Rekon Klien disinkronkan dari ' + (sourceMode === 'field' ? 'Realisasi Lapangan' : 'Volume Awal PO') + '.');
         } catch (err) {
             prevSnap.forEach(s => { s.line.volAkhir = s.volAkhir; });
@@ -1013,6 +1025,9 @@ window.ACM_ModulesRekonClient = {
             else this.clientBaRekonDocuments.unshift(updated);
 
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            if (typeof this.autoClosePoStatusIfMatched === 'function') {
+                await this.autoClosePoStatusIfMatched([updated.kodeProject]);
+            }
             this.clientRekonPdfDraft = { ...updated, _autoNoBaRekon: updated.noBaRekonKlien };
             this.rejectDocBox = { show: false, type: '', reason: '' };
 
