@@ -1965,7 +1965,7 @@
                             <input type="text" x-model.debounce.150ms="docStatusModal.search" placeholder="Cari area, kode, atau nama project..." class="flex-1 min-w-[200px] bg-slate-950 border border-slate-800 focus:border-sky-500 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none">
                             <span class="text-[11px] font-mono text-sky-300" x-text="getFilteredDocStatusModalProjects().length + ' Project'"></span>
                         </div>
-                        <div class="flex-1 overflow-y-auto rounded-lg border border-slate-800 max-h-[60dvh]">
+                        <div class="flex-1 min-h-0 overflow-y-auto rounded-lg border border-slate-800 max-h-[60dvh]">
                             <table class="acm-table">
                                 <thead>
                                     <tr>
@@ -1977,7 +1977,7 @@
                                     </tr>
                                 </thead>
                                 <tbody class="text-xs">
-                                    <template x-for="(p, idx) in getFilteredDocStatusModalProjects()" :key="'doc-st-row-' + p.kodeProject">
+                                    <template x-for="(p, idx) in getFilteredDocStatusModalProjects()" :key="'doc-st-row-' + idx + '-' + (p.kodeProject || 'row')">
                                         <tr @click="if (p.kodeProject && p.kodeProject !== '-' && canAccessTab('doccontrol')) { selectProjectForDoc(p); switchTab('doccontrol'); } activeModal = ''" class="cursor-pointer hover:bg-sky-500/10 transition">
                                             <td class="text-center font-mono text-slate-400" x-text="idx + 1"></td>
                                             <td class="font-medium text-cyan-300" x-text="p.region || '-'"></td>
