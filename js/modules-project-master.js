@@ -983,6 +983,9 @@ window.ACM_ModulesProjectMaster = {
             }
 
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            if (typeof this.autoClosePoStatusIfMatched === 'function') {
+                await this.autoClosePoStatusIfMatched([newCode]);
+            }
             this.projectFormError = '';
             this.activeModal = '';
             this.showToast('Data Project & No PO berhasil diperbarui di Supabase!');
@@ -1941,9 +1944,10 @@ window.ACM_ModulesProjectMaster = {
             ? ((this.docForm?.status || '').trim() || 'BELUM LENGKAP')
             : (existingStatus?.status || this.getProjectStatusDoc(kodeProject) || 'BELUM LENGKAP');
         const inputPo = (this.docForm?.statusPo || '').trim();
-        const statusPo = canPo
-            ? inputPo
-            : (existingStatus?.statusPo || this.getProjectStatusPo(kodeProject) || '');
+        const isAutoClosed = typeof this.isProjectPoAutoClosed === 'function' && this.isProjectPoAutoClosed(kodeProject);
+        const statusPo = isAutoClosed
+            ? 'Closed PO'
+            : (canPo ? inputPo : (existingStatus?.statusPo || this.getProjectStatusPo(kodeProject) || ''));
 
         if (canPo && !canDoc && !statusPo) {
             this.showToast('Pilih Status PO terlebih dahulu.');
