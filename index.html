@@ -255,7 +255,7 @@
                                                 <option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option>
                                                 <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
                                             </select>
-                                            <select x-model="dashKpiFilter.year" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-amber-200 font-mono">
+                                            <select x-model="dashKpiFilter.year" x-effect="$nextTick(() => { $el.value = dashKpiFilter.year; })" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-amber-200 font-mono">
                                                 <option value="ALL">Tahun (Semua)</option>
                                                 <template x-for="y in getDcReportFilterYears()" :key="'kpi-yr-' + y"><option :value="y" x-text="y"></option></template>
                                             </select>
@@ -283,8 +283,8 @@
                                         </div>
                                         <div class="acm-card p-3 border-emerald-500/25">
                                             <div class="flex items-center justify-between text-emerald-400 text-[10px] font-semibold uppercase"><span>Sudah Cair</span><i data-lucide="landmark" class="w-3.5 h-3.5 text-emerald-400 shrink-0"></i></div>
-                                            <div class="mt-1 text-sm sm:text-base font-bold text-emerald-400 font-mono truncate" :title="formatRupiah(getDashboardKpiStats().sudahCair)" x-text="formatRupiah(getDashboardKpiStats().sudahCair)"></div>
-                                            <div class="mt-0.5 text-[10px] text-slate-400 truncate" x-text="'DPP: ' + formatRupiah(getDashboardKpiStats().sudahCairDpp)"></div>
+                                            <div class="mt-1 text-sm sm:text-base font-bold text-emerald-400 font-mono truncate" :title="formatRupiah(getDashboardKpiStats().sudahCairDpp)" x-text="formatRupiah(getDashboardKpiStats().sudahCairDpp)"></div>
+                                            <div class="mt-0.5 text-[10px] text-slate-400 truncate" x-text="'Net CB: ' + formatRupiah(getDashboardKpiStats().sudahCair)"></div>
                                         </div>
                                     </div>
 
@@ -340,7 +340,7 @@
                                             <option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option>
                                             <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
                                         </select>
-                                        <select x-model="dcReportFilter.year" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-amber-200 font-mono">
+                                        <select x-model="dcReportFilter.year" x-effect="$nextTick(() => { $el.value = dcReportFilter.year; })" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-amber-200 font-mono">
                                             <option value="ALL">Tahun (Semua)</option>
                                             <template x-for="y in getDcReportFilterYears()" :key="'dc-yr-' + y"><option :value="y" x-text="y"></option></template>
                                         </select>
