@@ -1449,7 +1449,7 @@
         },
 
         resetDashKpiFilter() {
-            this.dashKpiFilter = { region: 'ALL', month: 'ALL', year: 'ALL' };
+            this.dashKpiFilter = { region: 'ALL', month: 'ALL', year: String(new Date().getFullYear()) };
         },
 
         getDashboardKpiStats() {
@@ -1639,7 +1639,7 @@
         },
 
         resetDcReportFilter() {
-            this.dcReportFilter = { region: 'ALL', month: 'ALL', year: 'ALL' };
+            this.dcReportFilter = { region: 'ALL', month: 'ALL', year: String(new Date().getFullYear()) };
         },
 
         getDashboardDcReport() {
