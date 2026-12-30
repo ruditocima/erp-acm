@@ -643,7 +643,7 @@
                                     <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 items-end">
                                         <div><input type="file" accept="image/*,.pdf" @change="handleFileUpload($event, 'permit')" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-300 file:mr-2 file:py-0.5 file:px-2 file:rounded file:border-0 file:text-[10px] file:bg-amber-600/20 file:text-amber-300"></div>
                                         <div><input type="url" x-model="permitForm.attachmentUrl" placeholder="Atau URL Lampiran..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200"></div>
-                                        <div><button type="submit" :disabled="!permitForm.kodeProject || isSubmitting" class="w-full bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-semibold py-2 px-4 rounded-lg text-xs" x-text="isSubmitting ? 'Menyimpan...' : 'Simpan Update Permit'"></button></div>
+                                        <div><button type="submit" :disabled="!permitForm.kodeProject || isSubmitting || isUploadingAttachment" class="w-full bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-semibold py-2 px-4 rounded-lg text-xs" x-text="isUploadingAttachment ? 'Mengunggah ke Drive...' : (isSubmitting ? 'Menyimpan...' : 'Simpan Update Permit')"></button></div>
                                     </div>
                                 </form>
                             </div>
@@ -685,7 +685,7 @@
                                     <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 items-end">
                                         <div><input type="file" accept="image/*,.pdf" @change="handleFileUpload($event, 'snd')" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-300 file:mr-2 file:py-0.5 file:px-2 file:rounded file:border-0 file:text-[10px] file:bg-indigo-600/20 file:text-indigo-300"></div>
                                         <div><input type="url" x-model="sndForm.attachmentUrl" placeholder="Atau URL Design / KMZ..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200"></div>
-                                        <div><button type="submit" :disabled="!sndForm.kodeProject || isSubmitting" class="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white font-semibold py-2 px-4 rounded-lg text-xs" x-text="isSubmitting ? 'Menyimpan...' : 'Simpan Update SND'"></button></div>
+                                        <div><button type="submit" :disabled="!sndForm.kodeProject || isSubmitting || isUploadingAttachment" class="w-full bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 text-white font-semibold py-2 px-4 rounded-lg text-xs" x-text="isUploadingAttachment ? 'Mengunggah ke Drive...' : (isSubmitting ? 'Menyimpan...' : 'Simpan Update SND')"></button></div>
                                     </div>
                                 </form>
                             </div>
@@ -1133,7 +1133,7 @@
                                     <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 items-end">
                                         <div><input type="file" accept="image/*,.pdf" @change="handleFileUpload($event, 'doc')" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-300 file:mr-2 file:py-0.5 file:px-2 file:rounded file:border-0 file:text-[10px] file:bg-sky-600/20 file:text-sky-300"></div>
                                         <div><input type="url" x-model="docForm.attachmentUrl" placeholder="Atau URL Folder Dokumen..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200"></div>
-                                        <div><button type="submit" :disabled="!docForm.kodeProject || isSubmitting" class="w-full bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-semibold py-2 px-4 rounded-lg text-xs" x-text="isSubmitting ? 'Menyimpan...' : 'Simpan Update Dokumen'"></button></div>
+                                        <div><button type="submit" :disabled="!docForm.kodeProject || isSubmitting || isUploadingAttachment" class="w-full bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-semibold py-2 px-4 rounded-lg text-xs" x-text="isUploadingAttachment ? 'Mengunggah ke Drive...' : (isSubmitting ? 'Menyimpan...' : 'Simpan Update Dokumen')"></button></div>
                                     </div>
                                 </form>
                             </div>
@@ -1232,7 +1232,7 @@
                                         <div><input type="text" x-model="waspangForm.keterangan" placeholder="Keterangan lokasi / segmen..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-white"></div>
                                         <div><input type="file" accept="image/*,.pdf" @change="handleFileUpload($event, 'waspang')" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-xs text-slate-300 file:mr-2 file:py-0.5 file:px-2 file:rounded file:border-0 file:text-[10px] file:bg-amber-600/20 file:text-amber-300"></div>
                                         <div><input type="url" x-model="waspangForm.attachmentUrl" placeholder="Atau link dokumentasi URL..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200"></div>
-                                        <div><button type="submit" :disabled="!waspangForm.kodeProject || isSubmitting" class="w-full bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-semibold py-2 px-3 rounded-lg text-xs" x-text="isSubmitting ? 'Menyimpan...' : 'Simpan Progress'"></button></div>
+                                        <div><button type="submit" :disabled="!waspangForm.kodeProject || isSubmitting || isUploadingAttachment" class="w-full bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-semibold py-2 px-3 rounded-lg text-xs" x-text="isUploadingAttachment ? 'Mengunggah ke Drive...' : (isSubmitting ? 'Menyimpan...' : 'Simpan Progress')"></button></div>
                                     </div>
                                 </form>
                             </div>
@@ -2163,7 +2163,7 @@
                         <div class="grid grid-cols-2 gap-2.5"><input type="text" x-model="formSubcontInv.noInvoice" readonly required placeholder="No Invoice (Auto)" class="bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-xs text-cyan-300 font-mono"><input type="text" x-model="formSubcontInv.termin" required placeholder="Termin (mis: Termin 1 50%)" class="bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white"></div>
                         <input type="number" step="any" min="1" x-model.number="formSubcontInv.nominal" required placeholder="Nominal Tagihan (Rp)" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-amber-400 font-mono font-bold">
                         <div class="grid grid-cols-2 gap-2.5"><input type="file" accept="image/*,.pdf" @change="handleFileUpload($event, 'subcont-inv')" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-300"><input type="url" x-model="formSubcontInv.attachmentUrl" placeholder="Atau Link BAP URL..." class="bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200"></div>
-                        <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-800"><button type="button" @click="activeModal = ''" class="px-4 py-1.5 bg-slate-800 rounded-lg text-xs">Batal</button><button type="submit" :disabled="isSubmitting || !formSubcontInv.spkId" class="px-4 py-1.5 bg-cyan-600 text-white font-semibold rounded-lg text-xs">Ajukan</button><button type="button" @click.prevent="saveSubcontInvoice(true)" :disabled="isSubmitting || !formSubcontInv.spkId" class="px-4 py-1.5 bg-rose-600 text-white font-semibold rounded-lg text-xs">Ajukan &amp; PDF</button></div>
+                        <div class="flex flex-wrap justify-end gap-2 pt-2 border-t border-slate-800"><button type="button" @click="activeModal = ''" class="px-4 py-1.5 bg-slate-800 rounded-lg text-xs">Batal</button><button type="submit" :disabled="isSubmitting || !formSubcontInv.spkId || isUploadingAttachment" class="px-4 py-1.5 bg-cyan-600 disabled:opacity-40 text-white font-semibold rounded-lg text-xs" x-text="isUploadingAttachment ? 'Mengunggah...' : 'Ajukan'"></button><button type="button" @click.prevent="saveSubcontInvoice(true)" :disabled="isSubmitting || !formSubcontInv.spkId || isUploadingAttachment" class="px-4 py-1.5 bg-rose-600 disabled:opacity-40 text-white font-semibold rounded-lg text-xs">Ajukan &amp; PDF</button></div>
                     </form>
                 </template>
 
