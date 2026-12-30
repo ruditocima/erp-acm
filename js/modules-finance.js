@@ -1878,5 +1878,540 @@ window.ACM_ModulesFinance = {
         } finally {
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
+    },
+
+    // --- ANALISA ESTIMASI PEMBAYARAN KLIEN (PRIORITAS PER KELOMPOK & PER TERM) ---
+    parseNumericInputId(rawVal) {
+        if (typeof rawVal === 'number') return Number.isFinite(rawVal) ? rawVal : 0;
+        let s = String(rawVal || '').trim();
+        if (!s) return 0;
+        s = s.replace(/[^\d.,-]/g, '');
+        if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) {
+            s = s.replace(/\./g, '').replace(',', '.');
+        } else if (/^\d+(,\d{1,2})$/.test(s)) {
+            s = s.replace(',', '.');
+        } else {
+            s = s.replace(/,/g, '');
+        }
+        const n = Number(s);
+        return Number.isFinite(n) ? n : 0;
+    },
+
+    openClientInvReconcileModal() {
+        const curArea = this.clientInvReconcile?.areaFilter || 'ALL';
+        const curTerm = this.clientInvReconcile?.termFilter || 'ALL';
+        this.modalTitle = 'Analisa Estimasi Pembayaran Masuk (Per Kelompok / Term • Net CB)';
+        this.clientInvReconcile = {
+            targetAmount: '',
+            tolerance: 5000,
+            areaFilter: curArea,
+            termFilter: curTerm,
+            prioritizeGroup: true,
+            tglCb: new Date().toISOString().split('T')[0],
+            maxItems: 12,
+            results: [],
+            selectedComboIdx: 0,
+            hasSearched: false,
+            isSendingTelegram: false,
+            notes: ''
+        };
+        this.activeModal = 'client-inv-reconcile';
+        this.scheduleIconRefresh();
+    },
+
+    getOutstandingClientInvTermsForReconcile() {
+        const areaF = (this.clientInvReconcile?.areaFilter || 'ALL').trim().toLowerCase();
+        const set = new Set();
+        (this.clientInvoices || []).forEach(inv => {
+            if (!inv) return;
+            if (String(inv.statusPembayaran || '').trim().toUpperCase() !== 'OUTSTANDING') return;
+            if ((Number(inv.nettTerima) || 0) <= 0) return;
+            if (areaF !== 'all' && (inv.area || '').trim().toLowerCase() !== areaF) return;
+            const term = (inv.termInv || '').trim();
+            if (term) set.add(term);
+        });
+        return Array.from(set).sort();
+    },
+
+    getOutstandingClientInvoicesForReconcile() {
+        const areaF = (this.clientInvReconcile?.areaFilter || 'ALL').trim().toLowerCase();
+        const termF = (this.clientInvReconcile?.termFilter || 'ALL').trim().toLowerCase();
+        return (this.clientInvoices || []).filter(inv => {
+            if (!inv) return false;
+            const st = String(inv.statusPembayaran || '').trim().toUpperCase();
+            if (st !== 'OUTSTANDING') return false;
+            if ((Number(inv.nettTerima) || 0) <= 0) return false;
+            if (areaF !== 'all' && (inv.area || '').trim().toLowerCase() !== areaF) return false;
+            if (termF !== 'all' && (inv.termInv || '').trim().toLowerCase() !== termF) return false;
+            return true;
+        });
+    },
+
+    _buildOutstandingGroupMaps(allWrappers) {
+        const byAreaTerm = new Map();
+        const byTerm = new Map();
+        const byArea = new Map();
+        const byPo = new Map();
+        const byDate = new Map();
+        const byMonth = new Map();
+
+        const pushMap = (map, key, label, w) => {
+            if (!key) return;
+            let entry = map.get(key);
+            if (!entry) {
+                entry = { key, label, items: [], sum: 0 };
+                map.set(key, entry);
+            }
+            entry.items.push(w);
+            entry.sum += w.netCb;
+        };
+
+        allWrappers.forEach(w => {
+            const areaRaw = (w.inv.area || '').trim() || '-';
+            const termRaw = (w.inv.termInv || '').trim() || '-';
+            const poRaw = (w.inv.noPO || '').trim();
+            const tglRaw = (w.inv.tglInvoice || '').trim();
+            const monRaw = /^\d{4}-\d{2}/.test(tglRaw) ? tglRaw.slice(0, 7) : '';
+
+            const areaKey = areaRaw.toLowerCase();
+            const termKey = termRaw.toLowerCase();
+
+            pushMap(byAreaTerm, areaKey + '::' + termKey, areaRaw + ' • ' + termRaw, w);
+            pushMap(byTerm, termKey, termRaw, w);
+            pushMap(byArea, areaKey, areaRaw, w);
+            if (poRaw) pushMap(byPo, poRaw.toLowerCase(), poRaw, w);
+            if (tglRaw) pushMap(byDate, tglRaw, tglRaw, w);
+            if (monRaw) pushMap(byMonth, monRaw, monRaw, w);
+        });
+
+        return { byAreaTerm, byTerm, byArea, byPo, byDate, byMonth };
+    },
+
+    _classifyClientInvComboGroup(chosenInvoices, groupMaps, totalAllCount, metaHint = '') {
+        const count = chosenInvoices.length;
+        const areaSet = new Set(chosenInvoices.map(i => (i.area || '-').trim().toLowerCase()));
+        const termSet = new Set(chosenInvoices.map(i => (i.termInv || '-').trim().toLowerCase()));
+        const poSet = new Set(chosenInvoices.map(i => (i.noPO || '').trim().toLowerCase()).filter(Boolean));
+        const dateSet = new Set(chosenInvoices.map(i => (i.tglInvoice || '').trim()).filter(Boolean));
+        const monthSet = new Set(chosenInvoices.map(i => /^\d{4}-\d{2}/.test(i.tglInvoice || '') ? i.tglInvoice.slice(0, 7) : '').filter(Boolean));
+
+        const singleArea = areaSet.size === 1 ? (chosenInvoices[0].area || '-').trim() : '';
+        const singleTerm = termSet.size === 1 ? (chosenInvoices[0].termInv || '-').trim() : '';
+        const singlePo = poSet.size === 1 ? (chosenInvoices[0].noPO || '').trim() : '';
+        const singleDate = dateSet.size === 1 ? (chosenInvoices[0].tglInvoice || '').trim() : '';
+        const singleMonth = monthSet.size === 1 ? (chosenInvoices[0].tglInvoice || '').slice(0, 7) : '';
+
+        if (count === totalAllCount && totalAllCount > 1) {
+            return { groupTier: 1, groupBadge: 'SEMUA OUTSTANDING', groupDetail: 'Seluruh ' + count + ' Invoice Outstanding' };
+        }
+        if (singleArea && singleTerm) {
+            const grp = groupMaps.byAreaTerm.get(singleArea.toLowerCase() + '::' + singleTerm.toLowerCase());
+            if (grp && grp.items.length === count) {
+                return { groupTier: 1, groupBadge: 'PENUH AREA + TERM', groupDetail: singleArea + ' • ' + singleTerm + ' (' + count + '/' + count + ')' };
+            }
+        }
+        if (singleTerm) {
+            const grp = groupMaps.byTerm.get(singleTerm.toLowerCase());
+            if (grp && grp.items.length === count) {
+                return { groupTier: 1, groupBadge: 'PENUH 1 TERM', groupDetail: singleTerm + ' (' + count + '/' + count + ')' };
+            }
+        }
+        if (singleArea) {
+            const grp = groupMaps.byArea.get(singleArea.toLowerCase());
+            if (grp && grp.items.length === count) {
+                return { groupTier: 1, groupBadge: 'PENUH 1 AREA', groupDetail: 'Area ' + singleArea + ' (' + count + '/' + count + ')' };
+            }
+        }
+        if (singlePo) {
+            const grp = groupMaps.byPo.get(singlePo.toLowerCase());
+            if (grp && grp.items.length === count) {
+                return { groupTier: 1, groupBadge: 'PENUH 1 PO', groupDetail: 'PO ' + singlePo + ' (' + count + '/' + count + ')' };
+            }
+        }
+        if (singleDate) {
+            const grp = groupMaps.byDate.get(singleDate);
+            if (grp && grp.items.length === count) {
+                return { groupTier: 1, groupBadge: 'PENUH 1 TGL INV', groupDetail: 'Tgl ' + singleDate + ' (' + count + '/' + count + ')' };
+            }
+        }
+        if (singleArea && singleTerm) {
+            const grp = groupMaps.byAreaTerm.get(singleArea.toLowerCase() + '::' + singleTerm.toLowerCase());
+            const tot = grp ? grp.items.length : count;
+            return { groupTier: 2, groupBadge: 'AREA + TERM', groupDetail: singleArea + ' • ' + singleTerm + ' (' + count + '/' + tot + ')' };
+        }
+        if (singleTerm) {
+            const grp = groupMaps.byTerm.get(singleTerm.toLowerCase());
+            const tot = grp ? grp.items.length : count;
+            return { groupTier: 3, groupBadge: '1 TERM', groupDetail: singleTerm + ' (' + count + '/' + tot + ' • ' + areaSet.size + ' Area)' };
+        }
+        if (metaHint) {
+            return { groupTier: 4, groupBadge: 'GABUNGAN GRUP UTUH', groupDetail: metaHint };
+        }
+
+        const matchedFullTerms = [];
+        let fullTermsCount = 0;
+        termSet.forEach(tk => {
+            const grp = groupMaps.byTerm.get(tk);
+            if (grp && grp.items.every(w => chosenInvoices.some(ci => ci.id === w.inv.id))) {
+                fullTermsCount += grp.items.length;
+                matchedFullTerms.push(grp.label);
+            }
+        });
+        if (matchedFullTerms.length >= 2 && fullTermsCount === count) {
+            return { groupTier: 4, groupBadge: 'GABUNGAN ' + matchedFullTerms.length + ' TERM', groupDetail: matchedFullTerms.join(' + ') };
+        }
+
+        const matchedFullAreas = [];
+        let fullAreasCount = 0;
+        areaSet.forEach(ak => {
+            const grp = groupMaps.byArea.get(ak);
+            if (grp && grp.items.every(w => chosenInvoices.some(ci => ci.id === w.inv.id))) {
+                fullAreasCount += grp.items.length;
+                matchedFullAreas.push(grp.label);
+            }
+        });
+        if (matchedFullAreas.length >= 2 && fullAreasCount === count) {
+            return { groupTier: 4, groupBadge: 'GABUNGAN ' + matchedFullAreas.length + ' AREA', groupDetail: matchedFullAreas.join(' + ') };
+        }
+
+        if (singlePo) return { groupTier: 5, groupBadge: '1 PO', groupDetail: 'PO ' + singlePo + ' (' + count + ' Term)' };
+        if (singleArea) return { groupTier: 5, groupBadge: '1 AREA', groupDetail: 'Area ' + singleArea + ' (' + termSet.size + ' Term)' };
+        if (singleDate) return { groupTier: 5, groupBadge: '1 BATCH TGL', groupDetail: 'Tgl Inv ' + singleDate };
+        if (singleMonth) return { groupTier: 5, groupBadge: '1 BULAN INV', groupDetail: 'Periode ' + singleMonth };
+
+        return {
+            groupTier: 6,
+            groupBadge: 'LINTAS KELOMPOK',
+            groupDetail: areaSet.size + ' Area • ' + termSet.size + ' Term'
+        };
+    },
+
+    _runBoundedSubsetSearch(wrappers, target, tol, maxDepth, budgetMs, onCandidate) {
+        if (!Array.isArray(wrappers) || wrappers.length === 0) return;
+        const sorted = [...wrappers].sort((a, b) => b.netCb - a.netCb || a.dateKey.localeCompare(b.dateKey));
+        const n = sorted.length;
+        const suffixSum = new Array(n + 1).fill(0);
+        for (let i = n - 1; i >= 0; i--) {
+            suffixSum[i] = suffixSum[i + 1] + sorted[i].netCb;
+        }
+        const minVal = sorted[n - 1].netCb;
+        const depthLimit = Math.max(1, Math.min(n, maxDepth));
+
+        const fifo = [...sorted].sort((a, b) => a.dateKey.localeCompare(b.dateKey) || b.netCb - a.netCb);
+        let fifoSum = 0;
+        const fifoChosen = [];
+        for (let i = 0; i < fifo.length; i++) {
+            onCandidate([fifo[i]], fifo[i].netCb, '');
+            fifoSum += fifo[i].netCb;
+            fifoChosen.push(fifo[i]);
+            onCandidate(fifoChosen, fifoSum, '');
+        }
+
+        const start = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+        let iter = 0;
+        let stop = false;
+        let bestLocalDiff = Infinity;
+
+        const dfs = (idx, curSum, chosen) => {
+            if (stop) return;
+            iter++;
+            if ((iter & 1023) === 0) {
+                const now = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+                if (now - start > budgetMs || iter > 120000) {
+                    stop = true;
+                    return;
+                }
+            }
+
+            if (chosen.length > 0) {
+                const d = Math.abs(target - curSum);
+                if (d < bestLocalDiff) bestLocalDiff = d;
+                onCandidate(chosen, curSum, '');
+            }
+
+            if (chosen.length >= depthLimit || idx >= n) return;
+            const bound = Math.max(tol, Math.min(bestLocalDiff, tol * 20 + 1000000));
+
+            if (curSum >= target + bound) return;
+            if (curSum + suffixSum[idx] < target - bound) return;
+            if (chosen.length > 0 && curSum + minVal > target + bound) return;
+
+            for (let i = idx; i < n; i++) {
+                const nextSum = curSum + sorted[i].netCb;
+                if (nextSum > target + bound) continue;
+                if (curSum + suffixSum[i] < target - bound) break;
+
+                chosen.push(sorted[i]);
+                dfs(i + 1, nextSum, chosen);
+                chosen.pop();
+                if (stop) break;
+            }
+        };
+
+        dfs(0, 0, []);
+    },
+
+    _findClientInvCombinations(candidates, targetAmount, tolerance = 5000, maxItems = 12, prioritizeGroup = true) {
+        const target = Number(targetAmount) || 0;
+        const tol = Math.max(0, Number(tolerance) || 0);
+        const depthLimit = Math.max(1, Math.min(25, parseInt(maxItems, 10) || 12));
+        if (target <= 0 || !Array.isArray(candidates) || candidates.length === 0) return [];
+
+        const wrappers = candidates
+            .map(inv => ({
+                inv,
+                netCb: Number(inv.nettTerima) || 0,
+                dateKey: (inv.tglInvoice || '9999-99-99')
+            }))
+            .filter(x => x.netCb > 0);
+
+        const n = wrappers.length;
+        if (n === 0) return [];
+
+        const groupMaps = this._buildOutstandingGroupMaps(wrappers);
+        const poolMap = new Map();
+
+        const registerCombo = (chosenWrappers, sumVal, metaHint = '') => {
+            if (!chosenWrappers || chosenWrappers.length === 0) return;
+            const sortedIds = chosenWrappers.map(c => c.inv.id).sort().join('|');
+            if (poolMap.has(sortedIds)) return;
+
+            const signedDiff = target - sumVal;
+            const diffAbs = Math.abs(signedDiff);
+            const chosenInvoices = chosenWrappers.map(c => c.inv).sort((a, b) => (a.tglInvoice || '').localeCompare(b.tglInvoice || ''));
+            const oldestDate = chosenWrappers.reduce((minD, c) => (c.dateKey < minD ? c.dateKey : minD), '9999-99-99');
+            const accuracyPct = Math.max(0, Math.min(100, Math.round((1 - (diffAbs / target)) * 10000) / 100));
+            const isExact = diffAbs < 1;
+            const matchType = isExact ? 'EXACT' : (diffAbs <= tol ? 'WITHIN_TOLERANCE' : 'NEAREST');
+            const matchBucket = isExact ? 0 : (diffAbs <= tol ? 1 : 2);
+            const grpInfo = this._classifyClientInvComboGroup(chosenInvoices, groupMaps, n, metaHint);
+
+            poolMap.set(sortedIds, {
+                key: sortedIds,
+                items: chosenInvoices,
+                count: chosenInvoices.length,
+                totalNetCb: sumVal,
+                signedDiff,
+                diffAbs,
+                accuracyPct,
+                isExact,
+                matchType,
+                matchBucket,
+                groupTier: grpInfo.groupTier,
+                groupBadge: grpInfo.groupBadge,
+                groupDetail: grpInfo.groupDetail,
+                oldestDate
+            });
+        };
+
+        // FASE 1: Cek Kelompok Utuh (Full Group)
+        registerCombo(wrappers, wrappers.reduce((s, w) => s + w.netCb, 0));
+        [groupMaps.byAreaTerm, groupMaps.byTerm, groupMaps.byArea, groupMaps.byPo, groupMaps.byDate, groupMaps.byMonth]
+            .forEach(gMap => {
+                gMap.forEach(g => registerCombo(g.items, g.sum));
+            });
+
+        // FASE 2: Cek Subset / FIFO di dalam tiap Kelompok
+        [groupMaps.byAreaTerm, groupMaps.byTerm, groupMaps.byArea, groupMaps.byPo, groupMaps.byDate, groupMaps.byMonth]
+            .forEach(gMap => {
+                gMap.forEach(g => {
+                    if (g.items.length > 1) {
+                        this._runBoundedSubsetSearch(g.items, target, tol, depthLimit, 18, registerCombo);
+                    }
+                });
+            });
+
+        // FASE 3: Cek Gabungan Antar Kelompok Utuh yang Saling Lepas
+        const searchMetaGroups = (gMap, labelPrefix) => {
+            const units = Array.from(gMap.values()).filter(g => g.sum > 0).sort((a, b) => b.sum - a.sum);
+            if (units.length < 2 || units.length > 24) return;
+            const dfsMeta = (idx, curSum, pickedUnits) => {
+                if (pickedUnits.length >= 2) {
+                    const mergedItems = pickedUnits.flatMap(u => u.items);
+                    registerCombo(mergedItems, curSum, labelPrefix + ': ' + pickedUnits.map(u => u.label).join(' + '));
+                }
+                if (idx >= units.length || pickedUnits.length >= 6 || curSum > target + tol) return;
+                for (let i = idx; i < units.length; i++) {
+                    if (curSum + units[i].sum > target + tol) continue;
+                    pickedUnits.push(units[i]);
+                    dfsMeta(i + 1, curSum + units[i].sum, pickedUnits);
+                    pickedUnits.pop();
+                }
+            };
+            dfsMeta(0, 0, []);
+        };
+        searchMetaGroups(groupMaps.byTerm, 'Gabungan Term');
+        searchMetaGroups(groupMaps.byArea, 'Gabungan Area');
+        searchMetaGroups(groupMaps.byAreaTerm, 'Gabungan Area+Term');
+
+        // FASE 4: Pencarian Lintas Kelompok (Fallback jika exact per kelompok < 3)
+        const exactGroupCount = Array.from(poolMap.values()).filter(r => r.isExact && r.groupTier <= 4).length;
+        if (exactGroupCount < 3) {
+            this._runBoundedSubsetSearch(wrappers, target, tol, depthLimit, 45, registerCombo);
+        }
+
+        const sortedResults = Array.from(poolMap.values()).sort((a, b) => {
+            if (a.matchBucket !== b.matchBucket) return a.matchBucket - b.matchBucket;
+            if (prioritizeGroup) {
+                if (a.matchBucket <= 1) {
+                    if (a.groupTier !== b.groupTier) return a.groupTier - b.groupTier;
+                    if (Math.abs(a.diffAbs - b.diffAbs) >= 1) return a.diffAbs - b.diffAbs;
+                } else {
+                    if (Math.abs(a.diffAbs - b.diffAbs) >= 1) return a.diffAbs - b.diffAbs;
+                    if (a.groupTier !== b.groupTier) return a.groupTier - b.groupTier;
+                }
+            } else {
+                if (Math.abs(a.diffAbs - b.diffAbs) >= 1) return a.diffAbs - b.diffAbs;
+                if (a.groupTier !== b.groupTier) return a.groupTier - b.groupTier;
+            }
+            if (a.count !== b.count) return a.count - b.count;
+            return a.oldestDate.localeCompare(b.oldestDate);
+        });
+
+        const withinTol = sortedResults.filter(r => r.matchBucket <= 1);
+        return withinTol.length > 0 ? withinTol.slice(0, 10) : sortedResults.slice(0, 8);
+    },
+
+    runClientInvReconcileSearch() {
+        const rec = this.clientInvReconcile;
+        if (!rec) return;
+        const target = this.parseNumericInputId(rec.targetAmount);
+        if (!Number.isFinite(target) || target <= 0) {
+            this.showToast('Masukkan nominal pembayaran klien yang valid (> Rp 0).');
+            return;
+        }
+        const tol = Math.max(0, this.parseNumericInputId(rec.tolerance));
+        const candidates = this.getOutstandingClientInvoicesForReconcile();
+        if (candidates.length === 0) {
+            rec.results = [];
+            rec.hasSearched = true;
+            this.showToast('Tidak ada invoice klien berstatus OUTSTANDING pada filter tersebut.');
+            return;
+        }
+
+        rec.results = this._findClientInvCombinations(
+            candidates,
+            target,
+            tol,
+            rec.maxItems,
+            rec.prioritizeGroup !== false
+        );
+        rec.selectedComboIdx = 0;
+        rec.hasSearched = true;
+
+        if (rec.results.length === 0) {
+            this.showToast('Tidak ditemukan kombinasi yang sesuai.');
+        } else {
+            const top = rec.results[0];
+            this.showToast((top.isExact ? 'Cocok persis: ' : 'Estimasi terbaik: ') + top.groupBadge + ' (' + top.groupDetail + ')');
+        }
+        this.scheduleIconRefresh();
+    },
+
+    selectClientInvReconcileCombo(idx) {
+        if (!this.clientInvReconcile) return;
+        this.clientInvReconcile.selectedComboIdx = idx;
+    },
+
+    getSelectedClientInvReconcileCombo() {
+        const rec = this.clientInvReconcile;
+        if (!rec || !Array.isArray(rec.results) || rec.results.length === 0) return null;
+        return rec.results[rec.selectedComboIdx] || rec.results[0] || null;
+    },
+
+    async sendSelectedClientReconcileTelegram() {
+        const combo = this.getSelectedClientInvReconcileCombo();
+        if (!combo) {
+            this.showToast('Pilih atau analisa kombinasi invoice terlebih dahulu.');
+            return;
+        }
+        if (typeof this.sendClientPaymentEstimateTelegram !== 'function') {
+            this.showToast('Fungsi pengiriman Telegram belum tersedia.');
+            return;
+        }
+
+        const rec = this.clientInvReconcile;
+        const allOutstanding = this.getOutstandingClientInvoicesForReconcile();
+        const paidIdSet = new Set((combo.items || []).map(x => x.id));
+        const remainingList = allOutstanding.filter(x => !paidIdSet.has(x.id));
+
+        rec.isSendingTelegram = true;
+        try {
+            await this.sendClientPaymentEstimateTelegram(combo, {
+                targetAmount: this.parseNumericInputId(rec.targetAmount),
+                tolerance: this.parseNumericInputId(rec.tolerance),
+                tglCb: rec.tglCb || new Date().toISOString().split('T')[0],
+                areaFilter: rec.areaFilter || 'ALL',
+                termFilter: rec.termFilter || 'ALL',
+                notes: (rec.notes || '').trim(),
+                remainingCount: remainingList.length,
+                remainingTotalNetCb: remainingList.reduce((s, x) => s + (Number(x.nettTerima) || 0), 0)
+            });
+        } finally {
+            rec.isSendingTelegram = false;
+        }
+    },
+
+    async markSelectedReconcileComboPaid() {
+        if (!this.canPerm('accounting_main', 'U')) {
+            this.showToast('Akses ditolak: Hanya Accounting / Admin yang dapat melunaskan invoice klien.');
+            return;
+        }
+        const combo = this.getSelectedClientInvReconcileCombo();
+        if (!combo || !Array.isArray(combo.items) || combo.items.length === 0) return;
+        if (this.isSubmitting) return;
+
+        const tglCb = (this.clientInvReconcile?.tglCb || '').trim() || new Date().toISOString().split('T')[0];
+        const prevSnap = combo.items.map(inv => ({
+            inv,
+            statusPembayaran: inv.statusPembayaran,
+            tglCb: inv.tglCb
+        }));
+
+        combo.items.forEach(inv => {
+            inv.statusPembayaran = 'LUNAS';
+            inv.tglCb = tglCb;
+        });
+
+        const totalNet = combo.items.reduce((s, i) => s + (Number(i.nettTerima) || 0), 0);
+        const notif = {
+            id: 'NTF-' + Date.now(),
+            type: 'CLIENT_PAID',
+            title: 'Pelunasan Batch Klien (' + (combo.groupBadge || combo.items.length + ' Invoice') + ')',
+            nominal: totalNet,
+            detail: (combo.groupDetail ? combo.groupDetail + ' • ' : '')
+                + combo.items.map(i => (i.noInvoice || i.noPO) + ' (' + i.lokasiPekerjaan + ')').slice(0, 3).join(', ')
+                + (combo.items.length > 3 ? (' +' + (combo.items.length - 3) + ' lainnya') : '')
+                + ' • Tgl CB: ' + tglCb,
+            timestamp: new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }),
+            isRead: false,
+            targetRoles: ['PM', 'BOD', 'DC', 'SUPER_ADMIN'],
+            createdById: this.currentUserId || '',
+            readBy: []
+        };
+
+        this.isSubmitting = true;
+        try {
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                await this.upsertRows('client_invoices', combo.items.map(i => this.mapClientInvToDb(i)), 'id');
+                await this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
+            }
+            if (!Array.isArray(this.notifications)) this.notifications = [];
+            this.notifications.unshift(notif);
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.activeModal = '';
+            this.showToast(combo.items.length + ' Invoice Klien resmi ditandai LUNAS (Tgl CB: ' + tglCb + ')!');
+            this.scheduleIconRefresh();
+        } catch (err) {
+            prevSnap.forEach(s => {
+                s.inv.statusPembayaran = s.statusPembayaran;
+                s.inv.tglCb = s.tglCb;
+            });
+            this.showToast('Gagal menyimpan pelunasan batch: ' + (err.message || err));
+        } finally {
+            this.isSubmitting = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
     }
 };
