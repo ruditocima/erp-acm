@@ -1229,6 +1229,118 @@ window.ACM_ExportPdf = {
         }
     },
 
+    async sendClientPaymentEstimateTelegram(combo, meta = {}) {
+        if (!supabaseClient) {
+            this.showToast('Koneksi Supabase belum aktif untuk mengirim notifikasi Telegram.');
+            return false;
+        }
+        if (!combo || !Array.isArray(combo.items) || combo.items.length === 0) return false;
+
+        try {
+            const esc = (v) => String(v ?? '-').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const clip = (v, max = 90) => {
+                const s = String(v ?? '-').trim();
+                return s.length > max ? (s.slice(0, max - 3) + '...') : s;
+            };
+
+            const targetAmt = Number(meta.targetAmount) || 0;
+            const diffSigned = Number(combo.signedDiff) || 0;
+            const diffAbs = Math.abs(diffSigned);
+            const statusLabel = combo.isExact
+                ? '✅ Cocok Persis (Selisih Rp 0)'
+                : (diffSigned > 0
+                    ? `⚠️ Mendekati (Lebih Bayar ${esc(this.formatRupiah(diffAbs))})`
+                    : `⚠️ Mendekati (Kurang Bayar ${esc(this.formatRupiah(diffAbs))})`);
+
+            const headerLines = [
+                '💳 <b>ESTIMASI PEMBAYARAN INVOICE KLIEN (NET CB)</b>',
+                '',
+                `• <b>Pembayaran Masuk:</b> <b>${esc(this.formatRupiah(targetAmt))}</b>`,
+                `• <b>Total Net CB Terpilih:</b> <b>${esc(this.formatRupiah(combo.totalNetCb))}</b>`,
+                `• <b>Pola / Kelompok:</b> <b>${esc(combo.groupBadge || '-')}</b> — ${esc(combo.groupDetail || '-')}`,
+                `• <b>Status Analisa:</b> ${statusLabel} (${combo.accuracyPct}%)`,
+                `• <b>Tanggal CB / Analisa:</b> ${esc(meta.tglCb || '-')}`,
+                meta.notes ? `• <b>Catatan:</b> ${esc(clip(meta.notes, 160))}` : '',
+                `• <b>Dianalisa Oleh:</b> ${esc(this.currentUser || 'Finance & Accounting')}`,
+                '',
+                `📋 <b>LIST OUTSTANDING ESTIMASI TERBAYAR (${combo.items.length} Invoice):</b>`,
+                '<i>No - Lokasi/Project - Term - Net CB</i>'
+            ].filter(Boolean);
+
+            const itemLines = combo.items.map((inv, idx) => {
+                const no = idx + 1;
+                const lokasi = esc(clip(inv.lokasiPekerjaan || '-', 80));
+                const term = esc(inv.termInv || '-');
+                const netCb = esc(this.formatRupiah(inv.nettTerima));
+                const subMeta = [
+                    inv.noInvoice ? `Inv: <code>${esc(inv.noInvoice)}</code>` : '',
+                    inv.noPO ? `PO: <code>${esc(inv.noPO)}</code>` : '',
+                    inv.area ? esc(inv.area) : ''
+                ].filter(Boolean).join(' | ');
+                return `${no}. ${lokasi} - ${term} - <b>${netCb}</b>` + (subMeta ? `\n   └ <i>${subMeta}</i>` : '');
+            });
+
+            const footerLines = [
+                '',
+                `📊 <b>Sisa Invoice Outstanding Lainnya:</b> ${Number(meta.remainingCount) || 0} Invoice (${esc(this.formatRupiah(meta.remainingTotalNetCb || 0))})`
+            ];
+
+            let messageText = [...headerLines, ...itemLines, ...footerLines].join('\n');
+
+            if (messageText.length > 3950) {
+                const compactItems = combo.items.map((inv, idx) =>
+                    `${idx + 1}. ${esc(clip(inv.lokasiPekerjaan || '-', 55))} - ${esc(inv.termInv || '-')} - <b>${esc(this.formatRupiah(inv.nettTerima))}</b>`
+                );
+                messageText = [...headerLines, ...compactItems, ...footerLines].join('\n');
+                if (messageText.length > 3950) {
+                    messageText = messageText.slice(0, 3920) + '\n... (terpotong batas pesan Telegram)';
+                }
+            }
+
+            const { data, error } = await supabaseClient.functions.invoke('notify-telegram-lunas', {
+                body: {
+                    type: 'CLIENT_PAYMENT_ESTIMATE',
+                    message: messageText,
+                    parseMode: 'HTML',
+                    estimate: {
+                        targetAmount: targetAmt,
+                        totalNetCb: Number(combo.totalNetCb) || 0,
+                        signedDiff: diffSigned,
+                        accuracyPct: combo.accuracyPct,
+                        isExact: Boolean(combo.isExact),
+                        groupBadge: combo.groupBadge || '',
+                        groupDetail: combo.groupDetail || '',
+                        tglCb: meta.tglCb || '',
+                        notes: meta.notes || '',
+                        analyzedBy: this.currentUser || '',
+                        remainingCount: Number(meta.remainingCount) || 0,
+                        remainingTotalNetCb: Number(meta.remainingTotalNetCb) || 0,
+                        items: combo.items.map((inv, idx) => ({
+                            no: idx + 1,
+                            id: inv.id,
+                            lokasi: inv.lokasiPekerjaan || '-',
+                            term: inv.termInv || '-',
+                            netCb: Number(inv.nettTerima) || 0,
+                            noInvoice: inv.noInvoice || '',
+                            noPO: inv.noPO || '',
+                            area: inv.area || ''
+                        }))
+                    }
+                }
+            });
+
+            if (error || (data && data.ok === false)) {
+                throw new Error(error?.message || data?.error || 'Gagal memanggil notify-telegram-lunas');
+            }
+            this.showToast('Notifikasi estimasi (' + combo.items.length + ' invoice) terkirim ke Telegram!');
+            return true;
+        } catch (err) {
+            console.warn('sendClientPaymentEstimateTelegram error:', err);
+            this.showToast('Gagal kirim notifikasi ke Telegram: ' + (err.message || err));
+            return false;
+        }
+    },
+
     async downloadSubcontInvSubmissionPdf(inv, isAuto = false) {
         if (!inv) return;
 
