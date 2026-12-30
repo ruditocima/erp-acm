@@ -1391,7 +1391,229 @@
             return this.normalizeDocStatus(raw);
         },
 
+        getProjectPoAkhir(kodeProject) {
+            if (!kodeProject) return 0;
+            return this.memoizeFrame('prjPoAkhir:' + kodeProject, () => {
+                const approvedBa = typeof this.getApprovedClientBaRekonDoc === 'function'
+                    ? this.getApprovedClientBaRekonDoc(kodeProject)
+                    : null;
+                if (approvedBa && approvedBa.summary && approvedBa.summary.totalNilaiAkhirKlien !== undefined) {
+                    return Number(approvedBa.summary.totalNilaiAkhirKlien) || 0;
+                }
+                const lines = this.getProjectBoqLines(kodeProject);
+                if (!lines.length) return 0;
+                const hasRekon = lines.some(l => (Number(l.volAkhir) || 0) > 0);
+                return hasRekon
+                    ? this.getProjectBoqTotal(kodeProject, 'akhir')
+                    : this.getProjectBoqTotal(kodeProject, 'awal');
+            });
+        },
+
+        getProjectClientInvoicedDpp(prjOrCode) {
+            const prj = typeof prjOrCode === 'string' ? this.getProjectByCode(prjOrCode) : prjOrCode;
+            if (!prj) return 0;
+            const prjPo = (prj.noPO || '').trim().toLowerCase();
+            const prjName = (prj.projectName || '').trim().toLowerCase();
+            if (!prjPo && !prjName) return 0;
+
+            return (this.clientInvoices || []).reduce((sum, inv) => {
+                if (!inv) return sum;
+                const st = String(inv.statusPembayaran || '').trim().toUpperCase();
+                if (st !== 'LUNAS' && st !== 'OUTSTANDING') return sum;
+                const invPo = (inv.noPO || '').trim().toLowerCase();
+                const invLok = (inv.lokasiPekerjaan || '').trim().toLowerCase();
+                const matched = (prjPo && invPo)
+                    ? (invPo === prjPo)
+                    : (Boolean(prjName && invLok) && invLok === prjName);
+                return matched ? (sum + (Number(inv.nilaiDpp) || 0)) : sum;
+            }, 0);
+        },
+
+        findProjectCodesForClientInvoice(inv) {
+            if (!inv) return [];
+            const invPo = (inv.noPO || '').trim().toLowerCase();
+            const invLok = (inv.lokasiPekerjaan || '').trim().toLowerCase();
+            const codes = [];
+            (this.masterProject || []).forEach(p => {
+                if (!p || !p.kodeProject) return;
+                const prjPo = (p.noPO || '').trim().toLowerCase();
+                const prjName = (p.projectName || '').trim().toLowerCase();
+                const matched = (prjPo && invPo)
+                    ? (invPo === prjPo)
+                    : (Boolean(prjName && invLok) && invLok === prjName);
+                if (matched) codes.push(p.kodeProject);
+            });
+            return codes;
+        },
+
+        _getAutoClosedPoSet() {
+            return this.memoizeFrame('idxAutoClosedPoSet', () => {
+                const closedSet = new Set();
+                const projects = Array.isArray(this.masterProject) ? this.masterProject : [];
+                if (!projects.length) return closedSet;
+
+                const boqByProject = new Map();
+                (this.projectBoqLines || []).forEach(l => {
+                    if (!l || !l.kodeProject) return;
+                    let entry = boqByProject.get(l.kodeProject);
+                    if (!entry) {
+                        entry = { awal: 0, akhir: 0, hasRekon: false };
+                        boqByProject.set(l.kodeProject, entry);
+                    }
+                    const unit = (l.isClientMaterial ? 0 : (Number(l.hargaMaterial) || 0)) + (Number(l.hargaJasa) || 0);
+                    const va = Number(l.volAwal) || 0;
+                    const vk = Number(l.volAkhir) || 0;
+                    entry.awal += va * unit;
+                    entry.akhir += vk * unit;
+                    if (vk > 0) entry.hasRekon = true;
+                });
+
+                const approvedBaByProject = new Map();
+                (this.clientBaRekonDocuments || []).forEach(d => {
+                    if (d && d.kodeProject && d.status === 'Approved') {
+                        approvedBaByProject.set(d.kodeProject, d);
+                    }
+                });
+
+                const invDppByPo = new Map();
+                const invDppByNoPoName = new Map();
+                const invDppByAllName = new Map();
+                (this.clientInvoices || []).forEach(inv => {
+                    if (!inv) return;
+                    const st = String(inv.statusPembayaran || '').trim().toUpperCase();
+                    if (st !== 'LUNAS' && st !== 'OUTSTANDING') return;
+                    const dpp = Number(inv.nilaiDpp) || 0;
+                    const poKey = (inv.noPO || '').trim().toLowerCase();
+                    const lokKey = (inv.lokasiPekerjaan || '').trim().toLowerCase();
+                    if (poKey) {
+                        invDppByPo.set(poKey, (invDppByPo.get(poKey) || 0) + dpp);
+                    } else if (lokKey) {
+                        invDppByNoPoName.set(lokKey, (invDppByNoPoName.get(lokKey) || 0) + dpp);
+                    }
+                    if (lokKey) {
+                        invDppByAllName.set(lokKey, (invDppByAllName.get(lokKey) || 0) + dpp);
+                    }
+                });
+
+                projects.forEach(p => {
+                    if (!p || !p.kodeProject) return;
+                    const approvedBa = approvedBaByProject.get(p.kodeProject);
+                    const b = boqByProject.get(p.kodeProject);
+                    let poAkhir = 0;
+                    if (approvedBa && approvedBa.summary && approvedBa.summary.totalNilaiAkhirKlien !== undefined) {
+                        poAkhir = Number(approvedBa.summary.totalNilaiAkhirKlien) || 0;
+                    } else if (b) {
+                        poAkhir = (b.hasRekon || b.akhir > 0) ? b.akhir : b.awal;
+                    }
+                    if (poAkhir <= 0) return;
+
+                    const prjPo = (p.noPO || '').trim().toLowerCase();
+                    const prjName = (p.projectName || '').trim().toLowerCase();
+                    let invoicedDpp = 0;
+                    if (prjPo) {
+                        invoicedDpp = invDppByPo.get(prjPo) || 0;
+                        if (prjName) invoicedDpp += (invDppByNoPoName.get(prjName) || 0);
+                    } else if (prjName) {
+                        invoicedDpp = invDppByAllName.get(prjName) || 0;
+                    }
+
+                    if (Math.abs(invoicedDpp - poAkhir) <= 1) {
+                        closedSet.add(p.kodeProject);
+                    }
+                });
+
+                return closedSet;
+            });
+        },
+
+        isProjectPoAutoClosed(kodeProject) {
+            if (!kodeProject) return false;
+            return this._getAutoClosedPoSet().has(kodeProject);
+        },
+
+        async autoClosePoStatusIfMatched(targetProjectCodes = null) {
+            const projects = Array.isArray(this.masterProject) ? this.masterProject : [];
+            if (!projects.length) return [];
+
+            const filterSet = Array.isArray(targetProjectCodes) && targetProjectCodes.length > 0
+                ? new Set(targetProjectCodes.filter(Boolean))
+                : null;
+
+            const autoClosedSet = this._getAutoClosedPoSet();
+            const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+            const today = new Date().toISOString().split('T')[0];
+
+            const statusRowsToSave = [];
+            const logRowsToSave = [];
+            const closedProjectCodes = [];
+
+            if (!Array.isArray(this.projectDocStatus)) this.projectDocStatus = [];
+            if (!Array.isArray(this.docLogs)) this.docLogs = [];
+
+            projects.forEach(prj => {
+                if (!prj || !prj.kodeProject) return;
+                if (filterSet && !filterSet.has(prj.kodeProject)) return;
+                if (!autoClosedSet.has(prj.kodeProject)) return;
+
+                const existing = this.projectDocStatus.find(x => x.kodeProject === prj.kodeProject);
+                const curStoredPo = String(existing?.statusPo || '').trim().toUpperCase();
+                if (curStoredPo === 'CLOSED PO') return;
+
+                const curDocStatus = existing?.status || this.getProjectStatusDoc(prj.kodeProject) || 'BELUM LENGKAP';
+                const actor = (this.currentUser || 'Sistem') + ' (Auto)';
+                const statusRow = existing || {
+                    kodeProject: prj.kodeProject,
+                    status: curDocStatus,
+                    statusPo: 'Closed PO',
+                    updatedBy: actor,
+                    updatedAt: nowStr
+                };
+                statusRow.status = curDocStatus;
+                statusRow.statusPo = 'Closed PO';
+                statusRow.updatedBy = actor;
+                statusRow.updatedAt = nowStr;
+
+                if (!existing) {
+                    this.projectDocStatus.push(statusRow);
+                }
+                statusRowsToSave.push(statusRow);
+
+                const poAkhir = this.getProjectPoAkhir(prj.kodeProject);
+                const newLog = {
+                    id: 'DOC-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                    tanggal: today,
+                    kodeProject: prj.kodeProject,
+                    projectName: prj.projectName || prj.kodeProject,
+                    status: curDocStatus,
+                    statusPo: 'Closed PO',
+                    keterangan: '[AUTO] Nilai Invoice Klien (Lunas/Outstanding) sama dengan PO Akhir (' + this.formatRupiah(poAkhir) + ')',
+                    attachmentUrl: '',
+                    attachmentName: '',
+                    updatedBy: actor,
+                    updatedAt: nowStr
+                };
+                this.docLogs.unshift(newLog);
+                logRowsToSave.push(newLog);
+                closedProjectCodes.push(prj.kodeProject);
+            });
+
+            if (closedProjectCodes.length > 0) {
+                this.invalidateMemo();
+                if (supabaseClient) {
+                    try {
+                        await this.upsertRows('project_doc_status', statusRowsToSave.map(r => this.mapDocStatusToDb(r)), 'kode_project');
+                        await this.upsertRows('project_doc_logs', logRowsToSave.map(l => this.mapDocLogToDb(l)), 'id').catch(() => {});
+                    } catch (err) {
+                        console.warn('autoClosePoStatusIfMatched Supabase sync warning:', err);
+                    }
+                }
+            }
+
+            return closedProjectCodes;
+        },
+
         getProjectStatusPo(kodeProject) {
+            if (this.isProjectPoAutoClosed(kodeProject)) return 'Closed PO';
             const idx = this._getProjectDocMetaIndex();
             const d = idx.statusMap.get(kodeProject) || {};
             if (d.statusPo) return d.statusPo;
