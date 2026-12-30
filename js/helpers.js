@@ -1,6 +1,6 @@
 (() => {
     const _frameMemo = new Map();
-    let _memoFlushScheduled = false;
+    const MAX_MEMO_ENTRIES = 150;
 
     window.ACM_Helpers = {
         invalidateMemo() {
@@ -9,19 +9,17 @@
         },
 
         memoizeFrame(key, computeFn) {
-            void this._dataRevision;
-            if (_frameMemo.has(key)) {
-                return _frameMemo.get(key);
+            const rev = this._dataRevision || 0;
+            const fullKey = rev + '|' + key;
+            if (_frameMemo.has(fullKey)) {
+                return _frameMemo.get(fullKey);
             }
             const value = computeFn();
-            _frameMemo.set(key, value);
-            if (!_memoFlushScheduled) {
-                _memoFlushScheduled = true;
-                queueMicrotask(() => {
-                    _frameMemo.clear();
-                    _memoFlushScheduled = false;
-                });
+            if (_frameMemo.size >= MAX_MEMO_ENTRIES) {
+                const oldestKey = _frameMemo.keys().next().value;
+                if (oldestKey !== undefined) _frameMemo.delete(oldestKey);
             }
+            _frameMemo.set(fullKey, value);
             return value;
         },
         generateUuidFallback() {
@@ -298,14 +296,38 @@
             return masa ? masa.slice(0, 10) : '';
         },
 
-        // --- HELPER STATUS PERMIT & SND ---
+        // --- HELPER STATUS PERMIT & SND (INDEXED O(1)) ---
+        _getPermitLogLatestMap() {
+            return this.memoizeFrame('idxPermitLatest', () => {
+                const map = new Map();
+                (this.permitLogs || []).forEach(l => {
+                    if (l && l.kodeProject && l.status && !map.has(l.kodeProject)) {
+                        map.set(l.kodeProject, l.status);
+                    }
+                });
+                return map;
+            });
+        },
+
+        _getSndLogLatestMap() {
+            return this.memoizeFrame('idxSndLatest', () => {
+                const map = new Map();
+                (this.sndLogs || []).forEach(l => {
+                    if (l && l.kodeProject && l.status && !map.has(l.kodeProject)) {
+                        map.set(l.kodeProject, l.status);
+                    }
+                });
+                return map;
+            });
+        },
+
         getProjectStatusPermit(prj) {
             const kode = typeof prj === 'string' ? prj : (prj?.kodeProject || '');
             const direct = typeof prj === 'object' ? (prj?.statusPermit || '').trim() : '';
             if (direct) return direct;
             if (kode) {
-                const latest = (this.permitLogs || []).find(l => l && l.kodeProject === kode && l.status);
-                if (latest) return latest.status;
+                const latest = this._getPermitLogLatestMap().get(kode);
+                if (latest) return latest;
             }
             return 'BELUM MULAI';
         },
@@ -315,8 +337,8 @@
             const direct = typeof prj === 'object' ? (prj?.statusSnd || '').trim() : '';
             if (direct) return direct;
             if (kode) {
-                const latest = (this.sndLogs || []).find(l => l && l.kodeProject === kode && l.status);
-                if (latest) return latest.status;
+                const latest = this._getSndLogLatestMap().get(kode);
+                if (latest) return latest;
             }
             return '01. BELUM MULAI';
         },
@@ -993,15 +1015,33 @@
                 .reduce((sum, s) => sum + (Number(s.volAwal) || 0), 0);
         },
 
+        _getFieldRealisasiIndex() {
+            return this.memoizeFrame('idxFieldReal', () => {
+                const subMap = new Map();
+                (this.subcontBoqLines || []).forEach(s => {
+                    if (!s || !s.kodeProject || !s.designator) return;
+                    const key = s.kodeProject + '::' + String(s.designator).trim().toUpperCase();
+                    subMap.set(key, (subMap.get(key) || 0) + (Number(s.volAkhir) || 0));
+                });
+
+                const intMap = new Map();
+                (this.waspangLogs || []).forEach(w => {
+                    if (!w || w.subcontId || !w.kodeProject || !w.designator) return;
+                    const key = w.kodeProject + '::' + String(w.designator).trim().toUpperCase();
+                    intMap.set(key, (intMap.get(key) || 0) + (Number(w.volume) || 0));
+                });
+
+                return { subMap, intMap };
+            });
+        },
+
         getProjectFieldRealisasiForDesignator(kodeProject, designator) {
             if (!kodeProject || !designator) return 0;
             const norm = String(designator).trim().toUpperCase();
-            const subVol = (this.subcontBoqLines || [])
-                .filter(s => s.kodeProject === kodeProject && String(s.designator || '').trim().toUpperCase() === norm)
-                .reduce((sum, s) => sum + (Number(s.volAkhir) || 0), 0);
-            const internalVol = (this.waspangLogs || [])
-                .filter(w => w.kodeProject === kodeProject && !w.subcontId && String(w.designator || '').trim().toUpperCase() === norm)
-                .reduce((sum, w) => sum + (Number(w.volume) || 0), 0);
+            const key = kodeProject + '::' + norm;
+            const idx = this._getFieldRealisasiIndex();
+            const subVol = idx.subMap.get(key) || 0;
+            const internalVol = idx.intMap.get(key) || 0;
             return subVol + internalVol;
         },
 
@@ -1267,25 +1307,56 @@
             return (this.subcontInvoices || []).filter(i => i.kodeProject === kodeProject && i.status === 'Paid').length;
         },
 
+        _getClientInvLunasLatestMap() {
+            return this.memoizeFrame('idxClientInvLunasLatest', () => {
+                const map = new Map();
+                (this.clientInvoices || []).forEach(i => {
+                    if (!i || i.statusPembayaran !== 'LUNAS') return;
+                    const po = (i.noPO || '').trim().toLowerCase();
+                    if (!po) return;
+                    const cur = map.get(po);
+                    if (!cur) {
+                        map.set(po, i);
+                        return;
+                    }
+                    const da = (cur.tglCb || cur.tglInvoice || '').trim();
+                    const db = (i.tglCb || i.tglInvoice || '').trim();
+                    if (db > da || (db === da && String(i.id || '') > String(cur.id || ''))) {
+                        map.set(po, i);
+                    }
+                });
+                return map;
+            });
+        },
+
         getProjectStatusInv(prj) {
             const target = (prj?.noPO || '').trim().toLowerCase();
             if (!target) return 'Belum Ada Invoice';
-            const lunas = (this.clientInvoices || []).filter(
-                i => (i.noPO || '').trim().toLowerCase() === target && i.statusPembayaran === 'LUNAS'
-            );
-            if (!lunas.length) return 'Belum Cair';
-            const sorted = [...lunas].sort((a, b) => {
-                const da = (a.tglCb || a.tglInvoice || '').trim();
-                const db = (b.tglCb || b.tglInvoice || '').trim();
-                if (da !== db) return db.localeCompare(da);
-                return String(b.id || '').localeCompare(String(a.id || ''));
-            });
-            const last = sorted[0];
+            const last = this._getClientInvLunasLatestMap().get(target);
+            if (!last) return 'Belum Cair';
             return last.termInv + (last.tglCb ? ' • ' + last.tglCb : '');
         },
 
+        _getProjectDocMetaIndex() {
+            return this.memoizeFrame('idxDocMeta', () => {
+                const statusMap = new Map();
+                (this.projectDocStatus || []).forEach(x => {
+                    if (x && x.kodeProject) statusMap.set(x.kodeProject, x);
+                });
+                const latestStatusLog = new Map();
+                const latestPoLog = new Map();
+                (this.docLogs || []).forEach(l => {
+                    if (!l || !l.kodeProject) return;
+                    if (l.status && !latestStatusLog.has(l.kodeProject)) latestStatusLog.set(l.kodeProject, l.status);
+                    if (l.statusPo && !latestPoLog.has(l.kodeProject)) latestPoLog.set(l.kodeProject, l.statusPo);
+                });
+                return { statusMap, latestStatusLog, latestPoLog };
+            });
+        },
+
         getProjectDocMeta(kodeProject) {
-            return (this.projectDocStatus || []).find(x => x.kodeProject === kodeProject) || {};
+            if (!kodeProject) return {};
+            return this._getProjectDocMetaIndex().statusMap.get(kodeProject) || {};
         },
 
         normalizeDocStatus(rawStatus) {
@@ -1314,17 +1385,19 @@
         },
 
         getProjectStatusDoc(kodeProject) {
-            const d = this.getProjectDocMeta(kodeProject);
-            const raw = d.status || ((this.docLogs || []).find(l => l && l.kodeProject === kodeProject && l.status)?.status || '');
+            const idx = this._getProjectDocMetaIndex();
+            const d = idx.statusMap.get(kodeProject) || {};
+            const raw = d.status || idx.latestStatusLog.get(kodeProject) || '';
             return this.normalizeDocStatus(raw);
         },
 
         getProjectStatusPo(kodeProject) {
-            const d = this.getProjectDocMeta(kodeProject);
+            const idx = this._getProjectDocMetaIndex();
+            const d = idx.statusMap.get(kodeProject) || {};
             if (d.statusPo) return d.statusPo;
-            const latestPoLog = (this.docLogs || []).find(l => l && l.kodeProject === kodeProject && l.statusPo);
-            if (latestPoLog) return latestPoLog.statusPo;
-            const rawDoc = d.status || ((this.docLogs || []).find(l => l && l.kodeProject === kodeProject && l.status)?.status || '');
+            const logPo = idx.latestPoLog.get(kodeProject);
+            if (logPo) return logPo;
+            const rawDoc = d.status || idx.latestStatusLog.get(kodeProject) || '';
             if (String(rawDoc).trim().toUpperCase() === 'CLOSED PO') return 'Closed PO';
             return '';
         },
