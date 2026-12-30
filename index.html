@@ -1213,7 +1213,7 @@
                                         <div>
                                             <label class="block text-[10px] text-slate-400 uppercase mb-1">4. Vol Harian</label>
                                             <div x-show="getWaspangKegiatanForSelectedItem().length > 0" class="mb-1.5">
-                                                <select x-model="waspangForm.kegiatan" required class="w-full bg-slate-950 border border-indigo-500/40 rounded-lg px-2 py-1 text-[11px] text-indigo-300 font-semibold">
+                                                <select x-model="waspangForm.kegiatan" :required="getWaspangKegiatanForSelectedItem().length > 0" class="w-full bg-slate-950 border border-indigo-500/40 rounded-lg px-2 py-1 text-[11px] text-indigo-300 font-semibold">
                                                     <template x-for="keg in getWaspangKegiatanForSelectedItem()" :key="'wsp-keg-' + keg.key">
                                                         <option :value="keg.key" x-text="keg.label + ' (Sisa: ' + keg.sisa + ')'"></option>
                                                     </template>
