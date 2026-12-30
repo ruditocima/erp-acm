@@ -330,6 +330,10 @@ window.ACM_SupabaseMappers = {
     },
 
     mapWaspangToDb(w) {
+        const keg = (w.kegiatan || '').trim().toUpperCase();
+        const bobot = Number(w.kegiatanBobot) || 0;
+        const cleanKet = (w.keterangan || '').replace(/^\[KEG:[^\]]+\]\s*/i, '').trim();
+        const finalKet = keg ? (`[KEG:${keg}|${bobot}]` + (cleanKet ? ` ${cleanKet}` : '')) : cleanKet;
         return {
             id: w.id,
             tanggal: w.tanggal || null,
@@ -341,13 +345,22 @@ window.ACM_SupabaseMappers = {
             designator: w.designator || '',
             nama_pekerjaan: w.namaPekerjaan || '',
             volume: Number(w.volume) || 0,
-            keterangan: w.keterangan || '',
+            keterangan: finalKet,
             waspang_name: w.waspangName || '',
             attachment_url: w.attachmentUrl || '',
             attachment_name: w.attachmentName || ''
         };
     },
     mapWaspangFromDb(r) {
+        let kegiatan = (r.kegiatan || '').trim().toUpperCase();
+        let kegiatanBobot = Number(r.kegiatan_bobot) || 0;
+        let keterangan = r.keterangan || '';
+        const kegMatch = keterangan.match(/^\[KEG:([A-Z0-9_]+)\|(\d+(?:\.\d+)?)\]\s*/i);
+        if (kegMatch) {
+            if (!kegiatan) kegiatan = kegMatch[1].toUpperCase();
+            if (!kegiatanBobot) kegiatanBobot = Number(kegMatch[2]) || 0;
+            keterangan = keterangan.slice(kegMatch[0].length).trim();
+        }
         return {
             id: r.id,
             tanggal: r.tanggal || '',
@@ -359,7 +372,9 @@ window.ACM_SupabaseMappers = {
             designator: r.designator || '',
             namaPekerjaan: r.nama_pekerjaan || '',
             volume: Number(r.volume) || 0,
-            keterangan: r.keterangan || '',
+            kegiatan,
+            kegiatanBobot,
+            keterangan,
             waspangName: r.waspang_name || '',
             attachmentUrl: r.attachment_url || '',
             attachmentName: r.attachment_name || ''
