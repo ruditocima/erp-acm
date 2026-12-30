@@ -1,8 +1,72 @@
 window.ACM_ModulesFinance = {
-    // --- FILE ATTACHMENT & PREVIEW ---
-    handleFileUpload(event, target) {
-        const file = event.target?.files?.[0];
+    // --- FILE ATTACHMENT (UPLOAD KE GOOGLE DRIVE) & PREVIEW ---
+    _getUploadContextForTarget(target) {
+        if (target === 'waspang') return { moduleName: 'Waspang', kodeProject: this.waspangForm?.kodeProject || '' };
+        if (target === 'subcont-inv') return { moduleName: 'Invoice_Subcont', kodeProject: this.formSubcontInv?.kodeProject || '' };
+        if (target === 'permit') return { moduleName: 'Permit', kodeProject: this.permitForm?.kodeProject || '' };
+        if (target === 'snd') return { moduleName: 'SND', kodeProject: this.sndForm?.kodeProject || '' };
+        if (target === 'doc') return { moduleName: 'Doc_Control', kodeProject: this.docForm?.kodeProject || '' };
+        return { moduleName: 'Umum', kodeProject: '' };
+    },
+
+    _readFileAsBase64Payload(file) {
+        return new Promise((resolve, reject) => {
+            if (file.type && file.type.startsWith('image/')) {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+                reader.onload = (e) => {
+                    const img = new Image();
+                    img.onerror = () => reject(new Error('Format gambar tidak valid.'));
+                    img.onload = () => {
+                        const canvas = document.createElement('canvas');
+                        const maxW = 1280;
+                        const scale = img.width > maxW ? maxW / img.width : 1;
+                        canvas.width = Math.round(img.width * scale);
+                        canvas.height = Math.round(img.height * scale);
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+                        const base64 = dataUrl.split(',')[1] || '';
+                        const jpgName = file.name.replace(/\.[^.]+$/, '') + '.jpg';
+                        resolve({ base64, mimeType: 'image/jpeg', fileName: jpgName });
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            } else {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('Gagal membaca dokumen.'));
+                reader.onload = (e) => {
+                    const dataUrl = String(e.target.result || '');
+                    const base64 = dataUrl.split(',')[1] || '';
+                    resolve({
+                        base64,
+                        mimeType: file.type || 'application/pdf',
+                        fileName: file.name
+                    });
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+    },
+
+    async handleFileUpload(event, target) {
+        const inputEl = event?.target;
+        const file = inputEl?.files?.[0];
         if (!file) return;
+
+        if (file.size > 10 * 1024 * 1024) {
+            this.showToast('Ukuran file maksimal 10 MB untuk upload ke Google Drive.');
+            if (inputEl) inputEl.value = '';
+            return;
+        }
+
+        const gdriveUrl = (typeof GDRIVE_UPLOAD_URL !== 'undefined' ? GDRIVE_UPLOAD_URL : '').trim();
+        if (!gdriveUrl || gdriveUrl.includes('PASTE_WEB_APP_URL')) {
+            this.showToast('URL Google Apps Script (GDRIVE_UPLOAD_URL) belum diisi di js/config.js.');
+            if (inputEl) inputEl.value = '';
+            return;
+        }
 
         const applyUrl = (url, name) => {
             if (target === 'waspang') {
@@ -21,36 +85,64 @@ window.ACM_ModulesFinance = {
                 this.docForm.attachmentUrl = url;
                 this.docForm.attachmentName = name;
             }
-            this.showToast('Lampiran "' + name + '" siap disimpan.');
         };
 
-        if (file.type.startsWith('image/')) {
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const img = new Image();
-                img.onload = () => {
-                    const canvas = document.createElement('canvas');
-                    const maxW = 900;
-                    const scale = img.width > maxW ? maxW / img.width : 1;
-                    canvas.width = img.width * scale;
-                    canvas.height = img.height * scale;
-                    const ctx = canvas.getContext('2d');
-                    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                    applyUrl(canvas.toDataURL('image/jpeg', 0.65), file.name);
-                };
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
-        } else {
-            if (file.size > 1.5 * 1024 * 1024) {
-                this.showToast('Ukuran PDF/dokumen maksimal 1.5 MB agar tersimpan di Cloud Sync.');
-                event.target.value = '';
-                return;
+        this.isUploadingAttachment = true;
+        this.showToast('Mengunggah "' + file.name + '" ke Google Drive...');
+
+        try {
+            const payloadFile = await this._readFileAsBase64Payload(file);
+            const ctx = this._getUploadContextForTarget(target);
+            const datePrefix = new Date().toISOString().split('T')[0];
+            const finalName = datePrefix + '_' + payloadFile.fileName;
+
+            const res = await fetch(gdriveUrl, {
+                method: 'POST',
+                redirect: 'follow',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({
+                    secret: typeof GDRIVE_UPLOAD_SECRET !== 'undefined' ? GDRIVE_UPLOAD_SECRET : '',
+                    fileName: finalName,
+                    mimeType: payloadFile.mimeType,
+                    base64: payloadFile.base64,
+                    moduleName: ctx.moduleName,
+                    kodeProject: ctx.kodeProject
+                })
+            });
+
+            const json = await res.json();
+            if (!res.ok || !json.ok || !json.viewUrl) {
+                throw new Error(json?.error || 'Respons upload Google Drive tidak valid.');
             }
-            const reader = new FileReader();
-            reader.onload = (e) => applyUrl(e.target.result, file.name);
-            reader.readAsDataURL(file);
+
+            applyUrl(json.viewUrl, json.fileName || finalName);
+            this.showToast('Berhasil diunggah ke Google Drive! Klik Simpan untuk menyimpan data.');
+        } catch (err) {
+            console.error('Google Drive upload error:', err);
+            if (inputEl) inputEl.value = '';
+            this.showToast('Gagal upload ke Google Drive: ' + (err.message || err));
+        } finally {
+            this.isUploadingAttachment = false;
         }
+    },
+
+    extractGoogleDriveFileId(url) {
+        if (!url || typeof url !== 'string') return '';
+        const m1 = url.match(/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)/i);
+        if (m1) return m1[1];
+        const m2 = url.match(/drive\.google\.com\/(?:open|uc|thumbnail)\?[^#]*\bid=([a-zA-Z0-9_-]+)/i);
+        if (m2) return m2[1];
+        const m3 = url.match(/lh3\.googleusercontent\.com\/d\/([a-zA-Z0-9_-]+)/i);
+        if (m3) return m3[1];
+        return '';
+    },
+
+    getAttachmentImagePreviewSrc(url) {
+        const gId = this.extractGoogleDriveFileId(url);
+        if (gId) {
+            return 'https://drive.google.com/thumbnail?id=' + gId + '&sz=w1200';
+        }
+        return url;
     },
 
     openAttachmentPreview(title, url, name) {
@@ -60,9 +152,18 @@ window.ACM_ModulesFinance = {
         this.scheduleIconRefresh();
     },
 
-    isImageUrl(url) {
+    isImageUrl(url, fileName = '') {
         if (!url) return false;
-        return url.startsWith('data:image/') || /\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i.test(url) || url.includes('placehold.co');
+        if (url.startsWith('data:image/') || /\.(jpg|jpeg|png|gif|webp)(\?.*)?$/i.test(url) || url.includes('placehold.co')) {
+            return true;
+        }
+        const gId = this.extractGoogleDriveFileId(url);
+        if (gId) {
+            const nameStr = String(fileName || this.previewAttachment?.name || '').trim().toLowerCase();
+            if (/\.(pdf|doc|docx|xls|xlsx|zip|rar)$/i.test(nameStr)) return false;
+            return /\.(jpg|jpeg|png|gif|webp)$/i.test(nameStr) || url.includes('thumbnail') || url.includes('googleusercontent');
+        }
+        return false;
     },
 
     // --- ACTIONS: WASPANG HARIAN (INTERNAL, SUBCONT, SPLIT KEGIATAN ADSS/PU-S & AUTO PC-TT-POLE) ---
