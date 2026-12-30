@@ -203,6 +203,29 @@ window.ACM_ModulesProjectMaster = {
         }
     },
 
+    async deleteKhsItem(id) {
+        if (!this.canPerm('khs', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus item Master KHS.');
+            return;
+        }
+        try {
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                await this.deleteRowDirect('khs_items', 'id', id);
+            }
+            this.khsItems = (this.khsItems || []).filter(k => k.id !== id);
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.showToast('Item Master KHS berhasil dihapus.');
+            this.scheduleIconRefresh();
+        } catch (err) {
+            this.showToast('Gagal menghapus item KHS: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
+    // --- MASTER SUBCONT & MULTI-ITEM RATE CARD ---,
+
     // --- MASTER SUBCONT & MULTI-ITEM RATE CARD ---
     openSubcontModal() {
         this.modalTitle = 'Tambah Tim Subcont Baru';
