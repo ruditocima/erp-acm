@@ -123,7 +123,7 @@ window.ACM_SupabaseSync = {
 
     stripLegacyProjectCols(row) {
         if (!row || typeof row !== 'object') return row;
-        const { tipe, status_permit, status_snd, ...rest } = row;
+        const { tipe, status_permit, status_snd, start_date, finish_date, ...rest } = row;
         return rest;
     },
 
@@ -376,6 +376,12 @@ window.ACM_SupabaseSync = {
         const restricted = typeof this.isRegionRestricted === 'function' ? this.isRegionRestricted() : false;
 
         if (resMap.master_projects) {
+            if (resMap.master_projects.length > 0 && !Object.prototype.hasOwnProperty.call(resMap.master_projects[0], 'start_date')) {
+                if (!Array.isArray(this.missingExtensionTables)) this.missingExtensionTables = [];
+                if (!this.missingExtensionTables.includes('master_projects.start_date')) {
+                    this.missingExtensionTables.push('master_projects.start_date');
+                }
+            }
             const allProjects = resMap.master_projects.map(this.mapProjectFromDb);
             const metaMap = {};
             allProjects.forEach(p => {
