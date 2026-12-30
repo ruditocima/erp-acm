@@ -18,6 +18,7 @@ window.ACM_State = {
     isSavingBaRekon: false,
     isSavingClientBaRekon: false,
     isSubmitting: false,
+    isUploadingAttachment: false,
     missingExtensionTables: [],
     _notifSupportsReadBy: true,
     notifShowAllAdmin: false,
