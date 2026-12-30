@@ -2676,7 +2676,7 @@ window.ACM_ExportPdf = {
             { title: 'TOTAL SITE', value: String(kpi.totalSite), sub: `${kpi.sudahPoCount} Sudah PO`, accent: '#0284c7', titleColor: '#475569', valueColor: '#0f172a' },
             { title: 'TOTAL PO AWAL', value: this.formatRupiah(kpi.totalPoAwal), sub: 'Nilai Kontrak Awal', accent: '#0284c7', titleColor: '#475569', valueColor: '#0f172a' },
             { title: 'TOTAL PO AKHIR', value: this.formatRupiah(kpi.totalPoAkhir), sub: `${kpi.rekonDoneCount} Site Sudah Rekon`, accent: '#0891b2', titleColor: '#0e7490', valueColor: '#0e7490' },
-            { title: 'SUDAH CAIR', value: this.formatRupiah(kpi.sudahCair), sub: `DPP: ${this.formatRupiah(kpi.sudahCairDpp)}`, accent: '#059669', titleColor: '#047857', valueColor: '#047857', bg: '#ecfdf5', border: '#6ee7b7' }
+            { title: 'SUDAH CAIR', value: this.formatRupiah(kpi.sudahCairDpp), sub: `Net CB: ${this.formatRupiah(kpi.sudahCair)}`, accent: '#059669', titleColor: '#047857', valueColor: '#047857', bg: '#ecfdf5', border: '#6ee7b7' }
         ];
         const w1 = (contentW - gap * 3) / 4;
         row1Cards.forEach((c, i) => drawKpiCard(padX + i * (w1 + gap), curY, w1, row1H, c));
