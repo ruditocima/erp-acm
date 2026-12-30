@@ -1737,16 +1737,28 @@
                         }
                         if (isOutstandingAt) {
                             const matchedPrj = (poKey && projectByPo.get(poKey)) || (lokKey && projectByName.get(lokKey)) || null;
+                            const termLabel = (inv.termInv || '').trim() || '-';
+                            const noInvLabel = (inv.noInvoice || '').trim();
+                            const nettTagihan = Number(inv.nettTerima) || dpp;
+                            const detailParts = [
+                                'Term: ' + termLabel,
+                                noInvLabel ? ('Inv: ' + noInvLabel) : '',
+                                'Tagihan: ' + this.formatRupiah(dpp),
+                                (Number(inv.nettTerima) > 0 && Number(inv.nettTerima) !== dpp)
+                                    ? ('Nett CB: ' + this.formatRupiah(nettTagihan))
+                                    : ''
+                            ].filter(Boolean).join(' • ');
+
                             sudahFakturBucket.count++;
                             sudahFakturBucket.boqFinal += dpp;
                             sudahFakturBucket.projects.push({
                                 kodeProject: matchedPrj?.kodeProject || '-',
-                                projectName: inv.lokasiPekerjaan || matchedPrj?.projectName || '-',
+                                projectName: (inv.lokasiPekerjaan || matchedPrj?.projectName || '-') + ' [' + detailParts + ']',
                                 region: inv.area || matchedPrj?.region || '-',
                                 noPO: inv.noPO || matchedPrj?.noPO || '-',
                                 boqFinal: dpp,
                                 dppLunas: 0,
-                                piutang: dpp,
+                                piutang: nettTagihan,
                                 statusDoc: matchedPrj ? this.getProjectStatusDoc(matchedPrj.kodeProject) : '-',
                                 statusPo: matchedPrj ? (this.getProjectStatusPo(matchedPrj.kodeProject) || '-') : '-'
                             });
