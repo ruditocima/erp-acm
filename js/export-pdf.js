@@ -2551,6 +2551,173 @@ window.ACM_ExportPdf = {
         }
     },
 
+    exportDashboardKpiPNG() {
+        if (typeof this.getDashboardKpiStats !== 'function') {
+            this.showToast('Data KPI Dashboard belum siap.');
+            return;
+        }
+        const kpi = this.getDashboardKpiStats();
+        const f = this.dashKpiFilter || {};
+        const monthMap = {
+            '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
+            '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
+            '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember'
+        };
+        const regLabel = (f.region && f.region !== 'ALL') ? f.region : 'Semua';
+        const monLabel = (f.month && f.month !== 'ALL') ? (monthMap[f.month] || f.month) : 'Semua';
+        const yrLabel = (f.year && f.year !== 'ALL') ? f.year : 'Semua';
+
+        const now = new Date();
+        const shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+        const printedStr = `Dicetak: ${now.getDate()} ${shortMonths[now.getMonth()]} ${now.getFullYear()}, ${String(now.getHours()).padStart(2, '0')}.${String(now.getMinutes()).padStart(2, '0')}`;
+
+        const scale = 2;
+        const pageW = 1120;
+        const padX = 28;
+        const contentW = pageW - padX * 2;
+        const bannerH = 66;
+        const row1H = 104;
+        const row2H = 108;
+        const gap = 14;
+        const pageH = 22 + bannerH + 22 + row1H + gap + row2H + 26;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = pageW * scale;
+        canvas.height = pageH * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+
+        const drawRoundRect = (x, y, w, h, r) => {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        };
+
+        // Background putih bersih (serasi dengan Export PNG Tabel DC)
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, pageW, pageH);
+
+        // Banner Header
+        let curY = 22;
+        ctx.fillStyle = '#0f172a';
+        drawRoundRect(padX, curY, contentW, bannerH, 8);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('DASHBOARD YOFC PROJECT — I. RINGKASAN KPI PROJECT & PENAGIHAN', padX + 18, curY + 24);
+
+        ctx.fillStyle = '#93c5fd';
+        ctx.font = '500 11.5px Inter, system-ui, sans-serif';
+        ctx.fillText(`Filter: Wilayah (${regLabel}) | Bulan (${monLabel}) | Tahun (${yrLabel})`, padX + 18, curY + 46);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '500 11.5px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(printedStr, padX + contentW - 18, curY + 34);
+
+        curY += bannerH + 22;
+
+        const drawKpiCard = (x, y, w, h, card) => {
+            ctx.fillStyle = card.bg || '#f8fafc';
+            drawRoundRect(x, y, w, h, 8);
+            ctx.fill();
+            ctx.strokeStyle = card.border || '#cbd5e1';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+
+            // Accent bar atas
+            ctx.fillStyle = card.accent || '#0284c7';
+            drawRoundRect(x, y, w, 4, 2);
+            ctx.fill();
+
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = card.titleColor || '#475569';
+            ctx.font = 'bold 10.5px Inter, system-ui, sans-serif';
+            ctx.fillText(card.title, x + 14, y + 22);
+
+            ctx.fillStyle = card.valueColor || '#0f172a';
+            ctx.font = 'bold 18px "JetBrains Mono", Inter, monospace';
+            ctx.fillText(card.value, x + 14, y + 52);
+
+            if (card.progress !== undefined) {
+                const barX = x + 14;
+                const barY = y + 78;
+                const barW = w - 28;
+                ctx.fillStyle = '#e2e8f0';
+                drawRoundRect(barX, barY, barW, 8, 4);
+                ctx.fill();
+                const fillW = Math.max(0, Math.min(barW, (barW * (Number(card.progress) || 0)) / 100));
+                if (fillW > 0) {
+                    ctx.fillStyle = '#059669';
+                    drawRoundRect(barX, barY, fillW, 8, 4);
+                    ctx.fill();
+                }
+            } else {
+                ctx.fillStyle = '#64748b';
+                ctx.font = '500 10.5px Inter, system-ui, sans-serif';
+                ctx.fillText(card.sub || '', x + 14, y + 82);
+            }
+        };
+
+        // Baris 1 (4 Kartu)
+        const row1Cards = [
+            { title: 'TOTAL SITE', value: String(kpi.totalSite), sub: `${kpi.sudahPoCount} Sudah PO`, accent: '#0284c7', titleColor: '#475569', valueColor: '#0f172a' },
+            { title: 'TOTAL PO AWAL', value: this.formatRupiah(kpi.totalPoAwal), sub: 'Nilai Kontrak Awal', accent: '#0284c7', titleColor: '#475569', valueColor: '#0f172a' },
+            { title: 'TOTAL PO AKHIR', value: this.formatRupiah(kpi.totalPoAkhir), sub: `${kpi.rekonDoneCount} Site Sudah Rekon`, accent: '#0891b2', titleColor: '#0e7490', valueColor: '#0e7490' },
+            { title: 'SUDAH CAIR', value: this.formatRupiah(kpi.sudahCair), sub: `DPP: ${this.formatRupiah(kpi.sudahCairDpp)}`, accent: '#059669', titleColor: '#047857', valueColor: '#047857', bg: '#ecfdf5', border: '#6ee7b7' }
+        ];
+        const w1 = (contentW - gap * 3) / 4;
+        row1Cards.forEach((c, i) => drawKpiCard(padX + i * (w1 + gap), curY, w1, row1H, c));
+
+        curY += row1H + gap;
+
+        // Baris 2 (5 Kartu)
+        const row2Cards = [
+            { title: 'SUDAH FAKTUR', value: this.formatRupiah(kpi.sudahFaktur), sub: `${kpi.sudahFakturCount} Invoice Outstanding`, accent: '#0284c7', titleColor: '#0369a1', valueColor: '#0369a1' },
+            { title: 'BELUM FAKTUR', value: this.formatRupiah(kpi.belumFaktur), sub: `${kpi.belumFakturCount} Data Non Faktur`, accent: '#d97706', titleColor: '#b45309', valueColor: '#b45309' },
+            { title: 'PERSIAPAN INV', value: this.formatRupiah(kpi.persiapanInv), sub: `${kpi.persiapanInvCount} Data Doc Inv`, accent: '#4f46e5', titleColor: '#4338ca', valueColor: '#4338ca' },
+            { title: 'SISA PIUTANG', value: this.formatRupiah(kpi.sisaPiutang), sub: `Outst: ${this.formatRupiah(kpi.outstandingNett)}`, accent: '#e11d48', titleColor: '#be123c', valueColor: '#be123c' },
+            { title: '% CAIR', value: `${kpi.persenCair}%`, progress: kpi.persenCair, accent: '#059669', titleColor: '#047857', valueColor: '#047857', bg: '#ecfdf5', border: '#6ee7b7' }
+        ];
+        const w2 = (contentW - gap * 4) / 5;
+        row2Cards.forEach((c, i) => drawKpiCard(padX + i * (w2 + gap), curY, w2, row2H, c));
+
+        const safeReg = regLabel.replace(/[^a-zA-Z0-9_-]/g, '_');
+        const filename = `Dashboard_KPI_Project_${safeReg}_${now.toISOString().split('T')[0]}.png`;
+
+        const triggerDownload = (href, revokeLater = false) => {
+            const a = document.createElement('a');
+            a.href = href;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            if (revokeLater) setTimeout(() => URL.revokeObjectURL(href), 1500);
+            this.showToast('PNG "' + filename + '" berhasil diunduh.');
+        };
+
+        if (typeof canvas.toBlob === 'function') {
+            canvas.toBlob((blob) => {
+                if (blob) triggerDownload(URL.createObjectURL(blob), true);
+                else triggerDownload(canvas.toDataURL('image/png'), false);
+            }, 'image/png');
+        } else {
+            triggerDownload(canvas.toDataURL('image/png'), false);
+        }
+    },
+
     showToast(msg) {
         this.toast.message = msg;
         this.toast.show = true;
