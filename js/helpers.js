@@ -1671,16 +1671,13 @@
                     const invByPo = new Map();
                     let cashBankCount = 0;
                     let cashBankDpp = 0;
-                    let sudahFakturCount = 0;
-                    let sudahFakturDpp = 0;
+                    const sudahFakturBucket = makeBucket();
                     const nonFakturBucket = makeBucket();
                     const docInvBucket = makeBucket();
 
                     filteredInvs.forEach(inv => {
                         const st = String(inv.statusPembayaran || '').trim().toUpperCase();
                         const dpp = Number(inv.nilaiDpp) || 0;
-                        const fp = String(inv.noFakturPajak || '').trim();
-                        const hasFaktur = Boolean(fp && fp !== '-');
                         const poKey = (inv.noPO || '').trim().toLowerCase();
                         const lokKey = (inv.lokasiPekerjaan || '').trim().toLowerCase();
                         const tglCb = (inv.tglCb || inv.tglInvoice || '').slice(0, 10);
@@ -1727,7 +1724,7 @@
                         }
 
                         const isLunasAt = st === 'LUNAS' && (!cutoffStr || !tglCb || tglCb <= cutoffStr);
-                        const isFakturAt = (hasFaktur || st === 'LUNAS' || st === 'OUTSTANDING') && (!cutoffStr || !tglInv || tglInv <= cutoffStr);
+                        const isOutstandingAt = st === 'OUTSTANDING' && (!cutoffStr || !tglInv || tglInv <= cutoffStr);
 
                         if (isLunasAt) {
                             cashBankCount++;
@@ -1738,9 +1735,21 @@
                                 invByPo.set(poKey, cur);
                             }
                         }
-                        if (isFakturAt) {
-                            sudahFakturCount++;
-                            sudahFakturDpp += dpp;
+                        if (isOutstandingAt) {
+                            const matchedPrj = (poKey && projectByPo.get(poKey)) || (lokKey && projectByName.get(lokKey)) || null;
+                            sudahFakturBucket.count++;
+                            sudahFakturBucket.boqFinal += dpp;
+                            sudahFakturBucket.projects.push({
+                                kodeProject: matchedPrj?.kodeProject || '-',
+                                projectName: inv.lokasiPekerjaan || matchedPrj?.projectName || '-',
+                                region: inv.area || matchedPrj?.region || '-',
+                                noPO: inv.noPO || matchedPrj?.noPO || '-',
+                                boqFinal: dpp,
+                                dppLunas: 0,
+                                piutang: dpp,
+                                statusDoc: matchedPrj ? this.getProjectStatusDoc(matchedPrj.kodeProject) : '-',
+                                statusPo: matchedPrj ? (this.getProjectStatusPo(matchedPrj.kodeProject) || '-') : '-'
+                            });
                             if (poKey) {
                                 const cur = invByPo.get(poKey) || { lunas: 0, faktur: 0 };
                                 cur.faktur += dpp;
@@ -1860,7 +1869,7 @@
 
                     return {
                         cashBank: { count: cashBankCount, boqFinal: cashBankDpp, projects: totalOrder.projects.filter(x => x.dppLunas > 0) },
-                        sudahFaktur: { count: sudahFakturCount, boqFinal: sudahFakturDpp, projects: totalOrder.projects.filter(x => (x.boqFinal - x.dppFaktur) <= 0) },
+                        sudahFaktur: sudahFakturBucket,
                         belumFaktur: nonFakturBucket,
                         persiapanInv: docInvBucket,
                         poClosed,
