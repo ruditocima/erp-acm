@@ -474,6 +474,8 @@ window.ACM_ModulesProjectMaster = {
         const defVers = clientVersions.find(v => v.isDefault)?.id || clientVersions[0]?.id || '';
         this.formProject = {
             masa: '',
+            startDate: '',
+            finishDate: '',
             tipe: '',
             kodeProject: '',
             noPO: '',
@@ -536,6 +538,8 @@ window.ACM_ModulesProjectMaster = {
         let payload = {
             ...this.formProject,
             masa: this.formProject.masa || '',
+            startDate: this.formProject.startDate || '',
+            finishDate: this.formProject.finishDate || '',
             tipe,
             kodeProject: kode,
             noPO,
@@ -559,7 +563,7 @@ window.ACM_ModulesProjectMaster = {
                 .select()
                 .single();
 
-            if (error && (String(error.message || '').includes('tipe') || String(error.message || '').includes('status_permit') || String(error.message || '').includes('status_snd') || String(error.message || '').includes('schema cache'))) {
+            if (error && (String(error.message || '').includes('tipe') || String(error.message || '').includes('status_permit') || String(error.message || '').includes('status_snd') || String(error.message || '').includes('start_date') || String(error.message || '').includes('finish_date') || String(error.message || '').includes('schema cache'))) {
                 dbRow = this.stripLegacyProjectCols(dbRow);
                 const retryCols = await supabaseClient
                     .from('master_projects')
@@ -716,6 +720,8 @@ window.ACM_ModulesProjectMaster = {
                 if (Object.prototype.hasOwnProperty.call(res.data, 'tipe')) prj.tipe = this.normalizeProjectTipe(res.data.tipe);
                 if (Object.prototype.hasOwnProperty.call(res.data, 'status_permit')) prj.statusPermit = (res.data.status_permit || '').trim();
                 if (Object.prototype.hasOwnProperty.call(res.data, 'status_snd')) prj.statusSnd = (res.data.status_snd || '').trim();
+                if (Object.prototype.hasOwnProperty.call(res.data, 'start_date')) prj.startDate = res.data.start_date ? String(res.data.start_date).slice(0, 10) : '';
+                if (Object.prototype.hasOwnProperty.call(res.data, 'finish_date')) prj.finishDate = res.data.finish_date ? String(res.data.finish_date).slice(0, 10) : '';
                 this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
             } catch (err) {
                 console.error('updateProjectDirect error:', err);
@@ -789,6 +795,8 @@ window.ACM_ModulesProjectMaster = {
             oldKodeProject: prj.kodeProject,
             oldNoPO: prj.noPO || '',
             masa: prj.masa || '',
+            startDate: prj.startDate || '',
+            finishDate: prj.finishDate || '',
             tipe: this.normalizeProjectTipe(prj.tipe),
             kodeProject: prj.kodeProject,
             noPO: prj.noPO || '',
@@ -813,6 +821,8 @@ window.ACM_ModulesProjectMaster = {
         const oldPO = this.formEditProject.oldNoPO;
         const newPO = (this.formEditProject.noPO || '').trim();
         const newMasa = this.formEditProject.masa || '';
+        const newStart = this.formEditProject.startDate || '';
+        const newFinish = this.formEditProject.finishDate || '';
         const newTipe = this.normalizeProjectTipe(this.formEditProject.tipe);
         const newRegion = (this.formEditProject.region || '').trim();
         const newName = (this.formEditProject.projectName || '').trim();
@@ -848,6 +858,8 @@ window.ACM_ModulesProjectMaster = {
 
                 const dbUpdate = {
                     masa: newMasa || null,
+                    start_date: newStart || null,
+                    finish_date: newFinish || null,
                     tipe: newTipe,
                     kode_project: newCode,
                     no_po: newPO || null,
@@ -863,8 +875,8 @@ window.ACM_ModulesProjectMaster = {
                     : await supabaseClient.from('master_projects').update(updObj).eq('kode_project', oldCode).select().single();
 
                 let res = await runUpdate(dbUpdate);
-                if (res.error && (String(res.error.message || '').includes('tipe') || String(res.error.message || '').includes('schema cache'))) {
-                    const { tipe, ...legacyUpd } = dbUpdate;
+                if (res.error && (String(res.error.message || '').includes('tipe') || String(res.error.message || '').includes('start_date') || String(res.error.message || '').includes('finish_date') || String(res.error.message || '').includes('schema cache'))) {
+                    const { tipe, start_date, finish_date, ...legacyUpd } = dbUpdate;
                     res = await runUpdate(legacyUpd);
                 }
 
@@ -916,6 +928,8 @@ window.ACM_ModulesProjectMaster = {
             }
 
             prj.masa = newMasa;
+            prj.startDate = newStart;
+            prj.finishDate = newFinish;
             prj.tipe = newTipe;
             prj.kodeProject = newCode;
             prj.noPO = newPO;
@@ -1072,6 +1086,8 @@ window.ACM_ModulesProjectMaster = {
             const idxPO = findIdx('nopo', 'po');
             const idxRegion = findIdx('region', 'area');
             const idxMasa = findIdx('masa', 'tanggal', 'date');
+            const idxStart = findIdx('start', 'startdate', 'mulai');
+            const idxFinish = findIdx('finish', 'finishdate', 'selesai');
             const idxTipe = findIdx('tipe', 'type', 'jenisproject');
             const idxKlien = findIdx('klien', 'client');
 
@@ -1113,8 +1129,12 @@ window.ACM_ModulesProjectMaster = {
                 const tipeVal = idxTipe !== -1
                     ? this.normalizeProjectTipe((cols[idxTipe] || '').replace(/^-$/, ''))
                     : this.normalizeProjectTipe(existingPrj?.tipe || '');
+                const startVal = idxStart !== -1 ? normalizeCsvDate(cols[idxStart]) : (existingPrj?.startDate || '');
+                const finishVal = idxFinish !== -1 ? normalizeCsvDate(cols[idxFinish]) : (existingPrj?.finishDate || '');
                 importedRows.push({
                     masa: masaVal,
+                    startDate: startVal,
+                    finishDate: finishVal,
                     tipe: tipeVal,
                     kodeProject: kode,
                     noPO: idxPO !== -1 ? (cols[idxPO] || '').replace(/^-$/, '') : '',
@@ -1189,8 +1209,9 @@ window.ACM_ModulesProjectMaster = {
     getMasterProjectYears() {
         const years = new Set();
         (this.masterProject || []).forEach(p => {
-            if (p && p.masa && typeof p.masa === 'string' && p.masa.length >= 4) {
-                const yr = p.masa.slice(0, 4);
+            const effMasa = this.getProjectEffectiveMasa(p);
+            if (effMasa && effMasa.length >= 4) {
+                const yr = effMasa.slice(0, 4);
                 if (/^\d{4}$/.test(yr)) years.add(yr);
             }
         });
@@ -1224,7 +1245,7 @@ window.ACM_ModulesProjectMaster = {
                 if (!nameMatch) return false;
             }
 
-            const masaStr = typeof prj.masa === 'string' ? prj.masa : '';
+            const masaStr = this.getProjectEffectiveMasa(prj);
             const parts = masaStr.split('-');
             const prjYear = parts[0] || '';
             const prjMonth = parts[1] || '';
@@ -1236,8 +1257,8 @@ window.ACM_ModulesProjectMaster = {
 
         if (sortMode === 'ASC' || sortMode === 'DESC') {
             filtered.sort((a, b) => {
-                const ma = a?.masa || '';
-                const mb = b?.masa || '';
+                const ma = this.getProjectEffectiveMasa(a);
+                const mb = this.getProjectEffectiveMasa(b);
                 if (!ma && !mb) return 0;
                 if (!ma) return 1;
                 if (!mb) return -1;
