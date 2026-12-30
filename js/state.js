@@ -340,6 +340,7 @@ window.ACM_State = {
     docFilterPoStatus: 'ALL',
     docDisplayLimit: 40,
     dcReportFilter: { region: 'ALL', month: 'ALL', year: 'ALL' },
+    dashKpiFilter: { region: 'ALL', month: 'ALL', year: 'ALL' },
     docStatusModal: { title: '', statusKey: '', search: '', showFinanceCols: false, projects: [] },
     docForm: {
         tanggal: new Date().toISOString().split('T')[0],
