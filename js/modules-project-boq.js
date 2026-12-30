@@ -21,22 +21,6 @@ window.ACM_ModulesProjectBoq = {
     getBoqAutoDependencyRules() {
         return [
             {
-                triggers: ['ADSS-24D', 'ADSS-36D', 'ADSS-48D'],
-                targets: ['ADSS-24-48-ACC']
-            },
-            {
-                triggers: ['ADSS-72D', 'ADSS-96D'],
-                targets: ['ADSS-72-96-ACC']
-            },
-            {
-                triggers: ['ADSS-144D'],
-                targets: ['ADSS-144-ACC']
-            },
-            {
-                triggers: ['ADSS-288D'],
-                targets: ['ADSS-288-ACC']
-            },
-            {
                 triggers: ['PU-S7.2-5-I', 'PU-S7.3-I', 'PU-S7.4-I', 'PU-S9.4-I'],
                 targets: ['DIGGER', 'CONC-POLE', 'PC-TT-POLE', 'POLE-LAB']
             },
