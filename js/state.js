@@ -339,8 +339,8 @@ window.ACM_State = {
     docFilterStatus: 'ALL',
     docFilterPoStatus: 'ALL',
     docDisplayLimit: 40,
-    dcReportFilter: { region: 'ALL', month: 'ALL', year: 'ALL' },
-    dashKpiFilter: { region: 'ALL', month: 'ALL', year: 'ALL' },
+    dcReportFilter: { region: 'ALL', month: 'ALL', year: String(new Date().getFullYear()) },
+    dashKpiFilter: { region: 'ALL', month: 'ALL', year: String(new Date().getFullYear()) },
     docStatusModal: { title: '', statusKey: '', search: '', showFinanceCols: false, projects: [] },
     docForm: {
         tanggal: new Date().toISOString().split('T')[0],
