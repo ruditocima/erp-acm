@@ -240,6 +240,30 @@
                         <div class="space-y-3">
                             <template x-if="getNormalizedRoleKey() !== 'MITRA'">
                                 <div class="space-y-2.5">
+                                    <!-- Filter & Export PNG KPI Card -->
+                                    <div class="acm-card px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                                        <div class="text-xs font-semibold text-white">I. RINGKASAN KPI PROJECT &amp; PENAGIHAN</div>
+                                        <div class="flex flex-wrap items-center gap-1.5">
+                                            <select x-model="dashKpiFilter.region" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-cyan-200">
+                                                <option value="ALL">Wilayah (Semua)</option>
+                                                <template x-for="r in getDcReportFilterRegions()" :key="'kpi-reg-' + r"><option :value="r" x-text="r"></option></template>
+                                            </select>
+                                            <select x-model="dashKpiFilter.month" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-emerald-200">
+                                                <option value="ALL">Bulan (Semua)</option>
+                                                <option value="01">Januari</option><option value="02">Februari</option><option value="03">Maret</option>
+                                                <option value="04">April</option><option value="05">Mei</option><option value="06">Juni</option>
+                                                <option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option>
+                                                <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+                                            </select>
+                                            <select x-model="dashKpiFilter.year" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-amber-200 font-mono">
+                                                <option value="ALL">Tahun (Semua)</option>
+                                                <template x-for="y in getDcReportFilterYears()" :key="'kpi-yr-' + y"><option :value="y" x-text="y"></option></template>
+                                            </select>
+                                            <button type="button" @click="resetDashKpiFilter()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300">Reset</button>
+                                            <button type="button" @click="exportDashboardKpiPNG()" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300 inline-flex items-center gap-1"><i data-lucide="image" class="w-3.5 h-3.5"></i><span>Export PNG</span></button>
+                                        </div>
+                                    </div>
+
                                     <!-- Baris 1: Total Site - Total PO Awal - Total PO Akhir - Sudah Cair -->
                                     <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
                                         <div class="acm-card p-3">
@@ -269,17 +293,17 @@
                                         <div class="acm-card p-3">
                                             <div class="flex items-center justify-between text-sky-400 text-[10px] font-semibold uppercase"><span>Sudah Faktur</span><i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-sky-400 shrink-0"></i></div>
                                             <div class="mt-1 text-sm font-bold text-sky-300 font-mono truncate" :title="formatRupiah(getDashboardKpiStats().sudahFaktur)" x-text="formatRupiah(getDashboardKpiStats().sudahFaktur)"></div>
-                                            <div class="mt-0.5 text-[10px] text-slate-400 truncate" x-text="getDashboardKpiStats().sudahFakturCount + ' Invoice Terbit'"></div>
+                                            <div class="mt-0.5 text-[10px] text-slate-400 truncate" x-text="getDashboardKpiStats().sudahFakturCount + ' Invoice Outstanding'"></div>
                                         </div>
                                         <div class="acm-card p-3">
                                             <div class="flex items-center justify-between text-amber-400 text-[10px] font-semibold uppercase"><span>Belum Faktur</span><i data-lucide="clock" class="w-3.5 h-3.5 text-amber-400 shrink-0"></i></div>
                                             <div class="mt-1 text-sm font-bold text-amber-300 font-mono truncate" :title="formatRupiah(getDashboardKpiStats().belumFaktur)" x-text="formatRupiah(getDashboardKpiStats().belumFaktur)"></div>
-                                            <div class="mt-0.5 text-[10px] text-slate-400 truncate">PO Akhir - Sudah Faktur</div>
+                                            <div class="mt-0.5 text-[10px] text-slate-400 truncate" x-text="getDashboardKpiStats().belumFakturCount + ' Data Non Faktur'"></div>
                                         </div>
                                         <div class="acm-card p-3">
                                             <div class="flex items-center justify-between text-indigo-300 text-[10px] font-semibold uppercase"><span>Persiapan Inv</span><i data-lucide="file-plus-2" class="w-3.5 h-3.5 text-indigo-400 shrink-0"></i></div>
                                             <div class="mt-1 text-sm font-bold text-indigo-300 font-mono truncate" :title="formatRupiah(getDashboardKpiStats().persiapanInv)" x-text="formatRupiah(getDashboardKpiStats().persiapanInv)"></div>
-                                            <div class="mt-0.5 text-[10px] text-slate-400 truncate" x-text="getDashboardKpiStats().persiapanInvCount + ' Siap Ditagihkan'"></div>
+                                            <div class="mt-0.5 text-[10px] text-slate-400 truncate" x-text="getDashboardKpiStats().persiapanInvCount + ' Data Doc Inv'"></div>
                                         </div>
                                         <div class="acm-card p-3">
                                             <div class="flex items-center justify-between text-rose-400 text-[10px] font-semibold uppercase"><span>Sisa Piutang</span><i data-lucide="wallet" class="w-3.5 h-3.5 text-rose-400 shrink-0"></i></div>
@@ -294,16 +318,6 @@
                                     </div>
                                 </div>
                             </template>
-
-                            <!-- Tugas & Approval Menunggu Tindakan Anda (di bawah kedua baris KPI) -->
-                            <div x-show="getMyRoleActionItems().length > 0" class="acm-card p-3.5 space-y-2.5 border-cyan-500/25">
-                                <div class="flex items-center justify-between"><div class="flex items-center gap-2"><i data-lucide="zap" class="w-4 h-4 text-cyan-400"></i><h3 class="text-xs font-semibold text-white">Tugas &amp; Approval Menunggu Tindakan Anda</h3></div><span class="text-[10px] text-cyan-300 font-medium" x-text="getMyRoleActionItems().length + ' Item'"></span></div>
-                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                                    <template x-for="act in getMyRoleActionItems()" :key="act.id">
-                                        <div class="p-3 rounded-lg bg-slate-950/60 border border-slate-800/80 flex items-center justify-between gap-2.5"><div class="min-w-0"><span class="px-1.5 py-0.5 rounded text-[9px] font-semibold" :class="act.badgeClass" x-text="act.badge"></span><div class="text-xs font-semibold text-white mt-1 truncate" x-text="act.title"></div><div class="text-[10px] text-slate-400 truncate mt-0.5" x-text="act.subtitle"></div></div><button type="button" @click="act.onClick()" class="px-2.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-[10px] font-semibold shrink-0" x-text="act.actionLabel"></button></div>
-                                    </template>
-                                </div>
-                            </div>
 
                             <!-- II. STATUS DOCUMENT CONTROL (DC) — MINGGU LALU (PER JUMAT) VS MINGGU INI -->
                             <div x-show="getNormalizedRoleKey() !== 'MITRA'" class="acm-card overflow-hidden">
@@ -463,6 +477,16 @@
                                 <template x-if="!isMobile">
                                     <div class="overflow-x-auto"><table class="acm-table"><thead><tr><th>Dokumen</th><th>Project / Gudang</th><th class="text-right">Nilai / Qty</th><th>Creator &amp; Status</th><th class="text-right">Aksi</th></tr></thead><tbody class="text-xs"><template x-for="doc in getPendingSpkApprovals()" :key="'q-spk-' + doc.id"><tr><td><span class="text-[9.5px] font-semibold text-rose-300 mr-1">SPK</span><span class="font-mono font-semibold text-cyan-300" x-text="doc.noSpk"></span><span x-show="doc.segmen" class="ml-1 text-[10px] font-mono text-slate-400" x-text="'[' + doc.segmen + ']'"></span></td><td><div class="text-white font-medium truncate max-w-[260px]" x-text="doc.kodeProject + ' - ' + doc.projectName"></div><div class="text-[10.5px] text-amber-300" x-text="doc.subcontName"></div></td><td class="text-right font-mono font-semibold text-white" x-text="formatRupiah(doc.totalNilai)"></td><td><div class="text-[11px] text-slate-300" x-text="doc.createdBy"></div><span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9.5px]" :class="getSpkStatusBadgeClass(doc.status)" x-text="doc.status"></span></td><td class="text-right"><button type="button" @click="openApprovalQueueItem('SPK', doc)" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold" :class="canApproveSpkDoc(doc) ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-cyan-300'" x-text="canApproveSpkDoc(doc) ? 'Review &amp; Approve' : 'Detail'"></button></td></tr></template><template x-for="doc in getPendingBaRekonApprovals()" :key="'q-bar-' + doc.id"><tr><td><span class="text-[9.5px] font-semibold text-indigo-300 mr-1">REKON</span><span class="font-mono font-semibold text-cyan-300" x-text="doc.noBaRekon"></span><span x-show="doc.segmen" class="ml-1 text-[10px] font-mono text-slate-400" x-text="'[' + doc.segmen + ']'"></span></td><td><div class="text-white font-medium truncate max-w-[260px]" x-text="doc.kodeProject + ' - ' + doc.projectName"></div><div class="text-[10.5px] text-amber-300" x-text="doc.subcontName"></div></td><td class="text-right font-mono font-semibold text-emerald-400" x-text="formatRupiah(doc.summary?.sisaTagihanSubcont || 0)"></td><td><div class="text-[11px] text-slate-300" x-text="doc.createdBy"></div><span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9.5px]" :class="getBaRekonStatusBadgeClass(doc.status)" x-text="doc.status"></span></td><td class="text-right"><button type="button" @click="openApprovalQueueItem('BA_REKON', doc)" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold" :class="(canApproveBaRekonL1(doc) || canApproveBaRekonL2(doc)) ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-cyan-300'" x-text="(canApproveBaRekonL1(doc) || canApproveBaRekonL2(doc)) ? 'Review &amp; Approve' : 'Detail'"></button></td></tr></template><template x-for="doc in getPendingClientBaRekonApprovals()" :key="'q-cbar-' + doc.id"><tr><td><span class="text-[9.5px] font-semibold text-emerald-300 mr-1">BA KLIEN</span><span class="font-mono font-semibold text-cyan-300" x-text="doc.noBaRekonKlien"></span></td><td><div class="text-white font-medium truncate max-w-[260px]" x-text="doc.kodeProject + ' - ' + doc.projectName"></div><div class="text-[10.5px] text-emerald-300" x-text="doc.clientName"></div></td><td class="text-right font-mono font-semibold text-emerald-400" x-text="formatRupiah(doc.summary?.totalNilaiAkhirKlien || 0)"></td><td><div class="text-[11px] text-slate-300" x-text="doc.createdBy"></div><span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9.5px]" :class="getClientBaRekonStatusBadgeClass(doc.status)" x-text="doc.status"></span></td><td class="text-right"><button type="button" @click="openClientRekonPdfFromQueue(doc)" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold" :class="canApproveClientBaRekon(doc) ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-cyan-300'" x-text="canApproveClientBaRekon(doc) ? 'Review &amp; Approve' : 'Detail'"></button></td></tr></template><template x-for="doc in getPendingWarehouseBastApprovals()" :key="'q-whbast-' + doc.noDokumen"><tr><td><span class="text-[9.5px] font-semibold text-purple-300 mr-1">BAST</span><span class="font-mono font-semibold text-cyan-300" x-text="doc.noDokumen"></span><div class="text-[10px] text-slate-400" x-text="doc.jenisLabel"></div></td><td><div class="text-white font-medium truncate max-w-[260px]" x-text="doc.gudangLabel + (doc.targetGudangLabel ? (' → ' + doc.targetGudangLabel) : '')"></div><div class="text-[10.5px] text-amber-300" x-text="doc.kodeProject ? (doc.kodeProject + (doc.subcontName ? ' • ' + doc.subcontName : '')) : (doc.itemCount + ' Baris Material')"></div></td><td class="text-right font-mono font-semibold text-purple-300" x-text="doc.totalQty.toLocaleString('id-ID') + ' Unit/m'"></td><td><div class="text-[11px] text-slate-300" x-text="doc.createdBy"></div><span class="inline-block mt-0.5 px-1.5 py-0.2 rounded text-[9.5px]" :class="getWarehouseBastStatusBadgeClass(doc.status)" x-text="doc.status"></span></td><td class="text-right"><button type="button" @click="openWarehouseBastPreviewModal(doc.noDokumen)" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold" :class="canApproveWarehouseBast(doc) ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-slate-800 hover:bg-slate-700 text-cyan-300'" x-text="canApproveWarehouseBast(doc) ? 'Review &amp; Approve' : 'Detail'"></button></td></tr></template><tr x-show="getPendingSpkApprovals().length === 0 && getPendingBaRekonApprovals().length === 0 && getPendingClientBaRekonApprovals().length === 0 && getPendingWarehouseBastApprovals().length === 0"><td colspan="5" class="p-6 text-center text-slate-500 text-xs">Tidak ada dokumen yang menunggu persetujuan.</td></tr></tbody></table></div>
                                 </template>
+                            </div>
+
+                            <!-- Tugas & Approval Menunggu Tindakan Anda (di bawah Antrian Approval Dokumen) -->
+                            <div x-show="getMyRoleActionItems().length > 0" class="acm-card p-3.5 space-y-2.5 border-cyan-500/25">
+                                <div class="flex items-center justify-between"><div class="flex items-center gap-2"><i data-lucide="zap" class="w-4 h-4 text-cyan-400"></i><h3 class="text-xs font-semibold text-white">Tugas &amp; Approval Menunggu Tindakan Anda</h3></div><span class="text-[10px] text-cyan-300 font-medium" x-text="getMyRoleActionItems().length + ' Item'"></span></div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                                    <template x-for="act in getMyRoleActionItems()" :key="act.id">
+                                        <div class="p-3 rounded-lg bg-slate-950/60 border border-slate-800/80 flex items-center justify-between gap-2.5"><div class="min-w-0"><span class="px-1.5 py-0.5 rounded text-[9px] font-semibold" :class="act.badgeClass" x-text="act.badge"></span><div class="text-xs font-semibold text-white mt-1 truncate" x-text="act.title"></div><div class="text-[10px] text-slate-400 truncate mt-0.5" x-text="act.subtitle"></div></div><button type="button" @click="act.onClick()" class="px-2.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-[10px] font-semibold shrink-0" x-text="act.actionLabel"></button></div>
+                                    </template>
+                                </div>
                             </div>
                         </div>
                     </template>
