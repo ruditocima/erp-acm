@@ -565,12 +565,24 @@ window.ACM_ModulesWarehouse = {
         const typeFilter = this.warehouseMutTypeFilter || 'ALL';
         const gdgFilter = this.warehouseMutGudangFilter || 'ALL';
         const statusFilter = this.warehouseMutStatusFilter || 'ALL';
+        const q = (this.warehouseMutSearch || '').trim().toLowerCase();
         return list.filter(tx => {
             if (!tx) return false;
             if (prjFilter !== 'ALL' && tx.kodeProject !== prjFilter) return false;
             if (typeFilter !== 'ALL' && tx.jenisTx !== typeFilter) return false;
             if (gdgFilter !== 'ALL' && tx.gudangId !== gdgFilter && tx.targetGudangId !== gdgFilter) return false;
             if (statusFilter !== 'ALL' && (tx.status || 'Approved') !== statusFilter) return false;
+            if (q) {
+                const subName = tx.subcontId ? this.getSubcontName(tx.subcontId).toLowerCase() : '';
+                const matched = (tx.noDokumen || '').toLowerCase().includes(q)
+                    || (tx.kodeBarang || '').toLowerCase().includes(q)
+                    || (tx.namaBarang || '').toLowerCase().includes(q)
+                    || (tx.drumId || '').toLowerCase().includes(q)
+                    || (tx.kodeProject || '').toLowerCase().includes(q)
+                    || (tx.keterangan || '').toLowerCase().includes(q)
+                    || subName.includes(q);
+                if (!matched) return false;
+            }
             return true;
         });
     },
