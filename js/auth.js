@@ -271,6 +271,7 @@ window.ACM_Auth = {
         this.selectedFinanceProject = '';
         this.keuanganViewMode = 'summary';
         this.finSummaryFilter = { region: 'ALL', month: 'ALL', year: 'ALL' };
+        this.finMonthlyFilter = { region: 'ALL', month: 'ALL', year: 'ALL' };
         this.finReportModal = { title: '', kind: 'SITES', search: '', items: [] };
         this.selectedDocProject = '';
         this.docFilterStatus = 'ALL';
