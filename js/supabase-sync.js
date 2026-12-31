@@ -388,6 +388,7 @@ window.ACM_SupabaseSync = {
                 this.projectDocStatus.push({
                     kodeProject: kode,
                     status: latestDoc[kode].status || 'BELUM LENGKAP',
+                    statusPo: latestDoc[kode].statusPo || '',
                     updatedBy: latestDoc[kode].updatedBy || '',
                     updatedAt: latestDoc[kode].updatedAt || ''
                 });
