@@ -2807,12 +2807,9 @@ window.ACM_ExportPdf = {
         const rowH = 30;
         const gap = 20;
 
-        const t3Rows = Array.isArray(rep.reimburseRows) ? rep.reimburseRows : [];
-        const hasT3 = t3Rows.length > 0;
         const pageH = 22 + bannerH + 18 + kpiH + 22
             + secTitleH + thH + t1Rows.length * rowH + gap
-            + secTitleH + thH + t2Rows.length * rowH
-            + (hasT3 ? (gap + secTitleH + thH + t3Rows.length * rowH + 64) : 0) + 26;
+            + secTitleH + thH + t2Rows.length * rowH + 26;
 
         const canvas = document.createElement('canvas');
         canvas.width = pageW * scale;
@@ -3102,118 +3099,6 @@ window.ACM_ExportPdf = {
 
             curY += rowH;
         });
-
-        if (hasT3) {
-            curY += gap;
-            ctx.fillStyle = '#0f172a';
-            ctx.font = 'bold 13.5px Inter, system-ui, sans-serif';
-            ctx.textAlign = 'left';
-            ctx.fillText('III. RINGKASAN REIMBURSEMENT / TALANGAN KLIEN (NON-PENDAPATAN)', padX, curY + 12);
-            curY += secTitleH;
-
-            const t3Cols = [
-                { label: 'NO', w: 68, align: 'left' },
-                { label: 'KATEGORI & LINGKUP', w: 420, align: 'left' },
-                { label: 'ITEM', w: 96, align: 'right' },
-                { label: 'TALANGAN (RP)', w: 180, align: 'right' },
-                { label: 'CAIR KLIEN (RP)', w: 180, align: 'right' },
-                { label: 'POTONGAN / NEGO', w: 180, align: 'right' },
-                { label: 'SISA PIUTANG', w: 180, align: 'right' }
-            ];
-            const t3ColX = [];
-            let acc3 = padX;
-            t3Cols.forEach(c => { t3ColX.push(acc3); acc3 += c.w; });
-
-            ctx.fillStyle = '#162238';
-            ctx.fillRect(padX, curY, contentW, thH);
-            ctx.strokeStyle = '#334155';
-            ctx.lineWidth = 1;
-            for (let i = 0; i <= t3Cols.length; i++) {
-                const x = i < t3Cols.length ? t3ColX[i] : padX + contentW;
-                ctx.beginPath();
-                ctx.moveTo(x, curY);
-                ctx.lineTo(x, curY + thH);
-                ctx.stroke();
-            }
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 11px Inter, system-ui, sans-serif';
-            t3Cols.forEach((c, ci) => {
-                ctx.textAlign = c.align;
-                const tx = c.align === 'left' ? t3ColX[ci] + 10 : t3ColX[ci] + c.w - 10;
-                ctx.fillText(c.label, tx, curY + thH / 2);
-            });
-            curY += thH;
-
-            t3Rows.forEach(r => {
-                const bg = r.type === 'section' ? '#dbeafe' : (r.type === 'subtotal' ? '#f1f5f9' : '#ffffff');
-                ctx.fillStyle = bg;
-                ctx.fillRect(padX, curY, contentW, rowH);
-                ctx.strokeStyle = '#cbd5e1';
-                ctx.lineWidth = 0.8;
-                ctx.beginPath();
-                ctx.moveTo(padX, curY + rowH);
-                ctx.lineTo(padX + contentW, curY + rowH);
-                for (let i = 0; i <= t3Cols.length; i++) {
-                    const x = i < t3Cols.length ? t3ColX[i] : padX + contentW;
-                    ctx.moveTo(x, curY);
-                    ctx.lineTo(x, curY + rowH);
-                }
-                ctx.stroke();
-
-                const midY = curY + rowH / 2;
-                const isBold = r.type !== 'data';
-                const fontStr = (isBold ? 'bold ' : '500 ') + '11px Inter, system-ui, sans-serif';
-
-                if (r.no) {
-                    ctx.font = 'bold 11px Inter, system-ui, sans-serif';
-                    ctx.fillStyle = '#0f172a';
-                    ctx.textAlign = 'left';
-                    ctx.fillText(r.no, t3ColX[0] + 10, midY);
-                }
-                ctx.font = fontStr;
-                ctx.fillStyle = '#0f172a';
-                ctx.textAlign = 'left';
-                ctx.fillText(r.type === 'section' ? r.label : `${r.kategori} (${r.scopeLabel})`, t3ColX[1] + 10, midY);
-
-                if (r.type !== 'section') {
-                    drawBlueLink(fmtNum(r.count, false), t3ColX[2] + t3Cols[2].w - 10, midY, fontStr);
-                    drawBlueLink(fmtNum(r.pengajuan, false), t3ColX[3] + t3Cols[3].w - 10, midY, fontStr);
-                    ctx.font = fontStr;
-                    ctx.fillStyle = '#047857';
-                    ctx.textAlign = 'right';
-                    ctx.fillText(fmtNum(r.cair, false), t3ColX[4] + t3Cols[4].w - 10, midY);
-                    ctx.fillStyle = r.potongan > 0 ? '#dc2626' : '#475569';
-                    ctx.fillText(fmtNum(r.potongan, false), t3ColX[5] + t3Cols[5].w - 10, midY);
-                    ctx.fillStyle = r.sisa > 0 ? '#b45309' : '#0f172a';
-                    ctx.fillText(fmtNum(r.sisa, false), t3ColX[6] + t3Cols[6].w - 10, midY);
-                }
-                curY += rowH;
-            });
-
-            curY += 10;
-            ctx.fillStyle = '#fef9c3';
-            ctx.strokeStyle = '#cbd5e1';
-            ctx.fillRect(padX, curY, contentW, 26);
-            ctx.strokeRect(padX, curY, contentW, 26);
-            ctx.font = 'bold 11px Inter, system-ui, sans-serif';
-            ctx.fillStyle = '#0f172a';
-            ctx.textAlign = 'left';
-            ctx.fillText('PROFIT BERSIH SETELAH POTONGAN REIMBURSE (PROFIT - POTONGAN NEGO):', padX + 12, curY + 13);
-            ctx.textAlign = 'right';
-            ctx.fillStyle = rep.profitSetelahPotongan >= 0 ? '#047857' : '#dc2626';
-            ctx.fillText(fmtNum(rep.profitSetelahPotongan, false), padX + contentW - 12, curY + 13);
-
-            curY += 26;
-            ctx.fillStyle = '#f8fafc';
-            ctx.fillRect(padX, curY, contentW, 26);
-            ctx.strokeRect(padX, curY, contentW, 26);
-            ctx.fillStyle = '#0f172a';
-            ctx.textAlign = 'left';
-            ctx.fillText('POSISI KAS RIIL (CAIR BOQ + CAIR REIMBURSE - BIAYA - TALANGAN KELUAR):', padX + 12, curY + 13);
-            ctx.textAlign = 'right';
-            ctx.fillStyle = rep.posisiKasRiil >= 0 ? '#1d4ed8' : '#dc2626';
-            ctx.fillText(fmtNum(rep.posisiKasRiil, false), padX + contentW - 12, curY + 13);
-        }
 
         const safeReg = regLabel.replace(/[^a-zA-Z0-9_-]/g, '_');
         const filename = `Dashboard_Keuangan_Project_${safeReg}_${now.toISOString().split('T')[0]}.png`;
