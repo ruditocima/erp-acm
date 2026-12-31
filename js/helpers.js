@@ -47,7 +47,7 @@
                 this.clientRekonSearch = '';
                 this.selectedFinanceProject = kodeProject;
                 if (targetTab === 'prj-keuangan') {
-                    this.keuanganViewMode = 'detail';
+                    this.keuanganViewMode = this.canAccessTab('prj-keuangan-detail') ? 'detail' : 'summary';
                 }
                 this.selectedDocProject = kodeProject;
                 if (this.docForm) {
@@ -163,7 +163,15 @@
                     label: '+ Catat Kas / Biaya',
                     icon: 'trending-up',
                     cls: 'bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
-                    run: () => { this.switchTab('acc-transaksi'); this.openFinanceTxModal(); }
+                    run: () => { this.accTransaksiSubTab = 'kas'; this.switchTab('acc-transaksi'); this.openFinanceTxModal(); }
+                });
+            }
+            if (this.canPerm('reimburse_submit', 'C')) {
+                actions.push({
+                    label: '+ Ajukan Reimburse',
+                    icon: 'receipt',
+                    cls: 'bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border-amber-500/30',
+                    run: () => this.openReimburseModal()
                 });
             }
             if (this.canAccessTab('doccontrol')) {
