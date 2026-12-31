@@ -1309,11 +1309,15 @@ window.ACM_ModulesDocuments = {
             }
             this.openSpkPreviewModal(doc.kodeProject, doc.subcontId, false, doc.segmen || '');
         } else {
+            this.selectedBoqProject = doc.kodeProject;
+            this.selectedBoqSubcontFilter = doc.subcontId;
+            this.selectedBoqSegmenFilter = doc.segmen || 'ALL';
             this.selectedRekonProject = doc.kodeProject;
             this.selectedRekonSubcont = doc.subcontId;
             this.selectedRekonSegmen = doc.segmen || 'ALL';
-            if (this.canAccessTab('prj-rekon')) {
-                this.switchTab('prj-rekon');
+            this.boqSubTab = 'rekon';
+            if (this.canAccessTab('prj-boq')) {
+                this.switchTab('prj-boq');
             }
             this.openRekonPdfPreviewModal();
         }
