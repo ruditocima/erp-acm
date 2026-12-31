@@ -260,11 +260,13 @@ window.ACM_ModulesProjectBoq = {
     },
 
     // --- MULTI-ITEM SEARCHABLE: TAMBAH ITEM BOQ KLIEN DARI MASTER KHS ---
-    openAddBoqFromKhsModal() {
-        if (!this.selectedBoqProject) {
+    openAddBoqFromKhsModal(targetProject = '') {
+        const kode = targetProject || this.selectedClientRekonProject || this.selectedBoqProject;
+        if (!kode) {
             this.showToast('Pilih Project terlebih dahulu.');
             return;
         }
+        this.selectedBoqProject = kode;
         this.boqFormError = '';
         this.isSavingBoq = false;
         this.modalTitle = 'Tambah Item BoQ Klien dari Master KHS';
@@ -332,7 +334,7 @@ window.ACM_ModulesProjectBoq = {
     },
 
     async saveBoqFromKhs() {
-        if (!this.canPerm('subcont_boq_spk', 'C')) {
+        if (!this.canPerm('subcont_boq_spk', 'C') && !this.canPerm('rekon_client', 'C')) {
             this.showToast('Akses ditolak: Anda tidak memiliki izin menambah item BoQ.');
             return;
         }
@@ -442,7 +444,7 @@ window.ACM_ModulesProjectBoq = {
     },
 
     async saveBoqAdendum() {
-        if (!this.canPerm('subcont_boq_spk', 'U')) {
+        if (!this.canPerm('subcont_boq_spk', 'U') && !this.canPerm('rekon_client', 'U')) {
             this.showToast('Akses ditolak: Anda tidak memiliki izin merevisi/adendum BoQ.');
             return;
         }
