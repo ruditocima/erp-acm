@@ -101,7 +101,10 @@ window.ACM_Auth = {
     },
 
     async init() {
-        this.clearLegacyPersistedAuth();
+        let savedTab = '';
+        try {
+            savedTab = window.sessionStorage ? (window.sessionStorage.getItem('acm_last_tab') || '') : '';
+        } catch (_) {}
 
         if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
             const mq = window.matchMedia('(max-width: 767px)');
@@ -120,7 +123,14 @@ window.ACM_Auth = {
         if (typeof this.$watch === 'function') {
             const refresh = () => this.scheduleIconRefresh();
             this.$watch('isLoggedIn', refresh);
-            this.$watch('currentTab', refresh);
+            this.$watch('currentTab', (val) => {
+                refresh();
+                if (this.isLoggedIn && val) {
+                    try {
+                        if (window.sessionStorage) window.sessionStorage.setItem('acm_last_tab', val);
+                    } catch (_) {}
+                }
+            });
             this.$watch('activeModal', refresh);
             this.$watch('isMobile', refresh);
         }
@@ -143,17 +153,39 @@ window.ACM_Auth = {
             this.supabaseReady = true;
 
             try {
-                await supabaseClient.auth.signOut({ scope: 'local' });
-            } catch (_) {}
+                this.isLoading = true;
+                const { data, error } = await supabaseClient.auth.getSession();
+                const existingSession = !error ? data?.session : null;
+                if (existingSession?.user) {
+                    if (existingSession.access_token && supabaseClient.realtime) {
+                        supabaseClient.realtime.setAuth(existingSession.access_token);
+                    }
+                    const ok = await this.hydrateUserProfileAndRole(existingSession.user);
+                    if (ok) {
+                        if (savedTab && typeof this.canAccessTab === 'function' && this.canAccessTab(savedTab)) {
+                            this.currentTab = savedTab;
+                            if (typeof this.isSubcontGroupActive === 'function' && this.isSubcontGroupActive()) {
+                                this.subcontMenuOpen = true;
+                            }
+                        }
+                        this.subscribeSupabaseRealtime();
+                    }
+                }
+            } catch (err) {
+                console.warn('Gagal memulihkan sesi login:', err);
+            } finally {
+                this.isLoading = false;
+            }
 
             supabaseClient.auth.onAuthStateChange(async (event, session) => {
+                if (this._isLoggingIn) return;
                 if (event === 'SIGNED_OUT' || !session?.user) {
                     this.clearSessionState();
                 } else if (session?.user) {
                     if (session.access_token && supabaseClient.realtime) {
                         supabaseClient.realtime.setAuth(session.access_token);
                     }
-                    if (this._isLoggingIn || this._isHydratingAuth) return;
+                    if (this._isHydratingAuth) return;
                     if (this.currentUserId !== session.user.id || !this.isLoggedIn) {
                         await this.hydrateUserProfileAndRole(session.user);
                         this.subscribeSupabaseRealtime();
@@ -470,6 +502,9 @@ window.ACM_Auth = {
         } catch (err) {
             console.warn('Logout warning:', err);
         } finally {
+            try {
+                if (window.sessionStorage) window.sessionStorage.removeItem('acm_last_tab');
+            } catch (_) {}
             this.clearLegacyPersistedAuth();
             this.clearSessionState();
             this.activeModal = '';
