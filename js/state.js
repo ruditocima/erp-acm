@@ -347,7 +347,7 @@ window.ACM_State = {
     docDisplayLimit: 40,
     dcReportFilter: { region: 'ALL', month: 'ALL', year: String(new Date().getFullYear()) },
     dashKpiFilter: { region: 'ALL', month: 'ALL', year: String(new Date().getFullYear()) },
-    docStatusModal: { title: '', statusKey: '', search: '', showFinanceCols: false, projects: [] },
+    docStatusModal: { title: '', statusKey: '', search: '', showFinanceCols: false, col4Label: 'BOQ Final', col5Label: 'Piutang', projects: [] },
     docForm: {
         tanggal: new Date().toISOString().split('T')[0],
         kodeProject: '',
