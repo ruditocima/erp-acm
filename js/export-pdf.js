@@ -2068,12 +2068,13 @@ window.ACM_ExportPdf = {
     exportFinanceTransactionsCSV() {
         const sum = this.getFinanceTurnoverSummary();
         const rowsData = this.getFilteredFinanceEntries(false);
-        const headers = ['Tanggal', 'Sumber', 'Jenis', 'Kategori', 'Kode Project', 'Nama Project', 'No Referensi', 'Metode Bayar', 'Nominal (Rp)', 'Keterangan', 'Dicatat Oleh'];
+        const headers = ['Tanggal', 'Sumber', 'Jenis', 'Kategori', 'Area / Wilayah', 'Kode Project', 'Nama Project', 'No Referensi', 'Metode Bayar', 'Nominal (Rp)', 'Keterangan', 'Dicatat Oleh'];
         const rows = rowsData.map(e => [
             e.tanggal || '-',
             e.sourceLabel,
             e.jenis,
             e.kategori,
+            e.wilayah || 'PUSAT',
             e.kodeProject || '-',
             e.projectName || '-',
             e.noReferensi || '-',
@@ -2083,11 +2084,11 @@ window.ACM_ExportPdf = {
             e.createdBy || '-'
         ]);
         const summaryRows = [
-            ['RINGKASAN', '-', '-', 'Total Perputaran Keuangan (Masuk + Keluar)', '-', '-', '-', '-', sum.totalTurnover, '-', '-'],
-            ['RINGKASAN', '-', 'MASUK', 'Total Pemasukan (Cash In)', '-', '-', '-', '-', sum.totalCashIn, '-', '-'],
-            ['RINGKASAN', '-', 'KELUAR', 'Total Pengeluaran (Cash Out)', '-', '-', '-', '-', -sum.totalCashOut, '-', '-'],
-            ['RINGKASAN', '-', '-', 'Keuntungan Bersih Kas (Net Cash Profit)', '-', '-', '-', '-', sum.netCashProfit, 'Margin Kas: ' + sum.netCashMarginPct + '%', '-'],
-            ['RINGKASAN', '-', '-', 'Estimasi Keuntungan Bersih Project (Kontrak - SPK - Mat ACM - Ops)', '-', '-', '-', '-', sum.projectedProjectProfit, 'Margin Kontrak: ' + sum.projectedMarginPct + '%', '-']
+            ['RINGKASAN', '-', '-', 'Total Perputaran Keuangan (Masuk + Keluar)', '-', '-', '-', '-', '-', sum.totalTurnover, '-', '-'],
+            ['RINGKASAN', '-', 'MASUK', 'Total Pemasukan (Cash In)', '-', '-', '-', '-', '-', sum.totalCashIn, '-', '-'],
+            ['RINGKASAN', '-', 'KELUAR', 'Total Pengeluaran (Cash Out)', '-', '-', '-', '-', '-', -sum.totalCashOut, '-', '-'],
+            ['RINGKASAN', '-', '-', 'Keuntungan Bersih Kas (Net Cash Profit)', '-', '-', '-', '-', '-', sum.netCashProfit, 'Margin Kas: ' + sum.netCashMarginPct + '%', '-'],
+            ['RINGKASAN', '-', '-', 'Estimasi Keuntungan Bersih Project (Kontrak - SPK - Mat ACM - Ops)', '-', '-', '-', '-', '-', sum.projectedProjectProfit, 'Margin Kontrak: ' + sum.projectedMarginPct + '%', '-']
         ];
         this.downloadCSV('ACM_Transaksi_Keuangan_' + new Date().toISOString().split('T')[0] + '.csv', headers, [...rows, ...summaryRows]);
     },
