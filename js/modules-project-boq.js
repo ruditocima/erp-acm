@@ -237,10 +237,19 @@ window.ACM_ModulesProjectBoq = {
     getFilteredSubcontInvoicesList() {
         if (!Array.isArray(this.subcontInvoices)) return [];
         if (!this.subcontInvProjectFilter) return [];
+        const q = (this.subcontInvSearch || '').trim().toLowerCase();
         return this.subcontInvoices.filter(inv => {
             if (this.subcontInvProjectFilter !== 'ALL' && inv.kodeProject !== this.subcontInvProjectFilter) return false;
             if (this.subcontInvStatusFilter === 'Paid' && inv.status !== 'Paid') return false;
             if (this.subcontInvStatusFilter === 'UNPAID' && inv.status === 'Paid') return false;
+            if (q) {
+                const matched = (inv.noInvoice || '').toLowerCase().includes(q)
+                    || (inv.projectName || '').toLowerCase().includes(q)
+                    || (inv.subcontName || '').toLowerCase().includes(q)
+                    || (inv.termin || '').toLowerCase().includes(q)
+                    || (inv.segmen || '').toLowerCase().includes(q);
+                if (!matched) return false;
+            }
             return true;
         });
     },
