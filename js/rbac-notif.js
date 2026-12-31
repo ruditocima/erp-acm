@@ -502,6 +502,7 @@ window.ACM_RbacNotif = {
             allowedMenus: effective,
             _isCustomSaved: hasCustom,
             _savedRole: r.role || '-',
+            _savedMetaKey: JSON.stringify([r.jabatan || '', r.divisi || '', r.region || '-', r.is_active !== false]),
             _savedKey: JSON.stringify(hasCustom ? [...effective].sort() : null)
         };
     },
@@ -571,7 +572,60 @@ window.ACM_RbacNotif = {
     isUserMenuDirty(u) {
         if (!u) return false;
         const curKey = JSON.stringify(u.hasCustomMenus ? [...(u.allowedMenus || [])].sort() : null);
-        return curKey !== u._savedKey || (u.role || '-') !== (u._savedRole || '-');
+        const curMeta = JSON.stringify([u.jabatan || '', u.divisi || '', u.region || '-', u.isActive !== false]);
+        return curKey !== u._savedKey || (u.role || '-') !== (u._savedRole || '-') || curMeta !== u._savedMetaKey;
+    },
+
+    openAddUserModal() {
+        if (this.getNormalizedRoleKey() !== 'SUPER_ADMIN') return;
+        this.formNewUser = {
+            nama: '',
+            email: '',
+            password: '',
+            role: 'Waspang',
+            jabatan: '',
+            divisi: 'Operasional',
+            region: 'Sumatera Integrated'
+        };
+        this.modalTitle = 'Tambah Akun User Baru';
+        this.activeModal = 'admin-add-user';
+        this.scheduleIconRefresh();
+    },
+
+    async createNewUserByAdmin() {
+        if (this.getNormalizedRoleKey() !== 'SUPER_ADMIN' || !supabaseClient || this.isCreatingUser) return;
+        const f = this.formNewUser;
+        const nama = (f.nama || '').trim();
+        const email = (f.email || '').trim().toLowerCase();
+        const password = f.password || '';
+        if (!nama || !email || password.length < 6) {
+            this.showToast('Nama, Email valid, dan Password (min 6 karakter) wajib diisi.');
+            return;
+        }
+        this.isCreatingUser = true;
+        try {
+            const { data, error } = await supabaseClient.functions.invoke('admin-create-user', {
+                body: {
+                    nama,
+                    email,
+                    password,
+                    role: f.role,
+                    jabatan: (f.jabatan || '').trim(),
+                    divisi: (f.divisi || '').trim(),
+                    region: (f.region || 'Sumatera Integrated').trim()
+                }
+            });
+            if (error || (data && data.ok === false)) {
+                throw new Error(error?.message || data?.error || 'Edge Function admin-create-user belum tersedia.');
+            }
+            this.activeModal = '';
+            await this.loadUsersList(false);
+            this.showToast('Akun "' + nama + '" berhasil dibuat!');
+        } catch (err) {
+            this.showToast('Gagal buat user (pastikan Edge Function admin-create-user sudah di-deploy): ' + (err.message || err));
+        } finally {
+            this.isCreatingUser = false;
+        }
     },
 
     getDirtyUsersCount() {
@@ -627,6 +681,10 @@ window.ACM_RbacNotif = {
                 .from('user_profiles')
                 .update({
                     role: payloadRole,
+                    jabatan: (u.jabatan || '').trim(),
+                    divisi: (u.divisi || '').trim(),
+                    region: (u.region || '').trim() || 'Sumatera Integrated',
+                    is_active: u.isActive !== false,
                     allowed_menus: payloadMenus,
                     updated_at: new Date().toISOString()
                 })
@@ -645,6 +703,7 @@ window.ACM_RbacNotif = {
 
             u._isCustomSaved = u.hasCustomMenus;
             u._savedRole = payloadRole;
+            u._savedMetaKey = JSON.stringify([u.jabatan || '', u.divisi || '', u.region || '-', u.isActive !== false]);
             u._savedKey = JSON.stringify(payloadMenus ? [...payloadMenus].sort() : null);
 
             if (u.id === this.currentUserId) {
