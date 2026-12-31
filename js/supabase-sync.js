@@ -846,6 +846,7 @@ window.ACM_SupabaseSync = {
                 }
                 if (!this.isLoggedIn) return false;
                 this.applyPulledTableData(resMap);
+                this.saveLocalSnapshot(resMap).catch(() => {});
 
                 const criticalErrors = failedTables.filter(f => ['master_projects', 'subconts'].includes(f.table));
                 if (criticalErrors.length > 0) {
@@ -879,8 +880,95 @@ window.ACM_SupabaseSync = {
         }
     },
 
+    _openIdbCache() {
+        return new Promise((resolve) => {
+            if (typeof indexedDB === 'undefined') return resolve(null);
+            try {
+                const req = indexedDB.open('acm_erp_cache_v1', 1);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains('snapshots')) {
+                        db.createObjectStore('snapshots');
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => resolve(null);
+            } catch (_) {
+                resolve(null);
+            }
+        });
+    },
+
+    async saveLocalSnapshot(resMap) {
+        if (!this.currentUserId || !resMap || typeof resMap !== 'object') return;
+        const db = await this._openIdbCache();
+        if (!db) return;
+        try {
+            const key = this.getActiveWorkspaceId() + ':' + this.currentUserId;
+            const tx = db.transaction('snapshots', 'readwrite');
+            const store = tx.objectStore('snapshots');
+            const existing = await new Promise((res) => {
+                const g = store.get(key);
+                g.onsuccess = () => res(g.result || {});
+                g.onerror = () => res({});
+            });
+            store.put({ ...existing, ...resMap, _savedAt: Date.now() }, key);
+        } catch (_) {}
+    },
+
+    async loadLocalSnapshot() {
+        if (!this.currentUserId) return false;
+        const db = await this._openIdbCache();
+        if (!db) return false;
+        try {
+            const key = this.getActiveWorkspaceId() + ':' + this.currentUserId;
+            const snap = await new Promise((res) => {
+                const tx = db.transaction('snapshots', 'readonly');
+                const g = tx.objectStore('snapshots').get(key);
+                g.onsuccess = () => res(g.result || null);
+                g.onerror = () => res(null);
+            });
+            if (snap && typeof snap === 'object') {
+                const { _savedAt, ...tablesOnly } = snap;
+                if (Object.keys(tablesOnly).length > 0) {
+                    this.applyPulledTableData(tablesOnly);
+                    return true;
+                }
+            }
+        } catch (_) {}
+        return false;
+    },
+
+    async clearLocalSnapshot() {
+        const db = await this._openIdbCache();
+        if (!db) return;
+        try {
+            const tx = db.transaction('snapshots', 'readwrite');
+            tx.objectStore('snapshots').clear();
+        } catch (_) {}
+    },
+
     async pullFromSupabase(showFeedback = false) {
-        return await this.pullTablesFromSupabase(this.getRequiredSyncTablesForRole(), showFeedback);
+        const allTables = this.getRequiredSyncTablesForRole();
+        if (showFeedback || allTables.length <= 10) {
+            const ok = await this.pullTablesFromSupabase(allTables, showFeedback);
+            return ok;
+        }
+        const heavyBgTables = new Set([
+            'khs_items', 'khs_versions', 'subcont_rates', 'adendum_logs',
+            'waspang_logs', 'master_barang', 'warehouse_transactions',
+            'rekon_materials', 'project_doc_logs', 'project_permit_logs', 'project_snd_logs'
+        ]);
+        const coreTables = allTables.filter(t => !heavyBgTables.has(t));
+        const bgTables = allTables.filter(t => heavyBgTables.has(t));
+
+        const ok = await this.pullTablesFromSupabase(coreTables, false);
+        if (ok && bgTables.length > 0 && this.isLoggedIn) {
+            setTimeout(() => {
+                if (this.isLoggedIn) this.pullTablesFromSupabase(bgTables, false);
+            }, 120);
+        }
+        return ok;
     },
 
     subscribeSupabaseRealtime() {
