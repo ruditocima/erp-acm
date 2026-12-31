@@ -59,10 +59,10 @@ window.ACM_SupabaseSync = {
                 'prj-keuangan-detail': ['project_doc_status', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'subcont_invoices', 'client_invoices', 'finance_transactions', 'reimbursements'],
                 'reimburse-submit': ['reimbursements'],
                 'prj-rekon-client': ['khs_versions', 'khs_items', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'client_invoices', 'client_ba_rekon_documents'],
-                'prj-subcont': ['subcont_rates', 'subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
+                'prj-subcont': ['khs_items', 'subcont_rates', 'subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
                 'prj-boq': ['khs_versions', 'khs_items', 'subcont_rates', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'spk_documents', 'ba_rekon_documents', 'rekon_materials', 'subcont_invoices', 'master_barang', 'warehouse_transactions'],
                 'prj-subcont-inv': ['subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
-                'prj-rekon': ['subcont_boq_lines', 'ba_rekon_documents', 'rekon_materials', 'subcont_invoices', 'master_barang', 'warehouse_transactions'],
+                'prj-rekon': ['khs_items', 'subcont_boq_lines', 'ba_rekon_documents', 'rekon_materials', 'subcont_invoices', 'master_barang', 'warehouse_transactions'],
                 'waspang-daily': ['project_boq_lines', 'subcont_boq_lines', 'waspang_logs'],
                 'acc-notif': ['khs_versions', 'khs_items', 'subcont_rates', 'project_boq_lines', 'subcont_boq_lines', 'spk_documents', 'ba_rekon_documents', 'client_ba_rekon_documents', 'subcont_invoices', 'client_invoices', 'reimbursements'],
                 'acc-transaksi': ['finance_transactions', 'reimbursements', 'project_boq_lines', 'subcont_boq_lines', 'warehouses', 'master_barang', 'warehouse_transactions', 'client_invoices', 'subcont_invoices'],
@@ -415,9 +415,12 @@ window.ACM_SupabaseSync = {
                 }
             });
             this._allProjectMetaMap = metaMap;
-            this.masterProject = restricted
+            const visibleProjects = restricted
                 ? allProjects.filter(p => this.isRegionAllowed(p.region))
                 : allProjects;
+            this.masterProject = typeof this.sortProjectsNewestFirst === 'function'
+                ? this.sortProjectsNewestFirst(visibleProjects)
+                : visibleProjects;
         }
 
         const allowedProjectCodes = new Set((this.masterProject || []).map(p => p.kodeProject).filter(Boolean));
@@ -672,6 +675,9 @@ window.ACM_SupabaseSync = {
                     arr.push(mapped);
                 }
 
+                if (tbl === 'master_projects' && typeof this.sortProjectsNewestFirst === 'function') {
+                    this.masterProject = this.sortProjectsNewestFirst(this.masterProject);
+                }
                 if (tbl === 'project_permit_logs' || tbl === 'project_snd_logs' || tbl === 'master_projects') {
                     this.reconcileProjectPermitSndFromLogs();
                 }
