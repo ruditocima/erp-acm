@@ -79,6 +79,7 @@ window.ACM_RbacNotif = {
             admin_config:          { SUPER_ADMIN: 'CRUD' },
             admin_users:           { SUPER_ADMIN: 'CRUD' },
             dashboard:             { SUPER_ADMIN: 'R', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', WSP: 'R', SND: 'R', SM: 'R', WH: 'R', MITRA: 'R' },
+            notif_queue:           { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SPV: 'R', WSP: 'R', SND: 'R', SM: 'R', WH: 'R', MITRA: 'R' },
             khs:                   { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R' },
             project_list:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', WSP: 'R', SND: 'R', SM: 'R', WH: 'R' },
             project_create:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU' },
@@ -181,7 +182,7 @@ window.ACM_RbacNotif = {
             'prj-subcont-inv': 'subcont_inv_input',
             'prj-rekon': ['subcont_boq_spk', 'ba_rekon', 'pekerjaan_tk', 'rekon_material', 'sisa_tagihan_subcont'],
             'waspang-daily': 'waspang_update',
-            'acc-notif': 'accounting_main',
+            'acc-notif': 'notif_queue',
             'acc-transaksi': ['finance_tx', 'reimburse_submit', 'reimburse_process'],
             'acc-client-inv': 'accounting_main',
             'acc-subcont-pay': 'accounting_main',
@@ -225,7 +226,8 @@ window.ACM_RbacNotif = {
             rekon_material: ['prj-boq', 'prj-rekon'],
             sisa_tagihan_subcont: ['prj-boq', 'prj-rekon'],
             waspang_update: ['waspang-daily'],
-            accounting_main: ['acc-notif', 'acc-client-inv', 'acc-subcont-pay', 'acc-rekap-bulanan'],
+            notif_queue: ['acc-notif'],
+            accounting_main: ['acc-client-inv', 'acc-subcont-pay', 'acc-rekap-bulanan'],
             finance_tx: ['acc-transaksi'],
             reimburse_submit: ['reimburse-submit'],
             reimburse_process: ['acc-transaksi'],
@@ -911,7 +913,7 @@ window.ACM_RbacNotif = {
 
     getTabTitle() {
         const map = {
-            'dashboard': 'Dashboard & Antrian Approval',
+            'dashboard': 'Dashboard',
             'prj-khs': 'Master KHS & Klien',
             'prj-subcont': 'Master Subcont & Rate Card',
             'prj-list': 'Master Project',
