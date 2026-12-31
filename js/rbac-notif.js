@@ -87,6 +87,7 @@ window.ACM_RbacNotif = {
             project_finance:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', WSP: 'R', SM: 'R' },
             project_finance_summary: { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', WSP: 'R', SM: 'R' },
             project_finance_detail:  { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', WSP: 'R', SM: 'R' },
+            project_finance_monthly: { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', WSP: 'R', SM: 'R' },
             permit_update:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRUD', SM: 'CRUD', SPV: 'CRU', WSP: 'CRU', SND: 'CRU', DC: 'CRU', ACC: 'R', WH: 'R' },
             snd_update:            { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRUD', SM: 'CRUD', SPV: 'CRU', WSP: 'CRU', SND: 'CRUD', DC: 'CRU', ACC: 'R', WH: 'R' },
             subcont_data:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', WSP: 'R', SND: 'R', SM: 'R', WH: 'R' },
@@ -128,6 +129,7 @@ window.ACM_RbacNotif = {
             { tab: 'prj-rekon-client', label: 'BoQ & Rekon Klien', group: 'Project & Klien' },
             { tab: 'prj-keuangan-summary', label: 'Keuangan: Ringkasan & Rekapitulasi', group: 'Project & Klien' },
             { tab: 'prj-keuangan-detail', label: 'Keuangan: Detail per Project', group: 'Project & Klien' },
+            { tab: 'prj-keuangan-monthly', label: 'Keuangan: Detail Bulanan', group: 'Project & Klien' },
             { tab: 'reimburse-submit', label: 'Ajukan Reimburse', group: 'Project & Klien' },
             { tab: 'prj-subcont', label: 'Data Subcont', group: 'Subcont' },
             { tab: 'prj-boq', label: 'BoQ | Rekon Subcont', group: 'Subcont' },
@@ -169,9 +171,10 @@ window.ACM_RbacNotif = {
             'prj-list': 'project_list',
             'prj-permit': 'permit_update',
             'prj-snd': 'snd_update',
-            'prj-keuangan': ['project_finance', 'project_finance_summary', 'project_finance_detail'],
+            'prj-keuangan': ['project_finance', 'project_finance_summary', 'project_finance_detail', 'project_finance_monthly'],
             'prj-keuangan-summary': 'project_finance_summary',
             'prj-keuangan-detail': 'project_finance_detail',
+            'prj-keuangan-monthly': 'project_finance_monthly',
             'reimburse-submit': 'reimburse_submit',
             'prj-subcont': 'subcont_data',
             'prj-boq': ['subcont_boq_spk', 'ba_rekon', 'pekerjaan_tk', 'rekon_material', 'sisa_tagihan_subcont'],
@@ -202,10 +205,11 @@ window.ACM_RbacNotif = {
             project_list: ['prj-list'],
             project_create: ['prj-list'],
             project_import: ['prj-list'],
-            project_export: ['prj-list', 'prj-keuangan', 'prj-keuangan-summary', 'prj-keuangan-detail'],
-            project_finance: ['prj-keuangan', 'prj-keuangan-summary', 'prj-keuangan-detail'],
+            project_export: ['prj-list', 'prj-keuangan', 'prj-keuangan-summary', 'prj-keuangan-detail', 'prj-keuangan-monthly'],
+            project_finance: ['prj-keuangan', 'prj-keuangan-summary', 'prj-keuangan-detail', 'prj-keuangan-monthly'],
             project_finance_summary: ['prj-keuangan-summary', 'prj-keuangan'],
             project_finance_detail: ['prj-keuangan-detail', 'prj-keuangan'],
+            project_finance_monthly: ['prj-keuangan-monthly', 'prj-keuangan-summary', 'prj-keuangan'],
             permit_update: ['prj-permit'],
             snd_update: ['prj-snd'],
             rekon_client: ['prj-rekon-client'],
@@ -301,7 +305,8 @@ window.ACM_RbacNotif = {
             if (tab === 'prj-keuangan') {
                 return this.userAllowedMenus.includes('prj-keuangan')
                     || this.userAllowedMenus.includes('prj-keuangan-summary')
-                    || this.userAllowedMenus.includes('prj-keuangan-detail');
+                    || this.userAllowedMenus.includes('prj-keuangan-detail')
+                    || this.userAllowedMenus.includes('prj-keuangan-monthly');
             }
             if (tab === 'prj-keuangan-summary') {
                 return this.userAllowedMenus.includes('prj-keuangan-summary')
@@ -309,6 +314,11 @@ window.ACM_RbacNotif = {
             }
             if (tab === 'prj-keuangan-detail') {
                 return this.userAllowedMenus.includes('prj-keuangan-detail')
+                    || this.userAllowedMenus.includes('prj-keuangan');
+            }
+            if (tab === 'prj-keuangan-monthly') {
+                return this.userAllowedMenus.includes('prj-keuangan-monthly')
+                    || this.userAllowedMenus.includes('prj-keuangan-summary')
                     || this.userAllowedMenus.includes('prj-keuangan');
             }
             if (tab === 'prj-boq' || tab === 'prj-rekon') {
@@ -410,10 +420,13 @@ window.ACM_RbacNotif = {
         if (tab === 'prj-keuangan') {
             const allowSum = this.canAccessTab('prj-keuangan-summary');
             const allowDet = this.canAccessTab('prj-keuangan-detail');
-            if (this.keuanganViewMode === 'summary' && !allowSum && allowDet) {
-                this.keuanganViewMode = 'detail';
-            } else if (this.keuanganViewMode === 'detail' && !allowDet && allowSum) {
-                this.keuanganViewMode = 'summary';
+            const allowMon = this.canAccessTab('prj-keuangan-monthly');
+            if (this.keuanganViewMode === 'summary' && !allowSum) {
+                this.keuanganViewMode = allowMon ? 'monthly' : (allowDet ? 'detail' : 'summary');
+            } else if (this.keuanganViewMode === 'detail' && !allowDet) {
+                this.keuanganViewMode = allowSum ? 'summary' : (allowMon ? 'monthly' : 'detail');
+            } else if (this.keuanganViewMode === 'monthly' && !allowMon) {
+                this.keuanganViewMode = allowSum ? 'summary' : (allowDet ? 'detail' : 'monthly');
             }
         }
         this.mobileMenuOpen = false;
@@ -465,6 +478,7 @@ window.ACM_RbacNotif = {
             normalized = normalized.filter(t => t !== 'prj-keuangan');
             if (!normalized.includes('prj-keuangan-summary')) normalized.push('prj-keuangan-summary');
             if (!normalized.includes('prj-keuangan-detail')) normalized.push('prj-keuangan-detail');
+            if (!normalized.includes('prj-keuangan-monthly')) normalized.push('prj-keuangan-monthly');
         }
         if (hasCustom && normalized.includes('prj-rekon')) {
             normalized = normalized.filter(t => t !== 'prj-rekon');
