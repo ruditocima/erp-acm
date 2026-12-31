@@ -8,7 +8,7 @@ window.ACM_SupabaseSync = {
         'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses',
         'master_barang', 'warehouse_transactions', 'spk_documents',
         'ba_rekon_documents', 'client_ba_rekon_documents', 'rekon_materials', 'subcont_invoices',
-        'client_invoices', 'finance_transactions', 'notifications'
+        'client_invoices', 'finance_transactions', 'reimbursements', 'notifications'
     ],
 
     TABLE_SYNC_META: {
@@ -36,6 +36,7 @@ window.ACM_SupabaseSync = {
         subcont_invoices:          { prop: 'subcontInvoices', pkDb: 'id', pkApp: 'id', mapper: 'mapSubcontInvFromDb', scope: 'project', prepend: true },
         client_invoices:           { prop: 'clientInvoices', pkDb: 'id', pkApp: 'id', mapper: 'mapClientInvFromDb', scope: 'client_inv', prepend: true },
         finance_transactions:      { prop: 'financeTransactions', pkDb: 'id', pkApp: 'id', mapper: 'mapFinanceTxFromDb', scope: 'finance_tx', prepend: true },
+        reimbursements:            { prop: 'reimbursements', pkDb: 'id', pkApp: 'id', mapper: 'mapReimburseFromDb', scope: 'reimburse', prepend: true },
         notifications:             { prop: 'notifications', pkDb: 'id', pkApp: 'id', mapper: 'mapNotificationFromDb', scope: 'global', prepend: true }
     },
 
@@ -48,20 +49,20 @@ window.ACM_SupabaseSync = {
         if (Array.isArray(this.userAllowedMenus)) {
             const set = new Set(['clients', 'subconts', 'master_projects', 'notifications']);
             const tabTablesMap = {
-                'dashboard': ['spk_documents', 'ba_rekon_documents', 'client_ba_rekon_documents', 'warehouse_transactions', 'warehouses', 'project_boq_lines', 'subcont_boq_lines', 'subcont_invoices', 'client_invoices', 'finance_transactions', 'project_doc_status'],
+                'dashboard': ['spk_documents', 'ba_rekon_documents', 'client_ba_rekon_documents', 'warehouse_transactions', 'warehouses', 'project_boq_lines', 'subcont_boq_lines', 'subcont_invoices', 'client_invoices', 'finance_transactions', 'reimbursements', 'project_doc_status'],
                 'prj-khs': ['khs_versions', 'khs_items'],
                 'prj-list': ['khs_versions', 'project_doc_status', 'project_doc_logs', 'project_permit_logs', 'project_snd_logs', 'project_boq_lines', 'subcont_boq_lines', 'spk_documents', 'client_ba_rekon_documents', 'client_invoices'],
                 'prj-permit': ['project_permit_logs'],
                 'prj-snd': ['project_snd_logs'],
-                'prj-keuangan': ['project_doc_status', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'subcont_invoices', 'client_invoices', 'finance_transactions'],
+                'prj-keuangan': ['project_doc_status', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'subcont_invoices', 'client_invoices', 'finance_transactions', 'reimbursements'],
                 'prj-rekon-client': ['khs_versions', 'khs_items', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'client_invoices', 'client_ba_rekon_documents'],
                 'prj-subcont': ['subcont_rates', 'subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
                 'prj-boq': ['khs_versions', 'khs_items', 'subcont_rates', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'spk_documents'],
                 'prj-subcont-inv': ['subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
                 'prj-rekon': ['subcont_boq_lines', 'ba_rekon_documents', 'rekon_materials', 'subcont_invoices', 'master_barang', 'warehouse_transactions'],
                 'waspang-daily': ['project_boq_lines', 'subcont_boq_lines', 'waspang_logs'],
-                'acc-notif': ['khs_versions', 'khs_items', 'subcont_rates', 'project_boq_lines', 'subcont_boq_lines', 'spk_documents', 'ba_rekon_documents', 'client_ba_rekon_documents', 'subcont_invoices', 'client_invoices'],
-                'acc-transaksi': ['finance_transactions', 'project_boq_lines', 'subcont_boq_lines', 'warehouses', 'master_barang', 'warehouse_transactions', 'client_invoices', 'subcont_invoices'],
+                'acc-notif': ['khs_versions', 'khs_items', 'subcont_rates', 'project_boq_lines', 'subcont_boq_lines', 'spk_documents', 'ba_rekon_documents', 'client_ba_rekon_documents', 'subcont_invoices', 'client_invoices', 'reimbursements'],
+                'acc-transaksi': ['finance_transactions', 'reimbursements', 'project_boq_lines', 'subcont_boq_lines', 'warehouses', 'master_barang', 'warehouse_transactions', 'client_invoices', 'subcont_invoices'],
                 'acc-client-inv': ['client_invoices'],
                 'acc-subcont-pay': ['subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
                 'acc-rekap-bulanan': ['client_invoices', 'subcont_invoices'],
@@ -538,6 +539,14 @@ window.ACM_SupabaseSync = {
                 ? list.filter(tx => !tx.kodeProject || allowedProjectCodes.has(tx.kodeProject))
                 : list;
         }
+        if (resMap.reimbursements) {
+            const list = resMap.reimbursements
+                .map(this.mapReimburseFromDb)
+                .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
+            this.reimbursements = restricted
+                ? list.filter(r => (r.kodeProject && allowedProjectCodes.has(r.kodeProject)) || this.isRegionAllowed(r.wilayah))
+                : list;
+        }
         if (resMap.notifications) {
             if (resMap.notifications.length > 0) {
                 this._notifSupportsReadBy = Object.prototype.hasOwnProperty.call(resMap.notifications[0], 'read_by');
@@ -600,6 +609,8 @@ window.ACM_SupabaseSync = {
                         allowed = (this.masterProject || []).some(p => p.kodeProject === mapped.kodeProject);
                     } else if (meta.scope === 'finance_tx') {
                         allowed = !mapped.kodeProject || (this.masterProject || []).some(p => p.kodeProject === mapped.kodeProject);
+                    } else if (meta.scope === 'reimburse') {
+                        allowed = (mapped.kodeProject && (this.masterProject || []).some(p => p.kodeProject === mapped.kodeProject)) || this.isRegionAllowed(mapped.wilayah);
                     } else if (meta.scope === 'warehouse_tx') {
                         const allowedPrj = mapped.kodeProject && (this.masterProject || []).some(p => p.kodeProject === mapped.kodeProject);
                         const allowedGdg = mapped.gudangId && (this.warehouses || []).some(w => w.id === mapped.gudangId);
@@ -774,7 +785,7 @@ window.ACM_SupabaseSync = {
                 });
 
                 if (isFullPull) {
-                    const extTables = ['warehouses', 'warehouse_transactions', 'spk_documents', 'ba_rekon_documents', 'client_ba_rekon_documents', 'project_permit_logs', 'project_snd_logs', 'project_doc_logs', 'finance_transactions'];
+                    const extTables = ['warehouses', 'warehouse_transactions', 'spk_documents', 'ba_rekon_documents', 'client_ba_rekon_documents', 'project_permit_logs', 'project_snd_logs', 'project_doc_logs', 'finance_transactions', 'reimbursements'];
                     this.missingExtensionTables = failedTables
                         .filter(f => extTables.includes(f.table))
                         .map(f => f.table);
