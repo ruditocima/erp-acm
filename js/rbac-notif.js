@@ -332,7 +332,7 @@ window.ACM_RbacNotif = {
         if (mod === 'admin') return this.canPerm('admin_config', 'R');
 
         const moduleTabs = {
-            project: ['prj-khs', 'prj-list', 'prj-permit', 'prj-snd', 'prj-keuangan', 'prj-rekon-client', 'prj-subcont', 'prj-boq', 'prj-subcont-inv', 'prj-rekon'],
+            project: ['prj-khs', 'prj-list', 'prj-permit', 'prj-snd', 'prj-keuangan', 'reimburse-submit', 'prj-rekon-client', 'prj-subcont', 'prj-boq', 'prj-subcont-inv', 'prj-rekon'],
             subcont_group: ['prj-subcont', 'prj-boq', 'prj-subcont-inv', 'prj-rekon'],
             waspang: ['waspang-daily'],
             accounting: ['acc-notif', 'acc-transaksi', 'acc-client-inv', 'acc-subcont-pay', 'acc-rekap-bulanan'],
@@ -850,6 +850,8 @@ window.ACM_RbacNotif = {
             if (this.canAccessTab('acc-transaksi')) {
                 this.accTransaksiSubTab = 'reimburse';
                 this.switchTab('acc-transaksi');
+            } else if (this.canAccessTab('reimburse-submit')) {
+                this.switchTab('reimburse-submit');
             } else if (this.canAccessTab('prj-keuangan')) {
                 this.switchTab('prj-keuangan');
             } else {
@@ -883,6 +885,7 @@ window.ACM_RbacNotif = {
             'prj-subcont': 'Master Subcont & Rate Card',
             'prj-list': 'Master Project',
             'prj-keuangan': 'Keuangan Project & Margin',
+            'reimburse-submit': 'Pengajuan Talangan & Reimbursement Klien',
             'prj-permit': 'Update Status Permit Project',
             'prj-snd': 'Update Status SND (Survey & Design)',
             'prj-boq': 'BoQ & SPK Subcont',
