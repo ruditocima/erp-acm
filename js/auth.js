@@ -101,6 +101,7 @@ window.ACM_Auth = {
     },
 
     async init() {
+        const isRecoveryFlow = /type=recovery/i.test((window.location.hash || '') + '&' + (window.location.search || ''));
         let savedTab = '';
         try {
             savedTab = window.sessionStorage ? (window.sessionStorage.getItem('acm_last_tab') || '') : '';
@@ -169,6 +170,15 @@ window.ACM_Auth = {
                             }
                         }
                         this.subscribeSupabaseRealtime();
+                        if (isRecoveryFlow) {
+                            try {
+                                if (window.history && typeof window.history.replaceState === 'function') {
+                                    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+                                }
+                            } catch (_) {}
+                            this.openProfileSettingsModal();
+                            this.showToast('Tautan reset valid. Silakan buat password baru Anda.');
+                        }
                     }
                 }
             } catch (err) {
@@ -465,8 +475,15 @@ window.ACM_Auth = {
         this.isLoading = true;
         try {
             const emailToReset = await this.resolveEmailForLogin(rawIdentifier);
-            const redirectTo = window.location.origin + window.location.pathname;
-            const { error } = await supabaseClient.auth.resetPasswordForEmail(emailToReset, { redirectTo });
+            const configuredUrl = (typeof APP_PUBLIC_URL !== 'undefined' ? String(APP_PUBLIC_URL || '').trim() : '').replace(/\/+$/, '');
+            const isLocalBrowser = window.location.protocol === 'file:' || /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(window.location.origin);
+            const browserUrl = window.location.origin + window.location.pathname;
+            const redirectTo = configuredUrl
+                ? (configuredUrl + '/index.html')
+                : (!isLocalBrowser ? browserUrl : undefined);
+
+            const opts = redirectTo ? { redirectTo } : undefined;
+            const { error } = await supabaseClient.auth.resetPasswordForEmail(emailToReset, opts);
             if (error) throw error;
             this.showToast('Tautan reset password telah dikirim ke ' + emailToReset + '. Cek Inbox/Spam.');
         } catch (err) {
