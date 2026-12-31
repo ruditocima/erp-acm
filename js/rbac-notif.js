@@ -231,7 +231,9 @@ window.ACM_RbacNotif = {
             finance_tx: ['acc-transaksi'],
             reimburse_submit: ['reimburse-submit'],
             reimburse_process: ['acc-transaksi'],
-            doc_control: ['doccontrol'],
+            doc_control: ['doccontrol', 'doccontrol_doc', 'doccontrol_po'],
+            doc_control_doc: ['doccontrol_doc', 'doccontrol'],
+            doc_control_po: ['doccontrol_po', 'doccontrol'],
             warehouse_master: ['wh-master'],
             warehouse_mutasi: ['wh-mutasi'],
             warehouse_rekap: ['wh-rekap-tx', 'wh-rekap-prj']
