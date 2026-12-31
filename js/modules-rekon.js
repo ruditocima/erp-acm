@@ -1,9 +1,13 @@
 window.ACM_ModulesRekon = {
     openProjectRekonTab(kodeProject) {
+        this.selectedBoqProject = kodeProject;
+        this.selectedBoqSubcontFilter = 'ALL';
+        this.selectedBoqSegmenFilter = 'ALL';
         this.selectedRekonProject = kodeProject;
         this.selectedRekonSubcont = 'ALL';
         this.selectedRekonSegmen = 'ALL';
-        this.switchTab('prj-rekon');
+        this.boqSubTab = 'rekon';
+        this.switchTab('prj-boq');
     },
 
     onRekonProjectChange() {
