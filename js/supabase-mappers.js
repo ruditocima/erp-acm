@@ -131,7 +131,8 @@ window.ACM_SupabaseMappers = {
             subcontIds: parseArr(r.subcont_ids),
             segments: parseArr(r.segments),
             statusPermit: (r.status_permit || '').trim(),
-            statusSnd: (r.status_snd || '').trim()
+            statusSnd: (r.status_snd || '').trim(),
+            createdAt: r.created_at ? String(r.created_at) : ''
         };
     },
 
