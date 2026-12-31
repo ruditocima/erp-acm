@@ -912,6 +912,7 @@ window.ACM_SupabaseMappers = {
             jenis: tx.jenis === 'MASUK' ? 'MASUK' : 'KELUAR',
             kategori: tx.kategori || 'Operasional Lapangan',
             kode_project: tx.kodeProject || '',
+            wilayah: (tx.wilayah || '').trim().toUpperCase(),
             no_referensi: tx.noReferensi || '',
             metode_bayar: tx.metodeBayar || 'Transfer Bank',
             nominal: Number(tx.nominal) || 0,
@@ -921,16 +922,24 @@ window.ACM_SupabaseMappers = {
         };
     },
     mapFinanceTxFromDb(r) {
+        let wilayah = (r.wilayah || '').trim().toUpperCase();
+        let keterangan = r.keterangan || '';
+        const areaMatch = keterangan.match(/^\[AREA:([^\]]+)\]\s*/i);
+        if (areaMatch) {
+            if (!wilayah) wilayah = areaMatch[1].trim().toUpperCase();
+            keterangan = keterangan.slice(areaMatch[0].length).trim();
+        }
         return {
             id: r.id,
             tanggal: r.tanggal ? String(r.tanggal).slice(0, 10) : '',
             jenis: (r.jenis || 'KELUAR').toUpperCase() === 'MASUK' ? 'MASUK' : 'KELUAR',
             kategori: r.kategori || 'Operasional Lapangan',
             kodeProject: r.kode_project || '',
+            wilayah,
             noReferensi: r.no_referensi || '',
             metodeBayar: r.metode_bayar || 'Transfer Bank',
             nominal: Number(r.nominal) || 0,
-            keterangan: r.keterangan || '',
+            keterangan,
             createdBy: r.created_by || '',
             createdAt: r.created_at || ''
         };
