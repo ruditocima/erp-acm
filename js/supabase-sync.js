@@ -53,7 +53,7 @@ window.ACM_SupabaseSync = {
                 'prj-list': ['khs_versions', 'project_doc_status', 'project_doc_logs', 'project_permit_logs', 'project_snd_logs', 'project_boq_lines', 'subcont_boq_lines', 'spk_documents', 'client_ba_rekon_documents', 'client_invoices'],
                 'prj-permit': ['project_permit_logs'],
                 'prj-snd': ['project_snd_logs'],
-                'prj-keuangan': ['project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'subcont_invoices', 'client_invoices'],
+                'prj-keuangan': ['project_doc_status', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'subcont_invoices', 'client_invoices', 'finance_transactions'],
                 'prj-rekon-client': ['khs_versions', 'khs_items', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'client_invoices', 'client_ba_rekon_documents'],
                 'prj-subcont': ['subcont_rates', 'subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
                 'prj-boq': ['khs_versions', 'khs_items', 'subcont_rates', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'spk_documents'],
