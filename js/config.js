@@ -21,7 +21,7 @@ function createSupabaseInstance(customUrl = '', customKey = '') {
             auth: {
                 persistSession: true,
                 autoRefreshToken: true,
-                detectSessionInUrl: false,
+                detectSessionInUrl: true,
                 lock: noOpLock
             }
         });
