@@ -297,6 +297,7 @@ window.ACM_Auth = {
             jenis: 'KELUAR',
             kategori: 'Operasional Lapangan',
             kodeProject: '',
+            wilayah: 'PUSAT',
             noReferensi: '',
             metodeBayar: 'Transfer Bank',
             nominal: 0,
