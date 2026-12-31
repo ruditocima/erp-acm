@@ -94,6 +94,9 @@ window.ACM_State = {
     masterProject: [],
     masterProjectDisplayLimit: 30,
     selectedFinanceProject: '',
+    keuanganViewMode: 'summary', // 'summary' | 'detail'
+    finSummaryFilter: { region: 'ALL', month: 'ALL', year: 'ALL' },
+    finReportModal: { title: '', kind: 'SITES', search: '', items: [] },
     selectedDocProject: '',
     masterProjectSearchName: '',
     masterProjectFilterMonth: 'ALL',
