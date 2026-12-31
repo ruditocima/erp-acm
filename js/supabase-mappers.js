@@ -969,5 +969,74 @@ window.ACM_SupabaseMappers = {
             createdById: r.created_by_id || '',
             readBy: parseArr(r.read_by)
         };
+    },
+
+    mapReimburseToDb(r) {
+        return {
+            id: r.id,
+            no_reimburse: r.noReimburse,
+            tanggal: r.tanggal || null,
+            scope: r.scope || 'PROJECT',
+            kategori: r.kategori || 'Donasi',
+            kode_project: r.kodeProject || '',
+            project_name: r.projectName || '',
+            wilayah: (r.wilayah || 'PUSAT').trim().toUpperCase(),
+            nominal_pengajuan: Number(r.nominalPengajuan) || 0,
+            nominal_cair: Number(r.nominalCair) || 0,
+            nominal_potongan: Number(r.nominalPotongan) || 0,
+            status: r.status || 'Pending',
+            no_klaim_klien: r.noKlaimKlien || '',
+            tgl_diajukan_klien: r.tglDiajukanKlien || '',
+            tgl_cair: r.tglCair || '',
+            catatan_negosiasi: r.catatanNegosiasi || '',
+            keterangan: r.keterangan || '',
+            attachment_url: r.attachmentUrl || '',
+            attachment_name: r.attachmentName || '',
+            riwayat_cair_json: Array.isArray(r.riwayatCair) ? r.riwayatCair : [],
+            submitted_by: r.submittedBy || '',
+            submitted_by_id: r.submittedById || '',
+            submitted_by_role: r.submittedByRole || '',
+            submitted_at: r.submittedAt || '',
+            processed_by: r.processedBy || '',
+            processed_at: r.processedAt || ''
+        };
+    },
+    mapReimburseFromDb(r) {
+        let riwayatCair = [];
+        if (Array.isArray(r.riwayat_cair_json)) riwayatCair = r.riwayat_cair_json;
+        else if (typeof r.riwayat_cair_json === 'string' && r.riwayat_cair_json.trim()) {
+            try {
+                const parsed = JSON.parse(r.riwayat_cair_json);
+                if (Array.isArray(parsed)) riwayatCair = parsed;
+            } catch { riwayatCair = []; }
+        }
+        return {
+            id: r.id,
+            noReimburse: r.no_reimburse || '',
+            tanggal: r.tanggal ? String(r.tanggal).slice(0, 10) : '',
+            scope: r.scope || 'PROJECT',
+            kategori: r.kategori || 'Donasi',
+            kodeProject: r.kode_project || '',
+            projectName: r.project_name || '',
+            wilayah: (r.wilayah || 'PUSAT').trim().toUpperCase(),
+            nominalPengajuan: Number(r.nominal_pengajuan) || 0,
+            nominalCair: Number(r.nominal_cair) || 0,
+            nominalPotongan: Number(r.nominal_potongan) || 0,
+            status: r.status || 'Pending',
+            noKlaimKlien: r.no_klaim_klien || '',
+            tglDiajukanKlien: r.tgl_diajukan_klien || '',
+            tglCair: r.tgl_cair || '',
+            catatanNegosiasi: r.catatan_negosiasi || '',
+            keterangan: r.keterangan || '',
+            attachmentUrl: r.attachment_url || '',
+            attachmentName: r.attachment_name || '',
+            riwayatCair,
+            submittedBy: r.submitted_by || '',
+            submittedById: r.submitted_by_id || '',
+            submittedByRole: r.submitted_by_role || '',
+            submittedAt: r.submitted_at || '',
+            processedBy: r.processed_by || '',
+            processedAt: r.processed_at || ''
+        };
     }
 };
