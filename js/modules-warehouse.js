@@ -2007,13 +2007,18 @@ window.ACM_ModulesWarehouse = {
     },
 
     openRekonFromWarehouse(row) {
-        if (!this.canAccessTab('prj-rekon')) {
-            this.showToast('Role Anda tidak memiliki akses ke menu Rekon Subcont.');
+        if (!this.canAccessTab('prj-boq')) {
+            this.showToast('Role Anda tidak memiliki akses ke menu BoQ | Rekon Subcont.');
             return;
         }
+        this.selectedBoqProject = row.kodeProject;
+        this.selectedBoqSubcontFilter = row.subcontId;
+        this.selectedBoqSegmenFilter = 'ALL';
         this.selectedRekonProject = row.kodeProject;
         this.selectedRekonSubcont = row.subcontId;
-        this.switchTab('prj-rekon');
+        this.selectedRekonSegmen = 'ALL';
+        this.boqSubTab = 'rekon';
+        this.switchTab('prj-boq');
     },
 
     // --- MENU 3: REKAP TRANSAKSI WAREHOUSE ---
