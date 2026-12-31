@@ -281,6 +281,21 @@ window.ACM_SupabaseSync = {
                 if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
                 return retry.data || [];
             }
+            if (table === 'finance_transactions' && (msg.includes('wilayah') || msg.includes('schema cache'))) {
+                const legacyRows = rows.map(r => {
+                    const { wilayah, ...rest } = r;
+                    if (wilayah) {
+                        rest.keterangan = `[AREA:${wilayah}]` + (rest.keterangan ? ` ${rest.keterangan}` : '');
+                    }
+                    return rest;
+                });
+                const retry = await supabaseClient
+                    .from(table)
+                    .upsert(legacyRows, { onConflict: conflictCol })
+                    .select();
+                if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
+                return retry.data || [];
+            }
             if (table === 'master_barang' && (msg.includes('harga_satuan') || msg.includes('schema cache'))) {
                 const legacyRows = rows.map(r => {
                     const { harga_satuan, ...rest } = r;
@@ -563,7 +578,7 @@ window.ACM_SupabaseSync = {
                 .map(this.mapFinanceTxFromDb)
                 .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
             this.financeTransactions = restricted
-                ? list.filter(tx => !tx.kodeProject || allowedProjectCodes.has(tx.kodeProject))
+                ? list.filter(tx => (tx.kodeProject && allowedProjectCodes.has(tx.kodeProject)) || (!tx.kodeProject && (!tx.wilayah || this.isRegionAllowed(tx.wilayah))))
                 : list;
         }
         if (resMap.reimbursements) {
@@ -635,7 +650,7 @@ window.ACM_SupabaseSync = {
                     } else if (meta.scope === 'project') {
                         allowed = (this.masterProject || []).some(p => p.kodeProject === mapped.kodeProject);
                     } else if (meta.scope === 'finance_tx') {
-                        allowed = !mapped.kodeProject || (this.masterProject || []).some(p => p.kodeProject === mapped.kodeProject);
+                        allowed = (mapped.kodeProject && (this.masterProject || []).some(p => p.kodeProject === mapped.kodeProject)) || (!mapped.kodeProject && (!mapped.wilayah || this.isRegionAllowed(mapped.wilayah)));
                     } else if (meta.scope === 'reimburse') {
                         allowed = (mapped.kodeProject && (this.masterProject || []).some(p => p.kodeProject === mapped.kodeProject)) || this.isRegionAllowed(mapped.wilayah);
                     } else if (meta.scope === 'warehouse_tx') {
