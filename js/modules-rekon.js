@@ -52,7 +52,7 @@ window.ACM_ModulesRekon = {
 
     getRekonJasaRows() {
         const key = 'rkJasa:' + (this.selectedRekonProject || '') + ':' + (this.selectedRekonSubcont || 'ALL') + ':' + (this.selectedRekonSegmen || 'ALL');
-        return this.memoizeFrame(key, () => (this.subcontBoqLines || [])
+        return this.memoizeFrame(key, () => this.sortBoqItemsByKhsId(this.subcontBoqLines || [], this.selectedRekonProject)
             .filter(s => {
                 if (s.kodeProject !== this.selectedRekonProject) return false;
                 if (this.selectedRekonSubcont !== 'ALL' && s.subcontId !== this.selectedRekonSubcont) return false;
