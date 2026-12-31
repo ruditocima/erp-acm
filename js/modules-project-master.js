@@ -708,7 +708,7 @@ window.ACM_ModulesProjectMaster = {
                 };
 
                 let res = await runSave(dbPayload);
-                if (res.error && (String(res.error.message || '').includes('tipe') || String(res.error.message || '').includes('status_permit') || String(res.error.message || '').includes('status_snd') || String(res.error.message || '').includes('schema cache'))) {
+                if (res.error && (String(res.error.message || '').includes('tipe') || String(res.error.message || '').includes('status_permit') || String(res.error.message || '').includes('status_snd') || String(res.error.message || '').includes('start_date') || String(res.error.message || '').includes('finish_date') || String(res.error.message || '').includes('schema cache'))) {
                     res = await runSave(this.stripLegacyProjectCols(dbPayload));
                 }
 
@@ -904,7 +904,9 @@ window.ACM_ModulesProjectMaster = {
                         { table: 'project_doc_logs', payload: { kode_project: newCode, project_name: newName } },
                         { table: 'project_permit_logs', payload: { kode_project: newCode, project_name: newName } },
                         { table: 'project_snd_logs', payload: { kode_project: newCode, project_name: newName } },
-                        { table: 'finance_transactions', payload: { kode_project: newCode } }
+                        { table: 'finance_transactions', payload: { kode_project: newCode } },
+                        { table: 'client_ba_rekon_documents', payload: { kode_project: newCode, project_name: newName } },
+                        { table: 'reimbursements', payload: { kode_project: newCode, project_name: newName } }
                     ];
                     await Promise.all(
                         childUpdates.map(async (u) => {
@@ -955,6 +957,8 @@ window.ACM_ModulesProjectMaster = {
                 (this.permitLogs || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
                 (this.sndLogs || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
                 (this.financeTransactions || []).forEach(x => { if (x.kodeProject === oldCode) x.kodeProject = newCode; });
+                (this.clientBaRekonDocuments || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
+                (this.reimbursements || []).forEach(x => { if (x.kodeProject === oldCode) { x.kodeProject = newCode; x.projectName = newName; } });
 
                 if (this.selectedBoqProject === oldCode) this.selectedBoqProject = newCode;
                 if (this.selectedRekonProject === oldCode) this.selectedRekonProject = newCode;
