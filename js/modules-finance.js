@@ -2893,14 +2893,10 @@ window.ACM_ModulesFinance = {
         const set = new Set();
         (this.masterProject || []).forEach(p => {
             const r = String(p?.region || '').trim().toUpperCase();
-            if (r) set.add(r);
+            if (r && r !== 'PUSAT') set.add(r);
         });
         const list = Array.from(set).sort();
-        const hasPusatTx = (this.financeTransactions || []).some(tx => {
-            if (!tx || (tx.jenis || '').toUpperCase() !== 'KELUAR') return false;
-            return !tx.kodeProject;
-        });
-        if (hasPusatTx && !set.has('PUSAT')) {
+        if (!(typeof this.isRegionRestricted === 'function' && this.isRegionRestricted())) {
             list.push('PUSAT');
         }
         return list;
@@ -3230,6 +3226,10 @@ window.ACM_ModulesFinance = {
                 reg.biayaItems.push(expItem);
                 allBiayaItems.push(expItem);
             });
+
+            if ((regF === 'ALL' || regF === 'PUSAT') && !(typeof this.isRegionRestricted === 'function' && this.isRegionRestricted())) {
+                ensureRegion('PUSAT');
+            }
 
             const regionRows = Array.from(regionMap.values()).map(r => {
                 r.sisaPiutang = Math.max(0, r.boqFinal - r.sudahCair);
