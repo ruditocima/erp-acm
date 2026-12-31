@@ -7,12 +7,19 @@ window.ACM_ExportPdf = {
 
         window._acmJsPdfPromise = new Promise((resolve) => {
             const script = document.createElement('script');
-            script.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+            script.src = 'js/vendor/jspdf.umd.min.js?v=2.5.1';
             script.async = true;
             script.onload = () => resolve(Boolean(window.jspdf && window.jspdf.jsPDF));
             script.onerror = () => {
-                window._acmJsPdfPromise = null;
-                resolve(false);
+                const cdn = document.createElement('script');
+                cdn.src = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+                cdn.async = true;
+                cdn.onload = () => resolve(Boolean(window.jspdf && window.jspdf.jsPDF));
+                cdn.onerror = () => {
+                    window._acmJsPdfPromise = null;
+                    resolve(false);
+                };
+                document.head.appendChild(cdn);
             };
             document.head.appendChild(script);
         });
