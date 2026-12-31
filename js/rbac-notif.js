@@ -122,26 +122,26 @@ window.ACM_RbacNotif = {
     getAllMenuDefinitions() {
         return [
             { tab: 'dashboard', label: 'Dashboard', group: 'Umum' },
-            { tab: 'prj-khs', label: 'Master KHS & Klien', group: 'Project' },
-            { tab: 'prj-list', label: 'Master Project', group: 'Project' },
-            { tab: 'prj-permit', label: 'Update Permit', group: 'Project' },
-            { tab: 'prj-snd', label: 'Update SND', group: 'Project' },
-            { tab: 'prj-keuangan-summary', label: 'Keuangan: Ringkasan & Rekapitulasi', group: 'Project' },
-            { tab: 'prj-keuangan-detail', label: 'Keuangan: Detail per Project', group: 'Project' },
-            { tab: 'reimburse-submit', label: 'Ajukan Reimburse', group: 'Project' },
-            { tab: 'prj-rekon-client', label: 'Rekon Klien', group: 'Project' },
+            { tab: 'prj-list', label: 'Master Project', group: 'Project & Klien' },
+            { tab: 'prj-khs', label: 'Master KHS & Klien', group: 'Project & Klien' },
+            { tab: 'prj-rekon-client', label: 'Rekon Klien', group: 'Project & Klien' },
+            { tab: 'prj-keuangan-summary', label: 'Keuangan: Ringkasan & Rekapitulasi', group: 'Project & Klien' },
+            { tab: 'prj-keuangan-detail', label: 'Keuangan: Detail per Project', group: 'Project & Klien' },
+            { tab: 'reimburse-submit', label: 'Ajukan Reimburse', group: 'Project & Klien' },
             { tab: 'prj-subcont', label: 'Data Subcont', group: 'Subcont' },
             { tab: 'prj-boq', label: 'BoQ | SPK Subcont', group: 'Subcont' },
-            { tab: 'prj-subcont-inv', label: 'Invoice Subcont', group: 'Subcont' },
             { tab: 'prj-rekon', label: 'Rekon Subcont', group: 'Subcont' },
-            { tab: 'waspang-daily', label: 'Update Waspang', group: 'Waspang' },
+            { tab: 'prj-subcont-inv', label: 'Invoice Subcont', group: 'Subcont' },
+            { tab: 'doccontrol_doc', label: 'Update Dokumen (Status Dok)', group: 'Menu Update' },
+            { tab: 'doccontrol_po', label: 'Update Dokumen (Status PO)', group: 'Menu Update' },
+            { tab: 'prj-permit', label: 'Update Permit', group: 'Menu Update' },
+            { tab: 'prj-snd', label: 'Update SND', group: 'Menu Update' },
+            { tab: 'waspang-daily', label: 'Update Waspang', group: 'Menu Update' },
             { tab: 'acc-notif', label: 'Notif & Antrian', group: 'Accounting' },
-            { tab: 'acc-transaksi', label: 'Transaksi Keuangan', group: 'Accounting' },
-            { tab: 'acc-client-inv', label: 'Invoice Klien & Rekap CB', group: 'Accounting' },
-            { tab: 'acc-subcont-pay', label: 'Bayar Subcont', group: 'Accounting' },
-            { tab: 'acc-rekap-bulanan', label: 'Rekap Bulanan', group: 'Accounting' },
-            { tab: 'doccontrol_doc', label: 'Status Dokumen', group: 'Doc Control' },
-            { tab: 'doccontrol_po', label: 'Status PO', group: 'Doc Control' },
+            { tab: 'acc-client-inv', label: 'Klien: Invoice & Rekap CB', group: 'Accounting' },
+            { tab: 'acc-rekap-bulanan', label: 'Klien: Rekap Bulanan', group: 'Accounting' },
+            { tab: 'acc-subcont-pay', label: 'Subcont: Bayar Tagihan', group: 'Accounting' },
+            { tab: 'acc-transaksi', label: 'Kas & Reimburse', group: 'Accounting' },
             { tab: 'wh-master', label: 'Gudang & Stok', group: 'Warehouse' },
             { tab: 'wh-mutasi', label: 'Mutasi & BAST', group: 'Warehouse' },
             { tab: 'wh-rekap-tx', label: 'Rekap Transaksi', group: 'Warehouse' },
@@ -332,10 +332,11 @@ window.ACM_RbacNotif = {
         if (mod === 'admin') return this.canPerm('admin_config', 'R');
 
         const moduleTabs = {
-            project: ['prj-khs', 'prj-list', 'prj-permit', 'prj-snd', 'prj-keuangan', 'reimburse-submit', 'prj-rekon-client', 'prj-subcont', 'prj-boq', 'prj-subcont-inv', 'prj-rekon'],
-            subcont_group: ['prj-subcont', 'prj-boq', 'prj-subcont-inv', 'prj-rekon'],
+            project: ['prj-list', 'prj-khs', 'prj-rekon-client', 'prj-keuangan', 'reimburse-submit'],
+            subcont_group: ['prj-subcont', 'prj-boq', 'prj-rekon', 'prj-subcont-inv'],
+            menu_update: ['doccontrol', 'prj-permit', 'prj-snd', 'waspang-daily'],
             waspang: ['waspang-daily'],
-            accounting: ['acc-notif', 'acc-transaksi', 'acc-client-inv', 'acc-subcont-pay', 'acc-rekap-bulanan'],
+            accounting: ['acc-notif', 'acc-client-inv', 'acc-rekap-bulanan', 'acc-subcont-pay', 'acc-transaksi'],
             doccontrol: ['doccontrol'],
             warehouse: ['wh-master', 'wh-mutasi', 'wh-rekap-tx', 'wh-rekap-prj']
         };
@@ -712,7 +713,7 @@ window.ACM_RbacNotif = {
         if (t === 'CLIENT_BAREKON_APPROVED') return ['SM', 'PM', 'ACC', 'DC', 'BOD', 'SUPER_ADMIN'];
         if (t === 'CLIENT_BAREKON_REJECTED') return ['SM', 'PM', 'SUPER_ADMIN'];
         if (t === 'REIMBURSE_SUBMITTED') return ['ACC', 'BOD', 'SUPER_ADMIN'];
-        if (t === 'REIMBURSE_PROCESSED') return ['PM', 'SM', 'BOD', 'SUPER_ADMIN'];
+        if (t === 'REIMBURSE_PROCESSED') return ['PM', 'SM', 'SPV', 'WSP', 'DC', 'WH', 'BOD', 'SUPER_ADMIN'];
         if (t === 'WH_BAST_SUBMITTED') return ['PM', 'SUPER_ADMIN'];
         if (t === 'WH_BAST_APPROVED') return ['WH', 'SM', 'SPV', 'WSP', 'PM', 'SUPER_ADMIN'];
         if (t === 'WH_BAST_REJECTED') return ['WH', 'SM', 'SPV', 'WSP', 'SUPER_ADMIN'];
