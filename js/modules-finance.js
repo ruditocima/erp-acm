@@ -1794,6 +1794,7 @@ window.ACM_ModulesFinance = {
                 if (!inv || inv.statusPembayaran !== 'LUNAS') return;
                 const poKey = (inv.noPO || '').trim().toLowerCase();
                 const prj = poKey ? poMap.get(poKey) : null;
+                const wilayah = String(prj?.region || inv.area || '').trim().toUpperCase() || '-';
                 entries.push({
                     id: 'CINV-' + inv.id,
                     source: 'CLIENT',
@@ -1802,6 +1803,7 @@ window.ACM_ModulesFinance = {
                     jenis: 'MASUK',
                     kategori: 'Penerimaan Invoice Klien',
                     kodeProject: prj ? prj.kodeProject : '',
+                    wilayah,
                     projectName: inv.lokasiPekerjaan || prj?.projectName || '-',
                     noReferensi: inv.noInvoice || inv.noPO || '-',
                     metodeBayar: 'Cash & Bank',
@@ -1816,6 +1818,8 @@ window.ACM_ModulesFinance = {
             // 2. Pencairan Pembayaran Subcont (Paid)
             (this.subcontInvoices || []).forEach(inv => {
                 if (!inv || inv.status !== 'Paid') return;
+                const prj = inv.kodeProject ? this.getProjectByCode(inv.kodeProject) : null;
+                const wilayah = String(prj?.region || '').trim().toUpperCase() || 'PUSAT';
                 entries.push({
                     id: 'SINV-' + inv.id,
                     source: 'SUBCONT',
@@ -1824,6 +1828,7 @@ window.ACM_ModulesFinance = {
                     jenis: 'KELUAR',
                     kategori: 'Pembayaran Subcont',
                     kodeProject: inv.kodeProject || '',
+                    wilayah,
                     projectName: inv.projectName || '-',
                     noReferensi: inv.noKwitansi || inv.noInvoice || '-',
                     metodeBayar: 'Transfer Bank',
@@ -1839,6 +1844,9 @@ window.ACM_ModulesFinance = {
             (this.financeTransactions || []).forEach(tx => {
                 if (!tx) return;
                 const prj = tx.kodeProject ? this.getProjectByCode(tx.kodeProject) : null;
+                const wilayah = prj
+                    ? (String(prj.region || '').trim().toUpperCase() || 'PUSAT')
+                    : ((tx.wilayah || '').trim().toUpperCase() || 'PUSAT');
                 entries.push({
                     id: tx.id,
                     rawTx: tx,
@@ -1848,7 +1856,8 @@ window.ACM_ModulesFinance = {
                     jenis: (tx.jenis || 'KELUAR').toUpperCase() === 'MASUK' ? 'MASUK' : 'KELUAR',
                     kategori: tx.kategori || 'Lain-lain',
                     kodeProject: tx.kodeProject || '',
-                    projectName: prj ? prj.projectName : (tx.kodeProject || 'Umum / Operasional Kantor'),
+                    wilayah,
+                    projectName: prj ? prj.projectName : (tx.kodeProject || ('Umum • Area ' + wilayah)),
                     noReferensi: tx.noReferensi || '-',
                     metodeBayar: tx.metodeBayar || 'Transfer Bank',
                     nominal: Number(tx.nominal) || 0,
@@ -1900,6 +1909,7 @@ window.ACM_ModulesFinance = {
                         || (e.keterangan || '').toLowerCase().includes(q)
                         || (e.kategori || '').toLowerCase().includes(q)
                         || (e.kodeProject || '').toLowerCase().includes(q)
+                        || (e.wilayah || '').toLowerCase().includes(q)
                         || (e.projectName || '').toLowerCase().includes(q)
                         || (e.metodeBayar || '').toLowerCase().includes(q)
                         || (e.createdBy || '').toLowerCase().includes(q);
@@ -2218,6 +2228,30 @@ window.ACM_ModulesFinance = {
         });
     },
 
+    getFinTxRegionOptions() {
+        const list = typeof this.getFinSummaryFilterRegions === 'function'
+            ? [...this.getFinSummaryFilterRegions()]
+            : ['PUSAT'];
+        const cur = String(this.formFinanceTx?.wilayah || '').trim().toUpperCase();
+        if (cur && !list.includes(cur)) list.push(cur);
+        if (!list.includes('PUSAT') && !(typeof this.isRegionRestricted === 'function' && this.isRegionRestricted())) {
+            list.push('PUSAT');
+        }
+        return list;
+    },
+
+    onFormFinanceTxProjectChange(kodeProject) {
+        this.formFinanceTx.kodeProject = kodeProject || '';
+        const prj = kodeProject ? this.getProjectByCode(kodeProject) : null;
+        if (prj && prj.region) {
+            this.formFinanceTx.wilayah = String(prj.region).trim().toUpperCase();
+        } else if (typeof this.isRegionRestricted === 'function' && this.isRegionRestricted()) {
+            this.formFinanceTx.wilayah = this.getDefaultUserRegion().toUpperCase();
+        } else if (!this.formFinanceTx.wilayah) {
+            this.formFinanceTx.wilayah = 'PUSAT';
+        }
+    },
+
     openFinanceTxModal(tx = null) {
         if (!this.canPerm('finance_tx', tx ? 'U' : 'C')) {
             this.showToast('Akses ditolak: Anda tidak memiliki izin mengelola transaksi keuangan.');
@@ -2226,11 +2260,16 @@ window.ACM_ModulesFinance = {
         if (tx) {
             this.finTxEditingId = tx.id;
             this.modalTitle = 'Edit Transaksi Keuangan Manual';
+            const prj = tx.kodeProject ? this.getProjectByCode(tx.kodeProject) : null;
+            const resolvedArea = prj
+                ? String(prj.region || '').trim().toUpperCase()
+                : (String(tx.wilayah || '').trim().toUpperCase() || 'PUSAT');
             this.formFinanceTx = {
                 tanggal: tx.tanggal || new Date().toISOString().split('T')[0],
                 jenis: tx.jenis || 'KELUAR',
                 kategori: tx.kategori || 'Operasional Lapangan',
                 kodeProject: tx.kodeProject || '',
+                wilayah: resolvedArea,
                 noReferensi: tx.noReferensi || '',
                 metodeBayar: tx.metodeBayar || 'Transfer Bank',
                 nominal: Number(tx.nominal) || 0,
@@ -2242,11 +2281,16 @@ window.ACM_ModulesFinance = {
             const prePrj = (this.finTxFilter?.project && !['ALL', 'GENERAL'].includes(this.finTxFilter.project))
                 ? this.finTxFilter.project
                 : '';
+            const prjObj = prePrj ? this.getProjectByCode(prePrj) : null;
+            const defArea = prjObj
+                ? String(prjObj.region || '').trim().toUpperCase()
+                : ((typeof this.isRegionRestricted === 'function' && this.isRegionRestricted()) ? this.getDefaultUserRegion().toUpperCase() : 'PUSAT');
             this.formFinanceTx = {
                 tanggal: new Date().toISOString().split('T')[0],
                 jenis: 'KELUAR',
                 kategori: 'Operasional Lapangan',
                 kodeProject: prePrj,
+                wilayah: defArea || 'PUSAT',
                 noReferensi: '',
                 metodeBayar: 'Transfer Bank',
                 nominal: 0,
@@ -2285,13 +2329,20 @@ window.ACM_ModulesFinance = {
             return;
         }
 
+        const kodeProject = (f.kodeProject || '').trim();
+        const prj = kodeProject ? this.getProjectByCode(kodeProject) : null;
+        const wilayah = prj
+            ? (String(prj.region || '').trim().toUpperCase() || 'PUSAT')
+            : (String(f.wilayah || '').trim().toUpperCase() || 'PUSAT');
+
         const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
         const txObj = {
             id: isEdit ? this.finTxEditingId : ('FTX-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5)),
             tanggal: f.tanggal || new Date().toISOString().split('T')[0],
             jenis: f.jenis === 'MASUK' ? 'MASUK' : 'KELUAR',
             kategori,
-            kodeProject: (f.kodeProject || '').trim(),
+            kodeProject,
+            wilayah,
             noReferensi: (f.noReferensi || '').trim(),
             metodeBayar: f.metodeBayar || 'Transfer Bank',
             nominal,
@@ -3170,6 +3221,8 @@ window.ACM_ModulesFinance = {
                 let wilayah = 'PUSAT';
                 if (prj) {
                     wilayah = normRegion(prj.region);
+                } else if ((tx.wilayah || '').trim()) {
+                    wilayah = normRegion(tx.wilayah);
                 } else {
                     const hay = ((tx.keterangan || '') + ' ' + (tx.noReferensi || '')).toUpperCase();
                     if (hay.includes('PUSAT')) {
