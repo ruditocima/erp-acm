@@ -2417,6 +2417,18 @@
                             onClick: () => this.switchTab('acc-subcont-pay')
                         });
                     }
+                    const pendingRmb = (this.reimbursements || []).filter(r => r.status === 'Pending');
+                    if (pendingRmb.length > 0) {
+                        items.push({
+                            id: 'act-acc-rmb',
+                            badge: 'REIMBURSEMENT',
+                            badgeClass: 'bg-amber-500/20 text-amber-300',
+                            title: pendingRmb.length + ' Pengajuan Reimbursement Menunggu Verifikasi',
+                            subtitle: 'Total: ' + this.formatRupiah(pendingRmb.reduce((s, r) => s + (Number(r.nominalPengajuan) || 0), 0)),
+                            actionLabel: 'Proses Klaim →',
+                            onClick: () => { this.accTransaksiSubTab = 'reimburse'; this.switchTab('acc-transaksi'); }
+                        });
+                    }
                 }
 
                 if (roleKey === 'DC' && this.canPerm('doc_control', 'U')) {
