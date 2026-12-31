@@ -260,6 +260,27 @@ window.ACM_SupabaseSync = {
                 if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
                 return retry.data || [];
             }
+           if (table === 'reimbursements' && (msg.includes('no_rekening_tujuan') || msg.includes('verified_') || msg.includes('tgl_bayar_talangan') || msg.includes('ref_bayar_talangan') || msg.includes('schema cache'))) {
+                const legacyRows = rows.map(r => {
+                    const { no_rekening_tujuan, verified_by, verified_at, tgl_bayar_talangan, ref_bayar_talangan, ...rest } = r;
+                    if (no_rekening_tujuan) {
+                        rest.keterangan = `[REK:${no_rekening_tujuan}]` + (rest.keterangan ? ` ${rest.keterangan}` : '');
+                    }
+                    const tags = [];
+                    if (verified_by) tags.push(`[VER:${verified_by}|${verified_at || ''}]`);
+                    if (tgl_bayar_talangan) tags.push(`[PAY:${tgl_bayar_talangan}|${ref_bayar_talangan || ''}]`);
+                    if (tags.length > 0) {
+                        rest.catatan_negosiasi = tags.join(' ') + (rest.catatan_negosiasi ? ` ${rest.catatan_negosiasi}` : '');
+                    }
+                    return rest;
+                });
+                const retry = await supabaseClient
+                    .from(table)
+                    .upsert(legacyRows, { onConflict: conflictCol })
+                    .select();
+                if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
+                return retry.data || [];
+            }
             if (table === 'master_barang' && (msg.includes('harga_satuan') || msg.includes('schema cache'))) {
                 const legacyRows = rows.map(r => {
                     const { harga_satuan, ...rest } = r;
