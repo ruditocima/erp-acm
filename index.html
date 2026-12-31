@@ -106,6 +106,10 @@
 
                     <nav class="p-2.5 space-y-1 text-xs">
                         <a x-show="canAccessTab('dashboard')" href="#" @click.prevent="switchTab('dashboard')" :class="currentTab === 'dashboard' ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="layout-dashboard" class="w-4 h-4 shrink-0"></i> Dashboard</a>
+                        <a x-show="canAccessTab('acc-notif')" href="#" @click.prevent="switchTab('acc-notif')" :class="currentTab === 'acc-notif' ? 'bg-rose-500/15 text-rose-300 border-rose-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center justify-between px-3 py-2 rounded-lg border border-transparent transition">
+                            <span class="flex items-center gap-2.5"><i data-lucide="bell-ring" class="w-4 h-4 shrink-0"></i><span>Notifikasi &amp; Antrian</span></span>
+                            <span x-show="unreadNotificationsCount() > 0" class="text-[9px] bg-rose-500 text-white font-bold px-1.5 py-0.2 rounded-full" x-text="unreadNotificationsCount()"></span>
+                        </a>
 
                         <!-- 1. PROJECT & KLIEN -->
                         <template x-if="canAccessModule('project')">
@@ -150,18 +154,14 @@
                             </div>
                         </template>
 
-                        <!-- 4. ACCOUNTING & FINANCE (DIPISAH KLIEN vs SUBCONT vs KAS) -->
+                        <!-- 4. ACCOUNTING -->
                         <template x-if="canAccessModule('accounting')">
                             <div class="pt-2.5">
-                                <div class="flex items-center justify-between px-3 mb-1"><span class="text-[10px] font-semibold text-emerald-400/80 uppercase tracking-wider">Accounting</span><span x-show="unreadNotificationsCount() > 0" class="text-[9px] bg-rose-500 text-white font-bold px-1.5 py-0.2 rounded-full" x-text="unreadNotificationsCount()"></span></div>
+                                <div class="px-3 mb-1 text-[10px] font-semibold text-emerald-400/80 uppercase tracking-wider">Accounting</div>
                                 <div class="space-y-0.5">
-                                    <a x-show="canAccessTab('acc-notif')" href="#" @click.prevent="switchTab('acc-notif')" :class="currentTab === 'acc-notif' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="bell-ring" class="w-3.5 h-3.5 shrink-0"></i> Notifikasi &amp; Antrian</a>
-                                    <div x-show="canAccessTab('acc-client-inv') || canAccessTab('acc-rekap-bulanan')" class="px-3 pt-1.5 pb-0.5 text-[9px] font-semibold text-slate-500 uppercase tracking-wider">Klien</div>
                                     <a x-show="canAccessTab('acc-client-inv')" href="#" @click.prevent="switchTab('acc-client-inv')" :class="currentTab === 'acc-client-inv' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 shrink-0"></i> Invoice Klien &amp; CB</a>
                                     <a x-show="canAccessTab('acc-rekap-bulanan')" href="#" @click.prevent="switchTab('acc-rekap-bulanan')" :class="currentTab === 'acc-rekap-bulanan' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="bar-chart-3" class="w-3.5 h-3.5 shrink-0"></i> Rekap Bulanan</a>
-                                    <div x-show="canAccessTab('acc-subcont-pay')" class="px-3 pt-1.5 pb-0.5 text-[9px] font-semibold text-slate-500 uppercase tracking-wider">Subcont</div>
-                                    <a x-show="canAccessTab('acc-subcont-pay')" href="#" @click.prevent="switchTab('acc-subcont-pay')" :class="currentTab === 'acc-subcont-pay' ? 'bg-amber-500/15 text-amber-300 border-amber-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="wallet" class="w-3.5 h-3.5 shrink-0"></i> Bayar Subcont</a>
-                                    <div x-show="canAccessTab('acc-transaksi')" class="px-3 pt-1.5 pb-0.5 text-[9px] font-semibold text-slate-500 uppercase tracking-wider">Kas &amp; Reimburse</div>
+                                    <a x-show="canAccessTab('acc-subcont-pay')" href="#" @click.prevent="switchTab('acc-subcont-pay')" :class="currentTab === 'acc-subcont-pay' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="wallet" class="w-3.5 h-3.5 shrink-0"></i> Bayar Subcont</a>
                                     <a x-show="canAccessTab('acc-transaksi')" href="#" @click.prevent="switchTab('acc-transaksi')" :class="currentTab === 'acc-transaksi' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="trending-up" class="w-3.5 h-3.5 shrink-0"></i> Transaksi &amp; Reimburse</a>
                                 </div>
                             </div>
@@ -3304,20 +3304,20 @@ do $$ begin alter publication supabase_realtime add table public.reimbursements;
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
 <script defer src="js/config.js?v=1.1"></script>
-<script defer src="js/state.js?v=1.6"></script>
-<script defer src="js/helpers.js?v=1.7"></script>
+<script defer src="js/state.js?v=1.7"></script>
+<script defer src="js/helpers.js?v=1.8"></script>
 <script defer src="js/rbac-notif.js?v=1.5"></script>
-<script defer src="js/auth.js?v=1.4"></script>
-<script defer src="js/supabase-mappers.js?v=1.2"></script>
-<script defer src="js/supabase-sync.js?v=1.5"></script>
-<script defer src="js/modules-project-master.js?v=1.1"></script>
+<script defer src="js/auth.js?v=1.5"></script>
+<script defer src="js/supabase-mappers.js?v=1.3"></script>
+<script defer src="js/supabase-sync.js?v=1.6"></script>
+<script defer src="js/modules-project-master.js?v=1.2"></script>
 <script defer src="js/modules-project-boq.js?v=1.2"></script>
-<script defer src="js/modules-rekon.js?v=1.1"></script>
-<script defer src="js/modules-rekon-client.js?v=1.1"></script>
-<script defer src="js/modules-documents.js?v=1.1"></script>
+<script defer src="js/modules-rekon.js?v=1.2"></script>
+<script defer src="js/modules-rekon-client.js?v=1.2"></script>
+<script defer src="js/modules-documents.js?v=1.2"></script>
 <script defer src="js/modules-finance.js?v=1.6"></script>
 <script defer src="js/modules-warehouse.js?v=1.1"></script>
-<script defer src="js/export-pdf.js?v=1.3"></script>
+<script defer src="js/export-pdf.js?v=1.4"></script>
 <script defer src="js/app.js?v=1.0"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
 <script>
