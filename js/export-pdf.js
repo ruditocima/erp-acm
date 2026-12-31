@@ -2711,6 +2711,404 @@ window.ACM_ExportPdf = {
             this.showToast('PNG "' + filename + '" berhasil diunduh.');
         };
 
+       if (typeof canvas.toBlob === 'function') {
+            canvas.toBlob((blob) => {
+                if (blob) triggerDownload(URL.createObjectURL(blob), true);
+                else triggerDownload(canvas.toDataURL('image/png'), false);
+            }, 'image/png');
+        } else {
+            triggerDownload(canvas.toDataURL('image/png'), false);
+        }
+    },
+
+    exportProjectFinanceSummaryPNG() {
+        if (typeof this.getProjectFinanceSummaryReport !== 'function') {
+            this.showToast('Data Rekapitulasi Keuangan belum siap.');
+            return;
+        }
+        const rep = this.getProjectFinanceSummaryReport();
+        if (!rep) return;
+
+        const f = this.finSummaryFilter || {};
+        const monthMap = {
+            '01': 'Januari', '02': 'Februari', '03': 'Maret', '04': 'April',
+            '05': 'Mei', '06': 'Juni', '07': 'Juli', '08': 'Agustus',
+            '09': 'September', '10': 'Oktober', '11': 'November', '12': 'Desember'
+        };
+        const regLabel = (f.region && f.region !== 'ALL') ? f.region : 'Semua';
+        const monLabel = (f.month && f.month !== 'ALL') ? (monthMap[f.month] || f.month) : 'Semua';
+        const yrLabel = (f.year && f.year !== 'ALL') ? f.year : 'Semua';
+
+        const now = new Date();
+        const shortMonths = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
+        const printedStr = `Dicetak: ${now.getDate()} ${shortMonths[now.getMonth()]} ${now.getFullYear()}, ${String(now.getHours()).padStart(2, '0')}.${String(now.getMinutes()).padStart(2, '0')}`;
+
+        const fmtNum = (v, blankIfZero = true) => {
+            const n = Math.round(Number(v) || 0);
+            if (blankIfZero && n === 0) return '';
+            return n.toLocaleString('id-ID');
+        };
+        const fmtPct = (v, show = true) => {
+            if (!show || v === null || v === undefined) return '';
+            return (Number(v) || 0).toFixed(1).replace('.', ',') + '%';
+        };
+
+        const t = rep.totals;
+        const t1Rows = [
+            ...rep.regionRows.map(r => ({
+                type: 'data',
+                wilayah: r.wilayah,
+                site: fmtNum(r.totalSite, true),
+                poAwal: fmtNum(r.poAwal, true),
+                boqFinal: fmtNum(r.boqFinal, true),
+                cair: fmtNum(r.sudahCair, true),
+                piutang: fmtNum(r.sisaPiutang, true),
+                subcont: fmtNum(r.subcont, true),
+                kantor: fmtNum(r.kantor, true),
+                gaji: fmtNum(r.gaji, true),
+                totalBiaya: fmtNum(r.totalBiaya, true),
+                profit: fmtNum(r.profit, r.boqFinal === 0 && r.totalBiaya === 0),
+                profitNeg: r.profit < 0,
+                pctProfit: fmtPct(r.pctProfit, r.pctProfit !== null)
+            })),
+            {
+                type: 'total',
+                wilayah: 'TOTAL KESELURUHAN',
+                site: fmtNum(t.totalSite, false),
+                poAwal: fmtNum(t.poAwal, false),
+                boqFinal: fmtNum(t.boqFinal, false),
+                cair: fmtNum(t.sudahCair, false),
+                piutang: fmtNum(t.sisaPiutang, false),
+                subcont: fmtNum(t.subcont, false),
+                kantor: fmtNum(t.kantor, false),
+                gaji: fmtNum(t.gaji, false),
+                totalBiaya: fmtNum(t.totalBiaya, false),
+                profit: fmtNum(t.profit, false),
+                profitNeg: t.profit < 0,
+                pctProfit: fmtPct(t.pctProfit, true)
+            }
+        ];
+
+        const t2Rows = rep.cashflowRows;
+
+        const scale = 2;
+        const pageW = 1360;
+        const padX = 28;
+        const contentW = pageW - padX * 2;
+        const bannerH = 66;
+        const kpiH = 82;
+        const secTitleH = 34;
+        const thH = 34;
+        const rowH = 30;
+        const gap = 20;
+
+        const pageH = 22 + bannerH + 18 + kpiH + 22
+            + secTitleH + thH + t1Rows.length * rowH + gap
+            + secTitleH + thH + t2Rows.length * rowH + 26;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = pageW * scale;
+        canvas.height = pageH * scale;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(scale, scale);
+
+        const drawRoundRect = (x, y, w, h, r) => {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+        };
+
+        const drawBlueLink = (txt, rightX, midY, fontStr) => {
+            ctx.font = fontStr;
+            ctx.fillStyle = '#1d4ed8';
+            ctx.textAlign = 'right';
+            ctx.fillText(txt, rightX, midY);
+            const tw = ctx.measureText(txt).width;
+            ctx.strokeStyle = '#1d4ed8';
+            ctx.lineWidth = 0.85;
+            ctx.beginPath();
+            ctx.moveTo(rightX - tw, midY + 6.5);
+            ctx.lineTo(rightX, midY + 6.5);
+            ctx.stroke();
+        };
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, pageW, pageH);
+
+        let curY = 22;
+        ctx.fillStyle = '#0f172a';
+        drawRoundRect(padX, curY, contentW, bannerH, 8);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 16px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('DASHBOARD KEUANGAN YOFC — RINGKASAN & REKAPITULASI KEUANGAN', padX + 18, curY + 24);
+
+        ctx.fillStyle = '#93c5fd';
+        ctx.font = '500 11.5px Inter, system-ui, sans-serif';
+        ctx.fillText(`Filter: Wilayah (${regLabel}) | Bulan (${monLabel}) | Tahun (${yrLabel})`, padX + 18, curY + 46);
+
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '500 11.5px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(printedStr, padX + contentW - 18, curY + 34);
+
+        curY += bannerH + 18;
+
+        const kpiGap = 14;
+        const kpiW = (contentW - kpiGap * 5) / 6;
+        const kpiCards = [
+            { title: 'TOTAL SITE (UNIK)', val: fmtNum(t.totalSite, false), accent: '#f59e0b', valColor: '#1d4ed8' },
+            { title: 'TOTAL BOQ FINAL', val: fmtNum(t.boqFinal, false), accent: '#f59e0b', valColor: '#0f172a' },
+            { title: 'SUDAH CAIR (CB)', val: fmtNum(t.sudahCair, false), accent: '#2563eb', valColor: '#1d4ed8' },
+            { title: 'SISA PIUTANG', val: fmtNum(t.sisaPiutang, false), accent: '#2563eb', valColor: '#1d4ed8' },
+            { title: 'TOTAL BIAYA (SUB+KNT+GAJI)', val: fmtNum(t.totalBiaya, false), accent: '#2563eb', valColor: '#1d4ed8' },
+            { title: `PROFIT (${fmtPct(t.pctProfit, true)})`, val: fmtNum(t.profit, false), accent: t.profit >= 0 ? '#10b981' : '#e11d48', valColor: t.profit >= 0 ? '#047857' : '#be123c' }
+        ];
+
+        kpiCards.forEach((c, i) => {
+            const x = padX + i * (kpiW + kpiGap);
+            ctx.fillStyle = '#f8fafc';
+            drawRoundRect(x, curY, kpiW, kpiH, 8);
+            ctx.fill();
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            ctx.fillStyle = c.accent;
+            drawRoundRect(x, curY, kpiW, 4, 2);
+            ctx.fill();
+
+            ctx.textAlign = 'left';
+            ctx.fillStyle = '#475569';
+            ctx.font = 'bold 10px Inter, system-ui, sans-serif';
+            ctx.fillText(c.title, x + 14, curY + 26);
+
+            ctx.fillStyle = c.valColor;
+            ctx.font = 'bold 17px "JetBrains Mono", Inter, monospace';
+            ctx.fillText(c.val, x + 14, curY + 55);
+        });
+
+        curY += kpiH + 22;
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 13.5px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('I. REKAPITULASI KEUANGAN PER WILAYAH', padX, curY + 12);
+        curY += secTitleH;
+
+        const t1Cols = [
+            { label: 'Wilayah', w: 152, align: 'left' },
+            { label: 'Total Site', w: 72, align: 'right' },
+            { label: 'PO Awal', w: 118, align: 'right' },
+            { label: 'BOQ Final', w: 118, align: 'right' },
+            { label: 'Sudah Cair', w: 118, align: 'right' },
+            { label: 'Sisa Piutang', w: 118, align: 'right' },
+            { label: 'Subcont', w: 110, align: 'right' },
+            { label: 'Kantor', w: 110, align: 'right' },
+            { label: 'Gaji', w: 106, align: 'right' },
+            { label: 'Total Biaya', w: 112, align: 'right' },
+            { label: 'Profit', w: 108, align: 'right' },
+            { label: '% Profit', w: 62, align: 'right' }
+        ];
+
+        const t1ColX = [];
+        let acc1 = padX;
+        t1Cols.forEach(c => { t1ColX.push(acc1); acc1 += c.w; });
+
+        ctx.fillStyle = '#162238';
+        ctx.fillRect(padX, curY, contentW, thH);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= t1Cols.length; i++) {
+            const x = i < t1Cols.length ? t1ColX[i] : padX + contentW;
+            ctx.beginPath();
+            ctx.moveTo(x, curY);
+            ctx.lineTo(x, curY + thH);
+            ctx.stroke();
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px Inter, system-ui, sans-serif';
+        t1Cols.forEach((c, ci) => {
+            ctx.textAlign = c.align;
+            const tx = c.align === 'left' ? t1ColX[ci] + 10 : t1ColX[ci] + c.w - 10;
+            ctx.fillText(c.label, tx, curY + thH / 2);
+        });
+        curY += thH;
+
+        const linkColsT1 = new Set([1, 3, 4, 5, 6, 7, 8, 9]);
+        t1Rows.forEach(r => {
+            const isTotal = r.type === 'total';
+            ctx.fillStyle = isTotal ? '#f1f5f9' : '#ffffff';
+            ctx.fillRect(padX, curY, contentW, rowH);
+
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.moveTo(padX, curY + rowH);
+            ctx.lineTo(padX + contentW, curY + rowH);
+            for (let i = 0; i <= t1Cols.length; i++) {
+                const x = i < t1Cols.length ? t1ColX[i] : padX + contentW;
+                ctx.moveTo(x, curY);
+                ctx.lineTo(x, curY + rowH);
+            }
+            ctx.stroke();
+
+            const midY = curY + rowH / 2;
+            const fontStr = (isTotal ? 'bold ' : '500 ') + '11px Inter, system-ui, sans-serif';
+            const vals = [r.wilayah, r.site, r.poAwal, r.boqFinal, r.cair, r.piutang, r.subcont, r.kantor, r.gaji, r.totalBiaya, r.profit, r.pctProfit];
+
+            vals.forEach((val, ci) => {
+                if (!val) return;
+                if (ci === 0) {
+                    ctx.font = 'bold 11px Inter, system-ui, sans-serif';
+                    ctx.fillStyle = '#0f172a';
+                    ctx.textAlign = 'left';
+                    ctx.fillText(val, t1ColX[0] + 10, midY);
+                    return;
+                }
+                const rightX = t1ColX[ci] + t1Cols[ci].w - 10;
+                if (linkColsT1.has(ci)) {
+                    drawBlueLink(val, rightX, midY, fontStr);
+                } else {
+                    ctx.font = fontStr;
+                    ctx.fillStyle = (ci === 10 && r.profitNeg) ? '#dc2626' : '#0f172a';
+                    ctx.textAlign = 'right';
+                    ctx.fillText(val, rightX, midY);
+                }
+            });
+
+            curY += rowH;
+        });
+
+        curY += gap;
+
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 13.5px Inter, system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('II. RINGKASAN ARUS KAS & BIAYA PROJECT', padX, curY + 12);
+        curY += secTitleH;
+
+        const t2Cols = [
+            { label: 'NO', w: 68, align: 'left' },
+            { label: 'URAIAN', w: 646, align: 'left' },
+            { label: 'JML SITE / ITEM', w: 210, align: 'right' },
+            { label: 'NILAI (RP)', w: 230, align: 'right' },
+            { label: '% DARI BOQ', w: 150, align: 'right' }
+        ];
+
+        const t2ColX = [];
+        let acc2 = padX;
+        t2Cols.forEach(c => { t2ColX.push(acc2); acc2 += c.w; });
+
+        ctx.fillStyle = '#162238';
+        ctx.fillRect(padX, curY, contentW, thH);
+        ctx.strokeStyle = '#334155';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= t2Cols.length; i++) {
+            const x = i < t2Cols.length ? t2ColX[i] : padX + contentW;
+            ctx.beginPath();
+            ctx.moveTo(x, curY);
+            ctx.lineTo(x, curY + thH);
+            ctx.stroke();
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 11px Inter, system-ui, sans-serif';
+        t2Cols.forEach((c, ci) => {
+            ctx.textAlign = c.align;
+            const tx = c.align === 'left' ? t2ColX[ci] + 10 : t2ColX[ci] + c.w - 10;
+            ctx.fillText(c.label, tx, curY + thH / 2);
+        });
+        curY += thH;
+
+        t2Rows.forEach(r => {
+            let bg = '#ffffff';
+            if (r.type === 'section') bg = '#dbeafe';
+            else if (r.type === 'subtotal') bg = '#f1f5f9';
+            else if (r.type === 'highlight') bg = '#fef9c3';
+
+            ctx.fillStyle = bg;
+            ctx.fillRect(padX, curY, contentW, rowH);
+
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.moveTo(padX, curY + rowH);
+            ctx.lineTo(padX + contentW, curY + rowH);
+            for (let i = 0; i <= t2Cols.length; i++) {
+                const x = i < t2Cols.length ? t2ColX[i] : padX + contentW;
+                ctx.moveTo(x, curY);
+                ctx.lineTo(x, curY + rowH);
+            }
+            ctx.stroke();
+
+            const midY = curY + rowH / 2;
+            const isBoldRow = r.type !== 'data';
+            const fontStr = (isBoldRow ? 'bold ' : '500 ') + '11px Inter, system-ui, sans-serif';
+
+            if (r.no) {
+                ctx.font = 'bold 11px Inter, system-ui, sans-serif';
+                ctx.fillStyle = '#0f172a';
+                ctx.textAlign = 'left';
+                ctx.fillText(r.no, t2ColX[0] + 10, midY);
+            }
+            if (r.label) {
+                ctx.font = (isBoldRow ? 'bold ' : '500 ') + '11px Inter, system-ui, sans-serif';
+                ctx.fillStyle = '#0f172a';
+                ctx.textAlign = 'left';
+                ctx.fillText(r.label, t2ColX[1] + 10, midY);
+            }
+
+            if (r.type !== 'section') {
+                const cntTxt = fmtNum(r.count, false);
+                const valTxt = fmtNum(r.value, false);
+                const pctTxt = fmtPct(r.pct, true);
+
+                if (r.clickable) {
+                    drawBlueLink(cntTxt, t2ColX[2] + t2Cols[2].w - 10, midY, fontStr);
+                    drawBlueLink(valTxt, t2ColX[3] + t2Cols[3].w - 10, midY, fontStr);
+                } else {
+                    ctx.font = fontStr;
+                    ctx.fillStyle = '#0f172a';
+                    ctx.textAlign = 'right';
+                    ctx.fillText(cntTxt, t2ColX[2] + t2Cols[2].w - 10, midY);
+                    ctx.fillStyle = r.value < 0 ? '#dc2626' : '#0f172a';
+                    ctx.fillText(valTxt, t2ColX[3] + t2Cols[3].w - 10, midY);
+                }
+
+                ctx.font = fontStr;
+                ctx.fillStyle = '#0f172a';
+                ctx.textAlign = 'right';
+                ctx.fillText(pctTxt, t2ColX[4] + t2Cols[4].w - 10, midY);
+            }
+
+            curY += rowH;
+        });
+
+        const safeReg = regLabel.replace(/[^a-zA-Z0-9_-]/g, '_');
+        const filename = `Dashboard_Keuangan_Project_${safeReg}_${now.toISOString().split('T')[0]}.png`;
+
+        const triggerDownload = (href, revokeLater = false) => {
+            const a = document.createElement('a');
+            a.href = href;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            if (revokeLater) setTimeout(() => URL.revokeObjectURL(href), 1500);
+            this.showToast('PNG "' + filename + '" berhasil diunduh.');
+        };
+
         if (typeof canvas.toBlob === 'function') {
             canvas.toBlob((blob) => {
                 if (blob) triggerDownload(URL.createObjectURL(blob), true);
