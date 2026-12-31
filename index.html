@@ -116,7 +116,7 @@
                                     <a x-show="canAccessTab('prj-permit')" href="#" @click.prevent="switchTab('prj-permit')" :class="currentTab === 'prj-permit' ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="file-signature" class="w-3.5 h-3.5 shrink-0"></i> Update Permit</a>
                                     <a x-show="canAccessTab('prj-snd')" href="#" @click.prevent="switchTab('prj-snd')" :class="currentTab === 'prj-snd' ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="compass" class="w-3.5 h-3.5 shrink-0"></i> Update SND</a>
                                     <a x-show="canAccessTab('prj-rekon-client')" href="#" @click.prevent="switchTab('prj-rekon-client')" :class="currentTab === 'prj-rekon-client' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="file-check-2" class="w-3.5 h-3.5 shrink-0"></i> Rekon Klien</a>
-                                    <a x-show="canAccessTab('prj-keuangan')" href="#" @click.prevent="keuanganViewMode = 'summary'; switchTab('prj-keuangan')" :class="currentTab === 'prj-keuangan' ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="wallet" class="w-3.5 h-3.5 shrink-0"></i> Keuangan Project</a>
+                                    <a x-show="canAccessTab('prj-keuangan')" href="#" @click.prevent="keuanganViewMode = canAccessTab('prj-keuangan-summary') ? 'summary' : 'detail'; switchTab('prj-keuangan')" :class="currentTab === 'prj-keuangan' ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="wallet" class="w-3.5 h-3.5 shrink-0"></i> Keuangan Project</a>
 
                                     <div x-show="canAccessModule('subcont_group')" class="space-y-0.5 pt-0.5">
                                         <button type="button" @click="toggleSubcontMenu()" :class="isSubcontGroupActive() ? 'bg-slate-800/70 text-cyan-300' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="w-full flex items-center justify-between px-3 py-2 rounded-lg transition text-left">
@@ -710,13 +710,13 @@
                             <!-- SUB-VIEW SWITCHER & HEADER -->
                             <div class="acm-card px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
                                 <div class="inline-flex gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
-                                    <button type="button" @click="keuanganViewMode = 'summary'; scheduleIconRefresh()"
+                                    <button type="button" x-show="canAccessTab('prj-keuangan-summary')" @click="keuanganViewMode = 'summary'; scheduleIconRefresh()"
                                             :class="keuanganViewMode === 'summary' ? 'bg-cyan-600 text-white font-semibold' : 'text-slate-400 hover:text-slate-200'"
                                             class="px-3 py-1.5 rounded-md text-xs transition inline-flex items-center gap-1.5">
                                         <i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i>
                                         <span>Ringkasan &amp; Rekapitulasi</span>
                                     </button>
-                                    <button type="button" @click="keuanganViewMode = 'detail'; scheduleIconRefresh()"
+                                    <button type="button" x-show="canAccessTab('prj-keuangan-detail')" @click="keuanganViewMode = 'detail'; scheduleIconRefresh()"
                                             :class="keuanganViewMode === 'detail' ? 'bg-emerald-600 text-white font-semibold' : 'text-slate-400 hover:text-slate-200'"
                                             class="px-3 py-1.5 rounded-md text-xs transition inline-flex items-center gap-1.5">
                                         <i data-lucide="folder-kanban" class="w-3.5 h-3.5"></i>
@@ -725,7 +725,7 @@
                                 </div>
 
                                 <!-- FILTER BAR MODE SUMMARY -->
-                                <div x-show="keuanganViewMode === 'summary'" class="flex flex-wrap items-center gap-1.5">
+                                <div x-show="keuanganViewMode === 'summary' && canAccessTab('prj-keuangan-summary')" class="flex flex-wrap items-center gap-1.5">
                                     <select x-model="finSummaryFilter.region" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-cyan-200">
                                         <option value="ALL">Wilayah (Semua)</option>
                                         <template x-for="r in getFinSummaryFilterRegions()" :key="'fs-reg-' + r">
@@ -760,12 +760,13 @@
                                         <div x-show="open" x-transition.opacity.duration.100ms class="absolute left-0 right-0 mt-1 z-40 bg-[#0f1628] border border-slate-700 rounded-xl shadow-2xl overflow-hidden min-w-[270px]"><div class="p-2 border-b border-slate-800"><input type="text" x-ref="searchInput" x-model="q" @keydown.escape.stop="open = false" placeholder="Cari project..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none"></div><div class="max-h-56 overflow-y-auto divide-y divide-slate-800/40"><button type="button" x-show="!q.trim()" @click="selectedFinanceProject = 'ALL'; open = false; q = ''" class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-cyan-500/15 font-semibold">Tampilkan Semua Project</button><template x-for="p in filterProjectsByQuery(q)" :key="'fin-psel-' + p.kodeProject"><button type="button" @click="selectedFinanceProject = p.kodeProject; open = false; q = ''" class="w-full text-left px-3 py-2 text-xs hover:bg-cyan-500/15 flex flex-col gap-0.5"><span class="font-mono font-semibold text-cyan-400 text-[11px]" x-text="p.kodeProject + ' • ' + (p.region || '-')"></span><span class="truncate text-[11px] text-slate-200" x-text="p.projectName"></span></button></template></div></div>
                                     </div>
                                     <button type="button" x-show="selectedFinanceProject !== ''" @click="selectedFinanceProject = ''" class="bg-slate-800 text-slate-300 text-xs px-2.5 py-1.5 rounded-lg">Reset</button>
+                                    <button type="button" x-show="canPerm('reimburse_submit', 'C')" @click="openReimburseModal()" class="bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold px-2.5 py-1.5 rounded-lg">+ Ajukan Reimburse</button>
                                     <button type="button" x-show="canPerm('project_export', 'R')" @click="exportProjectsCSV()" class="bg-slate-800 text-emerald-300 text-xs px-3 py-1.5 rounded-lg">Export CSV</button>
                                 </div>
                             </div>
 
                             <!-- ==================== MODE 1: RINGKASAN & REKAPITULASI KEUANGAN (SESUAI PNG) ==================== -->
-                            <template x-if="keuanganViewMode === 'summary'">
+                            <template x-if="keuanganViewMode === 'summary' && canAccessTab('prj-keuangan-summary')">
                                 <div class="space-y-3.5" x-data="{ get rep() { return getProjectFinanceSummaryReport(); } }">
                                     <!-- 6 KARTU KPI RINGKASAN -->
                                     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
@@ -977,7 +978,7 @@
                             </template>
 
                             <!-- ==================== MODE 2: DETAIL KEUANGAN PER PROJECT (EXISTING) ==================== -->
-                            <template x-if="keuanganViewMode === 'detail'">
+                            <template x-if="keuanganViewMode === 'detail' && canAccessTab('prj-keuangan-detail')">
                                 <div class="space-y-4">
                                     <!-- PROJECT WORKFLOW STEPPER -->
                                     <div x-show="selectedFinanceProject && selectedFinanceProject !== 'ALL'" class="acm-card px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
@@ -3200,11 +3201,11 @@ do $$ begin alter publication supabase_realtime add table public.reimbursements;
 <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
 <script defer src="js/config.js?v=1.1"></script>
 <script defer src="js/state.js?v=1.3"></script>
-<script defer src="js/helpers.js?v=1.3"></script>
-<script defer src="js/rbac-notif.js?v=1.1"></script>
+<script defer src="js/helpers.js?v=1.4"></script>
+<script defer src="js/rbac-notif.js?v=1.2"></script>
 <script defer src="js/auth.js?v=1.3"></script>
 <script defer src="js/supabase-mappers.js?v=1.1"></script>
-<script defer src="js/supabase-sync.js?v=1.2"></script>
+<script defer src="js/supabase-sync.js?v=1.3"></script>
 <script defer src="js/modules-project-master.js?v=1.1"></script>
 <script defer src="js/modules-project-boq.js?v=1.1"></script>
 <script defer src="js/modules-rekon.js?v=1.0"></script>
