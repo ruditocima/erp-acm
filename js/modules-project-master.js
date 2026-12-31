@@ -1278,7 +1278,7 @@ window.ACM_ModulesProjectMaster = {
                 });
             }
 
-            return filtered;
+            return this.sortProjectsNewestFirst(filtered);
         });
     },
 
