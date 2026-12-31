@@ -78,7 +78,7 @@ window.ACM_ModulesRekonClient = {
         if (!kode) return [];
         const q = (this.clientRekonSearch || '').trim().toLowerCase();
 
-        return (this.projectBoqLines || [])
+        return this.sortBoqItemsByKhsId(this.projectBoqLines || [], kode)
             .filter(l => {
                 if (!l || l.kodeProject !== kode) return false;
                 if (q) {
@@ -125,7 +125,7 @@ window.ACM_ModulesRekonClient = {
     getClientRekonAllRowsUnfiltered() {
         const kode = this.selectedClientRekonProject;
         if (!kode) return [];
-        return (this.projectBoqLines || [])
+        return this.sortBoqItemsByKhsId(this.projectBoqLines || [], kode)
             .filter(l => l && l.kodeProject === kode)
             .map(l => {
                 const volAwal = Number(l.volAwal) || 0;
