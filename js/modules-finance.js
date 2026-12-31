@@ -3491,9 +3491,29 @@ window.ACM_ModulesFinance = {
         return Math.max(0, p - c - k);
     },
 
+    isReimburseOwner(r) {
+        if (!r) return false;
+        if (r.submittedById && this.currentUserId) {
+            return r.submittedById === this.currentUserId;
+        }
+        const subName = String(r.submittedBy || '').trim().toUpperCase();
+        const curName = String(this.currentUser || '').trim().toUpperCase();
+        return Boolean(subName && curName && subName === curName);
+    },
+
+    canEditOrDeleteReimburse(r) {
+        if (!r) return false;
+        if (this.getNormalizedRoleKey() === 'SUPER_ADMIN') return true;
+        if (!this.canPerm('reimburse_submit', 'U')) return false;
+        if (!this.isReimburseOwner(r)) return false;
+        return r.status === 'Pending';
+    },
+
     getReimburseStatusBadgeClass(status) {
         if (status === 'Lunas (100%)') return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
         if (status === 'Closed (Negosiasi)') return 'bg-teal-500/15 text-teal-300 border border-teal-500/30';
+        if (status === 'Dibayar ke Pengaju') return 'bg-sky-500/15 text-sky-300 border border-sky-500/30';
+        if (status === 'Terverifikasi') return 'bg-purple-500/15 text-purple-300 border border-purple-500/30';
         if (status === 'Cair Sebagian') return 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
         if (status === 'Diajukan ke Klien') return 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30';
         if (status === 'Ditolak') return 'bg-rose-500/15 text-rose-300 border border-rose-500/30';
@@ -3539,8 +3559,8 @@ window.ACM_ModulesFinance = {
             this.showToast('Akses ditolak: Anda tidak memiliki izin mengajukan Reimbursement.');
             return;
         }
-        if (isEdit && !['Pending', 'Ditolak'].includes(existing.status) && this.getNormalizedRoleKey() !== 'SUPER_ADMIN') {
-            this.showToast('Pengajuan yang sudah diproses Accounting tidak dapat diedit.');
+        if (isEdit && !this.canEditOrDeleteReimburse(existing)) {
+            this.showToast('Tidak dapat diedit: Hanya pembuat pengajuan (selama belum diverifikasi Accounting) atau Super Admin yang dapat mengedit.');
             return;
         }
         const today = new Date().toISOString().split('T')[0];
@@ -3556,6 +3576,7 @@ window.ACM_ModulesFinance = {
                 kodeProject: existing.kodeProject || '',
                 wilayah: existing.wilayah || this.getDefaultUserRegion().toUpperCase(),
                 nominalPengajuan: Number(existing.nominalPengajuan) || 0,
+                noRekeningTujuan: existing.noRekeningTujuan || '',
                 keterangan: existing.keterangan || '',
                 attachmentUrl: existing.attachmentUrl || '',
                 attachmentName: existing.attachmentName || ''
@@ -3573,6 +3594,7 @@ window.ACM_ModulesFinance = {
                 kodeProject: '',
                 wilayah: this.getDefaultUserRegion().toUpperCase(),
                 nominalPengajuan: 0,
+                noRekeningTujuan: '',
                 keterangan: '',
                 attachmentUrl: '',
                 attachmentName: ''
@@ -3644,6 +3666,11 @@ window.ACM_ModulesFinance = {
             return;
         }
 
+        const noRekeningTujuan = (f.noRekeningTujuan || '').trim();
+        if (!noRekeningTujuan) {
+            this.showToast('No. Rekening Tujuan (Bank, No Rek & Atas Nama) wajib diisi.');
+            return;
+        }
         const cleanKet = (f.keterangan || '').trim();
         if (!cleanKet) {
             this.showToast('Keterangan pengeluaran wajib diisi.');
@@ -3652,6 +3679,10 @@ window.ACM_ModulesFinance = {
 
         const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
         const existingObj = isEdit ? (this.reimbursements || []).find(x => x.id === this.reimburseEditingId) : null;
+        if (isEdit && (!existingObj || !this.canEditOrDeleteReimburse(existingObj))) {
+            this.showToast('Akses ditolak: Data ini sudah diverifikasi atau bukan milik Anda.');
+            return;
+        }
         let cleanNo = isEdit
             ? ((existingObj?.noReimburse || f.noReimburse || '').trim())
             : this.autoGenerateReimburseNumber(f.tanggal);
@@ -3677,6 +3708,11 @@ window.ACM_ModulesFinance = {
             attachmentUrl: f.attachmentUrl || '',
             attachmentName: f.attachmentName || '',
             riwayatCair: Array.isArray(existingObj?.riwayatCair) ? existingObj.riwayatCair : [],
+            noRekeningTujuan,
+            verifiedBy: existingObj?.verifiedBy || '',
+            verifiedAt: existingObj?.verifiedAt || '',
+            tglBayarTalangan: existingObj?.tglBayarTalangan || '',
+            refBayarTalangan: existingObj?.refBayarTalangan || '',
             submittedBy: existingObj?.submittedBy || this.currentUser || 'Admin/PM',
             submittedById: existingObj?.submittedById || this.currentUserId || '',
             submittedByRole: existingObj?.submittedByRole || this.currentRole || '',
@@ -3738,7 +3774,7 @@ window.ACM_ModulesFinance = {
 
     openReimburseProcessModal(r) {
         if (!this.canPerm('reimburse_process', 'U')) {
-            this.showToast('Akses ditolak: Hanya Accounting / Super Admin yang dapat memproses pencairan Reimbursement.');
+            this.showToast('Akses ditolak: Hanya Accounting / Super Admin yang dapat memproses Reimbursement.');
             return;
         }
         if (!r) return;
@@ -3748,8 +3784,14 @@ window.ACM_ModulesFinance = {
         const potPrev = Number(r.nominalPotongan) || 0;
         const sisa = Math.max(0, pengajuan - cairPrev - potPrev);
 
-        const defaultMode = r.status === 'Pending' ? 'AJUKAN_KLIEN' : (sisa > 0 ? 'CAIR' : 'NEGOSIASI');
-        this.modalTitle = 'Proses & Negosiasi Reimbursement • ' + r.noReimburse;
+        let defaultMode = 'CAIR';
+        if (r.status === 'Pending') defaultMode = 'VERIF';
+        else if (r.status === 'Terverifikasi') defaultMode = 'BAYAR_PENGAJU';
+        else if (r.status === 'Dibayar ke Pengaju') defaultMode = 'AJUKAN_KLIEN';
+        else if (sisa > 0) defaultMode = 'CAIR';
+        else defaultMode = 'NEGOSIASI';
+
+        this.modalTitle = 'Verifikasi & Proses Reimbursement • ' + r.noReimburse;
         this.formReimburseProcess = {
             id: r.id,
             noReimburse: r.noReimburse,
@@ -3759,7 +3801,13 @@ window.ACM_ModulesFinance = {
             kodeProject: r.kodeProject,
             projectName: r.projectName,
             wilayah: r.wilayah,
+            noRekeningTujuan: r.noRekeningTujuan || '',
             submittedBy: r.submittedBy,
+            statusSaatIni: r.status || 'Pending',
+            verifiedBy: r.verifiedBy || '',
+            verifiedAt: r.verifiedAt || '',
+            tglBayarTalangan: r.tglBayarTalangan || today,
+            refBayarTalangan: r.refBayarTalangan || '',
             keterangan: r.keterangan,
             attachmentUrl: r.attachmentUrl || '',
             attachmentName: r.attachmentName || '',
@@ -3784,8 +3832,11 @@ window.ACM_ModulesFinance = {
     onReimburseProcessModeChange() {
         const p = this.formReimburseProcess;
         if (!p) return;
+        const today = new Date().toISOString().split('T')[0];
         const sisa = Math.max(0, p.nominalPengajuan - p.nominalCairSebelumnya - p.nominalPotonganSebelumnya);
-        if (p.actionMode === 'CAIR') {
+        if (p.actionMode === 'BAYAR_PENGAJU' && !p.tglBayarTalangan) {
+            p.tglBayarTalangan = today;
+        } else if (p.actionMode === 'CAIR') {
             p.bayarBaru = sisa;
             p.finalisasiNegosiasi = false;
             p.nominalPotonganFinal = p.nominalPotonganSebelumnya;
@@ -3826,7 +3877,29 @@ window.ACM_ModulesFinance = {
         const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
         const mode = p.actionMode;
 
-        if (mode === 'AJUKAN_KLIEN') {
+        if (mode === 'VERIF') {
+            r.status = 'Terverifikasi';
+            r.verifiedBy = this.currentUser || 'Accounting';
+            r.verifiedAt = nowStr;
+            if ((p.catatanNegosiasi || '').trim()) {
+                r.catatanNegosiasi = p.catatanNegosiasi.trim();
+            }
+        } else if (mode === 'BAYAR_PENGAJU') {
+            if (!r.verifiedBy) {
+                r.verifiedBy = this.currentUser || 'Accounting';
+                r.verifiedAt = nowStr;
+            }
+            r.status = 'Dibayar ke Pengaju';
+            r.tglBayarTalangan = p.tglBayarTalangan || new Date().toISOString().split('T')[0];
+            r.refBayarTalangan = (p.refBayarTalangan || '').trim();
+            if ((p.catatanNegosiasi || '').trim()) {
+                r.catatanNegosiasi = p.catatanNegosiasi.trim();
+            }
+        } else if (mode === 'AJUKAN_KLIEN') {
+            if (!r.verifiedBy) {
+                r.verifiedBy = this.currentUser || 'Accounting';
+                r.verifiedAt = nowStr;
+            }
             r.status = 'Diajukan ke Klien';
             r.noKlaimKlien = (p.noKlaimKlien || '').trim();
             r.tglDiajukanKlien = p.tglDiajukanKlien || new Date().toISOString().split('T')[0];
@@ -3900,15 +3973,21 @@ window.ACM_ModulesFinance = {
         r.processedBy = this.currentUser || 'Accounting';
         r.processedAt = nowStr;
 
+        const submitterRoleKey = typeof this.getRoleKeyFromName === 'function' ? this.getRoleKeyFromName(r.submittedByRole) : '';
+        const targetRoles = Array.from(new Set(['PM', 'SM', 'BOD', 'SUPER_ADMIN', ...(submitterRoleKey ? [submitterRoleKey] : [])]));
+
         const notif = {
             id: 'NTF-' + Date.now(),
             type: 'REIMBURSE_PROCESSED',
             title: 'Update Reimbursement (' + r.status + '): ' + r.noReimburse,
             nominal: mode === 'CAIR' ? (Number(p.bayarBaru) || r.nominalCair) : r.nominalPengajuan,
-            detail: r.kategori + ' (' + r.wilayah + ') • Cair: ' + this.formatRupiah(r.nominalCair) + (r.nominalPotongan > 0 ? (' • Potongan: ' + this.formatRupiah(r.nominalPotongan)) : ''),
+            detail: r.kategori + ' (' + r.wilayah + ') • Pengaju: ' + (r.submittedBy || '-')
+                + (r.tglBayarTalangan ? (' • Transfer: ' + r.tglBayarTalangan) : '')
+                + (r.nominalCair > 0 ? (' • Cair Klien: ' + this.formatRupiah(r.nominalCair)) : '')
+                + (r.catatanNegosiasi ? (' • Catatan: ' + r.catatanNegosiasi) : ''),
             timestamp: nowStr,
             isRead: false,
-            targetRoles: ['PM', 'SM', 'BOD', 'SUPER_ADMIN'],
+            targetRoles,
             createdById: this.currentUserId || '',
             readBy: []
         };
@@ -3938,9 +4017,8 @@ window.ACM_ModulesFinance = {
     async deleteReimburseItem(id) {
         const target = (this.reimbursements || []).find(r => r.id === id);
         if (!target) return;
-        const isSuper = this.getNormalizedRoleKey() === 'SUPER_ADMIN';
-        if (!isSuper && !(target.status === 'Pending' && this.canPerm('reimburse_submit', 'U'))) {
-            this.showToast('Hanya pengajuan Pending atau Super Admin yang dapat menghapus reimbursement.');
+        if (!this.canEditOrDeleteReimburse(target)) {
+            this.showToast('Akses ditolak: Hanya pembuat pengajuan (sebelum diverifikasi Accounting) atau Super Admin yang dapat menghapus.');
             return;
         }
         try {
@@ -4028,12 +4106,13 @@ window.ACM_ModulesFinance = {
         const list = this.getFilteredReimbursements();
         this.downloadCSV(
             'ACM_Reimbursement_Klien_' + new Date().toISOString().split('T')[0] + '.csv',
-            ['No Reimburse', 'Tanggal', 'Lingkup', 'Kategori', 'Wilayah', 'Kode Project', 'Nama Project', 'Nominal Pengajuan', 'Sudah Cair', 'Potongan/Negosiasi', 'Sisa Piutang', 'Status', 'No Klaim Klien', 'Pengaju', 'Catatan Negosiasi', 'Keterangan'],
+            ['No Reimburse', 'Tanggal', 'Lingkup', 'Kategori', 'Wilayah', 'Kode Project', 'Nama Project', 'No Rekening Tujuan', 'Nominal Pengajuan', 'Tgl Bayar ke Pengaju', 'Ref Transfer', 'Sudah Cair Klien', 'Potongan/Negosiasi', 'Sisa Piutang', 'Status', 'Verifikator', 'No Klaim Klien', 'Pengaju', 'Catatan Accounting', 'Keterangan'],
             list.map(r => [
                 r.noReimburse, r.tanggal, r.scope, r.kategori, r.wilayah,
-                r.kodeProject || '-', r.projectName || 'Umum',
-                r.nominalPengajuan, r.nominalCair, r.nominalPotongan, this.calcReimburseSisa(r),
-                r.status, r.noKlaimKlien || '-', r.submittedBy, r.catatanNegosiasi || '-', r.keterangan
+                r.kodeProject || '-', r.projectName || 'Umum', r.noRekeningTujuan || '-',
+                r.nominalPengajuan, r.tglBayarTalangan || '-', r.refBayarTalangan || '-',
+                r.nominalCair, r.nominalPotongan, this.calcReimburseSisa(r),
+                r.status, r.verifiedBy || '-', r.noKlaimKlien || '-', r.submittedBy, r.catatanNegosiasi || '-', r.keterangan
             ])
         );
     }
