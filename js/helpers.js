@@ -34,6 +34,12 @@
         },
 
         // --- NAVIGASI ALUR PROSES ANTAR-MENU & DIVISI ---
+        syncBoqToRekonSelection() {
+            this.selectedRekonProject = this.selectedBoqProject || '';
+            this.selectedRekonSubcont = this.selectedBoqSubcontFilter || 'ALL';
+            this.selectedRekonSegmen = this.selectedBoqSegmenFilter || 'ALL';
+        },
+
         jumpToProjectStep(kodeProject, targetTab) {
             if (!targetTab) return;
             if (kodeProject) {
@@ -43,6 +49,9 @@
                 this.selectedRekonProject = kodeProject;
                 this.selectedRekonSubcont = 'ALL';
                 this.selectedRekonSegmen = 'ALL';
+                if (targetTab === 'prj-rekon') {
+                    this.boqSubTab = 'rekon';
+                }
                 this.selectedClientRekonProject = kodeProject;
                 this.clientRekonSearch = '';
                 this.selectedFinanceProject = kodeProject;
