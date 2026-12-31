@@ -105,6 +105,7 @@ window.ACM_State = {
     selectedBoqProject: '',
     selectedBoqSubcontFilter: 'ALL',
     selectedBoqSegmenFilter: 'ALL',
+    boqSubTab: 'boq', // 'boq' | 'spk' | 'rekon'
     boqMode: 'awal',
     showBoqBagianA: false,
     showBoqBagianB: false,
@@ -215,6 +216,7 @@ window.ACM_State = {
         items: []
     },
     selectedClientRekonProject: '',
+    clientRekonSubTab: 'rekon', // 'boq' | 'rekon'
     clientRekonSearch: '',
     formClientRekonAdjust: {
         mode: 'existing',
