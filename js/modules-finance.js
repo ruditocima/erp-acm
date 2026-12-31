@@ -1802,8 +1802,10 @@ window.ACM_ModulesFinance = {
                     tanggal: (inv.tglCb || inv.tglInvoice || '').slice(0, 10),
                     jenis: 'MASUK',
                     kategori: 'Penerimaan Invoice Klien',
-                    || (e.wilayah || '').toLowerCase().includes(q)
-                        || (e.projectName || '').toLowerCase().includes(q)
+                    kodeProject: prj ? prj.kodeProject : '',
+                    wilayah,
+                    kewajiban: '-',
+                    projectName: inv.lokasiPekerjaan || (prj ? prj.projectName : '-'),
                     noReferensi: inv.noInvoice || inv.noPO || '-',
                     metodeBayar: 'Cash & Bank',
                     nominal: Number(inv.nettTerima) || 0,
