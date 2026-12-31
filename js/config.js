@@ -2,6 +2,10 @@ const SUPABASE_URL = 'https://mvdbkmgsywjrspkgccsk.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im12ZGJrbWdzeXdqcnNwa2djY3NrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NTkyMTEsImV4cCI6MjExMjAzNTIxMX0.L6kqmkwWxiXfIkzMhAD3FxKrh6QHpmha8rxOU14M2O4';
 const SUPABASE_WORKSPACE_ID = 'ACM-YOFC-MAIN';
 
+// Isi dengan URL publik aplikasi Anda (tanpa garis miring di akhir), misal: 'https://erp-acm.vercel.app'
+// Jika dikosongkan (''), sistem otomatis memakai domain yang sedang dibuka di browser.
+const APP_PUBLIC_URL = 'https://erp-acm.vercel.app';
+
 // Upload Google Drive ditangani aman melalui Supabase Edge Function 'gdrive-upload'
 const GDRIVE_EDGE_FUNCTION = 'gdrive-upload';
 
