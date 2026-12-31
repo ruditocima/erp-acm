@@ -2538,8 +2538,8 @@
                                         <th class="w-14 text-center">No</th>
                                         <th class="w-32">Area</th>
                                         <th>Project</th>
-                                        <th x-show="docStatusModal.showFinanceCols" class="text-right w-32">BOQ Final</th>
-                                        <th x-show="docStatusModal.showFinanceCols" class="text-right w-32">Piutang</th>
+                                        <th x-show="docStatusModal.showFinanceCols" class="text-right w-32" x-text="docStatusModal.col4Label || 'BOQ Final'"></th>
+                                        <th x-show="docStatusModal.showFinanceCols" class="text-right w-32" x-text="docStatusModal.col5Label || 'Piutang'"></th>
                                     </tr>
                                 </thead>
                                 <tbody class="text-xs">
@@ -2559,6 +2559,13 @@
                                         <td :colspan="docStatusModal.showFinanceCols ? 5 : 3" class="p-6 text-center text-slate-500 text-xs">Tidak ada project dengan status ini.</td>
                                     </tr>
                                 </tbody>
+                                <tfoot x-show="docStatusModal.showFinanceCols && getFilteredDocStatusModalProjects().length > 0">
+                                    <tr class="bg-slate-900 font-bold text-xs font-mono">
+                                        <td colspan="3" class="text-right font-sans text-white">TOTAL</td>
+                                        <td class="text-right text-cyan-300" x-text="formatRupiah(getDocStatusModalTotals().col4)"></td>
+                                        <td class="text-right text-amber-300" x-text="formatRupiah(getDocStatusModalTotals().col5)"></td>
+                                    </tr>
+                                </tfoot>
                             </table>
                         </div>
                         <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800 shrink-0">
@@ -3297,8 +3304,8 @@ do $$ begin alter publication supabase_realtime add table public.reimbursements;
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
 <script defer src="js/config.js?v=1.1"></script>
-<script defer src="js/state.js?v=1.5"></script>
-<script defer src="js/helpers.js?v=1.6"></script>
+<script defer src="js/state.js?v=1.6"></script>
+<script defer src="js/helpers.js?v=1.7"></script>
 <script defer src="js/rbac-notif.js?v=1.5"></script>
 <script defer src="js/auth.js?v=1.4"></script>
 <script defer src="js/supabase-mappers.js?v=1.2"></script>
