@@ -281,11 +281,14 @@ window.ACM_SupabaseSync = {
                 if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
                 return retry.data || [];
             }
-            if (table === 'finance_transactions' && (msg.includes('wilayah') || msg.includes('schema cache'))) {
+            if (table === 'finance_transactions' && (msg.includes('wilayah') || msg.includes('kewajiban') || msg.includes('schema cache'))) {
                 const legacyRows = rows.map(r => {
-                    const { wilayah, ...rest } = r;
-                    if (wilayah) {
-                        rest.keterangan = `[AREA:${wilayah}]` + (rest.keterangan ? ` ${rest.keterangan}` : '');
+                    const { wilayah, kewajiban, ...rest } = r;
+                    const tags = [];
+                    if (wilayah) tags.push(`[AREA:${wilayah}]`);
+                    if (kewajiban) tags.push(`[KEW:${kewajiban}]`);
+                    if (tags.length > 0) {
+                        rest.keterangan = tags.join(' ') + (rest.keterangan ? ` ${rest.keterangan}` : '');
                     }
                     return rest;
                 });
