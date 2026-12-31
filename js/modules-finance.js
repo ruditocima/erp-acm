@@ -3582,6 +3582,13 @@ window.ACM_ModulesFinance = {
         this.scheduleIconRefresh();
     },
 
+    onFormReimburseDateChange() {
+        if (!this.formReimburse || this.reimburseEditingId) return;
+        const autoNo = this.autoGenerateReimburseNumber(this.formReimburse.tanggal);
+        this.formReimburse.noReimburse = autoNo;
+        this.formReimburse._autoNoReimburse = autoNo;
+    },
+
     onFormReimburseKategoriChange() {
         const kat = this.formReimburse?.kategori || '';
         if (kat === 'Donasi' || kat === 'Comcase') {
@@ -3645,7 +3652,9 @@ window.ACM_ModulesFinance = {
 
         const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
         const existingObj = isEdit ? (this.reimbursements || []).find(x => x.id === this.reimburseEditingId) : null;
-        let cleanNo = (f.noReimburse || '').trim() || this.autoGenerateReimburseNumber(f.tanggal);
+        let cleanNo = isEdit
+            ? ((existingObj?.noReimburse || f.noReimburse || '').trim())
+            : this.autoGenerateReimburseNumber(f.tanggal);
 
         const obj = {
             id: isEdit ? this.reimburseEditingId : ('RMB-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5)),
@@ -3684,10 +3693,8 @@ window.ACM_ModulesFinance = {
                     const { data: freshRows } = await supabaseClient
                         .from('reimbursements')
                         .select('id, no_reimburse')
-                        .limit(500);
-                    if (Array.isArray(freshRows) && freshRows.some(r => (r.no_reimburse || '').toLowerCase() === obj.noReimburse.toLowerCase())) {
-                        obj.noReimburse = this.autoGenerateReimburseNumber(obj.tanggal, freshRows);
-                    }
+                        .limit(1000);
+                    obj.noReimburse = this.autoGenerateReimburseNumber(obj.tanggal, freshRows || []);
                 }
                 await this.upsertRows('reimbursements', [this.mapReimburseToDb(obj)], 'id');
             }
