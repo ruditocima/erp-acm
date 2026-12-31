@@ -60,7 +60,7 @@ window.ACM_SupabaseSync = {
                 'reimburse-submit': ['reimbursements'],
                 'prj-rekon-client': ['khs_versions', 'khs_items', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'client_invoices', 'client_ba_rekon_documents'],
                 'prj-subcont': ['subcont_rates', 'subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
-                'prj-boq': ['khs_versions', 'khs_items', 'subcont_rates', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'spk_documents'],
+                'prj-boq': ['khs_versions', 'khs_items', 'subcont_rates', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'spk_documents', 'ba_rekon_documents', 'rekon_materials', 'subcont_invoices', 'master_barang', 'warehouse_transactions'],
                 'prj-subcont-inv': ['subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
                 'prj-rekon': ['subcont_boq_lines', 'ba_rekon_documents', 'rekon_materials', 'subcont_invoices', 'master_barang', 'warehouse_transactions'],
                 'waspang-daily': ['project_boq_lines', 'subcont_boq_lines', 'waspang_logs'],
