@@ -913,6 +913,7 @@ window.ACM_SupabaseMappers = {
             kategori: tx.kategori || 'Operasional Lapangan',
             kode_project: tx.kodeProject || '',
             wilayah: (tx.wilayah || '').trim().toUpperCase(),
+            kewajiban: tx.kewajiban === 'Subcont' ? 'Subcont' : 'Kantor',
             no_referensi: tx.noReferensi || '',
             metode_bayar: tx.metodeBayar || 'Transfer Bank',
             nominal: Number(tx.nominal) || 0,
@@ -923,11 +924,28 @@ window.ACM_SupabaseMappers = {
     },
     mapFinanceTxFromDb(r) {
         let wilayah = (r.wilayah || '').trim().toUpperCase();
+        let kewajiban = (r.kewajiban || '').trim();
         let keterangan = r.keterangan || '';
-        const areaMatch = keterangan.match(/^\[AREA:([^\]]+)\]\s*/i);
-        if (areaMatch) {
-            if (!wilayah) wilayah = areaMatch[1].trim().toUpperCase();
-            keterangan = keterangan.slice(areaMatch[0].length).trim();
+        let parsed = true;
+        while (parsed && keterangan) {
+            parsed = false;
+            const areaMatch = keterangan.match(/^\[AREA:([^\]]+)\]\s*/i);
+            if (areaMatch) {
+                if (!wilayah) wilayah = areaMatch[1].trim().toUpperCase();
+                keterangan = keterangan.slice(areaMatch[0].length).trim();
+                parsed = true;
+                continue;
+            }
+            const kewMatch = keterangan.match(/^\[KEW:([^\]]+)\]\s*/i);
+            if (kewMatch) {
+                if (!kewajiban) kewajiban = kewMatch[1].trim();
+                keterangan = keterangan.slice(kewMatch[0].length).trim();
+                parsed = true;
+                continue;
+            }
+        }
+        if (kewajiban) {
+            kewajiban = kewajiban.toLowerCase() === 'subcont' ? 'Subcont' : 'Kantor';
         }
         return {
             id: r.id,
@@ -936,6 +954,7 @@ window.ACM_SupabaseMappers = {
             kategori: r.kategori || 'Operasional Lapangan',
             kodeProject: r.kode_project || '',
             wilayah,
+            kewajiban,
             noReferensi: r.no_referensi || '',
             metodeBayar: r.metode_bayar || 'Transfer Bank',
             nominal: Number(r.nominal) || 0,
