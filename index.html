@@ -26,7 +26,7 @@
 </head>
 <body class="antialiased selection:bg-cyan-500 selection:text-slate-950"
       :class="printMode === 'spk' ? 'printing-spk' : (printMode === 'rekon' ? 'printing-rekon' : (printMode === 'client-rekon' ? 'printing-client-rekon' : (printMode === 'kwitansi' ? 'printing-kwitansi' : (printMode === 'bast' ? 'printing-bast' : (printMode === 'subcont-inv' ? 'printing-subcont-inv' : '')))))"
-      @keydown.escape.window="if (confirmDialog.show) { closeConfirmModal(); } else if (['notif-inbox','attachment-preview','project-subcont-payments','profile-settings','wh-adss-drums','wh-bast-preview','client-rekon-preview','finance-tx','doc-status-projects','client-inv-reconcile'].includes(activeModal)) { activeModal = ''; }"
+      @keydown.escape.window="if (confirmDialog.show) { closeConfirmModal(); } else if (['notif-inbox','attachment-preview','project-subcont-payments','profile-settings','wh-adss-drums','wh-bast-preview','client-rekon-preview','finance-tx','doc-status-projects','client-inv-reconcile','fin-report-drilldown'].includes(activeModal)) { activeModal = ''; }"
       x-data="acmErpApp()">
 
     <!-- ==================== 1. LOGIN SCREEN ==================== -->
@@ -116,7 +116,7 @@
                                     <a x-show="canAccessTab('prj-permit')" href="#" @click.prevent="switchTab('prj-permit')" :class="currentTab === 'prj-permit' ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="file-signature" class="w-3.5 h-3.5 shrink-0"></i> Update Permit</a>
                                     <a x-show="canAccessTab('prj-snd')" href="#" @click.prevent="switchTab('prj-snd')" :class="currentTab === 'prj-snd' ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="compass" class="w-3.5 h-3.5 shrink-0"></i> Update SND</a>
                                     <a x-show="canAccessTab('prj-rekon-client')" href="#" @click.prevent="switchTab('prj-rekon-client')" :class="currentTab === 'prj-rekon-client' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="file-check-2" class="w-3.5 h-3.5 shrink-0"></i> Rekon Klien</a>
-                                    <a x-show="canAccessTab('prj-keuangan')" href="#" @click.prevent="switchTab('prj-keuangan')" :class="currentTab === 'prj-keuangan' ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="wallet" class="w-3.5 h-3.5 shrink-0"></i> Keuangan Project</a>
+                                    <a x-show="canAccessTab('prj-keuangan')" href="#" @click.prevent="keuanganViewMode = 'summary'; switchTab('prj-keuangan')" :class="currentTab === 'prj-keuangan' ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="wallet" class="w-3.5 h-3.5 shrink-0"></i> Keuangan Project</a>
 
                                     <div x-show="canAccessModule('subcont_group')" class="space-y-0.5 pt-0.5">
                                         <button type="button" @click="toggleSubcontMenu()" :class="isSubcontGroupActive() ? 'bg-slate-800/70 text-cyan-300' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="w-full flex items-center justify-between px-3 py-2 rounded-lg transition text-left">
@@ -706,20 +706,54 @@
 
                     <!-- ==================== MENU PROJECT 3B: KEUANGAN PROJECT ==================== -->
                     <template x-if="currentTab === 'prj-keuangan'">
-                        <div class="space-y-4">
-                            <!-- PROJECT WORKFLOW STEPPER -->
-                            <div x-show="selectedFinanceProject && selectedFinanceProject !== 'ALL'" class="acm-card px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
-                                <div class="text-[11px] text-slate-400">Alur <strong class="font-mono text-cyan-300" x-text="selectedFinanceProject"></strong>:</div>
-                                <div class="flex flex-wrap items-center gap-1">
-                                    <template x-for="st in getProjectWorkflowSteps(selectedFinanceProject)" :key="'wf-fin-' + st.tab">
-                                        <button type="button" @click="jumpToProjectStep(selectedFinanceProject, st.tab)" class="px-2 py-1 rounded text-[10px] font-medium transition" :class="currentTab === st.tab ? 'bg-cyan-600 text-white font-semibold' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'" x-text="st.num + '. ' + st.label"></button>
-                                    </template>
+                        <div class="space-y-3.5">
+                            <!-- SUB-VIEW SWITCHER & HEADER -->
+                            <div class="acm-card px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+                                <div class="inline-flex gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800">
+                                    <button type="button" @click="keuanganViewMode = 'summary'; scheduleIconRefresh()"
+                                            :class="keuanganViewMode === 'summary' ? 'bg-cyan-600 text-white font-semibold' : 'text-slate-400 hover:text-slate-200'"
+                                            class="px-3 py-1.5 rounded-md text-xs transition inline-flex items-center gap-1.5">
+                                        <i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i>
+                                        <span>Ringkasan &amp; Rekapitulasi</span>
+                                    </button>
+                                    <button type="button" @click="keuanganViewMode = 'detail'; scheduleIconRefresh()"
+                                            :class="keuanganViewMode === 'detail' ? 'bg-emerald-600 text-white font-semibold' : 'text-slate-400 hover:text-slate-200'"
+                                            class="px-3 py-1.5 rounded-md text-xs transition inline-flex items-center gap-1.5">
+                                        <i data-lucide="folder-kanban" class="w-3.5 h-3.5"></i>
+                                        <span>Detail per Project</span>
+                                    </button>
                                 </div>
-                            </div>
 
-                            <div class="flex flex-wrap items-center justify-between gap-2.5">
-                                <h3 class="text-sm font-semibold text-white">Keuangan Project &amp; Margin</h3>
-                                <div class="flex flex-wrap items-center gap-2">
+                                <!-- FILTER BAR MODE SUMMARY -->
+                                <div x-show="keuanganViewMode === 'summary'" class="flex flex-wrap items-center gap-1.5">
+                                    <select x-model="finSummaryFilter.region" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-cyan-200">
+                                        <option value="ALL">Wilayah (Semua)</option>
+                                        <template x-for="r in getFinSummaryFilterRegions()" :key="'fs-reg-' + r">
+                                            <option :value="r" x-text="r"></option>
+                                        </template>
+                                    </select>
+                                    <select x-model="finSummaryFilter.month" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-emerald-200">
+                                        <option value="ALL">Bulan (Semua)</option>
+                                        <option value="01">Januari</option><option value="02">Februari</option><option value="03">Maret</option>
+                                        <option value="04">April</option><option value="05">Mei</option><option value="06">Juni</option>
+                                        <option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option>
+                                        <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+                                    </select>
+                                    <select x-model="finSummaryFilter.year" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-amber-200 font-mono">
+                                        <option value="ALL">Tahun (Semua)</option>
+                                        <template x-for="y in getFinSummaryFilterYears()" :key="'fs-yr-' + y">
+                                            <option :value="y" x-text="y"></option>
+                                        </template>
+                                    </select>
+                                    <button type="button" @click="resetFinSummaryFilter()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300">Reset</button>
+                                    <button type="button" @click="exportProjectFinanceSummaryPNG()" class="px-3 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/30 text-[11px] font-semibold text-emerald-300 inline-flex items-center gap-1.5">
+                                        <i data-lucide="image" class="w-3.5 h-3.5"></i>
+                                        <span>Export PNG</span>
+                                    </button>
+                                </div>
+
+                                <!-- FILTER BAR MODE DETAIL -->
+                                <div x-show="keuanganViewMode === 'detail'" class="flex flex-wrap items-center gap-2">
                                     <div class="relative min-w-[230px]" x-data="{ open: false, q: '' }" @click.outside="open = false">
                                         <button type="button" @click="open = !open; if (open) { $nextTick(() => $refs.searchInput.focus()); }" class="w-full flex items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-left" :class="selectedFinanceProject ? 'text-cyan-300 font-semibold' : 'text-slate-400'"><span class="truncate" x-text="getProjectSelectLabel(selectedFinanceProject, 'Pilih Project...')"></span><i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i></button>
                                         <div x-show="open" x-transition.opacity.duration.100ms class="absolute left-0 right-0 mt-1 z-40 bg-[#0f1628] border border-slate-700 rounded-xl shadow-2xl overflow-hidden min-w-[270px]"><div class="p-2 border-b border-slate-800"><input type="text" x-ref="searchInput" x-model="q" @keydown.escape.stop="open = false" placeholder="Cari project..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none"></div><div class="max-h-56 overflow-y-auto divide-y divide-slate-800/40"><button type="button" x-show="!q.trim()" @click="selectedFinanceProject = 'ALL'; open = false; q = ''" class="w-full text-left px-3 py-2 text-xs text-slate-300 hover:bg-cyan-500/15 font-semibold">Tampilkan Semua Project</button><template x-for="p in filterProjectsByQuery(q)" :key="'fin-psel-' + p.kodeProject"><button type="button" @click="selectedFinanceProject = p.kodeProject; open = false; q = ''" class="w-full text-left px-3 py-2 text-xs hover:bg-cyan-500/15 flex flex-col gap-0.5"><span class="font-mono font-semibold text-cyan-400 text-[11px]" x-text="p.kodeProject + ' • ' + (p.region || '-')"></span><span class="truncate text-[11px] text-slate-200" x-text="p.projectName"></span></button></template></div></div>
@@ -729,38 +763,210 @@
                                 </div>
                             </div>
 
-                            <div x-show="!selectedFinanceProject" class="acm-card border-dashed p-8 text-center text-xs text-slate-400">Pilih project di atas untuk melihat ringkasan keuangan &amp; margin project.</div>
-
-                            <div x-show="selectedFinanceProject" class="space-y-4">
-                                <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                                    <div class="acm-card p-3.5"><span class="text-[10px] font-semibold text-slate-400 uppercase block">Kontrak Klien</span><div class="text-sm sm:text-base font-bold font-mono text-white mt-0.5 truncate" x-text="formatRupiah(getFinanceOverviewStats().klienAwal)"></div><span class="text-[10px] text-emerald-400 font-mono truncate block" x-text="'Rekon: ' + formatRupiah(getFinanceOverviewStats().klienAkhir)"></span></div>
-                                    <div class="acm-card p-3.5"><span class="text-[10px] font-semibold text-amber-400 uppercase block">SPK Subcont</span><div class="text-sm sm:text-base font-bold font-mono text-amber-300 mt-0.5 truncate" x-text="formatRupiah(getFinanceOverviewStats().subAwal)"></div><span class="text-[10px] text-slate-400 font-mono truncate block" x-text="'Rekon: ' + formatRupiah(getFinanceOverviewStats().subAkhir)"></span></div>
-                                    <div class="acm-card p-3.5"><span class="text-[10px] font-semibold text-cyan-400 uppercase block" x-text="canViewWarehousePrice() ? 'Margin Bersih (Awal)' : 'Gross Margin (Awal)'"></span><div class="text-sm sm:text-base font-bold font-mono text-cyan-300 mt-0.5 truncate" x-text="formatRupiah(canViewWarehousePrice() ? getFinanceOverviewStats().marginNett : getFinanceOverviewStats().marginAwal)"></div><span x-show="canViewWarehousePrice()" class="text-[10px] text-purple-300 font-mono truncate block" x-text="'Mat ACM: -' + formatRupiah(getFinanceOverviewStats().materialAcmCost)"></span></div>
-                                    <div class="acm-card p-3.5"><span class="text-[10px] font-semibold text-emerald-400 uppercase block">Arus Kas Masuk/Keluar</span><div class="text-xs font-mono font-semibold text-emerald-400 mt-0.5 truncate" x-text="'In: ' + formatRupiah(getFinanceOverviewStats().cashIn)"></div><div class="text-xs font-mono font-semibold text-amber-400 truncate" x-text="'Out: ' + formatRupiah(getFinanceOverviewStats().cashOut)"></div></div>
-                                </div>
-
-                                <template x-if="isMobile"><div class="space-y-2.5"><template x-for="prj in getFilteredFinanceProjects()" :key="'mob-fprj-' + prj.kodeProject"><div class="acm-card p-3.5 space-y-2.5"><div class="flex justify-between"><div><span class="font-mono font-bold text-cyan-400 text-xs" x-text="prj.kodeProject"></span><div class="font-semibold text-white text-xs mt-0.5" x-text="prj.projectName"></div></div><span class="text-[10px] text-indigo-300" x-text="getProjectFinanceStatusText(prj)"></span></div><div class="grid grid-cols-2 gap-2 p-2 rounded-lg bg-slate-950/70 text-[10.5px] font-mono"><div><span class="block font-sans text-slate-400">Klien (Awal/Rekon)</span><span class="text-emerald-400" x-text="formatRupiah(getProjectBoqTotal(prj.kodeProject, 'akhir'))"></span></div><div><span class="block font-sans text-slate-400">Subcont Cair</span><span class="text-amber-400" x-text="formatRupiah(getProjectSubcontPaid(prj.kodeProject))"></span></div></div><div class="flex justify-between gap-1.5"><button type="button" @click="openProjectSubcontPaymentsModal(prj)" class="px-2.5 py-1 rounded bg-emerald-500/15 text-emerald-300 text-[10px]">Rincian (<span x-text="getProjectSubcontPaidCount(prj.kodeProject)"></span>)</button><div class="flex gap-1"><button type="button" @click="jumpToProjectStep(prj.kodeProject, 'prj-rekon')" class="px-2.5 py-1 rounded bg-slate-800 text-emerald-300 text-[10px]">Rekon Sub</button><button type="button" @click="jumpToProjectStep(prj.kodeProject, 'prj-boq')" class="px-2.5 py-1 rounded bg-cyan-600/20 text-cyan-300 text-[10px]">BoQ →</button></div></div></div></template></div></template>
-
-                                <template x-if="!isMobile">
-                                    <div class="acm-card overflow-x-auto">
-                                        <table class="acm-table">
-                                            <thead><tr><th>Project &amp; No PO</th><th class="text-right">BoQ Klien (Awal / Rekon)</th><th class="text-right">Subcont &amp; Mat ACM</th><th class="text-right">Est. Margin</th><th>Realisasi Pembayaran</th><th class="text-right">Aksi</th></tr></thead>
-                                            <tbody class="text-xs">
-                                                <template x-for="prj in getFilteredFinanceProjects()" :key="'fprj-' + prj.kodeProject">
-                                                    <tr>
-                                                        <td class="max-w-[230px]"><div class="font-mono font-semibold text-cyan-400" x-text="prj.kodeProject + (prj.noPO ? ' • ' + prj.noPO : '')"></div><div class="font-medium text-white truncate" x-text="prj.projectName" :title="prj.projectName"></div><div class="text-[10px] text-slate-400" x-text="getClientName(prj.clientId)"></div></td>
-                                                        <td class="text-right font-mono"><div class="text-slate-300 text-[11px]" x-text="formatRupiah(getProjectBoqTotal(prj.kodeProject, 'awal'))"></div><div class="font-semibold text-emerald-400" x-text="'Rekon: ' + formatRupiah(getProjectBoqTotal(prj.kodeProject, 'akhir'))"></div></td>
-                                                        <td class="text-right font-mono"><div class="text-amber-300 text-[11px]" x-text="formatRupiah(getAllSubcontsProjectBoqTotal(prj.kodeProject, 'awal'))"></div><div class="font-semibold text-amber-400" x-text="'Akhir: ' + formatRupiah(getAllSubcontsProjectBoqTotal(prj.kodeProject, 'akhir'))"></div><div x-show="canViewWarehousePrice()" class="text-[10px] text-purple-300" x-text="'Mat: ' + formatRupiah(getProjectMaterialAcmCost(prj.kodeProject))"></div></td>
-                                                        <td class="text-right font-mono"><div class="text-cyan-300 font-semibold" x-text="formatRupiah(getProjectBoqTotal(prj.kodeProject, 'awal') - getAllSubcontsProjectBoqTotal(prj.kodeProject, 'awal') - (canViewWarehousePrice() ? getProjectMaterialAcmCost(prj.kodeProject) : 0))"></div><div class="text-[10.5px] text-emerald-400" x-text="'Akhir: ' + formatRupiah(getProjectBoqTotal(prj.kodeProject, 'akhir') - getAllSubcontsProjectBoqTotal(prj.kodeProject, 'akhir') - (canViewWarehousePrice() ? getProjectMaterialAcmCost(prj.kodeProject) : 0))"></div></td>
-                                                        <td><div class="text-[10.5px] font-mono space-y-0.5"><div class="text-emerald-400" x-text="'Cair Klien: ' + formatRupiah(getProjectClientPaid(prj.noPO))"></div><div class="text-amber-400" x-text="'Bayar Sub: ' + formatRupiah(getProjectSubcontPaid(prj.kodeProject))"></div><button type="button" @click="openProjectSubcontPaymentsModal(prj)" class="font-sans text-[10px] text-cyan-300 hover:underline" x-text="'Rincian (' + getProjectSubcontPaidCount(prj.kodeProject) + ' Cair) • ' + getProjectFinanceStatusText(prj)"></button></div></td>
-                                                        <td class="text-right whitespace-nowrap space-x-1"><button type="button" x-show="canAccessTab('prj-rekon-client')" @click="jumpToProjectStep(prj.kodeProject, 'prj-rekon-client')" class="bg-slate-800 hover:bg-slate-700 text-indigo-300 px-2 py-1 rounded text-[10px]">Rekon Klien</button><button type="button" @click="jumpToProjectStep(prj.kodeProject, 'prj-rekon')" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2 py-1 rounded text-[10px]">Rekon Sub</button><button type="button" x-show="canPerm('subcont_boq_spk', 'R')" @click="jumpToProjectStep(prj.kodeProject, 'prj-boq')" class="bg-cyan-600/20 hover:bg-cyan-600/40 text-cyan-300 px-2 py-1 rounded text-[10px]">BoQ →</button></td>
-                                                    </tr>
-                                                </template>
-                                            </tbody>
-                                        </table>
+                            <!-- ==================== MODE 1: RINGKASAN & REKAPITULASI KEUANGAN (SESUAI PNG) ==================== -->
+                            <template x-if="keuanganViewMode === 'summary'">
+                                <div class="space-y-3.5" x-data="{ get rep() { return getProjectFinanceSummaryReport(); } }">
+                                    <!-- 6 KARTU KPI RINGKASAN -->
+                                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                                        <button type="button" @click="openFinReportDrilldown('TOTAL SITE (UNIK)', 'SITES', rep.allSiteItems)" class="acm-card p-3 text-left border-t-2 border-t-amber-400 hover:border-amber-400/60 transition">
+                                            <span class="text-[9.5px] font-semibold text-slate-400 uppercase block truncate">Total Site (Unik)</span>
+                                            <div class="text-base sm:text-lg font-bold font-mono text-cyan-400 mt-1" x-text="rep.totals.totalSite"></div>
+                                        </button>
+                                        <div class="acm-card p-3 border-t-2 border-t-amber-400">
+                                            <span class="text-[9.5px] font-semibold text-slate-400 uppercase block truncate">Total BOQ Final</span>
+                                            <div class="text-sm sm:text-base font-bold font-mono text-white mt-1 truncate" :title="formatRupiah(rep.totals.boqFinal)" x-text="rep.totals.boqFinal.toLocaleString('id-ID')"></div>
+                                        </div>
+                                        <button type="button" @click="openFinReportDrilldown('SUDAH CAIR (CASH & BANK)', 'INVOICES', rep.a2LunasItems)" class="acm-card p-3 text-left border-t-2 border-t-sky-500 hover:border-sky-400/60 transition">
+                                            <span class="text-[9.5px] font-semibold text-slate-400 uppercase block truncate">Sudah Cair (CB)</span>
+                                            <div class="text-sm sm:text-base font-bold font-mono text-sky-400 mt-1 truncate" :title="formatRupiah(rep.totals.sudahCair)" x-text="rep.totals.sudahCair.toLocaleString('id-ID')"></div>
+                                        </button>
+                                        <button type="button" @click="openFinReportDrilldown('SISA PIUTANG', 'SITES', rep.piutangSiteItems)" class="acm-card p-3 text-left border-t-2 border-t-sky-500 hover:border-sky-400/60 transition">
+                                            <span class="text-[9.5px] font-semibold text-slate-400 uppercase block truncate">Sisa Piutang</span>
+                                            <div class="text-sm sm:text-base font-bold font-mono text-sky-400 mt-1 truncate" :title="formatRupiah(rep.totals.sisaPiutang)" x-text="rep.totals.sisaPiutang.toLocaleString('id-ID')"></div>
+                                        </button>
+                                        <button type="button" @click="openFinReportDrilldown('TOTAL BIAYA (SUB+KNT+GAJI)', 'EXPENSES', rep.allBiayaItems)" class="acm-card p-3 text-left border-t-2 border-t-sky-500 hover:border-sky-400/60 transition">
+                                            <span class="text-[9.5px] font-semibold text-slate-400 uppercase block truncate">Total Biaya (Sub+Knt+Gaji)</span>
+                                            <div class="text-sm sm:text-base font-bold font-mono text-sky-400 mt-1 truncate" :title="formatRupiah(rep.totals.totalBiaya)" x-text="rep.totals.totalBiaya.toLocaleString('id-ID')"></div>
+                                        </button>
+                                        <div class="acm-card p-3 border-t-2" :class="rep.totals.profit >= 0 ? 'border-t-emerald-500' : 'border-t-rose-500'">
+                                            <span class="text-[9.5px] font-semibold uppercase block truncate" :class="rep.totals.profit >= 0 ? 'text-emerald-300' : 'text-rose-300'" x-text="'Profit (' + rep.totals.pctProfit.toFixed(1).replace('.', ',') + '%)'"></span>
+                                            <div class="text-sm sm:text-base font-bold font-mono mt-1 truncate" :class="rep.totals.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'" :title="formatRupiah(rep.totals.profit)" x-text="rep.totals.profit.toLocaleString('id-ID')"></div>
+                                        </div>
                                     </div>
-                                </template>
-                            </div>
+
+                                    <!-- I. REKAPITULASI KEUANGAN PER WILAYAH -->
+                                    <div class="acm-card overflow-hidden">
+                                        <div class="px-4 py-2.5 border-b border-slate-800/80 flex items-center justify-between">
+                                            <h3 class="text-xs sm:text-sm font-semibold text-white">I. REKAPITULASI KEUANGAN PER WILAYAH</h3>
+                                            <span class="text-[10px] text-slate-400">Klik angka biru untuk rincian</span>
+                                        </div>
+                                        <div class="overflow-x-auto">
+                                            <table class="acm-table acm-table-xs">
+                                                <thead>
+                                                    <tr>
+                                                        <th class="min-w-[115px]">Wilayah</th>
+                                                        <th class="text-right">Total Site</th>
+                                                        <th class="text-right">PO Awal</th>
+                                                        <th class="text-right">BOQ Final</th>
+                                                        <th class="text-right">Sudah Cair</th>
+                                                        <th class="text-right">Sisa Piutang</th>
+                                                        <th class="text-right">Subcont</th>
+                                                        <th class="text-right">Kantor</th>
+                                                        <th class="text-right">Gaji</th>
+                                                        <th class="text-right">Total Biaya</th>
+                                                        <th class="text-right">Profit</th>
+                                                        <th class="text-right">% Profit</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody class="text-[11px] font-mono">
+                                                    <template x-for="r in rep.regionRows" :key="'freg-' + r.wilayah">
+                                                        <tr>
+                                                            <td class="font-sans font-bold text-white" x-text="r.wilayah"></td>
+                                                            <td class="text-right">
+                                                                <button type="button" x-show="r.totalSite > 0" @click="openFinReportDrilldown('Site Wilayah ' + r.wilayah, 'SITES', r.siteItems)" class="text-cyan-400 hover:underline font-semibold" x-text="r.totalSite"></button>
+                                                            </td>
+                                                            <td class="text-right text-slate-200" x-text="r.poAwal ? Math.round(r.poAwal).toLocaleString('id-ID') : ''"></td>
+                                                            <td class="text-right">
+                                                                <button type="button" x-show="r.boqFinal > 0" @click="openFinReportDrilldown('BOQ Final Wilayah ' + r.wilayah, 'SITES', r.siteItems)" class="text-cyan-400 hover:underline font-semibold" x-text="Math.round(r.boqFinal).toLocaleString('id-ID')"></button>
+                                                            </td>
+                                                            <td class="text-right">
+                                                                <button type="button" x-show="r.sudahCair > 0" @click="openFinReportDrilldown('Sudah Cair Wilayah ' + r.wilayah, 'INVOICES', r.lunasItems)" class="text-cyan-400 hover:underline font-semibold" x-text="Math.round(r.sudahCair).toLocaleString('id-ID')"></button>
+                                                            </td>
+                                                            <td class="text-right">
+                                                                <button type="button" x-show="r.sisaPiutang > 0" @click="openFinReportDrilldown('Sisa Piutang Wilayah ' + r.wilayah, 'SITES', r.piutangItems)" class="text-cyan-400 hover:underline font-semibold" x-text="Math.round(r.sisaPiutang).toLocaleString('id-ID')"></button>
+                                                            </td>
+                                                            <td class="text-right">
+                                                                <button type="button" x-show="r.subcont > 0" @click="openFinReportDrilldown('Biaya Subcont Wilayah ' + r.wilayah, 'EXPENSES', r.subcontItems)" class="text-cyan-400 hover:underline font-semibold" x-text="Math.round(r.subcont).toLocaleString('id-ID')"></button>
+                                                            </td>
+                                                            <td class="text-right">
+                                                                <button type="button" x-show="r.kantor > 0" @click="openFinReportDrilldown('Biaya Kantor Wilayah ' + r.wilayah, 'EXPENSES', r.kantorItems)" class="text-cyan-400 hover:underline font-semibold" x-text="Math.round(r.kantor).toLocaleString('id-ID')"></button>
+                                                            </td>
+                                                            <td class="text-right">
+                                                                <button type="button" x-show="r.gaji > 0" @click="openFinReportDrilldown('Biaya Gaji Wilayah ' + r.wilayah, 'EXPENSES', r.gajiItems)" class="text-cyan-400 hover:underline font-semibold" x-text="Math.round(r.gaji).toLocaleString('id-ID')"></button>
+                                                            </td>
+                                                            <td class="text-right">
+                                                                <button type="button" x-show="r.totalBiaya > 0" @click="openFinReportDrilldown('Total Biaya Wilayah ' + r.wilayah, 'EXPENSES', r.biayaItems)" class="text-cyan-400 hover:underline font-semibold" x-text="Math.round(r.totalBiaya).toLocaleString('id-ID')"></button>
+                                                            </td>
+                                                            <td class="text-right font-semibold" :class="r.profit < 0 ? 'text-rose-400' : 'text-emerald-400'" x-text="(r.boqFinal > 0 || r.totalBiaya > 0) ? Math.round(r.profit).toLocaleString('id-ID') : ''"></td>
+                                                            <td class="text-right text-slate-200" x-text="r.pctProfit !== null ? (r.pctProfit.toFixed(1).replace('.', ',') + '%') : ''"></td>
+                                                        </tr>
+                                                    </template>
+                                                    <tr class="bg-slate-900/80 font-bold">
+                                                        <td class="font-sans text-white">TOTAL KESELURUHAN</td>
+                                                        <td class="text-right"><button type="button" @click="openFinReportDrilldown('Total Site Keseluruhan', 'SITES', rep.allSiteItems)" class="text-cyan-300 hover:underline" x-text="rep.totals.totalSite"></button></td>
+                                                        <td class="text-right text-white" x-text="Math.round(rep.totals.poAwal).toLocaleString('id-ID')"></td>
+                                                        <td class="text-right"><button type="button" @click="openFinReportDrilldown('Total BOQ Final', 'SITES', rep.allSiteItems)" class="text-cyan-300 hover:underline" x-text="Math.round(rep.totals.boqFinal).toLocaleString('id-ID')"></button></td>
+                                                        <td class="text-right"><button type="button" @click="openFinReportDrilldown('Total Sudah Cair (CB)', 'INVOICES', rep.a2LunasItems)" class="text-cyan-300 hover:underline" x-text="Math.round(rep.totals.sudahCair).toLocaleString('id-ID')"></button></td>
+                                                        <td class="text-right"><button type="button" @click="openFinReportDrilldown('Total Sisa Piutang', 'SITES', rep.piutangSiteItems)" class="text-cyan-300 hover:underline" x-text="Math.round(rep.totals.sisaPiutang).toLocaleString('id-ID')"></button></td>
+                                                        <td class="text-right"><button type="button" @click="openFinReportDrilldown('Total Biaya Subcont', 'EXPENSES', rep.cashflowRows.find(x => x.no === 'B.1')?.items || [])" class="text-cyan-300 hover:underline" x-text="Math.round(rep.totals.subcont).toLocaleString('id-ID')"></button></td>
+                                                        <td class="text-right"><button type="button" @click="openFinReportDrilldown('Total Biaya Kantor', 'EXPENSES', rep.cashflowRows.find(x => x.no === 'B.2')?.items || [])" class="text-cyan-300 hover:underline" x-text="Math.round(rep.totals.kantor).toLocaleString('id-ID')"></button></td>
+                                                        <td class="text-right"><button type="button" @click="openFinReportDrilldown('Total Biaya Gaji', 'EXPENSES', rep.cashflowRows.find(x => x.no === 'B.3')?.items || [])" class="text-cyan-300 hover:underline" x-text="Math.round(rep.totals.gaji).toLocaleString('id-ID')"></button></td>
+                                                        <td class="text-right"><button type="button" @click="openFinReportDrilldown('Total Seluruh Biaya', 'EXPENSES', rep.allBiayaItems)" class="text-cyan-300 hover:underline" x-text="Math.round(rep.totals.totalBiaya).toLocaleString('id-ID')"></button></td>
+                                                        <td class="text-right" :class="rep.totals.profit < 0 ? 'text-rose-400' : 'text-emerald-400'" x-text="Math.round(rep.totals.profit).toLocaleString('id-ID')"></td>
+                                                        <td class="text-right text-white" x-text="rep.totals.pctProfit.toFixed(1).replace('.', ',') + '%'"></td>
+                                                    </tr>
+                                                    <tr x-show="rep.regionRows.length === 0">
+                                                        <td colspan="12" class="p-6 text-center font-sans text-slate-500 text-xs">Tidak ada data keuangan sesuai filter ini.</td>
+                                                    </tr>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+
+                                    <!-- II. RINGKASAN ARUS KAS & BIAYA PROJECT -->
+                                    <div class="acm-card overflow-hidden">
+                                        <div class="px-4 py-2.5 border-b border-slate-800/80 flex items-center justify-between">
+                                            <h3 class="text-xs sm:text-sm font-semibold text-white">II. RINGKASAN ARUS KAS &amp; BIAYA PROJECT</h3>
+                                        </div>
+                                        <div class="overflow-x-auto">
+                                            <table class="acm-table acm-table-xs">
+                                                <thead>
+                                                    <tr>
+                                                        <th class="w-16">NO</th>
+                                                        <th class="min-w-[260px]">URAIAN</th>
+                                                        <th class="text-right w-40">JML SITE / ITEM</th>
+                                                        <th class="text-right w-48">NILAI (RP)</th>
+                                                        <th class="text-right w-28">% DARI BOQ</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody class="text-xs">
+                                                    <template x-for="(row, rIdx) in rep.cashflowRows" :key="'fcf-' + rIdx">
+                                                        <tr :class="row.type === 'section' ? 'bg-slate-900/90 font-semibold text-cyan-300' : (row.type === 'subtotal' ? 'bg-slate-900/60 font-bold' : (row.type === 'highlight' ? 'bg-amber-500/10 font-bold' : ''))">
+                                                            <td class="font-mono font-semibold" :class="row.type === 'section' ? 'text-cyan-300' : 'text-slate-300'" x-text="row.no"></td>
+                                                            <td :class="row.type === 'section' ? 'text-cyan-300' : (row.type === 'data' ? 'text-slate-100 font-medium' : 'text-white')" x-text="row.label"></td>
+                                                            <td class="text-right font-mono">
+                                                                <template x-if="row.type !== 'section'">
+                                                                    <span>
+                                                                        <button type="button" x-show="row.clickable" @click="openFinReportDrilldown(row.label, row.kind, row.items)" class="text-cyan-400 hover:underline font-semibold" x-text="row.count.toLocaleString('id-ID')"></button>
+                                                                        <span x-show="!row.clickable" class="text-slate-200" x-text="row.count.toLocaleString('id-ID')"></span>
+                                                                    </span>
+                                                                </template>
+                                                            </td>
+                                                            <td class="text-right font-mono">
+                                                                <template x-if="row.type !== 'section'">
+                                                                    <span>
+                                                                        <button type="button" x-show="row.clickable" @click="openFinReportDrilldown(row.label, row.kind, row.items)" class="text-cyan-400 hover:underline font-semibold" x-text="Math.round(row.value).toLocaleString('id-ID')"></button>
+                                                                        <span x-show="!row.clickable" :class="row.value < 0 ? 'text-rose-400' : 'text-emerald-400'" x-text="Math.round(row.value).toLocaleString('id-ID')"></span>
+                                                                    </span>
+                                                                </template>
+                                                            </td>
+                                                            <td class="text-right font-mono text-slate-200" x-text="row.type !== 'section' ? (row.pct.toFixed(1).replace('.', ',') + '%') : ''"></td>
+                                                        </tr>
+                                                    </template>
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <!-- ==================== MODE 2: DETAIL KEUANGAN PER PROJECT (EXISTING) ==================== -->
+                            <template x-if="keuanganViewMode === 'detail'">
+                                <div class="space-y-4">
+                                    <!-- PROJECT WORKFLOW STEPPER -->
+                                    <div x-show="selectedFinanceProject && selectedFinanceProject !== 'ALL'" class="acm-card px-3.5 py-2 flex flex-wrap items-center justify-between gap-2">
+                                        <div class="text-[11px] text-slate-400">Alur <strong class="font-mono text-cyan-300" x-text="selectedFinanceProject"></strong>:</div>
+                                        <div class="flex flex-wrap items-center gap-1">
+                                            <template x-for="st in getProjectWorkflowSteps(selectedFinanceProject)" :key="'wf-fin-' + st.tab">
+                                                <button type="button" @click="jumpToProjectStep(selectedFinanceProject, st.tab)" class="px-2 py-1 rounded text-[10px] font-medium transition" :class="currentTab === st.tab ? 'bg-cyan-600 text-white font-semibold' : 'bg-slate-900 text-slate-300 hover:bg-slate-800'" x-text="st.num + '. ' + st.label"></button>
+                                            </template>
+                                        </div>
+                                    </div>
+
+                                    <div x-show="!selectedFinanceProject" class="acm-card border-dashed p-8 text-center text-xs text-slate-400">Pilih project di atas untuk melihat rincian BoQ, Margin &amp; Pembayaran per project.</div>
+
+                                    <div x-show="selectedFinanceProject" class="space-y-4">
+                                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                                            <div class="acm-card p-3.5"><span class="text-[10px] font-semibold text-slate-400 uppercase block">Kontrak Klien</span><div class="text-sm sm:text-base font-bold font-mono text-white mt-0.5 truncate" x-text="formatRupiah(getFinanceOverviewStats().klienAwal)"></div><span class="text-[10px] text-emerald-400 font-mono truncate block" x-text="'Rekon: ' + formatRupiah(getFinanceOverviewStats().klienAkhir)"></span></div>
+                                            <div class="acm-card p-3.5"><span class="text-[10px] font-semibold text-amber-400 uppercase block">SPK Subcont</span><div class="text-sm sm:text-base font-bold font-mono text-amber-300 mt-0.5 truncate" x-text="formatRupiah(getFinanceOverviewStats().subAwal)"></div><span class="text-[10px] text-slate-400 font-mono truncate block" x-text="'Rekon: ' + formatRupiah(getFinanceOverviewStats().subAkhir)"></span></div>
+                                            <div class="acm-card p-3.5"><span class="text-[10px] font-semibold text-cyan-400 uppercase block" x-text="canViewWarehousePrice() ? 'Margin Bersih (Awal)' : 'Gross Margin (Awal)'"></span><div class="text-sm sm:text-base font-bold font-mono text-cyan-300 mt-0.5 truncate" x-text="formatRupiah(canViewWarehousePrice() ? getFinanceOverviewStats().marginNett : getFinanceOverviewStats().marginAwal)"></div><span x-show="canViewWarehousePrice()" class="text-[10px] text-purple-300 font-mono truncate block" x-text="'Mat ACM: -' + formatRupiah(getFinanceOverviewStats().materialAcmCost)"></span></div>
+                                            <div class="acm-card p-3.5"><span class="text-[10px] font-semibold text-emerald-400 uppercase block">Arus Kas Masuk/Keluar</span><div class="text-xs font-mono font-semibold text-emerald-400 mt-0.5 truncate" x-text="'In: ' + formatRupiah(getFinanceOverviewStats().cashIn)"></div><div class="text-xs font-mono font-semibold text-amber-400 truncate" x-text="'Out: ' + formatRupiah(getFinanceOverviewStats().cashOut)"></div></div>
+                                        </div>
+
+                                        <template x-if="isMobile"><div class="space-y-2.5"><template x-for="prj in getFilteredFinanceProjects()" :key="'mob-fprj-' + prj.kodeProject"><div class="acm-card p-3.5 space-y-2.5"><div class="flex justify-between"><div><span class="font-mono font-bold text-cyan-400 text-xs" x-text="prj.kodeProject"></span><div class="font-semibold text-white text-xs mt-0.5" x-text="prj.projectName"></div></div><span class="text-[10px] text-indigo-300" x-text="getProjectFinanceStatusText(prj)"></span></div><div class="grid grid-cols-2 gap-2 p-2 rounded-lg bg-slate-950/70 text-[10.5px] font-mono"><div><span class="block font-sans text-slate-400">Klien (Awal/Rekon)</span><span class="text-emerald-400" x-text="formatRupiah(getProjectBoqTotal(prj.kodeProject, 'akhir'))"></span></div><div><span class="block font-sans text-slate-400">Subcont Cair</span><span class="text-amber-400" x-text="formatRupiah(getProjectSubcontPaid(prj.kodeProject))"></span></div></div><div class="flex justify-between gap-1.5"><button type="button" @click="openProjectSubcontPaymentsModal(prj)" class="px-2.5 py-1 rounded bg-emerald-500/15 text-emerald-300 text-[10px]">Rincian (<span x-text="getProjectSubcontPaidCount(prj.kodeProject)"></span>)</button><div class="flex gap-1"><button type="button" @click="jumpToProjectStep(prj.kodeProject, 'prj-rekon')" class="px-2.5 py-1 rounded bg-slate-800 text-emerald-300 text-[10px]">Rekon Sub</button><button type="button" @click="jumpToProjectStep(prj.kodeProject, 'prj-boq')" class="px-2.5 py-1 rounded bg-cyan-600/20 text-cyan-300 text-[10px]">BoQ →</button></div></div></div></template></div></template>
+
+                                        <template x-if="!isMobile">
+                                            <div class="acm-card overflow-x-auto">
+                                                <table class="acm-table">
+                                                    <thead><tr><th>Project &amp; No PO</th><th class="text-right">BoQ Klien (Awal / Rekon)</th><th class="text-right">Subcont &amp; Mat ACM</th><th class="text-right">Est. Margin</th><th>Realisasi Pembayaran</th><th class="text-right">Aksi</th></tr></thead>
+                                                    <tbody class="text-xs">
+                                                        <template x-for="prj in getFilteredFinanceProjects()" :key="'fprj-' + prj.kodeProject">
+                                                            <tr>
+                                                                <td class="max-w-[230px]"><div class="font-mono font-semibold text-cyan-400" x-text="prj.kodeProject + (prj.noPO ? ' • ' + prj.noPO : '')"></div><div class="font-medium text-white truncate" x-text="prj.projectName" :title="prj.projectName"></div><div class="text-[10px] text-slate-400" x-text="getClientName(prj.clientId)"></div></td>
+                                                                <td class="text-right font-mono"><div class="text-slate-300 text-[11px]" x-text="formatRupiah(getProjectBoqTotal(prj.kodeProject, 'awal'))"></div><div class="font-semibold text-emerald-400" x-text="'Rekon: ' + formatRupiah(getProjectBoqTotal(prj.kodeProject, 'akhir'))"></div></td>
+                                                                <td class="text-right font-mono"><div class="text-amber-300 text-[11px]" x-text="formatRupiah(getAllSubcontsProjectBoqTotal(prj.kodeProject, 'awal'))"></div><div class="font-semibold text-amber-400" x-text="'Akhir: ' + formatRupiah(getAllSubcontsProjectBoqTotal(prj.kodeProject, 'akhir'))"></div><div x-show="canViewWarehousePrice()" class="text-[10px] text-purple-300" x-text="'Mat: ' + formatRupiah(getProjectMaterialAcmCost(prj.kodeProject))"></div></td>
+                                                                <td class="text-right font-mono"><div class="text-cyan-300 font-semibold" x-text="formatRupiah(getProjectBoqTotal(prj.kodeProject, 'awal') - getAllSubcontsProjectBoqTotal(prj.kodeProject, 'awal') - (canViewWarehousePrice() ? getProjectMaterialAcmCost(prj.kodeProject) : 0))"></div><div class="text-[10.5px] text-emerald-400" x-text="'Akhir: ' + formatRupiah(getProjectBoqTotal(prj.kodeProject, 'akhir') - getAllSubcontsProjectBoqTotal(prj.kodeProject, 'akhir') - (canViewWarehousePrice() ? getProjectMaterialAcmCost(prj.kodeProject) : 0))"></div></td>
+                                                                <td><div class="text-[10.5px] font-mono space-y-0.5"><div class="text-emerald-400" x-text="'Cair Klien: ' + formatRupiah(getProjectClientPaid(prj.noPO))"></div><div class="text-amber-400" x-text="'Bayar Sub: ' + formatRupiah(getProjectSubcontPaid(prj.kodeProject))"></div><button type="button" @click="openProjectSubcontPaymentsModal(prj)" class="font-sans text-[10px] text-cyan-300 hover:underline" x-text="'Rincian (' + getProjectSubcontPaidCount(prj.kodeProject) + ' Cair) • ' + getProjectFinanceStatusText(prj)"></button></div></td>
+                                                                <td class="text-right whitespace-nowrap space-x-1"><button type="button" x-show="canAccessTab('prj-rekon-client')" @click="jumpToProjectStep(prj.kodeProject, 'prj-rekon-client')" class="bg-slate-800 hover:bg-slate-700 text-indigo-300 px-2 py-1 rounded text-[10px]">Rekon Klien</button><button type="button" @click="jumpToProjectStep(prj.kodeProject, 'prj-rekon')" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 px-2 py-1 rounded text-[10px]">Rekon Sub</button><button type="button" x-show="canPerm('subcont_boq_spk', 'R')" @click="jumpToProjectStep(prj.kodeProject, 'prj-boq')" class="bg-cyan-600/20 hover:bg-cyan-600/40 text-cyan-300 px-2 py-1 rounded text-[10px]">BoQ →</button></td>
+                                                            </tr>
+                                                        </template>
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
                         </div>
                     </template>
 
@@ -1667,7 +1873,7 @@
     <template x-if="activeModal !== ''">
         <div class="modal-overlay fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-md px-3 sm:px-4 print:hidden">
             <div class="w-full bg-[#0f1628] border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-2xl transition-all"
-                 :class="(activeModal === 'spk-preview' || activeModal === 'rekon-preview' || activeModal === 'client-rekon-preview' || activeModal === 'project-subcont-payments' || activeModal === 'wh-bast-preview' || activeModal === 'client-inv-reconcile') ? 'max-w-4xl max-h-[92dvh] flex flex-col' : activeModal === 'doc-status-projects' ? 'max-w-3xl max-h-[92dvh] flex flex-col' : (activeModal === 'boq-khs' || activeModal === 'boq-subcont' || activeModal === 'subcont-rate' || activeModal === 'wh-tx' || activeModal === 'wh-adss-drums' || activeModal === 'client-rekon-adjust' || activeModal === 'rekon-adjust' || activeModal === 'rekon-material' || activeModal === 'client-inv' || activeModal === 'finance-tx') ? 'max-w-3xl max-h-[92dvh] overflow-y-auto' : 'max-w-lg max-h-[92dvh] overflow-y-auto'">
+                 :class="(activeModal === 'spk-preview' || activeModal === 'rekon-preview' || activeModal === 'client-rekon-preview' || activeModal === 'project-subcont-payments' || activeModal === 'wh-bast-preview' || activeModal === 'client-inv-reconcile' || activeModal === 'fin-report-drilldown') ? 'max-w-4xl max-h-[92dvh] flex flex-col' : activeModal === 'doc-status-projects' ? 'max-w-3xl max-h-[92dvh] flex flex-col' : (activeModal === 'boq-khs' || activeModal === 'boq-subcont' || activeModal === 'subcont-rate' || activeModal === 'wh-tx' || activeModal === 'wh-adss-drums' || activeModal === 'client-rekon-adjust' || activeModal === 'rekon-adjust' || activeModal === 'rekon-material' || activeModal === 'client-inv' || activeModal === 'finance-tx') ? 'max-w-3xl max-h-[92dvh] overflow-y-auto' : 'max-w-lg max-h-[92dvh] overflow-y-auto'">
                 <div class="flex items-center justify-between pb-3 border-b border-slate-800 mb-4 shrink-0">
                     <h3 class="text-xs sm:text-sm font-semibold text-white pr-2 truncate" x-text="modalTitle"></h3>
                     <button type="button" @click="activeModal = ''" class="text-slate-400 hover:text-white p-1"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -2110,6 +2316,145 @@
                     </div>
                 </template>
 
+                <!-- MODAL: DRILLDOWN RINCIAN REKAPITULASI KEUANGAN -->
+                <template x-if="activeModal === 'fin-report-drilldown'">
+                    <div class="flex-1 flex flex-col overflow-hidden space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2 shrink-0">
+                            <input type="text" x-model.debounce.150ms="finReportModal.search" placeholder="Cari wilayah, kode, nama project, PO, atau keterangan..." class="flex-1 min-w-[200px] bg-slate-950 border border-slate-800 focus:border-cyan-500 rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:outline-none">
+                            <div class="flex items-center gap-2">
+                                <span class="text-[11px] font-mono text-cyan-300" x-text="getFilteredFinReportModalItems().length + ' Data'"></span>
+                                <button type="button" @click="exportFinReportDrilldownCSV()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-300 text-xs">Export CSV</button>
+                            </div>
+                        </div>
+
+                        <div class="flex-1 min-h-0 overflow-y-auto rounded-lg border border-slate-800 max-h-[60dvh]">
+                            <!-- MODE SITES -->
+                            <table x-show="finReportModal.kind === 'SITES'" class="acm-table acm-table-xs">
+                                <thead>
+                                    <tr>
+                                        <th class="w-10 text-center">No</th>
+                                        <th>Wilayah</th>
+                                        <th>Project &amp; PO</th>
+                                        <th class="text-right">PO Awal</th>
+                                        <th class="text-right">BOQ Final</th>
+                                        <th class="text-right">Sudah Cair</th>
+                                        <th class="text-right">Sisa Piutang</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-xs">
+                                    <template x-for="(it, idx) in getFilteredFinReportModalItems()" :key="'fmd-site-' + idx + '-' + it.kodeProject">
+                                        <tr @click="if (it.kodeProject && it.kodeProject !== '-') { selectedFinanceProject = it.kodeProject; keuanganViewMode = 'detail'; activeModal = ''; }" class="cursor-pointer hover:bg-cyan-500/10 transition">
+                                            <td class="text-center font-mono text-slate-400" x-text="idx + 1"></td>
+                                            <td class="font-semibold text-cyan-300" x-text="it.wilayah"></td>
+                                            <td>
+                                                <div class="font-mono text-cyan-400 text-[11px]" x-text="it.kodeProject + (it.noPO && it.noPO !== '-' ? ' • ' + it.noPO : '')"></div>
+                                                <div class="text-white truncate max-w-[260px]" x-text="it.projectName" :title="it.projectName"></div>
+                                            </td>
+                                            <td class="text-right font-mono text-slate-300" x-text="formatRupiah(it.poAwal)"></td>
+                                            <td class="text-right font-mono text-white font-semibold" x-text="formatRupiah(it.boqFinal)"></td>
+                                            <td class="text-right font-mono text-emerald-400" x-text="formatRupiah(it.sudahCair)"></td>
+                                            <td class="text-right font-mono text-amber-300 font-semibold" x-text="formatRupiah(it.sisaPiutang)"></td>
+                                        </tr>
+                                    </template>
+                                    <tr x-show="getFilteredFinReportModalItems().length === 0"><td colspan="7" class="p-6 text-center text-slate-500">Tidak ada data.</td></tr>
+                                </tbody>
+                                <tfoot x-show="getFilteredFinReportModalItems().length > 0">
+                                    <tr class="bg-slate-900 font-bold text-xs font-mono">
+                                        <td colspan="3" class="text-right font-sans text-white">TOTAL</td>
+                                        <td class="text-right text-slate-200" x-text="formatRupiah(getFinReportModalTotal().poAwal)"></td>
+                                        <td class="text-right text-white" x-text="formatRupiah(getFinReportModalTotal().boqFinal)"></td>
+                                        <td class="text-right text-emerald-400" x-text="formatRupiah(getFinReportModalTotal().sudahCair)"></td>
+                                        <td class="text-right text-amber-300" x-text="formatRupiah(getFinReportModalTotal().sisaPiutang)"></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+
+                            <!-- MODE INVOICES -->
+                            <table x-show="finReportModal.kind === 'INVOICES'" class="acm-table acm-table-xs">
+                                <thead>
+                                    <tr>
+                                        <th class="w-10 text-center">No</th>
+                                        <th>Wilayah</th>
+                                        <th>PO &amp; Lokasi</th>
+                                        <th>Term &amp; Invoice</th>
+                                        <th class="text-center">Status</th>
+                                        <th class="text-right">Nilai DPP (Rp)</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-xs">
+                                    <template x-for="(it, idx) in getFilteredFinReportModalItems()" :key="'fmd-inv-' + idx">
+                                        <tr>
+                                            <td class="text-center font-mono text-slate-400" x-text="idx + 1"></td>
+                                            <td class="font-semibold text-cyan-300" x-text="it.wilayah"></td>
+                                            <td>
+                                                <div class="font-mono text-cyan-400 text-[11px]" x-text="'PO: ' + (it.noPO || '-')"></div>
+                                                <div class="text-white truncate max-w-[260px]" x-text="it.lokasiPekerjaan" :title="it.lokasiPekerjaan"></div>
+                                            </td>
+                                            <td>
+                                                <div class="text-indigo-300" x-text="it.termInv"></div>
+                                                <div class="font-mono text-[10.5px] text-slate-400" x-text="(it.noInvoice || '-') + ' • ' + (it.tanggal || '-')"></div>
+                                            </td>
+                                            <td class="text-center"><span class="px-2 py-0.5 rounded text-[10px] bg-slate-800 text-cyan-300" x-text="it.statusPembayaran"></span></td>
+                                            <td class="text-right font-mono font-semibold text-emerald-400" x-text="formatRupiah(it.nilaiDpp)"></td>
+                                        </tr>
+                                    </template>
+                                    <tr x-show="getFilteredFinReportModalItems().length === 0"><td colspan="6" class="p-6 text-center text-slate-500">Tidak ada data.</td></tr>
+                                </tbody>
+                                <tfoot x-show="getFilteredFinReportModalItems().length > 0">
+                                    <tr class="bg-slate-900 font-bold text-xs font-mono">
+                                        <td colspan="5" class="text-right font-sans text-white">TOTAL NILAI DPP</td>
+                                        <td class="text-right text-emerald-400" x-text="formatRupiah(getFinReportModalTotal().total)"></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+
+                            <!-- MODE EXPENSES -->
+                            <table x-show="finReportModal.kind === 'EXPENSES'" class="acm-table acm-table-xs">
+                                <thead>
+                                    <tr>
+                                        <th class="w-10 text-center">No</th>
+                                        <th>Tanggal</th>
+                                        <th>Wilayah &amp; Project</th>
+                                        <th>Kategori &amp; Ref</th>
+                                        <th>Keterangan</th>
+                                        <th class="text-right">Nominal (Rp)</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="text-xs">
+                                    <template x-for="(it, idx) in getFilteredFinReportModalItems()" :key="'fmd-exp-' + idx">
+                                        <tr>
+                                            <td class="text-center font-mono text-slate-400" x-text="idx + 1"></td>
+                                            <td class="font-mono text-slate-300 whitespace-nowrap" x-text="it.tanggal || '-'"></td>
+                                            <td>
+                                                <div class="font-semibold text-cyan-300" x-text="it.wilayah"></div>
+                                                <div class="text-[10.5px] text-slate-400 truncate max-w-[180px]" x-text="(it.kodeProject ? it.kodeProject + ' • ' : '') + it.projectName"></div>
+                                            </td>
+                                            <td>
+                                                <div class="text-amber-300 font-medium" x-text="it.kategori"></div>
+                                                <div class="font-mono text-[10px] text-slate-400" x-text="it.sumber + ' • ' + it.noReferensi"></div>
+                                            </td>
+                                            <td class="text-slate-200 max-w-[220px] truncate" x-text="it.keterangan" :title="it.keterangan"></td>
+                                            <td class="text-right font-mono font-semibold text-rose-300" x-text="formatRupiah(it.nominal)"></td>
+                                        </tr>
+                                    </template>
+                                    <tr x-show="getFilteredFinReportModalItems().length === 0"><td colspan="6" class="p-6 text-center text-slate-500">Tidak ada data biaya.</td></tr>
+                                </tbody>
+                                <tfoot x-show="getFilteredFinReportModalItems().length > 0">
+                                    <tr class="bg-slate-900 font-bold text-xs font-mono">
+                                        <td colspan="5" class="text-right font-sans text-white">TOTAL BIAYA</td>
+                                        <td class="text-right text-rose-300" x-text="formatRupiah(getFinReportModalTotal().total)"></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+
+                        <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-800 shrink-0">
+                            <span class="text-[10.5px] text-slate-400" x-text="finReportModal.kind === 'SITES' ? 'Klik baris project untuk membuka Detail Keuangan project tersebut.' : ''"></span>
+                            <button type="button" @click="activeModal = ''" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-white rounded-lg text-xs ml-auto">Tutup</button>
+                        </div>
+                    </div>
+                </template>
+
                 <!-- MODAL: LAMPIRAN, REKON ADJUST, REKON MAT, MASTER & INVOICE -->
                 <template x-if="activeModal === 'attachment-preview'">
                     <div class="space-y-3">
@@ -2491,20 +2836,20 @@ alter table public.project_doc_logs add column if not exists status_po text not 
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
 <script defer src="js/config.js?v=1.0"></script>
-<script defer src="js/state.js?v=1.1"></script>
-<script defer src="js/helpers.js?v=1.1"></script>
+<script defer src="js/state.js?v=1.2"></script>
+<script defer src="js/helpers.js?v=1.2"></script>
 <script defer src="js/rbac-notif.js?v=1.0"></script>
-<script defer src="js/auth.js?v=1.0"></script>
+<script defer src="js/auth.js?v=1.1"></script>
 <script defer src="js/supabase-mappers.js?v=1.0"></script>
-<script defer src="js/supabase-sync.js?v=1.0"></script>
+<script defer src="js/supabase-sync.js?v=1.1"></script>
 <script defer src="js/modules-project-master.js?v=1.1"></script>
 <script defer src="js/modules-project-boq.js?v=1.1"></script>
 <script defer src="js/modules-rekon.js?v=1.0"></script>
 <script defer src="js/modules-rekon-client.js?v=1.1"></script>
 <script defer src="js/modules-documents.js?v=1.0"></script>
-<script defer src="js/modules-finance.js?v=1.2"></script>
+<script defer src="js/modules-finance.js?v=1.3"></script>
 <script defer src="js/modules-warehouse.js?v=1.0"></script>
-<script defer src="js/export-pdf.js?v=1.1"></script>
+<script defer src="js/export-pdf.js?v=1.2"></script>
 <script defer src="js/app.js?v=1.0"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
 <script>
