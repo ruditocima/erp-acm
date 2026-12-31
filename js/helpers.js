@@ -1997,19 +1997,27 @@
                     if (nk && !projectByName.has(nk)) projectByName.set(nk, p);
                 });
 
-                const filteredPoSet = new Set(filteredProjects.map(p => (p.noPO || '').trim().toLowerCase()).filter(Boolean));
-                const filteredNameSet = new Set(filteredProjects.map(p => (p.projectName || '').trim().toLowerCase()).filter(Boolean));
+                const filteredCodeSet = new Set(filteredProjects.map(p => p.kodeProject).filter(Boolean));
                 const filteredInvs = allInvs.filter(inv => {
                     if (!inv) return false;
                     const poKey = (inv.noPO || '').trim().toLowerCase();
                     const lokKey = (inv.lokasiPekerjaan || '').trim().toLowerCase();
-                    const matchesPrj = (poKey && filteredPoSet.has(poKey)) || (!poKey && lokKey && filteredNameSet.has(lokKey));
+                    const matchedPrj = (lokKey && projectByName.get(lokKey)) || (poKey && projectByPo.get(poKey)) || null;
+
                     if (monF !== 'ALL' || yrF !== 'ALL') {
-                        return matchesPrj;
+                        if (matchedPrj) {
+                            if (!filteredCodeSet.has(matchedPrj.kodeProject)) return false;
+                        } else {
+                            const parts = typeof this.parseClientInvDateParts === 'function'
+                                ? this.parseClientInvDateParts(inv)
+                                : { year: '', month: '' };
+                            if (yrF !== 'ALL' && parts.year !== yrF) return false;
+                            if (monF !== 'ALL' && parts.month !== monF) return false;
+                        }
                     }
                     if (regF !== 'ALL') {
-                        const areaMatch = (inv.area || '').trim().toLowerCase() === regF.toLowerCase();
-                        return areaMatch || matchesPrj;
+                        const invReg = (matchedPrj?.region || inv.area || '').trim().toLowerCase();
+                        if (invReg !== regF.toLowerCase()) return false;
                     }
                     return true;
                 });
@@ -2062,25 +2070,24 @@
                 const planStatuses = ['DELIVERY', 'DRM', 'DESIGN', 'SURVEY', 'PERMIT'];
 
                 const computeAtCutoff = (cutoffStr) => {
-                    const makeBucket = () => ({ count: 0, boqFinal: 0, piutang: 0, projects: [] });
-                    const invByPo = new Map();
-                    let cashBankCount = 0;
-                    let cashBankDpp = 0;
-                    const sudahFakturBucket = makeBucket();
-                    const nonFakturBucket = makeBucket();
-                    const docInvBucket = makeBucket();
+                    const makeBucket = (col4Label = 'BOQ Final', col5Label = 'Piutang') => ({ count: 0, boqFinal: 0, piutang: 0, col4Label, col5Label, projects: [] });
+                    const invByProjectCode = new Map();
+                    const cashBankBucket = makeBucket('DPP Lunas', 'Nett CB');
+                    const sudahFakturBucket = makeBucket('DPP Faktur', 'Nett Tagihan');
+                    const nonFakturBucket = makeBucket('Nilai BOQ/DPP', 'Piutang');
+                    const docInvBucket = makeBucket('Nilai BOQ/DPP', 'Piutang');
 
                     filteredInvs.forEach(inv => {
                         const st = String(inv.statusPembayaran || '').trim().toUpperCase();
                         const dpp = Number(inv.nilaiDpp) || 0;
                         const poKey = (inv.noPO || '').trim().toLowerCase();
                         const lokKey = (inv.lokasiPekerjaan || '').trim().toLowerCase();
+                        const matchedPrj = (lokKey && projectByName.get(lokKey)) || (poKey && projectByPo.get(poKey)) || null;
                         const tglCb = (inv.tglCb || inv.tglInvoice || '').slice(0, 10);
                         const tglInv = (inv.tglInvoice || inv.tglCb || '').slice(0, 10);
 
                         if (st === 'NON FAKTUR') {
                             if (!cutoffStr || !tglInv || tglInv <= cutoffStr) {
-                                const matchedPrj = (poKey && projectByPo.get(poKey)) || (lokKey && projectByName.get(lokKey)) || null;
                                 nonFakturBucket.count++;
                                 nonFakturBucket.boqFinal += dpp;
                                 nonFakturBucket.projects.push({
@@ -2100,7 +2107,6 @@
 
                         if (st === 'DOC INV') {
                             if (!cutoffStr || !tglInv || tglInv <= cutoffStr) {
-                                const matchedPrj = (poKey && projectByPo.get(poKey)) || (lokKey && projectByName.get(lokKey)) || null;
                                 docInvBucket.count++;
                                 docInvBucket.boqFinal += dpp;
                                 docInvBucket.projects.push({
@@ -2122,16 +2128,36 @@
                         const isOutstandingAt = st === 'OUTSTANDING' && (!cutoffStr || !tglInv || tglInv <= cutoffStr);
 
                         if (isLunasAt) {
-                            cashBankCount++;
-                            cashBankDpp += dpp;
-                            if (poKey) {
-                                const cur = invByPo.get(poKey) || { lunas: 0, faktur: 0 };
+                            const termLabel = (inv.termInv || '').trim() || '-';
+                            const noInvLabel = (inv.noInvoice || '').trim();
+                            const nettCb = Number(inv.nettTerima) || dpp;
+                            const detailParts = [
+                                'Term: ' + termLabel,
+                                noInvLabel ? ('Inv: ' + noInvLabel) : '',
+                                tglCb ? ('CB: ' + tglCb) : ''
+                            ].filter(Boolean).join(' • ');
+
+                            cashBankBucket.count++;
+                            cashBankBucket.boqFinal += dpp;
+                            cashBankBucket.projects.push({
+                                kodeProject: matchedPrj?.kodeProject || '-',
+                                projectName: (inv.lokasiPekerjaan || matchedPrj?.projectName || '-') + (detailParts ? (' [' + detailParts + ']') : ''),
+                                region: inv.area || matchedPrj?.region || '-',
+                                noPO: inv.noPO || matchedPrj?.noPO || '-',
+                                boqFinal: dpp,
+                                dppLunas: dpp,
+                                piutang: nettCb,
+                                statusDoc: matchedPrj ? this.getProjectStatusDoc(matchedPrj.kodeProject) : '-',
+                                statusPo: matchedPrj ? (this.getProjectStatusPo(matchedPrj.kodeProject) || '-') : '-'
+                            });
+
+                            if (matchedPrj?.kodeProject) {
+                                const cur = invByProjectCode.get(matchedPrj.kodeProject) || { lunas: 0, faktur: 0 };
                                 cur.lunas += dpp;
-                                invByPo.set(poKey, cur);
+                                invByProjectCode.set(matchedPrj.kodeProject, cur);
                             }
                         }
                         if (isOutstandingAt) {
-                            const matchedPrj = (poKey && projectByPo.get(poKey)) || (lokKey && projectByName.get(lokKey)) || null;
                             const termLabel = (inv.termInv || '').trim() || '-';
                             const noInvLabel = (inv.noInvoice || '').trim();
                             const nettTagihan = Number(inv.nettTerima) || dpp;
@@ -2157,10 +2183,10 @@
                                 statusDoc: matchedPrj ? this.getProjectStatusDoc(matchedPrj.kodeProject) : '-',
                                 statusPo: matchedPrj ? (this.getProjectStatusPo(matchedPrj.kodeProject) || '-') : '-'
                             });
-                            if (poKey) {
-                                const cur = invByPo.get(poKey) || { lunas: 0, faktur: 0 };
+                            if (matchedPrj?.kodeProject) {
+                                const cur = invByProjectCode.get(matchedPrj.kodeProject) || { lunas: 0, faktur: 0 };
                                 cur.faktur += dpp;
-                                invByPo.set(poKey, cur);
+                                invByProjectCode.set(matchedPrj.kodeProject, cur);
                             }
                         }
                     });
@@ -2217,8 +2243,7 @@
                             boqFinal = (b.hasRekon || b.akhir > 0) ? b.akhir : b.awal;
                         }
 
-                        const poKey = (p.noPO || '').trim().toLowerCase();
-                        const poInv = poKey ? (invByPo.get(poKey) || { lunas: 0, faktur: 0 }) : { lunas: 0, faktur: 0 };
+                        const poInv = invByProjectCode.get(p.kodeProject) || { lunas: 0, faktur: 0 };
                         const piutang = Math.max(0, boqFinal - poInv.lunas);
                         const prjRow = {
                             kodeProject: p.kodeProject,
@@ -2269,14 +2294,8 @@
                         cwBucket.projects.push(prjRow);
                     });
 
-                    const totalPiutangCount = Math.max(0, totalOrder.count - poClosed.count);
-                    const totalPiutangValue = Math.max(0, totalOrder.boqFinal - cashBankDpp);
-                    const totalPiutangProjects = totalOrder.projects.filter(
-                        x => String(x.statusPo || '').trim().toUpperCase() !== 'CLOSED PO'
-                    );
-
                     return {
-                        cashBank: { count: cashBankCount, boqFinal: cashBankDpp, projects: totalOrder.projects.filter(x => x.dppLunas > 0) },
+                        cashBank: cashBankBucket,
                         sudahFaktur: sudahFakturBucket,
                         belumFaktur: nonFakturBucket,
                         persiapanInv: docInvBucket,
@@ -2284,7 +2303,7 @@
                         sudahPo,
                         belumPo,
                         totalOrder,
-                        piutang: { count: totalPiutangCount, boqFinal: totalPiutangValue, projects: totalPiutangProjects },
+                        piutang: piutangBucket,
                         cwMap,
                         planMap,
                         planTotal
@@ -2343,11 +2362,23 @@
                 statusKey: 'DC_REPORT',
                 search: '',
                 showFinanceCols: true,
+                col4Label: bucket?.col4Label || 'BOQ Final',
+                col5Label: bucket?.col5Label || 'Piutang',
                 projects: list
             };
-            this.modalTitle = title + ' (' + list.length + ' Project)';
+            this.modalTitle = title + ' (' + list.length + ' Data)';
             this.activeModal = 'doc-status-projects';
             this.scheduleIconRefresh();
+        },
+
+        getDocStatusModalTotals() {
+            const list = typeof this.getFilteredDocStatusModalProjects === 'function'
+                ? this.getFilteredDocStatusModalProjects()
+                : (this.docStatusModal?.projects || []);
+            return {
+                col4: list.reduce((s, p) => s + (Number(p?.boqFinal) || 0), 0),
+                col5: list.reduce((s, p) => s + (Number(p?.piutang) || 0), 0)
+            };
         },
         unreadNotificationsCount() {
             if (typeof this.getMyNotifications === 'function' && typeof this.isNotificationReadByMe === 'function') {
