@@ -102,6 +102,8 @@ window.ACM_RbacNotif = {
             waspang_update:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', SPV: 'CRUD', WSP: 'CRUD', SND: 'R', SM: 'CRUD', MITRA: 'CR' },
             accounting_main:       { SUPER_ADMIN: 'CRUD', BOD: 'R', ACC: 'CRUD' },
             finance_tx:            { SUPER_ADMIN: 'CRUD', BOD: 'R', ACC: 'CRUD' },
+            reimburse_submit:      { SUPER_ADMIN: 'CRUD', PM: 'CRU', SM: 'CRU', ACC: 'CRU' },
+            reimburse_process:     { SUPER_ADMIN: 'CRUD', BOD: 'R', ACC: 'CRUD' },
             doc_control:           { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', DC: 'CRUD' },
             doc_control_doc:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', DC: 'CRUD' },
             doc_control_po:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', DC: 'CRUD' },
@@ -171,7 +173,7 @@ window.ACM_RbacNotif = {
             'prj-rekon': ['ba_rekon', 'pekerjaan_tk', 'rekon_material', 'sisa_tagihan_subcont'],
             'waspang-daily': 'waspang_update',
             'acc-notif': 'accounting_main',
-            'acc-transaksi': 'finance_tx',
+            'acc-transaksi': ['finance_tx', 'reimburse_submit', 'reimburse_process'],
             'acc-client-inv': 'accounting_main',
             'acc-subcont-pay': 'accounting_main',
             'acc-rekap-bulanan': 'accounting_main',
@@ -213,6 +215,8 @@ window.ACM_RbacNotif = {
             waspang_update: ['waspang-daily'],
             accounting_main: ['acc-notif', 'acc-client-inv', 'acc-subcont-pay', 'acc-rekap-bulanan'],
             finance_tx: ['acc-transaksi'],
+            reimburse_submit: ['acc-transaksi', 'prj-keuangan'],
+            reimburse_process: ['acc-transaksi'],
             doc_control: ['doccontrol'],
             warehouse_master: ['wh-master'],
             warehouse_mutasi: ['wh-mutasi'],
@@ -367,6 +371,9 @@ window.ACM_RbacNotif = {
             return;
         }
         this.currentTab = tab;
+        if (tab === 'acc-transaksi' && !this.canPerm('finance_tx', 'R')) {
+            this.accTransaksiSubTab = 'reimburse';
+        }
         this.mobileMenuOpen = false;
         if (this.isSubcontGroupActive()) {
             this.subcontMenuOpen = true;
@@ -668,6 +675,8 @@ window.ACM_RbacNotif = {
         if (t === 'CLIENT_BAREKON_SUBMITTED') return ['PM', 'BOD', 'SUPER_ADMIN'];
         if (t === 'CLIENT_BAREKON_APPROVED') return ['SM', 'PM', 'ACC', 'DC', 'BOD', 'SUPER_ADMIN'];
         if (t === 'CLIENT_BAREKON_REJECTED') return ['SM', 'PM', 'SUPER_ADMIN'];
+        if (t === 'REIMBURSE_SUBMITTED') return ['ACC', 'BOD', 'SUPER_ADMIN'];
+        if (t === 'REIMBURSE_PROCESSED') return ['PM', 'SM', 'BOD', 'SUPER_ADMIN'];
         if (t === 'WH_BAST_SUBMITTED') return ['PM', 'SUPER_ADMIN'];
         if (t === 'WH_BAST_APPROVED') return ['WH', 'SM', 'SPV', 'WSP', 'PM', 'SUPER_ADMIN'];
         if (t === 'WH_BAST_REJECTED') return ['WH', 'SM', 'SPV', 'WSP', 'SUPER_ADMIN'];
@@ -797,10 +806,19 @@ window.ACM_RbacNotif = {
             if (this.canAccessTab('prj-rekon')) this.switchTab('prj-rekon');
             else if (this.canAccessTab('doccontrol')) this.switchTab('doccontrol');
             else this.switchTab('dashboard');
-        } else if (t.startsWith('CLIENT_BAREKON_')) {
+         } else if (t.startsWith('CLIENT_BAREKON_')) {
             if (this.canAccessTab('prj-rekon-client')) this.switchTab('prj-rekon-client');
             else if (this.canAccessTab('prj-keuangan')) this.switchTab('prj-keuangan');
             else this.switchTab('dashboard');
+        } else if (t.startsWith('REIMBURSE_')) {
+            if (this.canAccessTab('acc-transaksi')) {
+                this.accTransaksiSubTab = 'reimburse';
+                this.switchTab('acc-transaksi');
+            } else if (this.canAccessTab('prj-keuangan')) {
+                this.switchTab('prj-keuangan');
+            } else {
+                this.switchTab('dashboard');
+            }
         } else if (t.startsWith('WH_')) {
             if (this.canAccessTab('wh-mutasi')) this.switchTab('wh-mutasi');
             else this.switchTab('dashboard');
