@@ -163,7 +163,7 @@ window.ACM_Auth = {
                     const ok = await this.hydrateUserProfileAndRole(existingSession.user);
                     if (ok) {
                         if (savedTab && typeof this.canAccessTab === 'function' && this.canAccessTab(savedTab)) {
-                            this.currentTab = savedTab;
+                            this.switchTab(savedTab);
                             if (typeof this.isSubcontGroupActive === 'function' && this.isSubcontGroupActive()) {
                                 this.subcontMenuOpen = true;
                             }
