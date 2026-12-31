@@ -769,7 +769,7 @@
                                     <!-- 6 KARTU KPI RINGKASAN -->
                                     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
                                         <button type="button" @click="openFinReportDrilldown('TOTAL SITE (UNIK)', 'SITES', rep.allSiteItems)" class="acm-card p-3 text-left border-t-2 border-t-amber-400 hover:border-amber-400/60 transition">
-                                            <span class="text-[9.5px] font-semibold text-slate-400 uppercase block truncate">Total Site (Unik)</span>
+                                            <span class="text-[9.5px] font-semibold text-slate-400 uppercase block truncate">Total Site</span>
                                             <div class="text-base sm:text-lg font-bold font-mono text-cyan-400 mt-1" x-text="rep.totals.totalSite"></div>
                                         </button>
                                         <div class="acm-card p-3 border-t-2 border-t-amber-400">
@@ -777,7 +777,7 @@
                                             <div class="text-sm sm:text-base font-bold font-mono text-white mt-1 truncate" :title="formatRupiah(rep.totals.boqFinal)" x-text="rep.totals.boqFinal.toLocaleString('id-ID')"></div>
                                         </div>
                                         <button type="button" @click="openFinReportDrilldown('SUDAH CAIR (CASH & BANK)', 'INVOICES', rep.a2LunasItems)" class="acm-card p-3 text-left border-t-2 border-t-sky-500 hover:border-sky-400/60 transition">
-                                            <span class="text-[9.5px] font-semibold text-slate-400 uppercase block truncate">Sudah Cair (CB)</span>
+                                            <span class="text-[9.5px] font-semibold text-slate-400 uppercase block truncate">Cash Bank</span>
                                             <div class="text-sm sm:text-base font-bold font-mono text-sky-400 mt-1 truncate" :title="formatRupiah(rep.totals.sudahCair)" x-text="rep.totals.sudahCair.toLocaleString('id-ID')"></div>
                                         </button>
                                         <button type="button" @click="openFinReportDrilldown('SISA PIUTANG', 'SITES', rep.piutangSiteItems)" class="acm-card p-3 text-left border-t-2 border-t-sky-500 hover:border-sky-400/60 transition">
@@ -785,7 +785,7 @@
                                             <div class="text-sm sm:text-base font-bold font-mono text-sky-400 mt-1 truncate" :title="formatRupiah(rep.totals.sisaPiutang)" x-text="rep.totals.sisaPiutang.toLocaleString('id-ID')"></div>
                                         </button>
                                         <button type="button" @click="openFinReportDrilldown('TOTAL BIAYA (SUB+KNT+GAJI)', 'EXPENSES', rep.allBiayaItems)" class="acm-card p-3 text-left border-t-2 border-t-sky-500 hover:border-sky-400/60 transition">
-                                            <span class="text-[9.5px] font-semibold text-slate-400 uppercase block truncate">Total Biaya (Sub+Knt+Gaji)</span>
+                                            <span class="text-[9.5px] font-semibold text-slate-400 uppercase block truncate">Total Biaya</span>
                                             <div class="text-sm sm:text-base font-bold font-mono text-sky-400 mt-1 truncate" :title="formatRupiah(rep.totals.totalBiaya)" x-text="rep.totals.totalBiaya.toLocaleString('id-ID')"></div>
                                         </button>
                                         <div class="acm-card p-3 border-t-2" :class="rep.totals.profit >= 0 ? 'border-t-emerald-500' : 'border-t-rose-500'">
@@ -812,7 +812,7 @@
                                                         <th class="text-right">Sisa Piutang</th>
                                                         <th class="text-right">Subcont</th>
                                                         <th class="text-right">Kantor</th>
-                                                        <th class="text-right">Gaji</th>
+                                                        <th class="text-right">Pusat</th>
                                                         <th class="text-right">Total Biaya</th>
                                                         <th class="text-right">Profit</th>
                                                         <th class="text-right">% Profit</th>
