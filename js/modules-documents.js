@@ -192,9 +192,10 @@ window.ACM_ModulesDocuments = {
 
         if (existing) {
             const useLive = existing.status === 'Draft' || existing.status === 'Rejected';
-            const items = useLive && liveItems.length > 0
+            const rawItems = useLive && liveItems.length > 0
                 ? liveItems
                 : ((Array.isArray(existing.items) && existing.items.length > 0) ? existing.items : liveItems);
+            const items = this.sortBoqItemsByKhsId(rawItems, prj.kodeProject);
             const totalNilai = useLive && liveItems.length > 0 ? liveTotal : (Number(existing.totalNilai) || liveTotal);
 
             this.spkDraft = {
@@ -837,7 +838,7 @@ window.ACM_ModulesDocuments = {
         const sub = (this.subconts || []).find(s => s.id === subcontId);
         const today = new Date().toISOString().split('T')[0];
 
-        const liveJasaRows = (this.subcontBoqLines || [])
+        const liveJasaRows = this.sortBoqItemsByKhsId(this.subcontBoqLines || [], kodeProject)
             .filter(s => s.kodeProject === kodeProject && s.subcontId === subcontId && (cleanSegmen === '' ? (s.segmen || '').trim() === '' : (s.segmen || '').trim() === cleanSegmen))
             .map(s => {
                 const volAwal = Number(s.volAwal) || 0;
