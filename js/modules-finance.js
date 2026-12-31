@@ -1802,9 +1802,8 @@ window.ACM_ModulesFinance = {
                     tanggal: (inv.tglCb || inv.tglInvoice || '').slice(0, 10),
                     jenis: 'MASUK',
                     kategori: 'Penerimaan Invoice Klien',
-                    kodeProject: prj ? prj.kodeProject : '',
-                    wilayah,
-                    projectName: inv.lokasiPekerjaan || prj?.projectName || '-',
+                    || (e.wilayah || '').toLowerCase().includes(q)
+                        || (e.projectName || '').toLowerCase().includes(q)
                     noReferensi: inv.noInvoice || inv.noPO || '-',
                     metodeBayar: 'Cash & Bank',
                     nominal: Number(inv.nettTerima) || 0,
@@ -1829,6 +1828,7 @@ window.ACM_ModulesFinance = {
                     kategori: 'Pembayaran Subcont',
                     kodeProject: inv.kodeProject || '',
                     wilayah,
+                    kewajiban: 'Subcont',
                     projectName: inv.projectName || '-',
                     noReferensi: inv.noKwitansi || inv.noInvoice || '-',
                     metodeBayar: 'Transfer Bank',
@@ -1857,6 +1857,7 @@ window.ACM_ModulesFinance = {
                     kategori: tx.kategori || 'Lain-lain',
                     kodeProject: tx.kodeProject || '',
                     wilayah,
+                    kewajiban: tx.kewajiban === 'Subcont' ? 'Subcont' : 'Kantor',
                     projectName: prj ? prj.projectName : (tx.kodeProject || ('Umum • Area ' + wilayah)),
                     noReferensi: tx.noReferensi || '-',
                     metodeBayar: tx.metodeBayar || 'Transfer Bank',
@@ -1910,6 +1911,7 @@ window.ACM_ModulesFinance = {
                         || (e.kategori || '').toLowerCase().includes(q)
                         || (e.kodeProject || '').toLowerCase().includes(q)
                         || (e.wilayah || '').toLowerCase().includes(q)
+                        || (e.kewajiban || '').toLowerCase().includes(q)
                         || (e.projectName || '').toLowerCase().includes(q)
                         || (e.metodeBayar || '').toLowerCase().includes(q)
                         || (e.createdBy || '').toLowerCase().includes(q);
@@ -2264,12 +2266,16 @@ window.ACM_ModulesFinance = {
             const resolvedArea = prj
                 ? String(prj.region || '').trim().toUpperCase()
                 : (String(tx.wilayah || '').trim().toUpperCase() || 'PUSAT');
+            const resolvedKew = tx.kewajiban
+                ? (tx.kewajiban.toLowerCase() === 'subcont' ? 'Subcont' : 'Kantor')
+                : (String(tx.kategori || '').toLowerCase().includes('subcont') ? 'Subcont' : 'Kantor');
             this.formFinanceTx = {
                 tanggal: tx.tanggal || new Date().toISOString().split('T')[0],
                 jenis: tx.jenis || 'KELUAR',
                 kategori: tx.kategori || 'Operasional Lapangan',
                 kodeProject: tx.kodeProject || '',
                 wilayah: resolvedArea,
+                kewajiban: resolvedKew,
                 noReferensi: tx.noReferensi || '',
                 metodeBayar: tx.metodeBayar || 'Transfer Bank',
                 nominal: Number(tx.nominal) || 0,
@@ -2291,6 +2297,7 @@ window.ACM_ModulesFinance = {
                 kategori: 'Operasional Lapangan',
                 kodeProject: prePrj,
                 wilayah: defArea || 'PUSAT',
+                kewajiban: 'Kantor',
                 noReferensi: '',
                 metodeBayar: 'Transfer Bank',
                 nominal: 0,
@@ -2336,6 +2343,7 @@ window.ACM_ModulesFinance = {
             : (String(f.wilayah || '').trim().toUpperCase() || 'PUSAT');
 
         const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const kewajiban = f.kewajiban === 'Subcont' ? 'Subcont' : 'Kantor';
         const txObj = {
             id: isEdit ? this.finTxEditingId : ('FTX-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5)),
             tanggal: f.tanggal || new Date().toISOString().split('T')[0],
@@ -2343,6 +2351,7 @@ window.ACM_ModulesFinance = {
             kategori,
             kodeProject,
             wilayah,
+            kewajiban,
             noReferensi: (f.noReferensi || '').trim(),
             metodeBayar: f.metodeBayar || 'Transfer Bank',
             nominal,
@@ -3246,10 +3255,13 @@ window.ACM_ModulesFinance = {
                 }
 
                 const kat = String(tx.kategori || '').toLowerCase();
+                const kew = String(tx.kewajiban || '').trim().toLowerCase();
                 let costType = 'KANTOR';
-                if (kat.includes('gaji') || kat.includes('tunjangan') || kat.includes('salary') || kat.includes('upah')) {
+                if (kew === 'subcont') {
+                    costType = 'SUBCONT';
+                } else if (kat.includes('gaji') || kat.includes('tunjangan') || kat.includes('salary') || kat.includes('upah')) {
                     costType = 'GAJI';
-                } else if (kat.includes('subcont')) {
+                } else if (!kew && kat.includes('subcont')) {
                     costType = 'SUBCONT';
                 }
 
