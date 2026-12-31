@@ -153,7 +153,10 @@ window.ACM_ExportPdf = {
 
         y = drawHeader(y);
 
-        (d.items || []).forEach((it, idx) => {
+        const sortedSpkItems = typeof this.sortBoqItemsByKhsId === 'function'
+            ? this.sortBoqItemsByKhsId(d.items || [], d.kodeProject)
+            : (d.items || []);
+        sortedSpkItems.forEach((it, idx) => {
             doc.setFont('helvetica', 'normal');
             doc.setFontSize(7.5);
             const descLines = doc.splitTextToSize(String(it.namaPekerjaan || '-'), cols[2].w - 3);
