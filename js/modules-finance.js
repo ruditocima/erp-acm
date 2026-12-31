@@ -186,17 +186,33 @@ window.ACM_ModulesFinance = {
         return '';
     },
 
-    getAttachmentImagePreviewSrc(url) {
+    getAttachmentImagePreviewSrc(url, step = 0) {
         const gId = this.extractGoogleDriveFileId(url);
         if (gId) {
+            if (step === 0) return 'https://lh3.googleusercontent.com/d/' + gId + '=w1200';
             return 'https://drive.google.com/thumbnail?id=' + gId + '&sz=w1200';
         }
         return url;
     },
 
+    onAttachmentImageError() {
+        if (!this.previewAttachment) return;
+        const gId = this.extractGoogleDriveFileId(this.previewAttachment.url);
+        if (gId && (this.previewAttachment.imgStep || 0) < 1) {
+            this.previewAttachment.imgStep = 1;
+            return;
+        }
+        this.previewAttachment.imgFailed = true;
+    },
+
     openAttachmentPreview(title, url, name) {
         this.modalTitle = title;
-        this.previewAttachment = { url: url, name: name || 'Lampiran Dokumen' };
+        this.previewAttachment = {
+            url: url || '',
+            name: name || 'Lampiran Dokumen',
+            imgStep: 0,
+            imgFailed: false
+        };
         this.activeModal = 'attachment-preview';
         this.scheduleIconRefresh();
     },
@@ -2268,6 +2284,7 @@ window.ACM_ModulesFinance = {
                 kategori: tx.kategori || 'Operasional Lapangan',
                 kodeProject: tx.kodeProject || '',
                 wilayah: resolvedArea,
+                kewajiban: tx.kewajiban === 'Subcont' ? 'Subcont' : 'Kantor',
                 noReferensi: tx.noReferensi || '',
                 metodeBayar: tx.metodeBayar || 'Transfer Bank',
                 nominal: Number(tx.nominal) || 0,
@@ -2289,6 +2306,7 @@ window.ACM_ModulesFinance = {
                 kategori: 'Operasional Lapangan',
                 kodeProject: prePrj,
                 wilayah: defArea || 'PUSAT',
+                kewajiban: 'Kantor',
                 noReferensi: '',
                 metodeBayar: 'Transfer Bank',
                 nominal: 0,
@@ -2341,6 +2359,7 @@ window.ACM_ModulesFinance = {
             kategori,
             kodeProject,
             wilayah,
+            kewajiban: f.kewajiban === 'Subcont' ? 'Subcont' : 'Kantor',
             noReferensi: (f.noReferensi || '').trim(),
             metodeBayar: f.metodeBayar || 'Transfer Bank',
             nominal,
@@ -3247,7 +3266,7 @@ window.ACM_ModulesFinance = {
                 let costType = 'KANTOR';
                 if (kat.includes('gaji') || kat.includes('tunjangan') || kat.includes('salary') || kat.includes('upah')) {
                     costType = 'GAJI';
-                } else if (kat.includes('subcont')) {
+                } else if (tx.kewajiban === 'Subcont' || kat.includes('subcont')) {
                     costType = 'SUBCONT';
                 }
 
@@ -3429,6 +3448,451 @@ window.ACM_ModulesFinance = {
                 a2LunasItems,
                 piutangSiteItems,
                 allBiayaItems
+            };
+        });
+    },
+
+    resetFinMonthlyFilter() {
+        this.finMonthlyFilter = { region: 'ALL', month: 'ALL', year: 'ALL' };
+    },
+
+    getProjectMonthlyDetailReport() {
+        const f = this.finMonthlyFilter || {};
+        const regF = (f.region || 'ALL').trim().toUpperCase();
+        const monF = f.month || 'ALL';
+        const yrF = f.year || 'ALL';
+
+        return this.memoizeFrame('prjMonthlyDetailRep:' + regF + ':' + monF + ':' + yrF, () => {
+            const monthNames = {
+                '01': 'JANUARI', '02': 'FEBRUARI', '03': 'MARET', '04': 'APRIL',
+                '05': 'MEI', '06': 'JUNI', '07': 'JULI', '08': 'AGUSTUS',
+                '09': 'SEPTEMBER', '10': 'OKTOBER', '11': 'NOVEMBER', '12': 'DESEMBER'
+            };
+            let periodeLabel = 'SEMUA PERIODE';
+            if (monF !== 'ALL' && yrF !== 'ALL') {
+                periodeLabel = (monthNames[monF] || monF) + ' ' + yrF;
+            } else if (monF !== 'ALL') {
+                periodeLabel = (monthNames[monF] || monF) + ' (SEMUA TAHUN)';
+            } else if (yrF !== 'ALL') {
+                periodeLabel = 'TAHUN ' + yrF;
+            }
+
+            const normRegion = (raw) => {
+                const s = String(raw || '').trim().toUpperCase();
+                return s || 'LAINNYA';
+            };
+            const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+            const allProjects = Array.isArray(this.masterProject) ? this.masterProject : [];
+            const projectByCode = new Map();
+            const projectByPo = new Map();
+            const projectByName = new Map();
+            const knownUpperRegions = new Set();
+
+            allProjects.forEach(p => {
+                if (!p) return;
+                if (p.kodeProject) projectByCode.set(p.kodeProject, p);
+                const poKey = (p.noPO || '').trim().toLowerCase();
+                if (poKey && !projectByPo.has(poKey)) projectByPo.set(poKey, p);
+                const nameKey = (p.projectName || '').trim().toLowerCase();
+                if (nameKey && !projectByName.has(nameKey)) projectByName.set(nameKey, p);
+                if ((p.region || '').trim()) knownUpperRegions.add(normRegion(p.region));
+            });
+
+            const dateFilteredAllProjects = allProjects.filter(p => {
+                if (!p) return false;
+                if (yrF === 'ALL' && monF === 'ALL') return true;
+                const masa = this.getProjectEffectiveMasa(p);
+                if (yrF !== 'ALL' && masa.slice(0, 4) !== yrF) return false;
+                if (monF !== 'ALL' && masa.slice(5, 7) !== monF) return false;
+                return true;
+            });
+            const dateFilteredAllCodes = new Set(dateFilteredAllProjects.map(p => p.kodeProject).filter(Boolean));
+
+            const filteredProjects = dateFilteredAllProjects.filter(p => {
+                if (this.isProjectExcludedFromTotalByPlan(p, this.getProjectStatusDoc(p.kodeProject))) return false;
+                if (regF !== 'ALL' && normRegion(p.region) !== regF) return false;
+                return true;
+            });
+            const activeCodeSet = new Set(filteredProjects.map(p => p.kodeProject).filter(Boolean));
+
+            const boqMetaByProject = new Map();
+            (this.projectBoqLines || []).forEach(l => {
+                if (!l || !l.kodeProject) return;
+                let entry = boqMetaByProject.get(l.kodeProject);
+                if (!entry) {
+                    entry = { awal: 0, akhir: 0, hasRekon: false };
+                    boqMetaByProject.set(l.kodeProject, entry);
+                }
+                const unit = (l.isClientMaterial ? 0 : (Number(l.hargaMaterial) || 0)) + (Number(l.hargaJasa) || 0);
+                entry.awal += (Number(l.volAwal) || 0) * unit;
+                const vk = Number(l.volAkhir) || 0;
+                entry.akhir += vk * unit;
+                if (vk > 0) entry.hasRekon = true;
+            });
+
+            const lunasDppByPrj = new Map();
+            const lunasNettByPrj = new Map();
+            const a2LunasItems = [];
+            const a3FakturItems = [];
+            const a4NfDocItems = [];
+            let sudahCairDpp = 0;
+            let sudahCairNett = 0;
+            let sudahFaktur = 0;
+            let sudahFakturCount = 0;
+            let belumFaktur = 0;
+            let belumFakturCount = 0;
+            let persiapanInv = 0;
+            let persiapanInvCount = 0;
+
+            (this.clientInvoices || []).forEach(inv => {
+                if (!inv) return;
+                const poKey = (inv.noPO || '').trim().toLowerCase();
+                const lokKey = (inv.lokasiPekerjaan || '').trim().toLowerCase();
+                const matchedPrj = (poKey && projectByPo.get(poKey)) || (lokKey && projectByName.get(lokKey)) || null;
+                const wilayah = matchedPrj ? normRegion(matchedPrj.region) : normRegion(inv.area);
+
+                if (regF !== 'ALL' && wilayah !== regF) return;
+                if (monF !== 'ALL' || yrF !== 'ALL') {
+                    if (matchedPrj) {
+                        if (!dateFilteredAllCodes.has(matchedPrj.kodeProject)) return;
+                    } else {
+                        const parts = this.parseClientInvDateParts(inv);
+                        if (yrF !== 'ALL' && parts.year !== yrF) return;
+                        if (monF !== 'ALL' && parts.month !== monF) return;
+                    }
+                }
+
+                const st = String(inv.statusPembayaran || '').trim().toUpperCase();
+                const dpp = Number(inv.nilaiDpp) || 0;
+                const nett = Number(inv.nettTerima) || 0;
+                const payload = {
+                    wilayah,
+                    kodeProject: matchedPrj?.kodeProject || '-',
+                    noPO: inv.noPO || matchedPrj?.noPO || '-',
+                    lokasiPekerjaan: inv.lokasiPekerjaan || matchedPrj?.projectName || '-',
+                    termInv: inv.termInv || '-',
+                    noInvoice: inv.noInvoice || '-',
+                    tanggal: inv.statusPembayaran === 'LUNAS' ? (inv.tglCb || inv.tglInvoice || '-') : (inv.tglInvoice || '-'),
+                    statusPembayaran: inv.statusPembayaran || '-',
+                    nilaiDpp: dpp
+                };
+
+                if (st === 'LUNAS') {
+                    sudahCairDpp += dpp;
+                    sudahCairNett += nett;
+                    a2LunasItems.push(payload);
+                    if (matchedPrj?.kodeProject) {
+                        lunasDppByPrj.set(matchedPrj.kodeProject, (lunasDppByPrj.get(matchedPrj.kodeProject) || 0) + dpp);
+                        lunasNettByPrj.set(matchedPrj.kodeProject, (lunasNettByPrj.get(matchedPrj.kodeProject) || 0) + nett);
+                    }
+                } else if (st === 'OUTSTANDING') {
+                    sudahFaktur += dpp;
+                    sudahFakturCount++;
+                    a3FakturItems.push(payload);
+                } else if (st === 'NON FAKTUR') {
+                    belumFaktur += dpp;
+                    belumFakturCount++;
+                    a4NfDocItems.push(payload);
+                } else if (st === 'DOC INV') {
+                    persiapanInv += dpp;
+                    persiapanInvCount++;
+                    a4NfDocItems.push(payload);
+                }
+            });
+
+            const areaMap = new Map();
+            const ensureArea = (w) => {
+                let a = areaMap.get(w);
+                if (!a) {
+                    a = {
+                        wilayah: w,
+                        projects: [],
+                        subTotalBoq: 0,
+                        subTotalSubcont: 0,
+                        subTotalKantor: 0,
+                        subTotalSisa: 0,
+                        subTotalPct: 0,
+                        subTotalCashBankNett: 0,
+                        nonPrjSubcont: 0,
+                        nonPrjKantor: 0,
+                        nonPrjTotal: 0,
+                        nonPrjItems: [],
+                        bebanGaji: 0,
+                        gajiItems: [],
+                        sisaOmsetArea: 0,
+                        pctArea: 0
+                    };
+                    areaMap.set(w, a);
+                }
+                return a;
+            };
+
+            const prjExpMap = new Map();
+            const ensurePrjExp = (kode) => {
+                let e = prjExpMap.get(kode);
+                if (!e) {
+                    e = { subcont: 0, kantor: 0, subcontItems: [], kantorItems: [] };
+                    prjExpMap.set(kode, e);
+                }
+                return e;
+            };
+
+            const allBiayaItems = [];
+
+            (this.subcontInvoices || []).forEach(inv => {
+                if (!inv || inv.status !== 'Paid') return;
+                const prj = inv.kodeProject ? projectByCode.get(inv.kodeProject) : null;
+                const wilayah = prj ? normRegion(prj.region) : 'PUSAT';
+
+                if (regF !== 'ALL' && wilayah !== regF) return;
+                if (monF !== 'ALL' || yrF !== 'ALL') {
+                    if (prj && this.getProjectEffectiveMasa(prj)) {
+                        if (!dateFilteredAllCodes.has(prj.kodeProject)) return;
+                    } else if (!this._matchIsoDateMonthYear(inv.tanggalBayar || inv.tanggal, yrF, monF)) {
+                        return;
+                    }
+                }
+
+                const nom = Number(inv.nominal) || 0;
+                const expItem = {
+                    tanggal: inv.tanggalBayar || inv.tanggal || '-',
+                    wilayah,
+                    kodeProject: inv.kodeProject || '',
+                    projectName: inv.projectName || '-',
+                    kategori: 'Subcont',
+                    sumber: 'Invoice Subcont',
+                    noReferensi: inv.noKwitansi || inv.noInvoice || '-',
+                    keterangan: (inv.subcontName || '-') + (inv.termin ? (' • ' + inv.termin) : ''),
+                    nominal: nom
+                };
+                allBiayaItems.push(expItem);
+
+                if (inv.kodeProject && activeCodeSet.has(inv.kodeProject)) {
+                    const pe = ensurePrjExp(inv.kodeProject);
+                    pe.subcont += nom;
+                    pe.subcontItems.push(expItem);
+                } else {
+                    const ar = ensureArea(wilayah);
+                    ar.nonPrjSubcont += nom;
+                    ar.nonPrjItems.push(expItem);
+                }
+            });
+
+            const sortedRegionsForMatch = Array.from(knownUpperRegions).sort((a, b) => b.length - a.length);
+            (this.financeTransactions || []).forEach(tx => {
+                if (!tx || (tx.jenis || 'KELUAR').toUpperCase() !== 'KELUAR') return;
+                const prj = tx.kodeProject ? projectByCode.get(tx.kodeProject) : null;
+                let wilayah = 'PUSAT';
+                if (prj) {
+                    wilayah = normRegion(prj.region);
+                } else if ((tx.wilayah || '').trim()) {
+                    wilayah = normRegion(tx.wilayah);
+                } else {
+                    const hay = ((tx.keterangan || '') + ' ' + (tx.noReferensi || '')).toUpperCase();
+                    if (hay.includes('PUSAT')) {
+                        wilayah = 'PUSAT';
+                    } else {
+                        const matchedReg = sortedRegionsForMatch.find(r =>
+                            new RegExp('(?:^|[^A-Z0-9])' + escapeRegex(r) + '(?:$|[^A-Z0-9])').test(hay)
+                        );
+                        wilayah = matchedReg || 'PUSAT';
+                    }
+                }
+
+                if (regF !== 'ALL' && wilayah !== regF) return;
+                if (monF !== 'ALL' || yrF !== 'ALL') {
+                    if (prj && this.getProjectEffectiveMasa(prj)) {
+                        if (!dateFilteredAllCodes.has(prj.kodeProject)) return;
+                    } else if (!this._matchIsoDateMonthYear(tx.tanggal, yrF, monF)) {
+                        return;
+                    }
+                }
+
+                const kat = String(tx.kategori || '').toLowerCase();
+                let costType = 'KANTOR';
+                if (kat.includes('gaji') || kat.includes('tunjangan') || kat.includes('salary') || kat.includes('upah')) {
+                    costType = 'GAJI';
+                } else if (tx.kewajiban === 'Subcont' || kat.includes('subcont')) {
+                    costType = 'SUBCONT';
+                }
+
+                const nom = Number(tx.nominal) || 0;
+                const expItem = {
+                    tanggal: tx.tanggal || '-',
+                    wilayah,
+                    kodeProject: tx.kodeProject || '',
+                    projectName: prj ? prj.projectName : 'Umum / Kantor Pusat',
+                    kategori: tx.kategori || (costType === 'GAJI' ? 'Gaji' : 'Kantor'),
+                    sumber: 'Kas Manual',
+                    noReferensi: tx.noReferensi || '-',
+                    keterangan: tx.keterangan || '-',
+                    nominal: nom
+                };
+                allBiayaItems.push(expItem);
+
+                const ar = ensureArea(wilayah);
+                if (costType === 'GAJI') {
+                    ar.bebanGaji += nom;
+                    ar.gajiItems.push(expItem);
+                } else if (tx.kodeProject && activeCodeSet.has(tx.kodeProject)) {
+                    const pe = ensurePrjExp(tx.kodeProject);
+                    if (costType === 'SUBCONT') {
+                        pe.subcont += nom;
+                        pe.subcontItems.push(expItem);
+                    } else {
+                        pe.kantor += nom;
+                        pe.kantorItems.push(expItem);
+                    }
+                } else {
+                    if (costType === 'SUBCONT') ar.nonPrjSubcont += nom;
+                    else ar.nonPrjKantor += nom;
+                    ar.nonPrjItems.push(expItem);
+                }
+            });
+
+            let sudahPoCount = 0;
+            let rekonDoneCount = 0;
+            let totalPoAwal = 0;
+            let totalBoqFinal = 0;
+            const allSiteItems = [];
+            const piutangSiteItems = [];
+
+            filteredProjects.forEach(p => {
+                const wilayah = normRegion(p.region);
+                const ar = ensureArea(wilayah);
+                const bm = boqMetaByProject.get(p.kodeProject) || { awal: 0, akhir: 0, hasRekon: false };
+                const boqFinal = this.getProjectPoAkhir(p.kodeProject);
+                const stPo = String(this.getProjectStatusPo(p.kodeProject) || '').toUpperCase();
+                if (stPo === 'SUDAH PO' || stPo === 'CLOSED PO') sudahPoCount++;
+
+                const approvedBa = typeof this.getApprovedClientBaRekonDoc === 'function'
+                    ? this.getApprovedClientBaRekonDoc(p.kodeProject)
+                    : null;
+                if (approvedBa || bm.hasRekon || bm.akhir > 0) rekonDoneCount++;
+
+                const exp = prjExpMap.get(p.kodeProject) || { subcont: 0, kantor: 0, subcontItems: [], kantorItems: [] };
+                const sisa = boqFinal - exp.subcont - exp.kantor;
+                const pctSisa = boqFinal > 0 ? (sisa / boqFinal) * 100 : 0;
+                const cashBankNett = lunasNettByPrj.get(p.kodeProject) || 0;
+                const cashBankDpp = lunasDppByPrj.get(p.kodeProject) || 0;
+                const sisaPiutangPrj = Math.max(0, boqFinal - cashBankDpp);
+
+                totalPoAwal += bm.awal;
+                totalBoqFinal += boqFinal;
+
+                const siteRow = {
+                    wilayah,
+                    kodeProject: p.kodeProject,
+                    projectName: p.projectName || '-',
+                    noPO: p.noPO || '-',
+                    poAwal: bm.awal,
+                    boqFinal,
+                    sudahCair: cashBankDpp,
+                    sisaPiutang: sisaPiutangPrj
+                };
+                allSiteItems.push(siteRow);
+                if (sisaPiutangPrj > 0) piutangSiteItems.push(siteRow);
+
+                ar.projects.push({
+                    no: ar.projects.length + 1,
+                    kodeProject: p.kodeProject,
+                    namaPekerjaan: p.projectName || p.kodeProject,
+                    noPO: p.noPO || '-',
+                    boqFinal,
+                    subcont: exp.subcont,
+                    kantor: exp.kantor,
+                    sisa,
+                    pctSisa,
+                    statusDokumen: this.getProjectStatusDoc(p.kodeProject),
+                    cashBankNett,
+                    subcontItems: exp.subcontItems,
+                    kantorItems: exp.kantorItems
+                });
+                ar.subTotalBoq += boqFinal;
+                ar.subTotalSubcont += exp.subcont;
+                ar.subTotalKantor += exp.kantor;
+                ar.subTotalCashBankNett += cashBankNett;
+            });
+
+            const toLetters = (idx) => {
+                let s = '';
+                let n = idx;
+                while (n >= 0) {
+                    s = String.fromCharCode((n % 26) + 65) + s;
+                    n = Math.floor(n / 26) - 1;
+                }
+                return s;
+            };
+
+            let totalSubcont = 0;
+            let totalKantor = 0;
+            let totalGaji = 0;
+
+            const areas = Array.from(areaMap.values())
+                .filter(a => a.projects.length > 0 || a.nonPrjSubcont > 0 || a.nonPrjKantor > 0 || a.bebanGaji > 0)
+                .sort((a, b) => {
+                    const aPusat = a.wilayah === 'PUSAT' ? 1 : 0;
+                    const bPusat = b.wilayah === 'PUSAT' ? 1 : 0;
+                    if (aPusat !== bPusat) return aPusat - bPusat;
+                    if (b.subTotalBoq !== a.subTotalBoq) return b.subTotalBoq - a.subTotalBoq;
+                    return a.wilayah.localeCompare(b.wilayah);
+                })
+                .map((a, idx) => {
+                    a.letter = toLetters(idx);
+                    a.subTotalSisa = a.subTotalBoq - a.subTotalSubcont - a.subTotalKantor;
+                    a.subTotalPct = a.subTotalBoq > 0 ? (a.subTotalSisa / a.subTotalBoq) * 100 : 0;
+                    a.nonPrjTotal = a.nonPrjSubcont + a.nonPrjKantor;
+                    a.sisaOmsetArea = a.subTotalSisa - a.nonPrjTotal - a.bebanGaji;
+                    a.pctArea = a.subTotalBoq > 0 ? (a.sisaOmsetArea / a.subTotalBoq) * 100 : 0;
+
+                    totalSubcont += a.subTotalSubcont + a.nonPrjSubcont;
+                    totalKantor += a.subTotalKantor + a.nonPrjKantor;
+                    totalGaji += a.bebanGaji;
+                    return a;
+                });
+
+            const totalBiaya = totalSubcont + totalKantor + totalGaji;
+            const totalProfit = totalBoqFinal - totalBiaya;
+            const pctProfit = totalBoqFinal > 0 ? (totalProfit / totalBoqFinal) * 100 : 0;
+            const sisaPiutang = Math.max(0, totalBoqFinal - sudahCairDpp);
+            const persenCair = totalBoqFinal > 0
+                ? Math.min(100, Math.max(0, Math.round((sudahCairDpp / totalBoqFinal) * 1000) / 10))
+                : 0;
+
+            return {
+                periodeLabel,
+                areas,
+                kpi: {
+                    totalSite: filteredProjects.length,
+                    sudahPoCount,
+                    rekonDoneCount,
+                    totalPoAwal,
+                    totalBoqFinal,
+                    sudahCairDpp,
+                    sudahCairNett,
+                    grandCashBankNett: sudahCairNett,
+                    persenCair,
+                    sudahFaktur,
+                    sudahFakturCount,
+                    belumFaktur,
+                    belumFakturCount,
+                    persiapanInv,
+                    persiapanInvCount,
+                    sisaPiutang,
+                    totalSubcont,
+                    totalKantor,
+                    totalGaji,
+                    totalBiaya,
+                    totalProfit,
+                    pctProfit,
+                    allSiteItems,
+                    piutangSiteItems,
+                    a2LunasItems,
+                    a3FakturItems,
+                    a4NfDocItems,
+                    allBiayaItems
+                }
             };
         });
     },
