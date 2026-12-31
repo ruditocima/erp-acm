@@ -188,12 +188,13 @@
         getAccountingWorkflowTabs() {
             const unread = typeof this.unreadNotificationsCount === 'function' ? this.unreadNotificationsCount() : 0;
             const pendingPay = (this.subcontInvoices || []).filter(i => i.status !== 'Paid').length;
+            const pendingRmb = (this.reimbursements || []).filter(r => r.status === 'Pending').length;
             const tabs = [
                 { tab: 'acc-notif', label: '1. Notif & Antrian', badge: unread > 0 ? unread : '' },
-                { tab: 'acc-subcont-pay', label: '2. Bayar Subcont', badge: pendingPay > 0 ? pendingPay : '' },
-                { tab: 'acc-client-inv', label: '3. Invoice Klien & CB', badge: '' },
-                { tab: 'acc-transaksi', label: '4. Transaksi Kas', badge: '' },
-                { tab: 'acc-rekap-bulanan', label: '5. Rekap Bulanan', badge: '' }
+                { tab: 'acc-client-inv', label: '2. Klien: Invoice & CB', badge: '' },
+                { tab: 'acc-rekap-bulanan', label: '3. Klien: Rekap Bulanan', badge: '' },
+                { tab: 'acc-subcont-pay', label: '4. Subcont: Bayar Tagihan', badge: pendingPay > 0 ? pendingPay : '' },
+                { tab: 'acc-transaksi', label: '5. Kas & Reimburse', badge: pendingRmb > 0 ? pendingRmb : '' }
             ];
             return tabs.filter(t => typeof this.canAccessTab === 'function' ? this.canAccessTab(t.tab) : true);
         },
