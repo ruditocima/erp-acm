@@ -467,6 +467,78 @@
                                     </table>
                                 </div>
                             </div>
+
+                            <!-- III. RINGKASAN REIMBURSEMENT / TALANGAN KLIEN (NON-PENDAPATAN) -->
+                            <div x-show="getNormalizedRoleKey() !== 'MITRA'" class="acm-card overflow-hidden" x-data="{ get rep() { return getProjectFinanceSummaryReport(); } }">
+                                <div class="px-4 py-2.5 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
+                                    <div>
+                                        <h3 class="text-xs sm:text-sm font-semibold text-white">III. RINGKASAN REIMBURSEMENT (NON-PENDAPATAN)</h3>
+                                    </div>
+                                    <div class="flex flex-wrap items-center gap-1.5">
+                                        <select x-model="finSummaryFilter.region" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-cyan-200">
+                                            <option value="ALL">Wilayah (Semua)</option>
+                                            <template x-for="r in getFinSummaryFilterRegions()" :key="'drmb-reg-' + r"><option :value="r" x-text="r"></option></template>
+                                        </select>
+                                        <select x-model="finSummaryFilter.month" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-emerald-200">
+                                            <option value="ALL">Bulan (Semua)</option>
+                                            <option value="01">Januari</option><option value="02">Februari</option><option value="03">Maret</option>
+                                            <option value="04">April</option><option value="05">Mei</option><option value="06">Juni</option>
+                                            <option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option>
+                                            <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+                                        </select>
+                                        <select x-model="finSummaryFilter.year" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-amber-200 font-mono">
+                                            <option value="ALL">Tahun (Semua)</option>
+                                            <template x-for="y in getFinSummaryFilterYears()" :key="'drmb-yr-' + y"><option :value="y" x-text="y"></option></template>
+                                        </select>
+                                        <button type="button" @click="resetFinSummaryFilter()" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300">Reset</button>
+                                        <button type="button" x-show="canAccessTab('acc-transaksi') || canAccessTab('reimburse-submit')" @click="if (canAccessTab('acc-transaksi')) { accTransaksiSubTab = 'reimburse'; switchTab('acc-transaksi'); } else { switchTab('reimburse-submit'); }" class="ml-1 text-[10.5px] text-cyan-300 hover:underline">Lihat Daftar Klaim →</button>
+                                    </div>
+                                </div>
+                                <div class="overflow-x-auto">
+                                    <table class="acm-table acm-table-xs">
+                                        <thead>
+                                            <tr>
+                                                <th class="w-16">NO</th>
+                                                <th class="min-w-[240px]">KATEGORI &amp; LINGKUP</th>
+                                                <th class="text-right">ITEM</th>
+                                                <th class="text-right">TALANGAN (RP)</th>
+                                                <th class="text-right">CAIR KLIEN (RP)</th>
+                                                <th class="text-right">POTONGAN / NEGO</th>
+                                                <th class="text-right">SISA PIUTANG</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody class="text-xs">
+                                            <template x-for="(rm, rIdx) in rep.reimburseRows" :key="'dfrmb-' + rIdx">
+                                                <tr :class="rm.type === 'section' ? 'bg-slate-900/90 font-semibold text-cyan-300' : (rm.type === 'subtotal' ? 'bg-slate-900/60 font-bold' : '')">
+                                                    <td class="font-mono font-semibold" x-text="rm.no"></td>
+                                                    <td :class="rm.type === 'section' ? 'text-cyan-300' : 'text-white'" x-text="rm.type === 'section' ? rm.label : (rm.kategori + ' (' + rm.scopeLabel + ')')"></td>
+                                                    <td class="text-right font-mono">
+                                                        <button type="button" x-show="rm.type !== 'section' && rm.count > 0" @click="openFinReportDrilldown('Reimburse: ' + rm.kategori, 'REIMBURSE', rm.items)" class="text-cyan-400 hover:underline font-semibold" x-text="rm.count"></button>
+                                                        <span x-show="rm.type !== 'section' && rm.count === 0" class="text-slate-600">0</span>
+                                                    </td>
+                                                    <td class="text-right font-mono">
+                                                        <button type="button" x-show="rm.type !== 'section' && rm.pengajuan > 0" @click="openFinReportDrilldown('Reimburse: ' + rm.kategori, 'REIMBURSE', rm.items)" class="text-cyan-400 hover:underline font-semibold" x-text="Math.round(rm.pengajuan).toLocaleString('id-ID')"></button>
+                                                        <span x-show="rm.type !== 'section' && rm.pengajuan === 0" class="text-slate-600">0</span>
+                                                    </td>
+                                                    <td class="text-right font-mono text-emerald-400" x-text="rm.type !== 'section' ? Math.round(rm.cair).toLocaleString('id-ID') : ''"></td>
+                                                    <td class="text-right font-mono" :class="rm.potongan > 0 ? 'text-rose-400' : 'text-slate-500'" x-text="rm.type !== 'section' ? Math.round(rm.potongan).toLocaleString('id-ID') : ''"></td>
+                                                    <td class="text-right font-mono font-semibold" :class="rm.sisa > 0 ? 'text-amber-300' : 'text-slate-400'" x-text="rm.type !== 'section' ? Math.round(rm.sisa).toLocaleString('id-ID') : ''"></td>
+                                                </tr>
+                                            </template>
+                                            <tr class="bg-amber-500/10 font-bold">
+                                                <td class="font-mono text-amber-300">E.1</td>
+                                                <td colspan="5" class="text-white">PROFIT BERSIH SETELAH POTONGAN / NEGOSIASI REIMBURSE (PROFIT - POTONGAN)</td>
+                                                <td class="text-right font-mono" :class="rep.profitSetelahPotongan >= 0 ? 'text-emerald-400' : 'text-rose-400'" x-text="Math.round(rep.profitSetelahPotongan).toLocaleString('id-ID')"></td>
+                                            </tr>
+                                            <tr class="bg-slate-900/40 font-bold">
+                                                <td class="font-mono text-cyan-300">E.2</td>
+                                                <td colspan="5" class="text-slate-200">POSISI KAS RIIL (CAIR BOQ + CAIR REIMBURSE - TOTAL BIAYA - REIMBURSE KELUAR)</td>
+                                                <td class="text-right font-mono" :class="rep.posisiKasRiil >= 0 ? 'text-cyan-300' : 'text-rose-400'" x-text="Math.round(rep.posisiKasRiil).toLocaleString('id-ID')"></td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
                         </div>
                     </template>
 
@@ -926,60 +998,6 @@
                                                             <td class="text-right font-mono text-slate-200" x-text="row.type !== 'section' ? (row.pct.toFixed(1).replace('.', ',') + '%') : ''"></td>
                                                         </tr>
                                                     </template>
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    </div>
-
-                                    <!-- III. RINGKASAN REIMBURSEMENT / TALANGAN KLIEN (NON-PENDAPATAN) -->
-                                    <div class="acm-card overflow-hidden">
-                                        <div class="px-4 py-2.5 border-b border-slate-800/80 flex flex-wrap items-center justify-between gap-2">
-                                            <div>
-                                                <h3 class="text-xs sm:text-sm font-semibold text-white">III. RINGKASAN REIMBURSEMENT (NON-PENDAPATAN)</h3>
-                                            </div>
-                                            <button type="button" @click="accTransaksiSubTab = 'reimburse'; switchTab('acc-transaksi')" class="text-[10.5px] text-cyan-300 hover:underline">Lihat Daftar Klaim →</button>
-                                        </div>
-                                        <div class="overflow-x-auto">
-                                            <table class="acm-table acm-table-xs">
-                                                <thead>
-                                                    <tr>
-                                                        <th class="w-16">NO</th>
-                                                        <th class="min-w-[240px]">KATEGORI &amp; LINGKUP</th>
-                                                        <th class="text-right">ITEM</th>
-                                                        <th class="text-right">TALANGAN (RP)</th>
-                                                        <th class="text-right">CAIR KLIEN (RP)</th>
-                                                        <th class="text-right">POTONGAN / NEGO</th>
-                                                        <th class="text-right">SISA PIUTANG</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody class="text-xs">
-                                                    <template x-for="(rm, rIdx) in rep.reimburseRows" :key="'frmb-' + rIdx">
-                                                        <tr :class="rm.type === 'section' ? 'bg-slate-900/90 font-semibold text-cyan-300' : (rm.type === 'subtotal' ? 'bg-slate-900/60 font-bold' : '')">
-                                                            <td class="font-mono font-semibold" x-text="rm.no"></td>
-                                                            <td :class="rm.type === 'section' ? 'text-cyan-300' : 'text-white'" x-text="rm.type === 'section' ? rm.label : (rm.kategori + ' (' + rm.scopeLabel + ')')"></td>
-                                                            <td class="text-right font-mono">
-                                                                <button type="button" x-show="rm.type !== 'section' && rm.count > 0" @click="openFinReportDrilldown('Reimburse: ' + rm.kategori, 'REIMBURSE', rm.items)" class="text-cyan-400 hover:underline font-semibold" x-text="rm.count"></button>
-                                                                <span x-show="rm.type !== 'section' && rm.count === 0" class="text-slate-600">0</span>
-                                                            </td>
-                                                            <td class="text-right font-mono">
-                                                                <button type="button" x-show="rm.type !== 'section' && rm.pengajuan > 0" @click="openFinReportDrilldown('Reimburse: ' + rm.kategori, 'REIMBURSE', rm.items)" class="text-cyan-400 hover:underline font-semibold" x-text="Math.round(rm.pengajuan).toLocaleString('id-ID')"></button>
-                                                                <span x-show="rm.type !== 'section' && rm.pengajuan === 0" class="text-slate-600">0</span>
-                                                            </td>
-                                                            <td class="text-right font-mono text-emerald-400" x-text="rm.type !== 'section' ? Math.round(rm.cair).toLocaleString('id-ID') : ''"></td>
-                                                            <td class="text-right font-mono" :class="rm.potongan > 0 ? 'text-rose-400' : 'text-slate-500'" x-text="rm.type !== 'section' ? Math.round(rm.potongan).toLocaleString('id-ID') : ''"></td>
-                                                            <td class="text-right font-mono font-semibold" :class="rm.sisa > 0 ? 'text-amber-300' : 'text-slate-400'" x-text="rm.type !== 'section' ? Math.round(rm.sisa).toLocaleString('id-ID') : ''"></td>
-                                                        </tr>
-                                                    </template>
-                                                    <tr class="bg-amber-500/10 font-bold">
-                                                        <td class="font-mono text-amber-300">E.1</td>
-                                                        <td colspan="5" class="text-white">PROFIT BERSIH SETELAH POTONGAN / NEGOSIASI REIMBURSE (PROFIT - POTONGAN)</td>
-                                                        <td class="text-right font-mono" :class="rep.profitSetelahPotongan >= 0 ? 'text-emerald-400' : 'text-rose-400'" x-text="Math.round(rep.profitSetelahPotongan).toLocaleString('id-ID')"></td>
-                                                    </tr>
-                                                    <tr class="bg-slate-900/40 font-bold">
-                                                        <td class="font-mono text-cyan-300">E.2</td>
-                                                        <td colspan="5" class="text-slate-200">POSISI KAS RIIL (CAIR BOQ + CAIR REIMBURSE - TOTAL BIAYA - REIMBURSE KELUAR)</td>
-                                                        <td class="text-right font-mono" :class="rep.posisiKasRiil >= 0 ? 'text-cyan-300' : 'text-rose-400'" x-text="Math.round(rep.posisiKasRiil).toLocaleString('id-ID')"></td>
-                                                    </tr>
                                                 </tbody>
                                             </table>
                                         </div>
