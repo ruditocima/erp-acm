@@ -993,6 +993,11 @@ window.ACM_SupabaseMappers = {
             attachment_url: r.attachmentUrl || '',
             attachment_name: r.attachmentName || '',
             riwayat_cair_json: Array.isArray(r.riwayatCair) ? r.riwayatCair : [],
+            no_rekening_tujuan: r.noRekeningTujuan || '',
+            verified_by: r.verifiedBy || '',
+            verified_at: r.verifiedAt || '',
+            tgl_bayar_talangan: r.tglBayarTalangan || '',
+            ref_bayar_talangan: r.refBayarTalangan || '',
             submitted_by: r.submittedBy || '',
             submitted_by_id: r.submittedById || '',
             submitted_by_role: r.submittedByRole || '',
@@ -1010,6 +1015,40 @@ window.ACM_SupabaseMappers = {
                 if (Array.isArray(parsed)) riwayatCair = parsed;
             } catch { riwayatCair = []; }
         }
+        let noRekeningTujuan = (r.no_rekening_tujuan || '').trim();
+        let verifiedBy = (r.verified_by || '').trim();
+        let verifiedAt = (r.verified_at || '').trim();
+        let tglBayarTalangan = (r.tgl_bayar_talangan || '').trim();
+        let refBayarTalangan = (r.ref_bayar_talangan || '').trim();
+        let keterangan = r.keterangan || '';
+        let catatanNegosiasi = r.catatan_negosiasi || '';
+
+        const rekMatch = keterangan.match(/^\[REK:([^\]]+)\]\s*/i);
+        if (rekMatch) {
+            if (!noRekeningTujuan) noRekeningTujuan = rekMatch[1].trim();
+            keterangan = keterangan.slice(rekMatch[0].length).trim();
+        }
+        let parsed = true;
+        while (parsed && catatanNegosiasi) {
+            parsed = false;
+            const verMatch = catatanNegosiasi.match(/^\[VER:([^|\]]*)\|([^\]]*)\]\s*/i);
+            if (verMatch) {
+                if (!verifiedBy) verifiedBy = verMatch[1].trim();
+                if (!verifiedAt) verifiedAt = verMatch[2].trim();
+                catatanNegosiasi = catatanNegosiasi.slice(verMatch[0].length).trim();
+                parsed = true;
+                continue;
+            }
+            const payMatch = catatanNegosiasi.match(/^\[PAY:([^|\]]*)\|([^\]]*)\]\s*/i);
+            if (payMatch) {
+                if (!tglBayarTalangan) tglBayarTalangan = payMatch[1].trim();
+                if (!refBayarTalangan) refBayarTalangan = payMatch[2].trim();
+                catatanNegosiasi = catatanNegosiasi.slice(payMatch[0].length).trim();
+                parsed = true;
+                continue;
+            }
+        }
+
         return {
             id: r.id,
             noReimburse: r.no_reimburse || '',
@@ -1026,11 +1065,16 @@ window.ACM_SupabaseMappers = {
             noKlaimKlien: r.no_klaim_klien || '',
             tglDiajukanKlien: r.tgl_diajukan_klien || '',
             tglCair: r.tgl_cair || '',
-            catatanNegosiasi: r.catatan_negosiasi || '',
-            keterangan: r.keterangan || '',
+            catatanNegosiasi,
+            keterangan,
             attachmentUrl: r.attachment_url || '',
             attachmentName: r.attachment_name || '',
             riwayatCair,
+            noRekeningTujuan,
+            verifiedBy,
+            verifiedAt,
+            tglBayarTalangan,
+            refBayarTalangan,
             submittedBy: r.submitted_by || '',
             submittedById: r.submitted_by_id || '',
             submittedByRole: r.submitted_by_role || '',
