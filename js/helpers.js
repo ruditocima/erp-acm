@@ -46,6 +46,9 @@
                 this.selectedClientRekonProject = kodeProject;
                 this.clientRekonSearch = '';
                 this.selectedFinanceProject = kodeProject;
+                if (targetTab === 'prj-keuangan') {
+                    this.keuanganViewMode = 'detail';
+                }
                 this.selectedDocProject = kodeProject;
                 if (this.docForm) {
                     this.docForm.kodeProject = kodeProject;
