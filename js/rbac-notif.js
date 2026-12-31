@@ -82,9 +82,11 @@ window.ACM_RbacNotif = {
             khs:                   { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'R', ACC: 'R' },
             project_list:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', WSP: 'R', SND: 'R', SM: 'R', WH: 'R' },
             project_create:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU' },
-            project_export:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', WSP: 'R', SND: 'R', SM: 'R', WH: 'R' },
-            project_import:        { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU' },
-            project_finance:       { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', WSP: 'R', SM: 'R' },
+            project_export:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', WSP: 'R', SND: 'R', SM: 'R', WH: 'R' },
+            project_import:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU' },
+            project_finance:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', WSP: 'R', SM: 'R' },
+            project_finance_summary: { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', WSP: 'R', SM: 'R' },
+            project_finance_detail:  { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', WSP: 'R', SM: 'R' },
             permit_update:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRUD', SM: 'CRUD', SPV: 'CRU', WSP: 'CRU', SND: 'CRU', DC: 'CRU', ACC: 'R', WH: 'R' },
             snd_update:            { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRUD', SM: 'CRUD', SPV: 'CRU', WSP: 'CRU', SND: 'CRUD', DC: 'CRU', ACC: 'R', WH: 'R' },
             subcont_data:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', WSP: 'R', SND: 'R', SM: 'R', WH: 'R' },
@@ -124,7 +126,9 @@ window.ACM_RbacNotif = {
             { tab: 'prj-list', label: 'Master Project', group: 'Project' },
             { tab: 'prj-permit', label: 'Update Permit', group: 'Project' },
             { tab: 'prj-snd', label: 'Update SND', group: 'Project' },
-            { tab: 'prj-keuangan', label: 'Keuangan Project', group: 'Project' },
+            { tab: 'prj-keuangan-summary', label: 'Keuangan: Ringkasan & Rekapitulasi', group: 'Project' },
+            { tab: 'prj-keuangan-detail', label: 'Keuangan: Detail per Project', group: 'Project' },
+            { tab: 'reimburse-submit', label: 'Ajukan Reimburse', group: 'Project' },
             { tab: 'prj-rekon-client', label: 'Rekon Klien', group: 'Project' },
             { tab: 'prj-subcont', label: 'Data Subcont', group: 'Subcont' },
             { tab: 'prj-boq', label: 'BoQ | SPK Subcont', group: 'Subcont' },
@@ -164,9 +168,12 @@ window.ACM_RbacNotif = {
             'dashboard': 'dashboard',
             'prj-khs': 'khs',
             'prj-list': 'project_list',
-            'prj-keuangan': 'project_finance',
             'prj-permit': 'permit_update',
             'prj-snd': 'snd_update',
+            'prj-keuangan': ['project_finance', 'project_finance_summary', 'project_finance_detail'],
+            'prj-keuangan-summary': 'project_finance_summary',
+            'prj-keuangan-detail': 'project_finance_detail',
+            'reimburse-submit': 'reimburse_submit',
             'prj-subcont': 'subcont_data',
             'prj-boq': 'subcont_boq_spk',
             'prj-subcont-inv': 'subcont_inv_input',
@@ -196,8 +203,10 @@ window.ACM_RbacNotif = {
             project_list: ['prj-list'],
             project_create: ['prj-list'],
             project_import: ['prj-list'],
-            project_export: ['prj-list', 'prj-keuangan'],
-            project_finance: ['prj-keuangan'],
+            project_export: ['prj-list', 'prj-keuangan', 'prj-keuangan-summary', 'prj-keuangan-detail'],
+            project_finance: ['prj-keuangan', 'prj-keuangan-summary', 'prj-keuangan-detail'],
+            project_finance_summary: ['prj-keuangan-summary', 'prj-keuangan'],
+            project_finance_detail: ['prj-keuangan-detail', 'prj-keuangan'],
             permit_update: ['prj-permit'],
             snd_update: ['prj-snd'],
             rekon_client: ['prj-rekon-client'],
@@ -215,7 +224,7 @@ window.ACM_RbacNotif = {
             waspang_update: ['waspang-daily'],
             accounting_main: ['acc-notif', 'acc-client-inv', 'acc-subcont-pay', 'acc-rekap-bulanan'],
             finance_tx: ['acc-transaksi'],
-            reimburse_submit: ['acc-transaksi', 'prj-keuangan'],
+            reimburse_submit: ['reimburse-submit'],
             reimburse_process: ['acc-transaksi'],
             doc_control: ['doccontrol'],
             warehouse_master: ['wh-master'],
@@ -289,6 +298,19 @@ window.ACM_RbacNotif = {
                 return this.userAllowedMenus.includes('doccontrol')
                     || this.userAllowedMenus.includes('doccontrol_doc')
                     || this.userAllowedMenus.includes('doccontrol_po');
+            }
+            if (tab === 'prj-keuangan') {
+                return this.userAllowedMenus.includes('prj-keuangan')
+                    || this.userAllowedMenus.includes('prj-keuangan-summary')
+                    || this.userAllowedMenus.includes('prj-keuangan-detail');
+            }
+            if (tab === 'prj-keuangan-summary') {
+                return this.userAllowedMenus.includes('prj-keuangan-summary')
+                    || this.userAllowedMenus.includes('prj-keuangan');
+            }
+            if (tab === 'prj-keuangan-detail') {
+                return this.userAllowedMenus.includes('prj-keuangan-detail')
+                    || this.userAllowedMenus.includes('prj-keuangan');
             }
             return this.userAllowedMenus.includes(tab);
         }
@@ -374,6 +396,15 @@ window.ACM_RbacNotif = {
         if (tab === 'acc-transaksi' && !this.canPerm('finance_tx', 'R')) {
             this.accTransaksiSubTab = 'reimburse';
         }
+        if (tab === 'prj-keuangan') {
+            const allowSum = this.canAccessTab('prj-keuangan-summary');
+            const allowDet = this.canAccessTab('prj-keuangan-detail');
+            if (this.keuanganViewMode === 'summary' && !allowSum && allowDet) {
+                this.keuanganViewMode = 'detail';
+            } else if (this.keuanganViewMode === 'detail' && !allowDet && allowSum) {
+                this.keuanganViewMode = 'summary';
+            }
+        }
         this.mobileMenuOpen = false;
         if (this.isSubcontGroupActive()) {
             this.subcontMenuOpen = true;
@@ -418,6 +449,11 @@ window.ACM_RbacNotif = {
             normalized = normalized.filter(t => t !== 'doccontrol');
             if (!normalized.includes('doccontrol_doc')) normalized.push('doccontrol_doc');
             if (!normalized.includes('doccontrol_po')) normalized.push('doccontrol_po');
+        }
+        if (hasCustom && normalized.includes('prj-keuangan')) {
+            normalized = normalized.filter(t => t !== 'prj-keuangan');
+            if (!normalized.includes('prj-keuangan-summary')) normalized.push('prj-keuangan-summary');
+            if (!normalized.includes('prj-keuangan-detail')) normalized.push('prj-keuangan-detail');
         }
         const effective = hasCustom ? [...normalized] : this.getDefaultMenusForRole(r.role);
         return {
