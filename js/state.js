@@ -283,6 +283,7 @@ window.ACM_State = {
     warehouseMutTypeFilter: 'ALL',
     warehouseMutGudangFilter: 'ALL',
     warehouseMutStatusFilter: 'ALL',
+    warehouseMutSearch: '',
     whMutasiDisplayLimit: 50,
     whRekapTxFilter: { region: 'ALL', gudangId: 'ALL', jenisTx: 'ALL', dateFrom: '', dateTo: '', search: '' },
     whRekapTxDisplayLimit: 50,
@@ -435,7 +436,10 @@ window.ACM_State = {
 
     subcontInvProjectFilter: '',
     subcontInvStatusFilter: 'ALL',
+    subcontInvSearch: '',
     subcontInvDisplayLimit: 50,
+    formNewUser: { nama: '', email: '', password: '', role: 'Waspang', jabatan: '', divisi: 'Operasional', region: 'Sumatera Integrated' },
+    isCreatingUser: false,
     subcontPaySearch: '',
     subcontPayDisplayLimit: 50,
     clientInvSearch: '',
