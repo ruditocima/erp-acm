@@ -6,6 +6,7 @@ window.ACM_ModulesFinance = {
         if (target === 'permit') return { moduleName: 'Permit', kodeProject: this.permitForm?.kodeProject || '' };
         if (target === 'snd') return { moduleName: 'SND', kodeProject: this.sndForm?.kodeProject || '' };
         if (target === 'doc') return { moduleName: 'Doc_Control', kodeProject: this.docForm?.kodeProject || '' };
+        if (target === 'reimburse') return { moduleName: 'Reimbursement', kodeProject: this.formReimburse?.kodeProject || 'Umum' };
         return { moduleName: 'Umum', kodeProject: '' };
     },
 
@@ -132,6 +133,9 @@ window.ACM_ModulesFinance = {
             } else if (target === 'doc') {
                 this.docForm.attachmentUrl = url;
                 this.docForm.attachmentName = name;
+            } else if (target === 'reimburse') {
+                this.formReimburse.attachmentUrl = url;
+                this.formReimburse.attachmentName = name;
             }
         };
 
@@ -3300,11 +3304,76 @@ window.ACM_ModulesFinance = {
                 { type: 'highlight', no: 'C.2', label: 'CASH MARGIN (SUDAH CAIR - TOTAL BIAYA)', count: totals.totalSite, value: cashMargin, pct: pctOfBoq(cashMargin), kind: 'SITES', items: allSiteItems, clickable: false }
             ];
 
+            // --- BAGIAN III: REIMBURSEMENT / TALANGAN KLIEN (NON-PENDAPATAN) ---
+            const reimburseBuckets = {
+                'Donasi': { kategori: 'Donasi', scopeLabel: 'Project', count: 0, pengajuan: 0, cair: 0, potongan: 0, sisa: 0, items: [] },
+                'Comcase': { kategori: 'Comcase', scopeLabel: 'Project', count: 0, pengajuan: 0, cair: 0, potongan: 0, sisa: 0, items: [] },
+                'Transport Material': { kategori: 'Transport Material', scopeLabel: 'Umum', count: 0, pengajuan: 0, cair: 0, potongan: 0, sisa: 0, items: [] },
+                'Biaya Loading/Unloading': { kategori: 'Biaya Loading/Unloading', scopeLabel: 'Umum', count: 0, pengajuan: 0, cair: 0, potongan: 0, sisa: 0, items: [] },
+                'Lainnya (Reimburse)': { kategori: 'Lainnya (Reimburse)', scopeLabel: 'Campuran', count: 0, pengajuan: 0, cair: 0, potongan: 0, sisa: 0, items: [] }
+            };
+            const allReimburseItems = [];
+            const reimburseTotals = { count: 0, pengajuan: 0, cair: 0, potongan: 0, sisa: 0 };
+
+            (this.reimbursements || []).forEach(rmb => {
+                if (!rmb || rmb.status === 'Ditolak') return;
+                const prj = rmb.kodeProject ? projectByCode.get(rmb.kodeProject) : null;
+                const wilayah = prj ? normRegion(prj.region) : normRegion(rmb.wilayah);
+
+                if (regF !== 'ALL' && wilayah !== regF) return;
+                if (monF !== 'ALL' || yrF !== 'ALL') {
+                    if (rmb.scope === 'PROJECT' && prj && this.getProjectEffectiveMasa(prj)) {
+                        if (!dateFilteredAllCodes.has(prj.kodeProject)) return;
+                    } else if (!this._matchIsoDateMonthYear(rmb.tanggal, yrF, monF)) {
+                        return;
+                    }
+                }
+
+                const pengajuan = Number(rmb.nominalPengajuan) || 0;
+                const cair = Number(rmb.nominalCair) || 0;
+                const potongan = Number(rmb.nominalPotongan) || 0;
+                const sisa = Math.max(0, pengajuan - cair - potongan);
+
+                const katKey = reimburseBuckets[rmb.kategori] ? rmb.kategori : 'Lainnya (Reimburse)';
+                const b = reimburseBuckets[katKey];
+                b.count += 1;
+                b.pengajuan += pengajuan;
+                b.cair += cair;
+                b.potongan += potongan;
+                b.sisa += sisa;
+                b.items.push(rmb);
+
+                reimburseTotals.count += 1;
+                reimburseTotals.pengajuan += pengajuan;
+                reimburseTotals.cair += cair;
+                reimburseTotals.potongan += potongan;
+                reimburseTotals.sisa += sisa;
+                allReimburseItems.push(rmb);
+            });
+
+            const profitSetelahPotongan = totals.profit - reimburseTotals.potongan;
+            const posisiKasRiil = (totals.sudahCair + reimburseTotals.cair) - (totals.totalBiaya + reimburseTotals.pengajuan);
+
+            const reimburseRows = [
+                { type: 'section', no: 'D.', label: 'TALANGAN & REIMBURSEMENT KLIEN (NON-PENDAPATAN)' },
+                { type: 'data', no: 'D.1', ...reimburseBuckets['Donasi'] },
+                { type: 'data', no: 'D.2', ...reimburseBuckets['Comcase'] },
+                { type: 'data', no: 'D.3', ...reimburseBuckets['Transport Material'] },
+                { type: 'data', no: 'D.4', ...reimburseBuckets['Biaya Loading/Unloading'] },
+                ...(reimburseBuckets['Lainnya (Reimburse)'].count > 0 ? [{ type: 'data', no: 'D.5', ...reimburseBuckets['Lainnya (Reimburse)'] }] : []),
+                { type: 'subtotal', no: '', kategori: 'TOTAL TALANGAN REIMBURSEMENT', scopeLabel: 'All', ...reimburseTotals, items: allReimburseItems }
+            ];
+
             return {
                 regionRows,
                 totals,
                 cashMargin,
                 cashflowRows,
+                reimburseRows,
+                reimburseTotals,
+                profitSetelahPotongan,
+                posisiKasRiil,
+                allReimburseItems,
                 allSiteItems,
                 a2LunasItems,
                 piutangSiteItems,
@@ -3360,6 +3429,14 @@ window.ACM_ModulesFinance = {
                 total: list.reduce((s, r) => s + (Number(r.nilaiDpp) || 0), 0)
             };
         }
+        if (kind === 'REIMBURSE') {
+            return {
+                pengajuan: list.reduce((s, r) => s + (Number(r.nominalPengajuan) || 0), 0),
+                cair: list.reduce((s, r) => s + (Number(r.nominalCair) || 0), 0),
+                potongan: list.reduce((s, r) => s + (Number(r.nominalPotongan) || 0), 0),
+                sisa: list.reduce((s, r) => s + this.calcReimburseSisa(r), 0)
+            };
+        }
         return {
             total: list.reduce((s, r) => s + (Number(r.nominal) || 0), 0)
         };
@@ -3382,6 +3459,12 @@ window.ACM_ModulesFinance = {
                 ['No', 'Wilayah', 'Kode Project', 'No PO', 'Lokasi Pekerjaan', 'Term', 'No Invoice', 'Tanggal', 'Status', 'Nilai DPP'],
                 list.map((r, i) => [i + 1, r.wilayah, r.kodeProject, r.noPO, r.lokasiPekerjaan, r.termInv, r.noInvoice, r.tanggal, r.statusPembayaran, r.nilaiDpp])
             );
+       } else if (kind === 'REIMBURSE') {
+            this.downloadCSV(
+                safeTitle + '.csv',
+                ['No', 'No Reimburse', 'Tanggal', 'Lingkup', 'Kategori', 'Wilayah', 'Project', 'Status', 'Pengajuan', 'Sudah Cair', 'Potongan/Negosiasi', 'Sisa Piutang', 'Keterangan'],
+                list.map((r, i) => [i + 1, r.noReimburse, r.tanggal, r.scope, r.kategori, r.wilayah, r.kodeProject || 'Umum', r.status, r.nominalPengajuan, r.nominalCair, r.nominalPotongan, this.calcReimburseSisa(r), r.keterangan])
+            );
         } else {
             this.downloadCSV(
                 safeTitle + '.csv',
@@ -3389,5 +3472,562 @@ window.ACM_ModulesFinance = {
                 list.map((r, i) => [i + 1, r.tanggal, r.wilayah, r.kodeProject || '-', r.kategori, r.sumber, r.noReferensi, r.keterangan, r.nominal])
             );
         }
+    },
+
+    // --- MODUL TALANGAN & REIMBURSEMENT KLIEN (PENGAJUAN ADMIN/PM/SM -> PROSES ACCOUNTING) ---
+    getReimburseCategoryOptions() {
+        return ['Donasi', 'Comcase', 'Transport Material', 'Biaya Loading/Unloading', 'Lainnya (Reimburse)'];
+    },
+
+    isReimburseProjectCategory(kat) {
+        return kat === 'Donasi' || kat === 'Comcase';
+    },
+
+    calcReimburseSisa(r) {
+        if (!r || r.status === 'Ditolak') return 0;
+        const p = Number(r.nominalPengajuan) || 0;
+        const c = Number(r.nominalCair) || 0;
+        const k = Number(r.nominalPotongan) || 0;
+        return Math.max(0, p - c - k);
+    },
+
+    getReimburseStatusBadgeClass(status) {
+        if (status === 'Lunas (100%)') return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        if (status === 'Closed (Negosiasi)') return 'bg-teal-500/15 text-teal-300 border border-teal-500/30';
+        if (status === 'Cair Sebagian') return 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30';
+        if (status === 'Diajukan ke Klien') return 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30';
+        if (status === 'Ditolak') return 'bg-rose-500/15 text-rose-300 border border-rose-500/30';
+        return 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
+    },
+
+    autoGenerateReimburseNumber(dateStr = '', extraList = null) {
+        const d = (dateStr || new Date().toISOString().split('T')[0]).replace(/-/g, '');
+        const yymm = d.length >= 6 ? d.slice(2, 6) : (String(new Date().getFullYear()).slice(-2) + String(new Date().getMonth() + 1).padStart(2, '0'));
+        const prefix = 'RMB-' + yymm + '-';
+        let maxSeq = 0;
+        const used = new Set();
+
+        const inspect = (list) => {
+            (list || []).forEach(r => {
+                const no = String(r?.noReimburse || r?.no_reimburse || '').trim();
+                if (!no) return;
+                used.add(no.toUpperCase());
+                if (no.toUpperCase().startsWith(prefix)) {
+                    const tail = no.slice(prefix.length);
+                    if (/^\d+$/.test(tail)) {
+                        const n = parseInt(tail, 10);
+                        if (!isNaN(n) && n > maxSeq) maxSeq = n;
+                    }
+                }
+            });
+        };
+        inspect(this.reimbursements);
+        inspect(extraList);
+
+        let seq = maxSeq + 1;
+        let candidate = prefix + String(seq).padStart(3, '0');
+        while (used.has(candidate.toUpperCase())) {
+            seq += 1;
+            candidate = prefix + String(seq).padStart(3, '0');
+        }
+        return candidate;
+    },
+
+    openReimburseModal(existing = null) {
+        const isEdit = Boolean(existing && existing.id);
+        if (!this.canPerm('reimburse_submit', isEdit ? 'U' : 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengajukan Reimbursement.');
+            return;
+        }
+        if (isEdit && !['Pending', 'Ditolak'].includes(existing.status) && this.getNormalizedRoleKey() !== 'SUPER_ADMIN') {
+            this.showToast('Pengajuan yang sudah diproses Accounting tidak dapat diedit.');
+            return;
+        }
+        const today = new Date().toISOString().split('T')[0];
+        if (isEdit) {
+            this.reimburseEditingId = existing.id;
+            this.modalTitle = 'Edit Pengajuan Reimbursement • ' + existing.noReimburse;
+            this.formReimburse = {
+                tanggal: existing.tanggal || today,
+                noReimburse: existing.noReimburse || '',
+                _autoNoReimburse: existing.noReimburse || '',
+                scope: existing.scope || 'PROJECT',
+                kategori: existing.kategori || 'Donasi',
+                kodeProject: existing.kodeProject || '',
+                wilayah: existing.wilayah || this.getDefaultUserRegion().toUpperCase(),
+                nominalPengajuan: Number(existing.nominalPengajuan) || 0,
+                keterangan: existing.keterangan || '',
+                attachmentUrl: existing.attachmentUrl || '',
+                attachmentName: existing.attachmentName || ''
+            };
+        } else {
+            this.reimburseEditingId = '';
+            const autoNo = this.autoGenerateReimburseNumber(today);
+            this.modalTitle = 'Ajukan Talangan & Reimbursement Klien';
+            this.formReimburse = {
+                tanggal: today,
+                noReimburse: autoNo,
+                _autoNoReimburse: autoNo,
+                scope: 'PROJECT',
+                kategori: 'Donasi',
+                kodeProject: '',
+                wilayah: this.getDefaultUserRegion().toUpperCase(),
+                nominalPengajuan: 0,
+                keterangan: '',
+                attachmentUrl: '',
+                attachmentName: ''
+            };
+        }
+        this.activeModal = 'reimburse-form';
+        this.scheduleIconRefresh();
+    },
+
+    onFormReimburseKategoriChange() {
+        const kat = this.formReimburse?.kategori || '';
+        if (kat === 'Donasi' || kat === 'Comcase') {
+            this.formReimburse.scope = 'PROJECT';
+        } else if (kat === 'Transport Material' || kat === 'Biaya Loading/Unloading') {
+            this.formReimburse.scope = 'UMUM';
+            this.formReimburse.kodeProject = '';
+        }
+    },
+
+    onFormReimburseScopeChange() {
+        if (this.formReimburse.scope === 'UMUM') {
+            this.formReimburse.kodeProject = '';
+        }
+    },
+
+    onFormReimburseProjectChange(kodeProject) {
+        this.formReimburse.kodeProject = kodeProject || '';
+        const prj = this.getProjectByCode(kodeProject);
+        if (prj && prj.region) {
+            this.formReimburse.wilayah = prj.region.trim().toUpperCase();
+        }
+    },
+
+    async saveReimburseSubmission() {
+        const isEdit = Boolean(this.reimburseEditingId);
+        if (!this.canPerm('reimburse_submit', isEdit ? 'U' : 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengajukan Reimbursement.');
+            return;
+        }
+        if (this.isSubmitting) return;
+
+        const f = this.formReimburse;
+        const kat = (f.kategori || '').trim();
+        const scope = this.isReimburseProjectCategory(kat) ? 'PROJECT' : (f.scope === 'UMUM' ? 'UMUM' : 'PROJECT');
+        const kodeProject = scope === 'PROJECT' ? (f.kodeProject || '').trim() : '';
+        const prj = kodeProject ? this.getProjectByCode(kodeProject) : null;
+
+        if (scope === 'PROJECT' && !prj) {
+            this.showToast('Kategori "' + kat + '" wajib memilih Nama Project!');
+            return;
+        }
+
+        const wilayah = (prj?.region || f.wilayah || '').trim().toUpperCase();
+        if (!wilayah) {
+            this.showToast('Wilayah wajib dipilih!');
+            return;
+        }
+
+        const nominal = Number(String(f.nominalPengajuan ?? '').replace(',', '.')) || 0;
+        if (!Number.isFinite(nominal) || nominal <= 0) {
+            this.showToast('Nominal pengajuan harus lebih besar dari 0.');
+            return;
+        }
+
+        const cleanKet = (f.keterangan || '').trim();
+        if (!cleanKet) {
+            this.showToast('Keterangan pengeluaran wajib diisi.');
+            return;
+        }
+
+        const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const existingObj = isEdit ? (this.reimbursements || []).find(x => x.id === this.reimburseEditingId) : null;
+        let cleanNo = (f.noReimburse || '').trim() || this.autoGenerateReimburseNumber(f.tanggal);
+
+        const obj = {
+            id: isEdit ? this.reimburseEditingId : ('RMB-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5)),
+            noReimburse: cleanNo,
+            tanggal: f.tanggal || new Date().toISOString().split('T')[0],
+            scope,
+            kategori: kat,
+            kodeProject,
+            projectName: prj ? prj.projectName : '',
+            wilayah,
+            nominalPengajuan: nominal,
+            nominalCair: existingObj ? (Number(existingObj.nominalCair) || 0) : 0,
+            nominalPotongan: existingObj ? (Number(existingObj.nominalPotongan) || 0) : 0,
+            status: existingObj && existingObj.status !== 'Ditolak' ? existingObj.status : 'Pending',
+            noKlaimKlien: existingObj?.noKlaimKlien || '',
+            tglDiajukanKlien: existingObj?.tglDiajukanKlien || '',
+            tglCair: existingObj?.tglCair || '',
+            catatanNegosiasi: existingObj?.catatanNegosiasi || '',
+            keterangan: cleanKet,
+            attachmentUrl: f.attachmentUrl || '',
+            attachmentName: f.attachmentName || '',
+            riwayatCair: Array.isArray(existingObj?.riwayatCair) ? existingObj.riwayatCair : [],
+            submittedBy: existingObj?.submittedBy || this.currentUser || 'Admin/PM',
+            submittedById: existingObj?.submittedById || this.currentUserId || '',
+            submittedByRole: existingObj?.submittedByRole || this.currentRole || '',
+            submittedAt: existingObj?.submittedAt || nowStr,
+            processedBy: existingObj?.processedBy || '',
+            processedAt: existingObj?.processedAt || ''
+        };
+
+        this.isSubmitting = true;
+        try {
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                if (!isEdit) {
+                    const { data: freshRows } = await supabaseClient
+                        .from('reimbursements')
+                        .select('id, no_reimburse')
+                        .limit(500);
+                    if (Array.isArray(freshRows) && freshRows.some(r => (r.no_reimburse || '').toLowerCase() === obj.noReimburse.toLowerCase())) {
+                        obj.noReimburse = this.autoGenerateReimburseNumber(obj.tanggal, freshRows);
+                    }
+                }
+                await this.upsertRows('reimbursements', [this.mapReimburseToDb(obj)], 'id');
+            }
+
+            if (!Array.isArray(this.reimbursements)) this.reimbursements = [];
+            const idx = this.reimbursements.findIndex(x => x.id === obj.id);
+            if (idx !== -1) this.reimbursements[idx] = obj;
+            else this.reimbursements.unshift(obj);
+
+            if (!isEdit || obj.status === 'Pending') {
+                const notif = {
+                    id: 'NTF-' + Date.now(),
+                    type: 'REIMBURSE_SUBMITTED',
+                    title: 'Pengajuan Reimbursement Baru: ' + obj.noReimburse + ' (' + obj.kategori + ')',
+                    nominal: obj.nominalPengajuan,
+                    detail: (obj.kodeProject ? (obj.kodeProject + ' - ' + obj.projectName) : ('Biaya Umum • Wilayah ' + obj.wilayah)) + ' • Diajukan: ' + obj.submittedBy,
+                    timestamp: nowStr,
+                    isRead: false,
+                    targetRoles: ['ACC', 'BOD', 'SUPER_ADMIN'],
+                    createdById: this.currentUserId || '',
+                    readBy: []
+                };
+                if (supabaseClient) this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
+                if (!Array.isArray(this.notifications)) this.notifications = [];
+                this.notifications.unshift(notif);
+            }
+
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.reimburseEditingId = '';
+            this.activeModal = '';
+            this.showToast('Pengajuan Reimbursement "' + obj.noReimburse + '" berhasil dikirim ke Accounting!');
+            this.scheduleIconRefresh();
+        } catch (err) {
+            const msg = String(err?.message || err || '');
+            this.showToast(msg.includes('reimbursements') ? 'Tabel reimbursements belum dibuat di Supabase. Jalankan SQL Setup terlebih dahulu.' : ('Gagal simpan reimbursement: ' + msg));
+        } finally {
+            this.isSubmitting = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
+    openReimburseProcessModal(r) {
+        if (!this.canPerm('reimburse_process', 'U')) {
+            this.showToast('Akses ditolak: Hanya Accounting / Super Admin yang dapat memproses pencairan Reimbursement.');
+            return;
+        }
+        if (!r) return;
+        const today = new Date().toISOString().split('T')[0];
+        const pengajuan = Number(r.nominalPengajuan) || 0;
+        const cairPrev = Number(r.nominalCair) || 0;
+        const potPrev = Number(r.nominalPotongan) || 0;
+        const sisa = Math.max(0, pengajuan - cairPrev - potPrev);
+
+        const defaultMode = r.status === 'Pending' ? 'AJUKAN_KLIEN' : (sisa > 0 ? 'CAIR' : 'NEGOSIASI');
+        this.modalTitle = 'Proses & Negosiasi Reimbursement • ' + r.noReimburse;
+        this.formReimburseProcess = {
+            id: r.id,
+            noReimburse: r.noReimburse,
+            tanggal: r.tanggal,
+            scope: r.scope,
+            kategori: r.kategori,
+            kodeProject: r.kodeProject,
+            projectName: r.projectName,
+            wilayah: r.wilayah,
+            submittedBy: r.submittedBy,
+            keterangan: r.keterangan,
+            attachmentUrl: r.attachmentUrl || '',
+            attachmentName: r.attachmentName || '',
+            nominalPengajuan: pengajuan,
+            nominalCairSebelumnya: cairPrev,
+            nominalPotonganSebelumnya: potPrev,
+            riwayatCair: Array.isArray(r.riwayatCair) ? JSON.parse(JSON.stringify(r.riwayatCair)) : [],
+            actionMode: defaultMode,
+            noKlaimKlien: r.noKlaimKlien || '',
+            tglDiajukanKlien: r.tglDiajukanKlien || today,
+            bayarBaru: sisa,
+            tglCairBaru: today,
+            refBayarBaru: '',
+            finalisasiNegosiasi: false,
+            nominalPotonganFinal: potPrev,
+            catatanNegosiasi: r.catatanNegosiasi || ''
+        };
+        this.activeModal = 'reimburse-process';
+        this.scheduleIconRefresh();
+    },
+
+    onReimburseProcessModeChange() {
+        const p = this.formReimburseProcess;
+        if (!p) return;
+        const sisa = Math.max(0, p.nominalPengajuan - p.nominalCairSebelumnya - p.nominalPotonganSebelumnya);
+        if (p.actionMode === 'CAIR') {
+            p.bayarBaru = sisa;
+            p.finalisasiNegosiasi = false;
+            p.nominalPotonganFinal = p.nominalPotonganSebelumnya;
+        } else if (p.actionMode === 'NEGOSIASI') {
+            p.nominalPotonganFinal = Math.max(0, p.nominalPengajuan - p.nominalCairSebelumnya);
+        }
+    },
+
+    onReimburseProcessBayarChange() {
+        const p = this.formReimburseProcess;
+        if (!p) return;
+        const bayar = Math.max(0, Number(String(p.bayarBaru ?? '').replace(',', '.')) || 0);
+        const totalCair = p.nominalCairSebelumnya + bayar;
+        if (p.finalisasiNegosiasi) {
+            p.nominalPotonganFinal = Math.max(0, p.nominalPengajuan - totalCair);
+        }
+    },
+
+    applyReimburseFullRemainingPay() {
+        const p = this.formReimburseProcess;
+        if (!p) return;
+        p.bayarBaru = Math.max(0, p.nominalPengajuan - p.nominalCairSebelumnya);
+        p.finalisasiNegosiasi = false;
+        p.nominalPotonganFinal = 0;
+    },
+
+    async saveReimburseProcess() {
+        if (!this.canPerm('reimburse_process', 'U')) {
+            this.showToast('Akses ditolak: Hanya Accounting / Super Admin yang dapat memproses Reimbursement.');
+            return;
+        }
+        if (this.isSubmitting) return;
+        const p = this.formReimburseProcess;
+        const r = (this.reimbursements || []).find(x => x.id === p.id);
+        if (!r) return;
+
+        const prevSnap = JSON.parse(JSON.stringify(r));
+        const nowStr = new Date().toLocaleString('id-ID', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const mode = p.actionMode;
+
+        if (mode === 'AJUKAN_KLIEN') {
+            r.status = 'Diajukan ke Klien';
+            r.noKlaimKlien = (p.noKlaimKlien || '').trim();
+            r.tglDiajukanKlien = p.tglDiajukanKlien || new Date().toISOString().split('T')[0];
+        } else if (mode === 'CAIR') {
+            const bayar = Number(String(p.bayarBaru ?? '').replace(',', '.')) || 0;
+            if (!Number.isFinite(bayar) || bayar <= 0) {
+                this.showToast('Nominal pencairan dari klien harus lebih besar dari 0.');
+                return;
+            }
+            const totalCair = p.nominalCairSebelumnya + bayar;
+            if (totalCair > p.nominalPengajuan + 1) {
+                this.showToast('Total cair (' + this.formatRupiah(totalCair) + ') melebihi nominal pengajuan (' + this.formatRupiah(p.nominalPengajuan) + ').');
+                return;
+            }
+            const hist = Array.isArray(r.riwayatCair) ? [...r.riwayatCair] : [];
+            hist.push({
+                tanggal: p.tglCairBaru || new Date().toISOString().split('T')[0],
+                nominal: bayar,
+                ref: (p.refBayarBaru || '').trim(),
+                oleh: this.currentUser || 'Accounting'
+            });
+            r.riwayatCair = hist;
+            r.nominalCair = totalCair;
+            r.tglCair = p.tglCairBaru || new Date().toISOString().split('T')[0];
+
+            if (totalCair >= p.nominalPengajuan) {
+                r.nominalPotongan = 0;
+                r.status = 'Lunas (100%)';
+            } else if (p.finalisasiNegosiasi) {
+                const pot = Math.max(0, Number(String(p.nominalPotonganFinal ?? '').replace(',', '.')) || (p.nominalPengajuan - totalCair));
+                if (!((p.catatanNegosiasi || '').trim()) && pot > 0) {
+                    this.showToast('Isi catatan hasil negosiasi / alasan pemotongan dari klien.');
+                    return;
+                }
+                r.nominalPotongan = pot;
+                r.catatanNegosiasi = (p.catatanNegosiasi || '').trim();
+                r.status = pot > 0 ? 'Closed (Negosiasi)' : 'Cair Sebagian';
+            } else {
+                r.nominalPotongan = p.nominalPotonganSebelumnya || 0;
+                r.status = 'Cair Sebagian';
+            }
+        } else if (mode === 'NEGOSIASI') {
+            const pot = Math.max(0, Number(String(p.nominalPotonganFinal ?? '').replace(',', '.')) || 0);
+            if ((p.nominalCairSebelumnya + pot) > p.nominalPengajuan + 1) {
+                this.showToast('Total Cair + Potongan tidak boleh melebihi Nominal Pengajuan.');
+                return;
+            }
+            if (!((p.catatanNegosiasi || '').trim())) {
+                this.showToast('Catatan hasil negosiasi akhir / pemotongan klien wajib diisi.');
+                return;
+            }
+            r.nominalCair = p.nominalCairSebelumnya;
+            r.nominalPotongan = pot;
+            r.catatanNegosiasi = (p.catatanNegosiasi || '').trim();
+            r.status = (r.nominalCair + r.nominalPotongan) >= r.nominalPengajuan ? 'Closed (Negosiasi)' : 'Cair Sebagian';
+        } else if (mode === 'TOLAK') {
+            if (!((p.catatanNegosiasi || '').trim())) {
+                this.showToast('Alasan penolakan pengajuan wajib diisi.');
+                return;
+            }
+            if (p.nominalCairSebelumnya > 0) {
+                this.showToast('Pengajuan yang sudah memiliki pembayaran cair tidak bisa ditolak total. Gunakan mode Negosiasi.');
+                return;
+            }
+            r.status = 'Ditolak';
+            r.nominalCair = 0;
+            r.nominalPotongan = 0;
+            r.catatanNegosiasi = (p.catatanNegosiasi || '').trim();
+        }
+
+        r.processedBy = this.currentUser || 'Accounting';
+        r.processedAt = nowStr;
+
+        const notif = {
+            id: 'NTF-' + Date.now(),
+            type: 'REIMBURSE_PROCESSED',
+            title: 'Update Reimbursement (' + r.status + '): ' + r.noReimburse,
+            nominal: mode === 'CAIR' ? (Number(p.bayarBaru) || r.nominalCair) : r.nominalPengajuan,
+            detail: r.kategori + ' (' + r.wilayah + ') • Cair: ' + this.formatRupiah(r.nominalCair) + (r.nominalPotongan > 0 ? (' • Potongan: ' + this.formatRupiah(r.nominalPotongan)) : ''),
+            timestamp: nowStr,
+            isRead: false,
+            targetRoles: ['PM', 'SM', 'BOD', 'SUPER_ADMIN'],
+            createdById: this.currentUserId || '',
+            readBy: []
+        };
+
+        this.isSubmitting = true;
+        try {
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                await this.upsertRows('reimbursements', [this.mapReimburseToDb(r)], 'id');
+                await this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
+            }
+            if (!Array.isArray(this.notifications)) this.notifications = [];
+            this.notifications.unshift(notif);
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.activeModal = '';
+            this.showToast('Reimbursement "' + r.noReimburse + '" diperbarui menjadi: ' + r.status);
+            this.scheduleIconRefresh();
+        } catch (err) {
+            Object.assign(r, prevSnap);
+            this.showToast('Gagal update reimbursement: ' + (err.message || err));
+        } finally {
+            this.isSubmitting = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
+    async deleteReimburseItem(id) {
+        const target = (this.reimbursements || []).find(r => r.id === id);
+        if (!target) return;
+        const isSuper = this.getNormalizedRoleKey() === 'SUPER_ADMIN';
+        if (!isSuper && !(target.status === 'Pending' && this.canPerm('reimburse_submit', 'U'))) {
+            this.showToast('Hanya pengajuan Pending atau Super Admin yang dapat menghapus reimbursement.');
+            return;
+        }
+        try {
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                await this.deleteRowDirect('reimbursements', 'id', id);
+            }
+            this.reimbursements = (this.reimbursements || []).filter(r => r.id !== id);
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.showToast('Data reimbursement "' + target.noReimburse + '" dihapus.');
+        } catch (err) {
+            this.showToast('Gagal menghapus reimbursement: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
+    resetReimburseFilters() {
+        this.reimburseFilter = { scope: 'ALL', kategori: 'ALL', wilayah: 'ALL', status: 'ALL', search: '' };
+        this.reimburseDisplayLimit = 50;
+    },
+
+    getFilteredReimbursements() {
+        const f = this.reimburseFilter || {};
+        const scF = f.scope || 'ALL';
+        const katF = f.kategori || 'ALL';
+        const wilF = (f.wilayah || 'ALL').toUpperCase();
+        const stF = f.status || 'ALL';
+        const q = (f.search || '').trim().toLowerCase();
+
+        return (this.reimbursements || []).filter(r => {
+            if (!r) return false;
+            if (scF !== 'ALL' && r.scope !== scF) return false;
+            if (katF !== 'ALL' && r.kategori !== katF) return false;
+            if (wilF !== 'ALL' && (r.wilayah || '').toUpperCase() !== wilF) return false;
+            if (stF !== 'ALL' && r.status !== stF) return false;
+            if (q) {
+                const match = (r.noReimburse || '').toLowerCase().includes(q)
+                    || (r.kategori || '').toLowerCase().includes(q)
+                    || (r.kodeProject || '').toLowerCase().includes(q)
+                    || (r.projectName || '').toLowerCase().includes(q)
+                    || (r.wilayah || '').toLowerCase().includes(q)
+                    || (r.keterangan || '').toLowerCase().includes(q)
+                    || (r.submittedBy || '').toLowerCase().includes(q);
+                if (!match) return false;
+            }
+            return true;
+        });
+    },
+
+    getVisibleReimbursements() {
+        return this.getFilteredReimbursements().slice(0, this.reimburseDisplayLimit || 50);
+    },
+
+    loadMoreReimbursements() {
+        this.reimburseDisplayLimit = (this.reimburseDisplayLimit || 50) + 50;
+        this.scheduleIconRefresh();
+    },
+
+    showAllReimbursements() {
+        this.reimburseDisplayLimit = this.getFilteredReimbursements().length || 9999;
+        this.scheduleIconRefresh();
+    },
+
+    getReimburseSummaryStats() {
+        const list = this.getFilteredReimbursements();
+        let totalPengajuan = 0;
+        let totalCair = 0;
+        let totalPotongan = 0;
+        let totalSisa = 0;
+        let pendingCount = 0;
+
+        list.forEach(r => {
+            if (r.status === 'Pending') pendingCount++;
+            if (r.status === 'Ditolak') return;
+            totalPengajuan += Number(r.nominalPengajuan) || 0;
+            totalCair += Number(r.nominalCair) || 0;
+            totalPotongan += Number(r.nominalPotongan) || 0;
+            totalSisa += this.calcReimburseSisa(r);
+        });
+        return { count: list.length, pendingCount, totalPengajuan, totalCair, totalPotongan, totalSisa };
+    },
+
+    exportReimbursementsCSV() {
+        const list = this.getFilteredReimbursements();
+        this.downloadCSV(
+            'ACM_Reimbursement_Klien_' + new Date().toISOString().split('T')[0] + '.csv',
+            ['No Reimburse', 'Tanggal', 'Lingkup', 'Kategori', 'Wilayah', 'Kode Project', 'Nama Project', 'Nominal Pengajuan', 'Sudah Cair', 'Potongan/Negosiasi', 'Sisa Piutang', 'Status', 'No Klaim Klien', 'Pengaju', 'Catatan Negosiasi', 'Keterangan'],
+            list.map(r => [
+                r.noReimburse, r.tanggal, r.scope, r.kategori, r.wilayah,
+                r.kodeProject || '-', r.projectName || 'Umum',
+                r.nominalPengajuan, r.nominalCair, r.nominalPotongan, this.calcReimburseSisa(r),
+                r.status, r.noKlaimKlien || '-', r.submittedBy, r.catatanNegosiasi || '-', r.keterangan
+            ])
+        );
     }
 };
