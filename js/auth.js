@@ -190,6 +190,10 @@ window.ACM_Auth = {
                         await this.hydrateUserProfileAndRole(session.user);
                         this.subscribeSupabaseRealtime();
                     }
+                    if (event === 'PASSWORD_RECOVERY') {
+                        this.openProfileSettingsModal();
+                        this.showToast('Tautan reset valid. Silakan buat password baru Anda.');
+                    }
                 }
             });
         }
@@ -403,10 +407,13 @@ window.ACM_Auth = {
             this.loginError = '';
 
             this.redirectDefaultTabByRole();
+            if (typeof this.loadLocalSnapshot === 'function') {
+                await this.loadLocalSnapshot();
+            }
             this.isLoggedIn = true;
             this.startIdleMonitor();
 
-            await this.pullFromSupabase(false);
+            this.pullFromSupabase(false);
             if (this.getNormalizedRoleKey() === 'SUPER_ADMIN' && typeof this.loadUsersList === 'function') {
                 this.loadUsersList(false).catch(() => {});
             }
@@ -442,6 +449,31 @@ window.ACM_Auth = {
             throw new Error('Ditemukan beberapa akun dengan nama tersebut. Silakan login menggunakan alamat Email.');
         }
         throw new Error('Gunakan alamat Email terdaftar untuk login.');
+    },
+
+    async requestPasswordReset() {
+        this.loginError = '';
+        if (!supabaseClient) {
+            this.loginError = 'Koneksi Supabase belum aktif.';
+            return;
+        }
+        const rawIdentifier = (this.loginForm.identifier || '').trim();
+        if (!rawIdentifier) {
+            this.loginError = 'Isi Email atau Nama terdaftar terlebih dahulu, lalu klik Lupa Password.';
+            return;
+        }
+        this.isLoading = true;
+        try {
+            const emailToReset = await this.resolveEmailForLogin(rawIdentifier);
+            const redirectTo = window.location.origin + window.location.pathname;
+            const { error } = await supabaseClient.auth.resetPasswordForEmail(emailToReset, { redirectTo });
+            if (error) throw error;
+            this.showToast('Tautan reset password telah dikirim ke ' + emailToReset + '. Cek Inbox/Spam.');
+        } catch (err) {
+            this.loginError = err.message || 'Gagal mengirim email reset password.';
+        } finally {
+            this.isLoading = false;
+        }
     },
 
     async login() {
@@ -515,6 +547,9 @@ window.ACM_Auth = {
             try {
                 if (window.sessionStorage) window.sessionStorage.removeItem('acm_last_tab');
             } catch (_) {}
+            if (typeof this.clearLocalSnapshot === 'function') {
+                this.clearLocalSnapshot().catch(() => {});
+            }
             this.clearLegacyPersistedAuth();
             this.clearSessionState();
             this.activeModal = '';
