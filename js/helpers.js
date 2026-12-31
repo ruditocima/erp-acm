@@ -304,6 +304,90 @@
             return s ? s.name : (subcontId || '-');
         },
 
+        sortProjectsNewestFirst(list) {
+            if (!Array.isArray(list)) return [];
+            return [...list].sort((a, b) => {
+                const ma = this.getProjectEffectiveMasa(a);
+                const mb = this.getProjectEffectiveMasa(b);
+                if (ma && mb && ma !== mb) return mb.localeCompare(ma);
+                if (ma && !mb) return -1;
+                if (!ma && mb) return 1;
+                const ca = String(a?.createdAt || a?.id || '');
+                const cb = String(b?.createdAt || b?.id || '');
+                return cb.localeCompare(ca);
+            });
+        },
+
+        _getKhsIdSortKeyMap() {
+            return this.memoizeFrame('idxKhsIdMap', () => {
+                const byClientVerDes = new Map();
+                const byClientDes = new Map();
+                const byDes = new Map();
+
+                const sortedKhs = [...(this.khsItems || [])].sort((a, b) => this.compareKhsIds(a?.id, b?.id));
+                sortedKhs.forEach(k => {
+                    if (!k || !k.designator) return;
+                    const des = String(k.designator).trim().toUpperCase();
+                    const cid = String(k.clientId || '').trim();
+                    const vid = String(k.khsVersionId || '').trim();
+                    const idStr = String(k.id || '').trim();
+                    if (!idStr) return;
+
+                    const cvdKey = cid + '::' + vid + '::' + des;
+                    if (!byClientVerDes.has(cvdKey)) byClientVerDes.set(cvdKey, idStr);
+
+                    const cdKey = cid + '::' + des;
+                    if (!byClientDes.has(cdKey)) byClientDes.set(cdKey, idStr);
+
+                    if (!byDes.has(des)) byDes.set(des, idStr);
+                });
+
+                return { byClientVerDes, byClientDes, byDes };
+            });
+        },
+
+        compareKhsIds(idA, idB) {
+            const sa = String(idA || '').trim();
+            const sb = String(idB || '').trim();
+            if (!sa && !sb) return 0;
+            if (!sa) return 1;
+            if (!sb) return -1;
+            return sa.localeCompare(sb, undefined, { numeric: true, sensitivity: 'base' });
+        },
+
+        getKhsSortIdForLine(kodeProject, designator) {
+            const des = String(designator || '').trim().toUpperCase();
+            if (!des) return '';
+            const { byClientVerDes, byClientDes, byDes } = this._getKhsIdSortKeyMap();
+            const prj = kodeProject ? this.getProjectByCode(kodeProject) : null;
+            if (prj) {
+                const cid = String(prj.clientId || '').trim();
+                const vid = String(prj.khsVersionId || '').trim();
+                const v1 = byClientVerDes.get(cid + '::' + vid + '::' + des);
+                if (v1) return v1;
+                const v2 = byClientDes.get(cid + '::' + des);
+                if (v2) return v2;
+            }
+            return byDes.get(des) || '';
+        },
+
+        sortBoqItemsByKhsId(list, kodeProjectFallback = '') {
+            if (!Array.isArray(list) || list.length <= 1) return Array.isArray(list) ? list : [];
+            return [...list].sort((a, b) => {
+                const ka = this.getKhsSortIdForLine(a?.kodeProject || kodeProjectFallback, a?.designator);
+                const kb = this.getKhsSortIdForLine(b?.kodeProject || kodeProjectFallback, b?.designator);
+                const cmp = this.compareKhsIds(ka, kb);
+                if (cmp !== 0) return cmp;
+                const da = String(a?.designator || '').trim().toUpperCase();
+                const db = String(b?.designator || '').trim().toUpperCase();
+                if (da !== db) return da.localeCompare(db, undefined, { numeric: true, sensitivity: 'base' });
+                const sa = String(a?.subcontId || '');
+                const sb = String(b?.subcontId || '');
+                if (sa !== sb) return sa.localeCompare(sb);
+                return String(a?.segmen || '').localeCompare(String(b?.segmen || ''));
+            });
+        },
+
         getProjectByCode(kodeProject) {
             if (!kodeProject) return undefined;
             return (this.masterProject || []).find(p => p.kodeProject === kodeProject);
@@ -496,7 +580,7 @@
                     const hasSub = (Array.isArray(p.subcontIds) && p.subcontIds.includes(sid)) || spkByProject.has(p.kodeProject);
                     if (!hasSub) continue;
 
-                    const spkLines = spkByProject.get(p.kodeProject) || [];
+                    const spkLines = this.sortBoqItemsByKhsId(spkByProject.get(p.kodeProject) || [], p.kodeProject);
                     let nilaiSpkAwal = 0;
                     let nilaiSpkAkhir = 0;
 
@@ -912,7 +996,8 @@
         // --- PERHITUNGAN BOQ KLIEN VS MULTI-SUBCONT ---
         getProjectBoqLines(kodeProject) {
             if (!kodeProject) return [];
-            return (this.projectBoqLines || []).filter(l => l.kodeProject === kodeProject);
+            const lines = (this.projectBoqLines || []).filter(l => l.kodeProject === kodeProject);
+            return this.sortBoqItemsByKhsId(lines, kodeProject);
         },
 
         calcBoqLineClientTotal(line, mode) {
@@ -930,12 +1015,13 @@
 
         getSubcontBoqLines(kodeProject, subcontId, segmen = null) {
             if (!kodeProject) return [];
-            return (this.subcontBoqLines || []).filter(s => {
+            const lines = (this.subcontBoqLines || []).filter(s => {
                 if (s.kodeProject !== kodeProject) return false;
                 if (subcontId && s.subcontId !== subcontId) return false;
                 if (segmen !== null && segmen !== 'ALL' && (s.segmen || '').trim() !== String(segmen).trim()) return false;
                 return true;
             });
+            return this.sortBoqItemsByKhsId(lines, kodeProject);
         },
 
         getProjectSegments(kodeProject, subcontId = 'ALL') {
@@ -1003,12 +1089,13 @@
 
         getFilteredSubcontBoqLines() {
             if (!this.selectedBoqProject) return [];
-            return (this.subcontBoqLines || []).filter(s => {
+            const lines = (this.subcontBoqLines || []).filter(s => {
                 if (s.kodeProject !== this.selectedBoqProject) return false;
                 if (this.selectedBoqSubcontFilter !== 'ALL' && s.subcontId !== this.selectedBoqSubcontFilter) return false;
                 if (this.selectedBoqSegmenFilter && this.selectedBoqSegmenFilter !== 'ALL' && (s.segmen || '').trim() !== this.selectedBoqSegmenFilter) return false;
                 return true;
             });
+            return this.sortBoqItemsByKhsId(lines, this.selectedBoqProject);
         },
 
         getSubcontProjectBoqTotal(kodeProject, subcontId, mode, segmen = null) {
@@ -1400,9 +1487,16 @@
         },
 
         isProjectExcludedFromTotalByPlan(prj, statusDoc) {
-            if (!this.isPlanProjectStatus(statusDoc)) return false;
             const tipe = String(prj?.tipe || '').trim().toUpperCase();
-            return tipe !== 'SND' && tipe !== 'S&D' && tipe !== 'PERMIT';
+            if (tipe === 'SND' || tipe === 'S&D') {
+                const sndNorm = String(this.getProjectStatusSnd(prj) || '').trim().toUpperCase().replace(/\s+/g, ' ');
+                return !sndNorm || sndNorm === 'BELUM MULAI' || sndNorm === '01.BELUM MULAI' || sndNorm === '01. BELUM MULAI';
+            }
+            if (tipe === 'PERMIT') {
+                const prmNorm = String(this.getProjectStatusPermit(prj) || '').trim().toUpperCase().replace(/\s+/g, ' ');
+                return prmNorm === '01. TIDAK PERLU PERMIT' || prmNorm === '01.TIDAK PERLU PERMIT' || prmNorm === 'TIDAK PERLU PERMIT';
+            }
+            return this.isPlanProjectStatus(statusDoc);
         },
 
         getProjectStatusDoc(kodeProject) {
@@ -1773,7 +1867,7 @@
         },
 
         resetDashKpiFilter() {
-            this.dashKpiFilter = { region: 'ALL', month: 'ALL', year: String(new Date().getFullYear()) };
+            this.dashKpiFilter = { region: 'ALL', month: 'ALL', year: 'ALL' };
         },
 
         getDashboardKpiStats() {
@@ -1964,7 +2058,7 @@
         },
 
         resetDcReportFilter() {
-            this.dcReportFilter = { region: 'ALL', month: 'ALL', year: String(new Date().getFullYear()) };
+            this.dcReportFilter = { region: 'ALL', month: 'ALL', year: 'ALL' };
         },
 
         getDashboardDcReport() {
@@ -2259,7 +2353,9 @@
                         };
 
                         if (this.isProjectExcludedFromTotalByPlan(p, statusDoc)) {
-                            const bucket = planMap[statusDoc] || planMap['PERMIT'];
+                            const tipeUpper = String(p?.tipe || '').trim().toUpperCase();
+                            const fallbackPlanKey = (tipeUpper === 'SND' || tipeUpper === 'S&D') ? 'SURVEY' : 'PERMIT';
+                            const bucket = planMap[statusDoc] || planMap[fallbackPlanKey];
                             bucket.count++;
                             bucket.boqFinal += boqFinal;
                             bucket.projects.push(prjRow);
