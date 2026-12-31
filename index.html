@@ -1382,7 +1382,6 @@
                                     </div>
                                 </template>
                             </div>
-                            </div>
                         </div>
                     </template>
 
@@ -1522,7 +1521,6 @@
                                         </div>
                                     </div>
                                 </template>
-                            </div>
                             </div>
                         </div>
                     </template>
@@ -3217,10 +3215,22 @@
                 <!-- MODAL: LAMPIRAN, REKON ADJUST, REKON MAT, MASTER & INVOICE -->
                 <template x-if="activeModal === 'attachment-preview'">
                     <div class="space-y-3">
-                        <div class="text-xs text-slate-300" x-text="previewAttachment.name"></div>
-                        <div class="rounded-lg bg-slate-950 border border-slate-800 p-3 flex flex-col items-center justify-center gap-3 min-h-[200px] max-h-[60dvh] overflow-auto">
-                            <template x-if="isSafeUrl(previewAttachment.url) && isImageUrl(previewAttachment.url, previewAttachment.name)">
-                                <img :src="getAttachmentImagePreviewSrc(previewAttachment.url)" alt="Bukti" class="max-w-full max-h-[48dvh] rounded object-contain">
+                        <div class="text-xs text-slate-300 break-all" x-text="previewAttachment.name"></div>
+                        <div class="rounded-lg bg-slate-950 border border-slate-800 p-3 flex flex-col items-center justify-center gap-3 min-h-[200px] max-h-[64dvh] overflow-auto">
+                            <template x-if="isSafeUrl(previewAttachment.url) && isImageUrl(previewAttachment.url, previewAttachment.name) && !previewAttachment.imgFailed">
+                                <img :src="getAttachmentImagePreviewSrc(previewAttachment.url, previewAttachment.imgStep || 0)"
+                                     @error="onAttachmentImageError()"
+                                     referrerpolicy="no-referrer"
+                                     alt="Bukti Lampiran"
+                                     class="max-w-full max-h-[46dvh] rounded object-contain">
+                            </template>
+                            <template x-if="isSafeUrl(previewAttachment.url) && extractGoogleDriveFileId(previewAttachment.url) && (previewAttachment.imgFailed || !isImageUrl(previewAttachment.url, previewAttachment.name))">
+                                <iframe :src="'https://drive.google.com/file/d/' + extractGoogleDriveFileId(previewAttachment.url) + '/preview'"
+                                        class="w-full h-[44dvh] rounded-lg border border-slate-800 bg-slate-900"
+                                        allow="autoplay"></iframe>
+                            </template>
+                            <template x-if="isSafeUrl(previewAttachment.url) && !extractGoogleDriveFileId(previewAttachment.url) && previewAttachment.imgFailed">
+                                <div class="text-xs text-amber-300 text-center py-4">Pratinjau gambar tidak dapat dimuat langsung. Silakan klik tombol di bawah untuk membuka dokumen.</div>
                             </template>
                             <template x-if="isSafeUrl(previewAttachment.url)">
                                 <a :href="previewAttachment.url" target="_blank" rel="noopener noreferrer" class="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold inline-flex items-center gap-1.5">
@@ -3602,18 +3612,18 @@ do $$ begin alter publication supabase_realtime add table public.reimbursements;
 <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/lucide@0.454.0/dist/umd/lucide.min.js"></script>
 <script defer src="js/config.js?v=1.1"></script>
-<script defer src="js/state.js?v=1.9"></script>
+<script defer src="js/state.js?v=2.0"></script>
 <script defer src="js/helpers.js?v=1.8"></script>
-<script defer src="js/rbac-notif.js?v=1.7"></script>
-<script defer src="js/auth.js?v=1.7"></script>
+<script defer src="js/rbac-notif.js?v=1.8"></script>
+<script defer src="js/auth.js?v=1.8"></script>
 <script defer src="js/supabase-mappers.js?v=1.4"></script>
-<script defer src="js/supabase-sync.js?v=1.9"></script>
-<script defer src="js/modules-project-master.js?v=1.2"></script>
+<script defer src="js/supabase-sync.js?v=2.0"></script>
+<script defer src="js/modules-project-master.js?v=1.3"></script>
 <script defer src="js/modules-project-boq.js?v=1.2"></script>
 <script defer src="js/modules-rekon.js?v=1.2"></script>
 <script defer src="js/modules-rekon-client.js?v=1.2"></script>
 <script defer src="js/modules-documents.js?v=1.2"></script>
-<script defer src="js/modules-finance.js?v=1.9"></script>
+<script defer src="js/modules-finance.js?v=2.0"></script>
 <script defer src="js/modules-warehouse.js?v=1.1"></script>
 <script defer src="js/export-pdf.js?v=1.6"></script>
 <script defer src="js/app.js?v=1.0"></script>
