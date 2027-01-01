@@ -144,6 +144,7 @@
                                     <a x-show="canAccessTab('prj-khs')" href="#" @click.prevent="switchTab('prj-khs')" :class="currentTab === 'prj-khs' ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="book-open" class="w-3.5 h-3.5 shrink-0"></i> Master KHS &amp; Klien</a>
                                     <a x-show="canAccessTab('prj-rekon-client')" href="#" @click.prevent="switchTab('prj-rekon-client')" :class="currentTab === 'prj-rekon-client' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="file-check-2" class="w-3.5 h-3.5 shrink-0"></i> BoQ | Rekon Klien</a>
                                     <a x-show="canAccessTab('prj-keuangan')" href="#" @click.prevent="keuanganViewMode = canAccessTab('prj-keuangan-summary') ? 'summary' : 'detail'; switchTab('prj-keuangan')" :class="currentTab === 'prj-keuangan' ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="wallet" class="w-3.5 h-3.5 shrink-0"></i> Keuangan Project</a>
+                                    <a x-show="canAccessTab('prj-analisa-keuangan')" href="#" @click.prevent="switchTab('prj-analisa-keuangan')" :class="currentTab === 'prj-analisa-keuangan' ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="trending-up" class="w-3.5 h-3.5 shrink-0"></i> Analisa &amp; Solusi</a>
                                     <a x-show="canAccessTab('reimburse-submit')" href="#" @click.prevent="switchTab('reimburse-submit')" :class="currentTab === 'reimburse-submit' ? 'bg-amber-500/15 text-amber-300 border-amber-500/30 font-semibold' : 'text-slate-400 hover:bg-slate-800/50 hover:text-slate-200'" class="flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent transition"><i data-lucide="receipt" class="w-3.5 h-3.5 shrink-0"></i> Ajukan Reimburse</a>
                                 </div>
                             </div>
@@ -1389,6 +1390,121 @@
                                     </div>
                                 </div>
                             </template>
+                        </div>
+                    </template>
+
+                    <!-- ==================== MENU PROJECT: ANALISA KEUANGAN & SOLUSI REALTIME ==================== -->
+                    <template x-if="currentTab === 'prj-analisa-keuangan'">
+                        <div class="space-y-3.5" x-data="{ get adv() { return getRealtimeFinanceAnalysis(); } }">
+                            <!-- HEADER & FILTER SINKRON TABEL 1 & 2 -->
+                            <div class="acm-card px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
+                                <div class="flex items-center gap-2.5">
+                                    <i data-lucide="zap" class="w-4 h-4 text-cyan-400 shrink-0"></i>
+                                    <div>
+                                        <h3 class="text-xs sm:text-sm font-semibold text-white">ANALISA KEUANGAN &amp; SOLUSI REALTIME (TABEL 1 &amp; 2)</h3>
+                                        <p class="text-[10.5px] text-slate-400">Membaca langsung Tabel Wilayah, Arus Kas &amp; Biaya, Status DC Mingguan, serta Reimbursement.</p>
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    <select x-model="advisorFilter.region" @change="onAdvisorFilterChange()" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-cyan-200">
+                                        <option value="ALL">Wilayah (Semua)</option>
+                                        <template x-for="r in getFinSummaryFilterRegions()" :key="'adv-reg-' + r">
+                                            <option :value="r" x-text="r"></option>
+                                        </template>
+                                    </select>
+                                    <select x-model="advisorFilter.month" @change="onAdvisorFilterChange()" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-emerald-200">
+                                        <option value="ALL">Bulan (Semua)</option>
+                                        <option value="01">Januari</option><option value="02">Februari</option><option value="03">Maret</option>
+                                        <option value="04">April</option><option value="05">Mei</option><option value="06">Juni</option>
+                                        <option value="07">Juli</option><option value="08">Agustus</option><option value="09">September</option>
+                                        <option value="10">Oktober</option><option value="11">November</option><option value="12">Desember</option>
+                                    </select>
+                                    <select x-model="advisorFilter.year" @change="onAdvisorFilterChange()" class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-amber-200 font-mono">
+                                        <option value="ALL">Tahun (Semua)</option>
+                                        <template x-for="y in getFinSummaryFilterYears()" :key="'adv-yr-' + y">
+                                            <option :value="y" x-text="y"></option>
+                                        </template>
+                                    </select>
+                                    <button type="button" @click="resetAdvisorFilter()" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-300">Reset</button>
+                                    <span class="px-2.5 py-1.5 rounded-lg text-[10.5px] font-bold font-mono" :class="adv.healthBadge.cls" x-text="'SKOR: ' + adv.score + '/100 (' + adv.healthBadge.label + ')'"></span>
+                                    <button type="button" @click="copyRealtimeFinanceAnalysisText()" class="px-3 py-1.5 rounded-lg bg-cyan-600/20 hover:bg-cyan-600/35 border border-cyan-500/30 text-[11px] font-semibold text-cyan-300">Salin Ringkasan Rapat</button>
+                                </div>
+                            </div>
+
+                            <!-- 4 KARTU INDIKATOR UTAMA -->
+                            <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+                                <div class="acm-card p-3">
+                                    <span class="text-[9.5px] font-semibold text-slate-400 uppercase block">Cash Margin Riil (C.2)</span>
+                                    <div class="text-sm font-bold font-mono mt-0.5 truncate" :class="adv.metrics.cashMargin >= 0 ? 'text-emerald-400' : 'text-rose-400'" x-text="formatRupiah(adv.metrics.cashMargin)"></div>
+                                    <span class="text-[10px] text-slate-400 font-mono" x-text="'Profit Kontrak: ' + formatRupiah(adv.metrics.profit)"></span>
+                                </div>
+                                <div class="acm-card p-3">
+                                    <span class="text-[9.5px] font-semibold text-cyan-400 uppercase block">Potensi Cash-In Segera</span>
+                                    <div class="text-sm font-bold font-mono text-cyan-300 mt-0.5 truncate" x-text="formatRupiah(adv.metrics.quickCashPotential)"></div>
+                                    <span class="text-[10px] text-slate-400" x-text="'Faktur + NF/Doc • Cair ' + adv.metrics.pctCair + '%'"></span>
+                                </div>
+                                <div class="acm-card p-3">
+                                    <span class="text-[9.5px] font-semibold text-amber-400 uppercase block">Rasio Biaya / BOQ (<span x-text="adv.metrics.pctBiaya + '%'"></span>)</span>
+                                    <div class="text-xs font-bold font-mono text-white mt-1 truncate" x-text="'Sub ' + adv.metrics.pctSubcont + '% • Knt ' + adv.metrics.pctKantor + '% • Gaji ' + adv.metrics.pctGaji + '%'"></div>
+                                    <span class="text-[10px] text-slate-400">Benchmark ideal biaya &lt; 80%</span>
+                                </div>
+                                <div class="acm-card p-3">
+                                    <span class="text-[9.5px] font-semibold text-indigo-300 uppercase block">Perubahan Cair Minggu Ini</span>
+                                    <div class="text-sm font-bold font-mono mt-0.5 truncate" :class="adv.metrics.cairDeltaWeek > 0 ? 'text-emerald-400' : 'text-amber-300'" x-text="(adv.metrics.cairDeltaWeek >= 0 ? '+' : '') + formatRupiah(adv.metrics.cairDeltaWeek)"></div>
+                                    <span class="text-[10px] text-slate-400 font-mono" x-text="'Piutang Δ: ' + (adv.metrics.piutangDeltaWeek >= 0 ? '+' : '') + formatRupiah(adv.metrics.piutangDeltaWeek)"></span>
+                                </div>
+                            </div>
+
+                            <!-- DAFTAR ANALISA & LANGKAH SOLUSI PRIORITAS -->
+                            <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                                <template x-for="rec in adv.recommendations" :key="'padv-' + rec.id">
+                                    <div class="acm-card p-3.5 border space-y-2 flex flex-col justify-between" :class="rec.cardCls">
+                                        <div class="space-y-2">
+                                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                                <div class="flex items-center gap-1.5 flex-wrap">
+                                                    <span class="px-2 py-0.5 rounded text-[9.5px] font-bold" :class="rec.badgeCls" x-text="rec.severity"></span>
+                                                    <span class="text-[10px] text-slate-400 font-mono" x-text="rec.source"></span>
+                                                </div>
+                                                <span class="text-[11px] font-mono font-bold text-white" x-text="rec.impactLabel"></span>
+                                            </div>
+                                            <div class="text-xs font-bold text-white" x-text="rec.title"></div>
+                                            <p class="text-[11px] text-slate-200 leading-relaxed" x-text="rec.finding"></p>
+                                            <div class="p-2.5 rounded-lg bg-slate-950/70 border border-slate-800/80 space-y-1">
+                                                <div class="text-[10px] font-semibold text-cyan-300 uppercase">Solusi yang Harus Dilakukan:</div>
+                                                <template x-for="(sol, sIdx) in rec.solutions" :key="rec.id + '-psol-' + sIdx">
+                                                    <div class="text-[11px] text-slate-200 leading-relaxed" x-text="(sIdx + 1) + '. ' + sol"></div>
+                                                </template>
+                                            </div>
+                                        </div>
+                                        <div class="flex justify-end pt-1">
+                                            <button type="button" @click="runFinanceAdvisorAction(rec)" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700 text-[11px] font-semibold text-cyan-300" x-text="rec.actionLabel"></button>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- DIAGNOSA CEPAT PER WILAYAH (BASIS TABEL 1) -->
+                            <div x-show="adv.regionInsights.length > 0" class="acm-card overflow-hidden">
+                                <div class="px-4 py-2.5 border-b border-slate-800/80 text-xs font-semibold text-white">Diagnosa Cepat per Wilayah (Basis Tabel 1 Rekap Keuangan)</div>
+                                <div class="overflow-x-auto">
+                                    <table class="acm-table acm-table-xs">
+                                        <thead><tr><th>Wilayah</th><th class="text-right">BOQ Final</th><th class="text-right">Sudah Cair</th><th class="text-right">Sisa Piutang</th><th class="text-right">Profit (%)</th><th class="text-center">Status</th><th>Tindakan Disarankan</th></tr></thead>
+                                        <tbody class="text-[11px]">
+                                            <template x-for="ri in adv.regionInsights" :key="'pri-' + ri.wilayah">
+                                                <tr>
+                                                    <td class="font-bold text-white" x-text="ri.wilayah"></td>
+                                                    <td class="text-right font-mono text-slate-200" x-text="Math.round(ri.boqFinal).toLocaleString('id-ID')"></td>
+                                                    <td class="text-right font-mono text-emerald-400" x-text="Math.round(ri.sudahCair).toLocaleString('id-ID')"></td>
+                                                    <td class="text-right font-mono text-amber-300" x-text="Math.round(ri.sisaPiutang).toLocaleString('id-ID')"></td>
+                                                    <td class="text-right font-mono" :class="ri.profit < 0 ? 'text-rose-400' : 'text-emerald-400'" x-text="Math.round(ri.profit).toLocaleString('id-ID') + (ri.pctProfit !== null ? (' (' + ri.pctProfit.toFixed(1) + '%)') : '')"></td>
+                                                    <td class="text-center"><span class="px-2 py-0.5 rounded text-[9.5px] font-semibold" :class="ri.badgeCls" x-text="ri.status"></span></td>
+                                                    <td class="text-slate-300" x-text="ri.advice"></td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
                         </div>
                     </template>
 
@@ -3818,18 +3934,18 @@ do $$ begin alter publication supabase_realtime add table public.reimbursements;
 <script defer src="js/vendor/supabase.min.js?v=2.45.4"></script>
 <script defer src="js/vendor/lucide.min.js?v=0.454.0"></script>
 <script defer src="js/config.js?v=1.1"></script>
-<script defer src="js/state.js?v=2.2"></script>
+<script defer src="js/state.js?v=2.3"></script>
 <script defer src="js/helpers.js?v=1.9"></script>
-<script defer src="js/rbac-notif.js?v=2.0"></script>
-<script defer src="js/auth.js?v=1.9"></script>
+<script defer src="js/rbac-notif.js?v=2.1"></script>
+<script defer src="js/auth.js?v=2.0"></script>
 <script defer src="js/supabase-mappers.js?v=1.5"></script>
-<script defer src="js/supabase-sync.js?v=2.2"></script>
+<script defer src="js/supabase-sync.js?v=2.3"></script>
 <script defer src="js/modules-project-master.js?v=1.5"></script>
 <script defer src="js/modules-project-boq.js?v=1.4"></script>
 <script defer src="js/modules-rekon.js?v=1.2"></script>
 <script defer src="js/modules-rekon-client.js?v=1.3"></script>
 <script defer src="js/modules-documents.js?v=1.2"></script>
-<script defer src="js/modules-finance.js?v=2.2"></script>
+<script defer src="js/modules-finance.js?v=2.3"></script>
 <script defer src="js/modules-warehouse.js?v=1.3"></script>
 <script defer src="js/export-pdf.js?v=1.7"></script>
 <script defer src="js/app.js?v=1.0"></script>
