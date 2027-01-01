@@ -290,6 +290,7 @@ window.ACM_State = {
     warehouseRegionFilter: 'ALL',
     warehouseGudangFilter: 'ALL',
     whShowEmptyStock: false,
+    whShowLowStockOnly: false,
     whMasterDisplayLimit: 50,
     showWhMutasiRekap: false,
     showWhMutasiRiwayat: false,
