@@ -626,8 +626,8 @@ window.ACM_ModulesProjectMaster = {
             projectName,
             subcontIds: [...(this.formProject.subcontIds || [])],
             segments: [...(this.formProject.segments || [])],
-            statusPermit: 'BELUM MULAI',
-            statusSnd: '01.BELUM MULAI'
+            statusPermit: '01. TIDAK PERLU PERMIT',
+            statusSnd: '01. BELUM MULAI'
         };
 
         this.isSavingProject = true;
@@ -1248,8 +1248,8 @@ window.ACM_ModulesProjectMaster = {
                     projectName: nama,
                     subcontIds: existingPrj?.subcontIds?.length ? [...existingPrj.subcontIds] : [],
                     segments: existingPrj?.segments?.length ? [...existingPrj.segments] : [],
-                    statusPermit: existingPrj?.statusPermit || 'BELUM MULAI',
-                    statusSnd: existingPrj?.statusSnd || 'BELUM MULAI'
+                    statusPermit: existingPrj?.statusPermit || '01. TIDAK PERLU PERMIT',
+                    statusSnd: existingPrj?.statusSnd || '01. BELUM MULAI'
                 });
             }
 
@@ -1434,18 +1434,17 @@ window.ACM_ModulesProjectMaster = {
             let approved = 0;
             list.forEach(p => {
                 const st = String(this.getProjectStatusPermit(p) || '').toUpperCase();
-                if (
+                if (st === '' || st.includes('BELUM MULAI') || st.includes('TIDAK PERLU')) {
+                    belumMulai++;
+                } else if (
                     st.includes('APPROVE')
                     || st.includes('TERBIT')
-                    || st.includes('TIDAK PERLU')
                     || st.includes('DOCUMENT KIRIM')
                     || st.includes('CLOSED')
                 ) {
                     approved++;
                 } else if (st.includes('REVISI') || st.includes('KENDALA') || st.includes('RENEGO')) {
                     kendala++;
-                } else if (!st || st.includes('BELUM MULAI')) {
-                    belumMulai++;
                 } else {
                     onProgress++;
                 }
@@ -1602,7 +1601,7 @@ window.ACM_ModulesProjectMaster = {
             const prj = this.getProjectByCode(target.kodeProject);
             if (prj) {
                 const nextLatest = this.getPermitLatestLogForProject(target.kodeProject);
-                prj.statusPermit = nextLatest ? nextLatest.status : 'BELUM MULAI';
+                prj.statusPermit = nextLatest ? nextLatest.status : '01. TIDAK PERLU PERMIT';
             }
             if (supabaseClient) {
                 this.isLocalPushing = true;
@@ -1678,17 +1677,17 @@ window.ACM_ModulesProjectMaster = {
 
     mapLegacySndStatus(raw) {
         const st = String(raw || '').trim();
-        if (!st || st === 'BELUM MULAI' || st === '01. BELUM MULAI') return '02. SURVEY LAPANGAN';
+        if (!st || st === 'BELUM MULAI' || st === '01.BELUM MULAI' || st === '01. BELUM MULAI') return '02.SURVEY LAPANGAN';
         if ((this.sndStatusOptions || []).includes(st)) return st;
         const legacyMap = {
-            'SURVEY LAPANGAN': '02. SURVEY LAPANGAN',
-            'DRAFTING / DESIGN': '03. SND KASAR',
-            'REVIEW KLIEN': '05. REVIEW DESIGN',
-            'REVISI DESIGN': '06. REVISI DESIGN',
-            'SND APPROVED / FINAL': '07. SND APPROVE (APD)',
-            'AS-BUILT DRAWING (ABD)': '11. AS-BUILT DRAWING'
+            'SURVEY LAPANGAN': '02.SURVEY LAPANGAN',
+            'DRAFTING / DESIGN': '03.SND KASAR',
+            'REVIEW KLIEN': '05.REVIEW DESIGN',
+            'REVISI DESIGN': '06.REVISI DESIGN',
+            'SND APPROVED / FINAL': '07.SND APPROVE (APD)',
+            'AS-BUILT DRAWING (ABD)': '11.AS-BUILT DRAWING'
         };
-        return legacyMap[st.toUpperCase()] || '02. SURVEY LAPANGAN';
+        return legacyMap[st.toUpperCase()] || '02.SURVEY LAPANGAN';
     },
 
     onSndFormProjectChange() {
@@ -1877,7 +1876,7 @@ window.ACM_ModulesProjectMaster = {
         if (norm === 'RECON ACM YOFC') return 'recon';
         if (norm === 'VERIF PUSAT') return 'verif';
         if (norm === 'PAC |BAST I') return 'pac';
-        if (norm === 'ONGOING') return 'ongoing';
+        if (norm === 'ONGOING DOC PROJECT' || norm === 'ONGOING') return 'ongoing';
         if (norm === 'MENUNGGU FORM OPNAME') return 'opname';
         if (norm === 'TTD KLIEN') return 'ttd';
         if (norm === 'RFSC') return 'rfsc';
@@ -2017,7 +2016,7 @@ window.ACM_ModulesProjectMaster = {
         if ((this.docStatusOptions || []).includes(cur)) {
             this.docForm.status = cur;
         } else {
-            this.docForm.status = 'BELUM LENGKAP';
+            this.docForm.status = 'BELUM MULAI';
         }
         const curPo = this.getProjectStatusPo(kode);
         this.docForm.statusPo = (this.docPoStatusOptions || []).includes(curPo) ? curPo : '';
@@ -2084,8 +2083,8 @@ window.ACM_ModulesProjectMaster = {
 
         const existingStatus = (this.projectDocStatus || []).find(x => x.kodeProject === kodeProject);
         const status = canDoc
-            ? ((this.docForm?.status || '').trim() || 'BELUM LENGKAP')
-            : (existingStatus?.status || this.getProjectStatusDoc(kodeProject) || 'BELUM LENGKAP');
+            ? ((this.docForm?.status || '').trim() || 'BELUM MULAI')
+            : (existingStatus?.status || this.getProjectStatusDoc(kodeProject) || 'BELUM MULAI');
         const inputPo = (this.docForm?.statusPo || '').trim();
         const isAutoClosed = typeof this.isProjectPoAutoClosed === 'function' && this.isProjectPoAutoClosed(kodeProject);
         const statusPo = isAutoClosed
@@ -2172,7 +2171,7 @@ window.ACM_ModulesProjectMaster = {
             const nextLatest = this.getDocLatestLogForProject(target.kodeProject);
             const statusRow = (this.projectDocStatus || []).find(x => x.kodeProject === target.kodeProject);
             if (statusRow) {
-                statusRow.status = nextLatest ? nextLatest.status : 'BELUM LENGKAP';
+                statusRow.status = nextLatest ? nextLatest.status : 'BELUM MULAI';
                 if (nextLatest) {
                     statusRow.statusPo = nextLatest.statusPo || '';
                 } else {
