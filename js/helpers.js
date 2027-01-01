@@ -2667,6 +2667,29 @@
                 col5: list.reduce((s, p) => s + (Number(p?.piutang) || 0), 0)
             };
         },
+        getImplementingProjectsTickerItems() {
+            return this.memoizeFrame('implTickerItems', () => {
+                const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+                const results = [];
+                for (const p of list) {
+                    if (!p || !p.kodeProject) continue;
+                    const stDoc = this.getProjectStatusDoc(p.kodeProject);
+                    if (stDoc !== 'IMPLEMENTASI') continue;
+                    const pct = this.getProjectPhysicalProgress(p.kodeProject);
+                    const area = (p.region || '-').trim() || '-';
+                    const nama = (p.projectName || p.kodeProject || '-').trim();
+                    results.push({
+                        kodeProject: p.kodeProject,
+                        area,
+                        projectName: nama,
+                        progress: pct,
+                        text: `${area} - ${nama} - ${pct}%`
+                    });
+                }
+                return results;
+            });
+        },
+
         unreadNotificationsCount() {
             if (typeof this.getMyNotifications === 'function' && typeof this.isNotificationReadByMe === 'function') {
                 return this.getMyNotifications(false).filter(n => !this.isNotificationReadByMe(n)).length;
