@@ -423,6 +423,9 @@ function tgWaspangApp() {
                 this.loginError = err.message || 'Gagal menghubungkan akun Telegram.';
             } finally {
                 this.tgChecking = false;
+                if (this.isLoggedIn && navigator.onLine && this.tgOfflineQueue?.length > 0) {
+                    this.flushTgOfflineQueue();
+                }
                 this.scheduleIconRefresh();
             }
         },
