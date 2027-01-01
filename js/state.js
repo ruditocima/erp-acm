@@ -150,6 +150,7 @@ window.ACM_State = {
     sndLogs: [],
     selectedPermitProject: '',
     permitFilterStatus: 'ALL',
+    permitProjectDisplayLimit: 30,
     permitDisplayLimit: 40,
     permitForm: {
         tanggal: new Date().toISOString().split('T')[0],
@@ -161,6 +162,7 @@ window.ACM_State = {
     },
     selectedSndProject: '',
     sndFilterStatus: 'ALL',
+    sndProjectDisplayLimit: 30,
     sndDisplayLimit: 40,
     sndForm: {
         tanggal: new Date().toISOString().split('T')[0],
@@ -346,6 +348,7 @@ window.ACM_State = {
     docLogs: [],
     docFilterStatus: 'ALL',
     docFilterPoStatus: 'ALL',
+    docProjectDisplayLimit: 30,
     docDisplayLimit: 40,
     dcReportFilter: { region: 'ALL', month: 'ALL', year: 'ALL' },
     dashKpiFilter: { region: 'ALL', month: 'ALL', year: 'ALL' },
