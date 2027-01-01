@@ -971,6 +971,9 @@ window.ACM_SupabaseSync = {
         if (fallbackFullTables.length > 0) {
             this.pullTablesFromSupabase(fallbackFullTables, false, true).catch(() => {});
         }
+        if (hasAnyChange) {
+            this.applyMitraSubcontScope();
+        }
         if (hasAnyChange && typeof this.invalidateMemo === 'function') {
             this.invalidateMemo();
         }
