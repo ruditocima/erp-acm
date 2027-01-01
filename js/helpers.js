@@ -1001,16 +1001,18 @@
 
         getFilteredSubcontPayList() {
             const q = (this.subcontPaySearch || '').trim().toLowerCase();
-            const list = Array.isArray(this.subcontInvoices) ? this.subcontInvoices : [];
-            if (!q) return list;
-            return list.filter(inv =>
-                (inv.noInvoice || '').toLowerCase().includes(q)
-                || (inv.kodeProject || '').toLowerCase().includes(q)
-                || (inv.projectName || '').toLowerCase().includes(q)
-                || (inv.subcontName || '').toLowerCase().includes(q)
-                || (inv.segmen || '').toLowerCase().includes(q)
-                || (inv.status || '').toLowerCase().includes(q)
-            );
+            return this.memoizeFrame('filtSubPay:' + q, () => {
+                const list = Array.isArray(this.subcontInvoices) ? this.subcontInvoices : [];
+                if (!q) return list;
+                return list.filter(inv =>
+                    (inv.noInvoice || '').toLowerCase().includes(q)
+                    || (inv.kodeProject || '').toLowerCase().includes(q)
+                    || (inv.projectName || '').toLowerCase().includes(q)
+                    || (inv.subcontName || '').toLowerCase().includes(q)
+                    || (inv.segmen || '').toLowerCase().includes(q)
+                    || (inv.status || '').toLowerCase().includes(q)
+                );
+            });
         },
 
         getVisibleSubcontPayList() {
