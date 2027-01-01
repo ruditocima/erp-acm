@@ -1399,15 +1399,17 @@ window.ACM_ModulesProjectMaster = {
 
     // --- MENU: UPDATE PERMIT (KHUSUS PROJECT BERTIPE PERMIT) ---
     getFilteredPermitProjects() {
-        const list = Array.isArray(this.masterProject) ? this.masterProject : [];
         const selPrj = this.selectedPermitProject || '';
         const selSt = this.permitFilterStatus || 'ALL';
-        return list.filter(p => {
-            if (!p || !this.isPermitProject(p)) return false;
-            if (selPrj && selPrj !== 'ALL' && p.kodeProject !== selPrj) return false;
-            const st = this.getProjectStatusPermit(p);
-            if (selSt !== 'ALL' && st !== selSt) return false;
-            return true;
+        return this.memoizeFrame('filtPrmPrj:' + selPrj + ':' + selSt, () => {
+            const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+            return list.filter(p => {
+                if (!p || !this.isPermitProject(p)) return false;
+                if (selPrj && selPrj !== 'ALL' && p.kodeProject !== selPrj) return false;
+                const st = this.getProjectStatusPermit(p);
+                if (selSt !== 'ALL' && st !== selSt) return false;
+                return true;
+            });
         });
     },
 
@@ -1490,18 +1492,20 @@ window.ACM_ModulesProjectMaster = {
     },
 
     getFilteredPermitLogs() {
-        const list = Array.isArray(this.permitLogs) ? this.permitLogs : [];
         const filterCode = (this.selectedPermitProject && this.selectedPermitProject !== 'ALL')
             ? this.selectedPermitProject
             : '';
         const selSt = this.permitFilterStatus || 'ALL';
-        return list.filter(l => {
-            if (!l) return false;
-            const p = this.getProjectByCode(l.kodeProject);
-            if (p && !this.isPermitProject(p)) return false;
-            if (filterCode && l.kodeProject !== filterCode) return false;
-            if (selSt !== 'ALL' && l.status !== selSt) return false;
-            return true;
+        return this.memoizeFrame('filtPrmLogs:' + filterCode + ':' + selSt, () => {
+            const list = Array.isArray(this.permitLogs) ? this.permitLogs : [];
+            return list.filter(l => {
+                if (!l) return false;
+                const p = this.getProjectByCode(l.kodeProject);
+                if (p && !this.isPermitProject(p)) return false;
+                if (filterCode && l.kodeProject !== filterCode) return false;
+                if (selSt !== 'ALL' && l.status !== selSt) return false;
+                return true;
+            });
         });
     },
 
@@ -1620,15 +1624,17 @@ window.ACM_ModulesProjectMaster = {
 
     // --- MENU: UPDATE SND ---
     getFilteredSndProjects() {
-        const list = Array.isArray(this.masterProject) ? this.masterProject : [];
         const selPrj = this.selectedSndProject || '';
         const selSt = this.sndFilterStatus || 'ALL';
-        return list.filter(p => {
-            if (!p) return false;
-            if (selPrj && selPrj !== 'ALL' && p.kodeProject !== selPrj) return false;
-            const st = this.getProjectStatusSnd(p);
-            if (selSt !== 'ALL' && st !== selSt) return false;
-            return true;
+        return this.memoizeFrame('filtSndPrj:' + selPrj + ':' + selSt, () => {
+            const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+            return list.filter(p => {
+                if (!p) return false;
+                if (selPrj && selPrj !== 'ALL' && p.kodeProject !== selPrj) return false;
+                const st = this.getProjectStatusSnd(p);
+                if (selSt !== 'ALL' && st !== selSt) return false;
+                return true;
+            });
         });
     },
 
@@ -1712,16 +1718,18 @@ window.ACM_ModulesProjectMaster = {
     },
 
     getFilteredSndLogs() {
-        const list = Array.isArray(this.sndLogs) ? this.sndLogs : [];
         const filterCode = (this.selectedSndProject && this.selectedSndProject !== 'ALL')
             ? this.selectedSndProject
             : '';
         const selSt = this.sndFilterStatus || 'ALL';
-        return list.filter(l => {
-            if (!l) return false;
-            if (filterCode && l.kodeProject !== filterCode) return false;
-            if (selSt !== 'ALL' && l.status !== selSt) return false;
-            return true;
+        return this.memoizeFrame('filtSndLogs:' + filterCode + ':' + selSt, () => {
+            const list = Array.isArray(this.sndLogs) ? this.sndLogs : [];
+            return list.filter(l => {
+                if (!l) return false;
+                if (filterCode && l.kodeProject !== filterCode) return false;
+                if (selSt !== 'ALL' && l.status !== selSt) return false;
+                return true;
+            });
         });
     },
 
