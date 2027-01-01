@@ -2158,10 +2158,7 @@ window.ACM_ModulesWarehouse = {
             if (supabaseClient) {
                 this.isLocalPushing = true;
                 if (editingIdsSet.size > 0) {
-                    await supabaseClient
-                        .from('warehouse_transactions')
-                        .delete()
-                        .in('id', Array.from(editingIdsSet));
+                    await this.softDeleteRowsIn('warehouse_transactions', 'id', Array.from(editingIdsSet));
                 }
                 await this.upsertRows('warehouse_transactions', newRows.map(r => this.mapWarehouseTxToDb(r)), 'id');
                 await this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
