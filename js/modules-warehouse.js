@@ -2163,10 +2163,10 @@ window.ACM_ModulesWarehouse = {
 
             if (supabaseClient) {
                 this.isLocalPushing = true;
+                await this.upsertRows('warehouse_transactions', newRows.map(r => this.mapWarehouseTxToDb(r)), 'id');
                 if (editingIdsSet.size > 0) {
                     await this.softDeleteRowsIn('warehouse_transactions', 'id', Array.from(editingIdsSet));
                 }
-                await this.upsertRows('warehouse_transactions', newRows.map(r => this.mapWarehouseTxToDb(r)), 'id');
                 await this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
             }
             if (!Array.isArray(this.warehouseTransactions)) this.warehouseTransactions = [];
@@ -2314,90 +2314,97 @@ window.ACM_ModulesWarehouse = {
     },
 
     getWhRekapTxSummary() {
-        const rows = this.getWhRekapTxFilteredList().filter(tx => this.isWarehouseTxApproved(tx));
-        let totalMasuk = 0;
-        let totalKeluar = 0;
-        let totalReturn = 0;
-        let totalTransfer = 0;
-        let countMasuk = 0;
-        let countKeluar = 0;
-        let countReturn = 0;
-        let countTransfer = 0;
+        const f = this.whRekapTxFilter || {};
+        const key = 'whRkTxSum:' + (f.region || 'ALL') + ':' + (f.gudangId || 'ALL') + ':' + (f.jenisTx || 'ALL') + ':' + (f.dateFrom || '') + ':' + (f.dateTo || '') + ':' + (f.search || '');
+        return this.memoizeFrame(key, () => {
+            const rows = this.getWhRekapTxFilteredList().filter(tx => this.isWarehouseTxApproved(tx));
+            let totalMasuk = 0;
+            let totalKeluar = 0;
+            let totalReturn = 0;
+            let totalTransfer = 0;
+            let countMasuk = 0;
+            let countKeluar = 0;
+            let countReturn = 0;
+            let countTransfer = 0;
 
-        for (const tx of rows) {
-            const qty = Number(tx.qty) || 0;
-            if (tx.jenisTx === 'MASUK' || tx.jenisTx === 'STOK_AWAL' || tx.jenisTx === 'PENYESUAIAN_TAMBAH') {
-                totalMasuk += qty;
-                countMasuk++;
-            } else if (tx.jenisTx === 'KELUAR_SUBCONT' || tx.jenisTx === 'PENYESUAIAN_KURANG') {
-                totalKeluar += qty;
-                countKeluar++;
-            } else if (tx.jenisTx === 'RETURN_SUBCONT') {
-                totalReturn += qty;
-                countReturn++;
-            } else if (tx.jenisTx === 'TRANSFER') {
-                totalTransfer += qty;
-                countTransfer++;
+            for (const tx of rows) {
+                const qty = Number(tx.qty) || 0;
+                if (tx.jenisTx === 'MASUK' || tx.jenisTx === 'STOK_AWAL' || tx.jenisTx === 'PENYESUAIAN_TAMBAH') {
+                    totalMasuk += qty;
+                    countMasuk++;
+                } else if (tx.jenisTx === 'KELUAR_SUBCONT' || tx.jenisTx === 'PENYESUAIAN_KURANG') {
+                    totalKeluar += qty;
+                    countKeluar++;
+                } else if (tx.jenisTx === 'RETURN_SUBCONT') {
+                    totalReturn += qty;
+                    countReturn++;
+                } else if (tx.jenisTx === 'TRANSFER') {
+                    totalTransfer += qty;
+                    countTransfer++;
+                }
             }
-        }
-        return {
-            totalTx: rows.length,
-            totalMasuk,
-            totalKeluar,
-            totalReturn,
-            totalTransfer,
-            countMasuk,
-            countKeluar,
-            countReturn,
-            countTransfer
-        };
+            return {
+                totalTx: rows.length,
+                totalMasuk,
+                totalKeluar,
+                totalReturn,
+                totalTransfer,
+                countMasuk,
+                countKeluar,
+                countReturn,
+                countTransfer
+            };
+        });
     },
 
     getWhRekapTxByMaterial() {
-        const rows = this.getWhRekapTxFilteredList().filter(tx => this.isWarehouseTxApproved(tx));
         const f = this.whRekapTxFilter || {};
-        const scopeIds = this.getWarehouseScopeIds(f.gudangId || 'ALL', f.region || 'ALL');
-        const allowLegacyEmpty = (!f.gudangId || f.gudangId === 'ALL') && (!f.region || f.region === 'ALL');
-        const map = {};
+        const key = 'whRkTxMat:' + (f.region || 'ALL') + ':' + (f.gudangId || 'ALL') + ':' + (f.jenisTx || 'ALL') + ':' + (f.dateFrom || '') + ':' + (f.dateTo || '') + ':' + (f.search || '');
+        return this.memoizeFrame(key, () => {
+            const rows = this.getWhRekapTxFilteredList().filter(tx => this.isWarehouseTxApproved(tx));
+            const scopeIds = this.getWarehouseScopeIds(f.gudangId || 'ALL', f.region || 'ALL');
+            const allowLegacyEmpty = (!f.gudangId || f.gudangId === 'ALL') && (!f.region || f.region === 'ALL');
+            const map = {};
 
-        for (const tx of rows) {
-            if (!tx.kodeBarang) continue;
-            if (!map[tx.kodeBarang]) {
-                map[tx.kodeBarang] = {
-                    kodeBarang: tx.kodeBarang,
-                    namaBarang: tx.namaBarang || '',
-                    satuan: tx.satuan || '',
-                    masuk: 0,
-                    keluar: 0,
-                    returnQty: 0,
-                    transferOut: 0,
-                    transferIn: 0,
-                    nettDelta: 0,
-                    txCount: 0
-                };
+            for (const tx of rows) {
+                if (!tx.kodeBarang) continue;
+                if (!map[tx.kodeBarang]) {
+                    map[tx.kodeBarang] = {
+                        kodeBarang: tx.kodeBarang,
+                        namaBarang: tx.namaBarang || '',
+                        satuan: tx.satuan || '',
+                        masuk: 0,
+                        keluar: 0,
+                        returnQty: 0,
+                        transferOut: 0,
+                        transferIn: 0,
+                        nettDelta: 0,
+                        txCount: 0
+                    };
+                }
+                const m = map[tx.kodeBarang];
+                const qty = Number(tx.qty) || 0;
+                const srcInScope = this.isTxLocationInScope(tx.gudangId, scopeIds, allowLegacyEmpty);
+                const dstInScope = this.isTxLocationInScope(tx.targetGudangId, scopeIds, allowLegacyEmpty);
+                m.txCount++;
+
+                if (tx.jenisTx === 'MASUK' || tx.jenisTx === 'STOK_AWAL' || tx.jenisTx === 'PENYESUAIAN_TAMBAH') {
+                    if (srcInScope) m.masuk += qty;
+                } else if (tx.jenisTx === 'KELUAR_SUBCONT' || tx.jenisTx === 'PENYESUAIAN_KURANG') {
+                    if (srcInScope) m.keluar += qty;
+                } else if (tx.jenisTx === 'RETURN_SUBCONT') {
+                    if (srcInScope) m.returnQty += qty;
+                } else if (tx.jenisTx === 'TRANSFER') {
+                    if (srcInScope) m.transferOut += qty;
+                    if (dstInScope) m.transferIn += qty;
+                }
             }
-            const m = map[tx.kodeBarang];
-            const qty = Number(tx.qty) || 0;
-            const srcInScope = this.isTxLocationInScope(tx.gudangId, scopeIds, allowLegacyEmpty);
-            const dstInScope = this.isTxLocationInScope(tx.targetGudangId, scopeIds, allowLegacyEmpty);
-            m.txCount++;
 
-            if (tx.jenisTx === 'MASUK' || tx.jenisTx === 'STOK_AWAL' || tx.jenisTx === 'PENYESUAIAN_TAMBAH') {
-                if (srcInScope) m.masuk += qty;
-            } else if (tx.jenisTx === 'KELUAR_SUBCONT' || tx.jenisTx === 'PENYESUAIAN_KURANG') {
-                if (srcInScope) m.keluar += qty;
-            } else if (tx.jenisTx === 'RETURN_SUBCONT') {
-                if (srcInScope) m.returnQty += qty;
-            } else if (tx.jenisTx === 'TRANSFER') {
-                if (srcInScope) m.transferOut += qty;
-                if (dstInScope) m.transferIn += qty;
-            }
-        }
-
-        return Object.values(map).map(m => ({
-            ...m,
-            nettDelta: m.masuk + m.returnQty + m.transferIn - m.keluar - m.transferOut
-        })).sort((a, b) => a.kodeBarang.localeCompare(b.kodeBarang));
+            return Object.values(map).map(m => ({
+                ...m,
+                nettDelta: m.masuk + m.returnQty + m.transferIn - m.keluar - m.transferOut
+            })).sort((a, b) => a.kodeBarang.localeCompare(b.kodeBarang));
+        });
     },
 
     // --- MENU 4: REKAP MATERIAL PER PROYEK ---
