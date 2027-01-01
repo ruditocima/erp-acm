@@ -1805,6 +1805,119 @@ window.ACM_ModulesFinance = {
         }
     },
 
+    async importClientInvoicesFromCSV(event) {
+        if (!this.canPerm('accounting_main', 'C')) {
+            this.showToast('Akses ditolak: Hanya Accounting / Super Admin yang dapat import invoice klien.');
+            if (event?.target) event.target.value = '';
+            return;
+        }
+        const file = event?.target?.files?.[0];
+        if (!file) return;
+
+        try {
+            const text = await file.text();
+            const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+            if (lines.length < 2) {
+                this.showToast('File CSV kosong atau tidak memiliki baris data.');
+                return;
+            }
+            const parseCsvLine = (line) => {
+                const cols = [];
+                let cur = '';
+                let inQuote = false;
+                for (let i = 0; i < line.length; i++) {
+                    const ch = line[i];
+                    if (ch === '"') {
+                        if (inQuote && line[i + 1] === '"') { cur += '"'; i++; }
+                        else inQuote = !inQuote;
+                    } else if ((ch === ',' || ch === ';') && !inQuote) {
+                        cols.push(cur.trim());
+                        cur = '';
+                    } else {
+                        cur += ch;
+                    }
+                }
+                cols.push(cur.trim());
+                return cols;
+            };
+            const headers = parseCsvLine(lines[0]).map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+            const findIdx = (...names) => headers.findIndex(h => names.some(n => h.includes(n)));
+
+            const idxArea = findIdx('area', 'region', 'wilayah');
+            const idxPO = findIdx('nopo', 'po');
+            const idxLok = findIdx('lokasipekerjaan', 'lokasi', 'namaproject', 'project');
+            const idxTerm = findIdx('terminv', 'term');
+            const idxNoInv = findIdx('noinvoice', 'invoice');
+            const idxTglInv = findIdx('tglinvoice', 'tanggalinvoice');
+            const idxFp = findIdx('nofakturpajak', 'faktur');
+            const idxDpp = findIdx('nilaidpp', 'dpp');
+            const idxStatus = findIdx('statuspembayaran', 'status');
+            const idxTglCb = findIdx('tglcb', 'tanggalcb');
+
+            if (idxLok === -1 || idxDpp === -1) {
+                this.showToast('Header CSV minimal harus memiliki kolom "Lokasi Pekerjaan" dan "Nilai DPP".');
+                return;
+            }
+
+            const baseTs = Date.now();
+            const imported = [];
+            const parseNum = (v) => Number(String(v || '0').replace(/[^\d.-]/g, '')) || 0;
+
+            for (let i = 1; i < lines.length; i++) {
+                const cols = parseCsvLine(lines[i]);
+                const lokasiPekerjaan = (cols[idxLok] || '').trim();
+                const nilaiDpp = parseNum(cols[idxDpp]);
+                if (!lokasiPekerjaan) continue;
+
+                const statusRaw = idxStatus !== -1 ? (cols[idxStatus] || '').trim().toUpperCase() : 'OUTSTANDING';
+                const statusPembayaran = ['LUNAS', 'OUTSTANDING', 'BELUM DITAGIHKAN', 'NON FAKTUR', 'DOC INV'].includes(statusRaw)
+                    ? statusRaw
+                    : 'OUTSTANDING';
+                const isNonInv = this.isClientNonInvoiceStatus(statusPembayaran);
+                const taxes = isNonInv ? { pph175: 0, ppn11: 0, nettTerima: 0 } : this.calcClientInvoiceTaxes(nilaiDpp);
+
+                imported.push({
+                    id: 'CINV-' + baseTs + '-' + i,
+                    area: idxArea !== -1 ? (cols[idxArea] || '').trim() : '',
+                    noPO: idxPO !== -1 ? (cols[idxPO] || '').replace(/^-$/, '').trim() : '',
+                    lokasiPekerjaan,
+                    termInv: idxTerm !== -1 ? (cols[idxTerm] || '').trim() : (isNonInv ? statusPembayaran : 'Term I (40%)'),
+                    noInvoice: idxNoInv !== -1 ? (cols[idxNoInv] || '').replace(/^-$/, '').trim() : '',
+                    tglInvoice: idxTglInv !== -1 ? (cols[idxTglInv] || '').replace(/^-$/, '').trim() : '',
+                    noFakturPajak: idxFp !== -1 ? (cols[idxFp] || '').replace(/^-$/, '').trim() : '',
+                    nilaiDpp,
+                    pph175: taxes.pph175,
+                    ppn11: taxes.ppn11,
+                    nettTerima: taxes.nettTerima,
+                    tglCb: idxTglCb !== -1 ? (cols[idxTglCb] || '').replace(/^-$/, '').trim() : '',
+                    statusPembayaran
+                });
+            }
+
+            if (imported.length === 0) {
+                this.showToast('Tidak ada baris invoice valid di file CSV.');
+                return;
+            }
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                await this.upsertRows('client_invoices', imported.map(r => this.mapClientInvToDb(r)), 'id');
+            }
+            if (!Array.isArray(this.clientInvoices)) this.clientInvoices = [];
+            this.clientInvoices.unshift(...imported);
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            if (typeof this.autoClosePoStatusIfMatched === 'function') {
+                await this.autoClosePoStatusIfMatched();
+            }
+            this.showToast(imported.length + ' Invoice Klien berhasil diimport ke Supabase!');
+            this.scheduleIconRefresh();
+        } catch (err) {
+            this.showToast('Gagal import CSV Invoice Klien: ' + (err.message || err));
+        } finally {
+            if (event?.target) event.target.value = '';
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
     // --- TRANSAKSI KEUANGAN, PERPUTARAN KAS & ANALISIS KEUNTUNGAN ---
     getPoToProjectMap() {
         return this.memoizeFrame('poToPrjMap', () => {
