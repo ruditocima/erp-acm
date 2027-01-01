@@ -221,6 +221,76 @@ window.ACM_ModulesWarehouse = {
             .filter(d => d.globalStock <= 0);
     },
 
+    openWarehouseStockCardModal(itemOrKode) {
+        const kodeBarang = typeof itemOrKode === 'string'
+            ? itemOrKode.trim()
+            : (itemOrKode?.kodeBarang || '').trim();
+        if (!kodeBarang) return;
+
+        const gdgFilter = this.warehouseGudangFilter || 'ALL';
+        const regFilter = this.warehouseRegionFilter || 'ALL';
+        const scopeIds = this.getWarehouseScopeIds(gdgFilter, regFilter);
+        const allowLegacyEmpty = (!gdgFilter || gdgFilter === 'ALL') && (!regFilter || regFilter === 'ALL');
+        const masterItem = (typeof itemOrKode === 'object' && itemOrKode)
+            ? itemOrKode
+            : (this.masterBarang || []).find(b => b && b.kodeBarang === kodeBarang);
+
+        const chronological = (this.warehouseTransactions || [])
+            .filter(tx => tx && tx.kodeBarang === kodeBarang && this.isWarehouseTxApproved(tx))
+            .slice()
+            .sort((a, b) => (a.tanggal || '').localeCompare(b.tanggal || '') || (a.id || '').localeCompare(b.id || ''));
+
+        let running = 0;
+        const cardRows = [];
+
+        chronological.forEach(tx => {
+            const qty = Number(tx.qty) || 0;
+            const srcIn = this.isTxLocationInScope(tx.gudangId, scopeIds, allowLegacyEmpty);
+            const dstIn = this.isTxLocationInScope(tx.targetGudangId, scopeIds, allowLegacyEmpty);
+            let delta = 0;
+
+            if (tx.jenisTx === 'STOK_AWAL' || tx.jenisTx === 'MASUK' || tx.jenisTx === 'PENYESUAIAN_TAMBAH' || tx.jenisTx === 'RETURN_SUBCONT') {
+                if (srcIn) delta = qty;
+            } else if (tx.jenisTx === 'KELUAR_SUBCONT' || tx.jenisTx === 'PENYESUAIAN_KURANG') {
+                if (srcIn) delta = -qty;
+            } else if (tx.jenisTx === 'TRANSFER') {
+                if (srcIn && !dstIn) delta = -qty;
+                else if (!srcIn && dstIn) delta = qty;
+            }
+
+            if (delta === 0) return;
+            running += delta;
+            cardRows.push({
+                id: tx.id,
+                tanggal: tx.tanggal || '-',
+                noDokumen: tx.noDokumen || '-',
+                jenisLabel: this.getWarehouseTxLabel(tx.jenisTx),
+                jenisTx: tx.jenisTx,
+                gudangLabel: this.getWarehouseLabelShort(tx.gudangId),
+                drumId: tx.drumId || '',
+                refInfo: tx.kodeProject ? (tx.kodeProject + (tx.subcontId ? ' • ' + this.getSubcontName(tx.subcontId) : '')) : (tx.keterangan || '-'),
+                delta,
+                saldo: running
+            });
+        });
+
+        const scopeLabel = gdgFilter !== 'ALL'
+            ? this.getWarehouseName(gdgFilter)
+            : (regFilter !== 'ALL' ? ('Regional ' + regFilter) : 'Semua Gudang');
+
+        this.whStockCardModal = {
+            kodeBarang,
+            namaBarang: masterItem?.namaBarang || kodeBarang,
+            sat: masterItem?.sat || 'Unit',
+            scopeLabel,
+            endingStock: running,
+            rows: cardRows.reverse()
+        };
+        this.modalTitle = 'Kartu Stok Material • ' + kodeBarang;
+        this.activeModal = 'wh-stock-card';
+        this.scheduleIconRefresh();
+    },
+
     openAdssDrumDetailModal(itemOrKode) {
         const kodeBarang = typeof itemOrKode === 'string'
             ? itemOrKode.trim()
