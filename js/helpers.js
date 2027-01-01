@@ -1346,7 +1346,11 @@
                 return { percent: 0, totalNilaiAwal: 0, totalNilaiRealisasi: 0, completedItems: 0, totalItems: 0, source: 'EMPTY' };
             }
 
-            return this.memoizeFrame('prjProgDet:' + kodeProject, () => {
+            const prj = this.getProjectByCode(kodeProject);
+            const finishDateStr = String(prj?.finishDate || '').trim();
+            const isFinished = Boolean(finishDateStr);
+
+            return this.memoizeFrame('prjProgDet:' + kodeProject + ':' + finishDateStr, () => {
                 const lines = this.getProjectBoqLines(kodeProject);
                 const byDesig = new Map();
 
@@ -1387,12 +1391,12 @@
                     });
 
                     return {
-                        percent: this.calcWeightedProgress(entries),
+                        percent: isFinished ? 100 : this.calcWeightedProgress(entries),
                         totalNilaiAwal,
-                        totalNilaiRealisasi,
-                        completedItems,
+                        totalNilaiRealisasi: isFinished ? totalNilaiAwal : totalNilaiRealisasi,
+                        completedItems: isFinished ? byDesig.size : completedItems,
                         totalItems: byDesig.size,
-                        source: 'BOQ_KLIEN'
+                        source: isFinished ? 'FINISH_DATE' : 'BOQ_KLIEN'
                     };
                 }
 
@@ -1416,15 +1420,18 @@
                     });
 
                     return {
-                        percent: this.calcWeightedProgress(entries),
+                        percent: isFinished ? 100 : this.calcWeightedProgress(entries),
                         totalNilaiAwal,
-                        totalNilaiRealisasi,
-                        completedItems,
+                        totalNilaiRealisasi: isFinished ? totalNilaiAwal : totalNilaiRealisasi,
+                        completedItems: isFinished ? subLines.length : completedItems,
                         totalItems: subLines.length,
-                        source: 'SPK_SUBCONT'
+                        source: isFinished ? 'FINISH_DATE' : 'SPK_SUBCONT'
                     };
                 }
 
+                if (isFinished) {
+                    return { percent: 100, totalNilaiAwal: 0, totalNilaiRealisasi: 0, completedItems: 0, totalItems: 0, source: 'FINISH_DATE' };
+                }
                 return { percent: 0, totalNilaiAwal: 0, totalNilaiRealisasi: 0, completedItems: 0, totalItems: 0, source: 'EMPTY' };
             });
         },
