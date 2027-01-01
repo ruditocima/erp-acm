@@ -7,6 +7,7 @@ window.ACM_ModulesFinance = {
         if (target === 'snd') return { moduleName: 'SND', kodeProject: this.sndForm?.kodeProject || '' };
         if (target === 'doc') return { moduleName: 'Doc_Control', kodeProject: this.docForm?.kodeProject || '' };
         if (target === 'reimburse') return { moduleName: 'Reimbursement', kodeProject: this.formReimburse?.kodeProject || 'Umum' };
+        if (target === 'wh-tx') return { moduleName: 'Warehouse_BAST', kodeProject: this.formWarehouseTx?.kodeProject || this.formWarehouseTx?.noDokumen || 'Gudang' };
         return { moduleName: 'Umum', kodeProject: '' };
     },
 
@@ -135,6 +136,9 @@ window.ACM_ModulesFinance = {
             } else if (target === 'reimburse') {
                 this.formReimburse.attachmentUrl = url;
                 this.formReimburse.attachmentName = name;
+            } else if (target === 'wh-tx') {
+                this.formWarehouseTx.attachmentUrl = url;
+                this.formWarehouseTx.attachmentName = name;
             }
         };
 
