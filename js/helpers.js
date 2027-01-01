@@ -1550,7 +1550,7 @@
         getPermitDcStage(rawPermitStatus) {
             const norm = String(rawPermitStatus || '').trim().toUpperCase().replace(/\s+/g, ' ');
             if (!norm || norm === 'BELUM MULAI' || norm === '01. TIDAK PERLU PERMIT' || norm === '01.TIDAK PERLU PERMIT' || norm === 'TIDAK PERLU PERMIT') {
-                return 'PERMIT / SND (ORDER)';
+                return 'PLAN PERMIT / SND';
             }
             if (norm.startsWith('11.') || norm.includes('BA CLOSED')) {
                 return 'CLOSED DOCUMEN SND/PERMIT';
@@ -1561,7 +1561,7 @@
         getSndDcStage(rawSndStatus) {
             const norm = String(rawSndStatus || '').trim().toUpperCase().replace(/\s+/g, ' ');
             if (!norm || norm === 'BELUM MULAI' || norm === '01.BELUM MULAI' || norm === '01. BELUM MULAI') {
-                return 'PERMIT / SND (ORDER)';
+                return 'PLAN PERMIT / SND';
             }
             if (norm.startsWith('12.') || norm === 'CLOSED') {
                 return 'CLOSED DOCUMEN SND/PERMIT';
@@ -1572,10 +1572,10 @@
         isProjectExcludedFromTotalByPlan(prj, statusDoc) {
             const tipe = String(prj?.tipe || '').trim().toUpperCase();
             if (tipe === 'SND' || tipe === 'S&D') {
-                return this.getSndDcStage(this.getProjectStatusSnd(prj)) === 'PERMIT / SND (ORDER)';
+                return this.getSndDcStage(this.getProjectStatusSnd(prj)) === 'PLAN PERMIT / SND';
             }
             if (tipe === 'PERMIT') {
-                return this.getPermitDcStage(this.getProjectStatusPermit(prj)) === 'PERMIT / SND (ORDER)';
+                return this.getPermitDcStage(this.getProjectStatusPermit(prj)) === 'PLAN PERMIT / SND';
             }
             return this.isPlanProjectStatus(statusDoc);
         },
@@ -2105,7 +2105,8 @@
         getLastFridayCutoffDateStr(refDate = new Date()) {
             const d = new Date(refDate.getTime());
             const day = d.getDay(); // 0=Min..5=Jum..6=Sab
-            const diff = ((day - 5 + 7) % 7) || 7;
+            // Cutoff ke hari Sabtu minggu sebelumnya (tepat 7 hari lalu saat meeting hari Sabtu)
+            const diff = ((day - 6 + 7) % 7) || 7;
             d.setDate(d.getDate() - diff);
             const y = d.getFullYear();
             const m = String(d.getMonth() + 1).padStart(2, '0');
@@ -2250,7 +2251,7 @@
                 const permitSndStatuses = [
                     'CLOSED DOCUMEN SND/PERMIT',
                     'ONGOING DOC PERMIT / SND',
-                    'PERMIT / SND (ORDER)'
+                    'PLAN PERMIT / SND'
                 ];
                 const planStatuses = ['DELIVERY', 'DRM', 'DESIGN', 'SURVEY', 'PERMIT'];
 
@@ -2465,7 +2466,7 @@
                                 : this.getSndDcStage(statusSndAt);
                             const psBucket = permitSndMap[stage];
 
-                            if (stage === 'PERMIT / SND (ORDER)') {
+                            if (stage === 'PLAN PERMIT / SND') {
                                 psBucket.count++;
                                 psBucket.boqFinal += boqFinal;
                                 psBucket.projects.push(prjRow);
@@ -2577,13 +2578,31 @@
                 const permitSndRows = permitSndStatuses.map(s => {
                     const c = curr.permitSndMap[s];
                     const p = prev.permitSndMap[s];
-                    const isOrderOnly = s === 'PERMIT / SND (ORDER)';
+                    const isOrderOnly = s === 'PLAN PERMIT / SND';
                     const piutangVal = isOrderOnly ? 0 : c.piutang;
                     const pct = (!isOrderOnly && totalPiutangDenom > 0)
                         ? Math.round((piutangVal / totalPiutangDenom) * 1000) / 10
                         : 0;
                     return { label: s, prev: p, curr: c, piutang: piutangVal, pctPiutang: pct };
                 });
+
+                const sumSectionRows = (rowsList) => {
+                    const prevSum = { count: 0, boqFinal: 0 };
+                    const currSum = { count: 0, boqFinal: 0, piutang: 0, col4Label: 'BOQ Final', col5Label: 'Piutang', projects: [] };
+                    rowsList.forEach(r => {
+                        prevSum.count += Number(r.prev?.count) || 0;
+                        prevSum.boqFinal += Number(r.prev?.boqFinal) || 0;
+                        currSum.count += Number(r.curr?.count) || 0;
+                        currSum.boqFinal += Number(r.curr?.boqFinal) || 0;
+                        currSum.piutang += Number(r.piutang) || 0;
+                        if (Array.isArray(r.curr?.projects)) currSum.projects.push(...r.curr.projects);
+                    });
+                    const pctPiutang = totalPiutangDenom > 0 ? Math.round((currSum.piutang / totalPiutangDenom) * 1000) / 10 : 0;
+                    return { prev: prevSum, curr: currSum, piutang: currSum.piutang, pctPiutang };
+                };
+
+                const cwTotals = sumSectionRows(cwRows);
+                const permitSndTotals = sumSectionRows(permitSndRows);
 
                 const planRows = planStatuses.map(s => ({
                     label: s,
@@ -2600,7 +2619,15 @@
                     piutangPrev: prev.piutang,
                     piutangCurr: curr.piutang,
                     cwRows,
+                    cwTotalPrev: cwTotals.prev,
+                    cwTotalCurr: cwTotals.curr,
+                    cwTotalPiutang: cwTotals.piutang,
+                    cwTotalPctPiutang: cwTotals.pctPiutang,
                     permitSndRows,
+                    permitSndTotalPrev: permitSndTotals.prev,
+                    permitSndTotalCurr: permitSndTotals.curr,
+                    permitSndTotalPiutang: permitSndTotals.piutang,
+                    permitSndTotalPctPiutang: permitSndTotals.pctPiutang,
                     planTotalPrev: prev.planTotal,
                     planTotalCurr: curr.planTotal,
                     planRows
