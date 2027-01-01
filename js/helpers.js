@@ -1,6 +1,6 @@
 (() => {
     const _frameMemo = new Map();
-    const MAX_MEMO_ENTRIES = 150;
+    const MAX_MEMO_ENTRIES = 3000;
 
     window.ACM_Helpers = {
         invalidateMemo() {
@@ -290,9 +290,34 @@
             return isNegative ? 'minus ' + hasilTerbilang : hasilTerbilang;
         },
 
+        _getClientIndexMap() {
+            return this.memoizeFrame('idxClientsById', () => {
+                const map = new Map();
+                (this.clients || []).forEach(c => { if (c && c.id) map.set(c.id, c); });
+                return map;
+            });
+        },
+
+        _getSubcontIndexMap() {
+            return this.memoizeFrame('idxSubcontsById', () => {
+                const map = new Map();
+                (this.subconts || []).forEach(s => { if (s && s.id) map.set(s.id, s); });
+                return map;
+            });
+        },
+
+        _getProjectIndexMap() {
+            return this.memoizeFrame('idxProjectsByCode', () => {
+                const map = new Map();
+                (this.masterProject || []).forEach(p => { if (p && p.kodeProject) map.set(p.kodeProject, p); });
+                return map;
+            });
+        },
+
         getClientName(clientId) {
-            const c = (this.clients || []).find(x => x.id === clientId);
-            return c ? c.name : (clientId || '-');
+            if (!clientId) return '-';
+            const c = this._getClientIndexMap().get(clientId);
+            return c ? c.name : clientId;
         },
 
         getSubcontName(subcontId) {
@@ -300,8 +325,8 @@
             if (subcontId === 'Other Subcont' || subcontId === 'OTHER_SUBCONT') {
                 return 'Other Subcont';
             }
-            const s = (this.subconts || []).find(x => x.id === subcontId);
-            return s ? s.name : (subcontId || '-');
+            const s = this._getSubcontIndexMap().get(subcontId);
+            return s ? s.name : subcontId;
         },
 
         sortProjectsNewestFirst(list) {
@@ -390,7 +415,7 @@
 
         getProjectByCode(kodeProject) {
             if (!kodeProject) return undefined;
-            return (this.masterProject || []).find(p => p.kodeProject === kodeProject);
+            return this._getProjectIndexMap().get(kodeProject);
         },
 
         getProjectEffectiveMasa(prj) {
@@ -994,10 +1019,37 @@
         },
 
         // --- PERHITUNGAN BOQ KLIEN VS MULTI-SUBCONT ---
+        _getProjectBoqByProjectMap() {
+            return this.memoizeFrame('idxPrjBoqByPrj', () => {
+                const map = new Map();
+                (this.projectBoqLines || []).forEach(l => {
+                    if (!l || !l.kodeProject) return;
+                    let arr = map.get(l.kodeProject);
+                    if (!arr) { arr = []; map.set(l.kodeProject, arr); }
+                    arr.push(l);
+                });
+                map.forEach((arr, kode) => map.set(kode, this.sortBoqItemsByKhsId(arr, kode)));
+                return map;
+            });
+        },
+
+        _getSubcontBoqByProjectMap() {
+            return this.memoizeFrame('idxSubBoqByPrj', () => {
+                const map = new Map();
+                (this.subcontBoqLines || []).forEach(s => {
+                    if (!s || !s.kodeProject) return;
+                    let arr = map.get(s.kodeProject);
+                    if (!arr) { arr = []; map.set(s.kodeProject, arr); }
+                    arr.push(s);
+                });
+                map.forEach((arr, kode) => map.set(kode, this.sortBoqItemsByKhsId(arr, kode)));
+                return map;
+            });
+        },
+
         getProjectBoqLines(kodeProject) {
             if (!kodeProject) return [];
-            const lines = (this.projectBoqLines || []).filter(l => l.kodeProject === kodeProject);
-            return this.sortBoqItemsByKhsId(lines, kodeProject);
+            return this._getProjectBoqByProjectMap().get(kodeProject) || [];
         },
 
         calcBoqLineClientTotal(line, mode) {
@@ -1015,13 +1067,14 @@
 
         getSubcontBoqLines(kodeProject, subcontId, segmen = null) {
             if (!kodeProject) return [];
-            const lines = (this.subcontBoqLines || []).filter(s => {
-                if (s.kodeProject !== kodeProject) return false;
+            const base = this._getSubcontBoqByProjectMap().get(kodeProject) || [];
+            if (!subcontId && (segmen === null || segmen === 'ALL')) return base;
+            const segClean = segmen !== null && segmen !== 'ALL' ? String(segmen).trim() : null;
+            return base.filter(s => {
                 if (subcontId && s.subcontId !== subcontId) return false;
-                if (segmen !== null && segmen !== 'ALL' && (s.segmen || '').trim() !== String(segmen).trim()) return false;
+                if (segClean !== null && (s.segmen || '').trim() !== segClean) return false;
                 return true;
             });
-            return this.sortBoqItemsByKhsId(lines, kodeProject);
         },
 
         getProjectSegments(kodeProject, subcontId = 'ALL') {
@@ -1813,11 +1866,11 @@
                 };
                 this.getFilteredDocProjects().forEach(p => {
                     const st = this.getProjectStatusDoc(p.kodeProject);
-                    if (['IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING', 'UPLOAD', 'RFSC'].includes(st)) {
+                    if (['IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING', 'MENUNGGU FORM OPNAME', 'TTD KLIEN', 'RFSC'].includes(st)) {
                         stats['ONGOING'] += 1;
-                    } else if (['RECON ACM-YOFC', 'VERIF PUSAT', 'PAC | BAST I'].includes(st)) {
+                    } else if (['RECON ACM YOFC', 'VERIF PUSAT', 'PAC |BAST I'].includes(st)) {
                         stats['LENGKAP (Siap Dibayar)'] += 1;
-                    } else if (['FAC | BAST FINAL', 'CLOSED DC'].includes(st)) {
+                    } else if (['FAC |BAST FINAL', 'CLOSED DOCUMENT'].includes(st)) {
                         stats['TERKIRIM KE KLIEN'] += 1;
                     } else {
                         stats['BELUM LENGKAP'] += 1;
