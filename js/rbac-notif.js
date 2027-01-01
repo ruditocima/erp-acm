@@ -89,6 +89,7 @@ window.ACM_RbacNotif = {
             project_finance_summary: { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', WSP: 'R', SM: 'R' },
             project_finance_detail:  { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', WSP: 'R', SM: 'R' },
             project_finance_monthly: { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CR', DC: 'R', SPV: 'R', WSP: 'R', SM: 'R' },
+            project_finance_advisor: { SUPER_ADMIN: 'R', BOD: 'R', PM: 'R', ACC: 'R', DC: 'R', SM: 'R' },
             permit_update:         { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRUD', SM: 'CRUD', SPV: 'CRU', WSP: 'CRU', SND: 'CRU', DC: 'CRU', ACC: 'R', WH: 'R' },
             snd_update:            { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRUD', SM: 'CRUD', SPV: 'CRU', WSP: 'CRU', SND: 'CRUD', DC: 'CRU', ACC: 'R', WH: 'R' },
             subcont_data:          { SUPER_ADMIN: 'CRUD', BOD: 'R', PM: 'CRU', ACC: 'R', DC: 'R', SPV: 'R', WSP: 'R', SND: 'R', SM: 'R', WH: 'R' },
@@ -131,6 +132,7 @@ window.ACM_RbacNotif = {
             { tab: 'prj-keuangan-summary', label: 'Keuangan: Ringkasan & Rekapitulasi', group: 'Project & Klien' },
             { tab: 'prj-keuangan-detail', label: 'Keuangan: Detail per Project', group: 'Project & Klien' },
             { tab: 'prj-keuangan-monthly', label: 'Keuangan: Detail Bulanan', group: 'Project & Klien' },
+            { tab: 'prj-analisa-keuangan', label: 'Analisa Keuangan & Solusi', group: 'Project & Klien' },
             { tab: 'reimburse-submit', label: 'Ajukan Reimburse', group: 'Project & Klien' },
             { tab: 'prj-subcont', label: 'Data Subcont', group: 'Subcont' },
             { tab: 'prj-boq', label: 'BoQ | Rekon Subcont', group: 'Subcont' },
@@ -176,6 +178,7 @@ window.ACM_RbacNotif = {
             'prj-keuangan-summary': 'project_finance_summary',
             'prj-keuangan-detail': 'project_finance_detail',
             'prj-keuangan-monthly': 'project_finance_monthly',
+            'prj-analisa-keuangan': 'project_finance_advisor',
             'reimburse-submit': 'reimburse_submit',
             'prj-subcont': 'subcont_data',
             'prj-boq': ['subcont_boq_spk', 'ba_rekon', 'pekerjaan_tk', 'rekon_material', 'sisa_tagihan_subcont'],
@@ -211,6 +214,7 @@ window.ACM_RbacNotif = {
             project_finance_summary: ['prj-keuangan-summary', 'prj-keuangan'],
             project_finance_detail: ['prj-keuangan-detail', 'prj-keuangan'],
             project_finance_monthly: ['prj-keuangan-monthly', 'prj-keuangan-summary', 'prj-keuangan'],
+            project_finance_advisor: ['prj-analisa-keuangan'],
             permit_update: ['prj-permit'],
             snd_update: ['prj-snd'],
             rekon_client: ['prj-rekon-client'],
@@ -349,7 +353,7 @@ window.ACM_RbacNotif = {
         if (mod === 'admin') return this.canPerm('admin_config', 'R');
 
         const moduleTabs = {
-            project: ['prj-list', 'prj-khs', 'prj-rekon-client', 'prj-keuangan', 'reimburse-submit'],
+            project: ['prj-list', 'prj-khs', 'prj-rekon-client', 'prj-keuangan', 'prj-analisa-keuangan', 'reimburse-submit'],
             subcont_group: ['prj-subcont', 'prj-boq', 'prj-rekon', 'prj-subcont-inv'],
             menu_update: ['doccontrol', 'prj-permit', 'prj-snd', 'waspang-daily'],
             waspang: ['waspang-daily'],
@@ -417,6 +421,9 @@ window.ACM_RbacNotif = {
         this.currentTab = tab;
         if (tab === 'prj-boq' && typeof this.syncBoqToRekonSelection === 'function') {
             this.syncBoqToRekonSelection();
+        }
+        if (tab === 'prj-analisa-keuangan' && typeof this.syncAdvisorFilterFromActive === 'function') {
+            this.syncAdvisorFilterFromActive();
         }
         if (tab === 'acc-transaksi' && !this.canPerm('finance_tx', 'R')) {
             this.accTransaksiSubTab = 'reimburse';
@@ -1183,6 +1190,7 @@ window.ACM_RbacNotif = {
             'prj-subcont': 'Master Subcont & Rate Card',
             'prj-list': 'Master Project',
             'prj-keuangan': 'Keuangan Project & Margin',
+            'prj-analisa-keuangan': 'Analisa Keuangan & Solusi Realtime',
             'reimburse-submit': 'Pengajuan Talangan & Reimbursement Klien',
             'prj-permit': 'Update Status Permit Project',
             'prj-snd': 'Update Status SND (Survey & Design)',
