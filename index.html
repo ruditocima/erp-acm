@@ -363,7 +363,7 @@
                                             <tr>
                                                 <th rowspan="2" class="w-12 text-center align-middle">NO</th>
                                                 <th rowspan="2" class="align-middle min-w-[200px]">URAIAN</th>
-                                                <th colspan="2" class="text-center border-b border-slate-800 text-amber-300" x-text="'MINGGU LALU (s.d. ' + getDashboardDcReport().lastFridayLabel + ')'"></th>
+                                                <th colspan="2" class="text-center border-b border-slate-800 text-amber-300" x-text="'MINGGU LALU (s.d. ' + dcRep.lastFridayLabel + ')'"></th>
                                                 <th colspan="2" class="text-center border-b border-slate-800 text-cyan-300">MINGGU INI (SEKARANG)</th>
                                                 <th rowspan="2" class="text-right align-middle">PIUTANG</th>
                                                 <th rowspan="2" class="text-right align-middle w-20">% PIUTANG</th>
@@ -381,7 +381,7 @@
                                                 <td class="text-center font-mono">A.</td>
                                                 <td colspan="7">STATUS ADMINISTRASI</td>
                                             </tr>
-                                            <template x-for="row in getDashboardDcReport().adminRows" :key="'dc-adm-' + row.no">
+                                            <template x-for="row in dcRep.adminRows" :key="'dc-adm-' + row.no">
                                                 <tr>
                                                     <td class="text-center font-mono text-slate-400" x-text="row.no"></td>
                                                     <td class="font-medium text-slate-100" x-text="row.label"></td>
@@ -402,20 +402,20 @@
                                             <tr class="bg-slate-900/60 font-bold">
                                                 <td></td>
                                                 <td class="text-white">TOTAL ORDER / PO (A.5 + A.6 + A.7)</td>
-                                                <td class="text-right font-mono text-white" x-text="getDashboardDcReport().totalOrderPrev.count"></td>
-                                                <td class="text-right font-mono text-white" x-text="formatRupiah(getDashboardDcReport().totalOrderPrev.boqFinal)"></td>
-                                                <td class="text-right font-mono"><button type="button" @click="openDcReportDrilldown('TOTAL ORDER / PO', getDashboardDcReport().totalOrderCurr)" class="text-cyan-300 hover:underline" x-text="getDashboardDcReport().totalOrderCurr.count"></button></td>
-                                                <td class="text-right font-mono"><button type="button" @click="openDcReportDrilldown('TOTAL ORDER / PO', getDashboardDcReport().totalOrderCurr)" class="text-cyan-300 hover:underline" x-text="formatRupiah(getDashboardDcReport().totalOrderCurr.boqFinal)"></button></td>
+                                                <td class="text-right font-mono text-white" x-text="dcRep.totalOrderPrev.count"></td>
+                                                <td class="text-right font-mono text-white" x-text="formatRupiah(dcRep.totalOrderPrev.boqFinal)"></td>
+                                                <td class="text-right font-mono"><button type="button" @click="openDcReportDrilldown('TOTAL ORDER / PO', dcRep.totalOrderCurr)" class="text-cyan-300 hover:underline" x-text="dcRep.totalOrderCurr.count"></button></td>
+                                                <td class="text-right font-mono"><button type="button" @click="openDcReportDrilldown('TOTAL ORDER / PO', dcRep.totalOrderCurr)" class="text-cyan-300 hover:underline" x-text="formatRupiah(dcRep.totalOrderCurr.boqFinal)"></button></td>
                                                 <td></td>
                                                 <td></td>
                                             </tr>
                                             <tr class="bg-slate-900/40 font-bold">
                                                 <td></td>
                                                 <td class="text-rose-300">PIUTANG (TOTAL ORDER - CASH &amp; BANK)</td>
-                                                <td class="text-right font-mono text-rose-300" x-text="getDashboardDcReport().piutangPrev.count"></td>
-                                                <td class="text-right font-mono text-rose-300" x-text="formatRupiah(getDashboardDcReport().piutangPrev.boqFinal)"></td>
-                                                <td class="text-right font-mono"><button type="button" @click="openDcReportDrilldown('PIUTANG BELUM CAIR', getDashboardDcReport().piutangCurr)" class="text-rose-300 hover:underline" x-text="getDashboardDcReport().piutangCurr.count"></button></td>
-                                                <td class="text-right font-mono"><button type="button" @click="openDcReportDrilldown('PIUTANG BELUM CAIR', getDashboardDcReport().piutangCurr)" class="text-rose-300 hover:underline" x-text="formatRupiah(getDashboardDcReport().piutangCurr.boqFinal)"></button></td>
+                                                <td class="text-right font-mono text-rose-300" x-text="dcRep.piutangPrev.count"></td>
+                                                <td class="text-right font-mono text-rose-300" x-text="formatRupiah(dcRep.piutangPrev.boqFinal)"></td>
+                                                <td class="text-right font-mono"><button type="button" @click="openDcReportDrilldown('PIUTANG BELUM CAIR', dcRep.piutangCurr)" class="text-rose-300 hover:underline" x-text="dcRep.piutangCurr.count"></button></td>
+                                                <td class="text-right font-mono"><button type="button" @click="openDcReportDrilldown('PIUTANG BELUM CAIR', dcRep.piutangCurr)" class="text-rose-300 hover:underline" x-text="formatRupiah(dcRep.piutangCurr.boqFinal)"></button></td>
                                                 <td></td>
                                                 <td></td>
                                             </tr>
@@ -425,7 +425,7 @@
                                                 <td class="text-center font-mono">B.</td>
                                                 <td colspan="7">CIVIL WORK &amp; DOCUMENT CONTROL</td>
                                             </tr>
-                                            <template x-for="row in getDashboardDcReport().cwRows" :key="'dc-cw-' + row.label">
+                                            <template x-for="row in dcRep.cwRows" :key="'dc-cw-' + row.label">
                                                 <tr>
                                                     <td></td>
                                                     <td class="text-slate-200" x-text="row.label"></td>
@@ -448,14 +448,14 @@
                                             <tr class="bg-slate-900/80 font-semibold text-indigo-300">
                                                 <td class="text-center font-mono">C.</td>
                                                 <td>PLAN PROJECT (DI LUAR TOTAL ORDER)</td>
-                                                <td class="text-right font-mono text-white" x-text="getDashboardDcReport().planTotalPrev.count || '-'"></td>
-                                                <td class="text-right font-mono text-white" x-text="getDashboardDcReport().planTotalPrev.boqFinal ? formatRupiah(getDashboardDcReport().planTotalPrev.boqFinal) : '-'"></td>
-                                                <td class="text-right font-mono"><button type="button" x-show="getDashboardDcReport().planTotalCurr.count > 0" @click="openDcReportDrilldown('PLAN PROJECT', getDashboardDcReport().planTotalCurr)" class="text-cyan-300 hover:underline" x-text="getDashboardDcReport().planTotalCurr.count"></button><span x-show="!getDashboardDcReport().planTotalCurr.count">-</span></td>
-                                                <td class="text-right font-mono"><button type="button" x-show="getDashboardDcReport().planTotalCurr.boqFinal > 0" @click="openDcReportDrilldown('PLAN PROJECT', getDashboardDcReport().planTotalCurr)" class="text-cyan-300 hover:underline" x-text="formatRupiah(getDashboardDcReport().planTotalCurr.boqFinal)"></button><span x-show="!getDashboardDcReport().planTotalCurr.boqFinal">-</span></td>
+                                                <td class="text-right font-mono text-white" x-text="dcRep.planTotalPrev.count || '-'"></td>
+                                                <td class="text-right font-mono text-white" x-text="dcRep.planTotalPrev.boqFinal ? formatRupiah(dcRep.planTotalPrev.boqFinal) : '-'"></td>
+                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.planTotalCurr.count > 0" @click="openDcReportDrilldown('PLAN PROJECT', dcRep.planTotalCurr)" class="text-cyan-300 hover:underline" x-text="dcRep.planTotalCurr.count"></button><span x-show="!dcRep.planTotalCurr.count">-</span></td>
+                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.planTotalCurr.boqFinal > 0" @click="openDcReportDrilldown('PLAN PROJECT', dcRep.planTotalCurr)" class="text-cyan-300 hover:underline" x-text="formatRupiah(dcRep.planTotalCurr.boqFinal)"></button><span x-show="!dcRep.planTotalCurr.boqFinal">-</span></td>
                                                 <td></td>
                                                 <td></td>
                                             </tr>
-                                            <template x-for="row in getDashboardDcReport().planRows" :key="'dc-pln-' + row.label">
+                                            <template x-for="row in dcRep.planRows" :key="'dc-pln-' + row.label">
                                                 <tr>
                                                     <td></td>
                                                     <td class="text-slate-300" x-text="row.label"></td>
