@@ -12,6 +12,74 @@ function tgWaspangApp() {
         tgStatusMessage: 'Menghubungkan dengan Telegram...',
         tgAllowedMutasiTypes: ['MASUK', 'KELUAR_SUBCONT', 'RETURN_SUBCONT'],
         tgPermitSubView: 'projects', // 'projects' | 'logs'
+        tgOfflineQueue: [],
+        tgFlushingQueue: false,
+
+        loadTgOfflineQueue() {
+            try {
+                const raw = window.localStorage?.getItem('acm_tg_offline_outbox');
+                const parsed = raw ? JSON.parse(raw) : [];
+                this.tgOfflineQueue = Array.isArray(parsed) ? parsed : [];
+            } catch (_) {
+                this.tgOfflineQueue = [];
+            }
+        },
+
+        saveTgOfflineQueue() {
+            try {
+                window.localStorage?.setItem('acm_tg_offline_outbox', JSON.stringify(this.tgOfflineQueue || []));
+            } catch (_) {}
+        },
+
+        enqueueTgOfflineAction(kind, payload) {
+            this.loadTgOfflineQueue();
+            this.tgOfflineQueue.push({
+                id: 'OUTBOX-' + Date.now(),
+                kind,
+                payload: JSON.parse(JSON.stringify(payload)),
+                savedAt: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+            });
+            this.saveTgOfflineQueue();
+        },
+
+        async flushTgOfflineQueue() {
+            if (this.tgFlushingQueue || !navigator.onLine || !this.isLoggedIn) return;
+            this.loadTgOfflineQueue();
+            if (!this.tgOfflineQueue.length) return;
+
+            this.tgFlushingQueue = true;
+            let sent = 0;
+            try {
+                while (this.tgOfflineQueue.length > 0 && navigator.onLine) {
+                    const item = this.tgOfflineQueue[0];
+                    if (item.kind === 'waspang') {
+                        this.waspangForm = { ...item.payload };
+                        const before = (this.waspangLogs || []).length;
+                        await this.submitWaspangDaily();
+                        if ((this.waspangLogs || []).length <= before) break;
+                    } else if (item.kind === 'permit') {
+                        this.permitForm = { ...item.payload };
+                        const before = (this.permitLogs || []).length;
+                        await this.savePermitUpdate();
+                        if ((this.permitLogs || []).length <= before) break;
+                    } else if (item.kind === 'mutasi') {
+                        this.formWarehouseTx = { ...item.payload };
+                        const before = (this.warehouseTransactions || []).length;
+                        await this.saveWarehouseTx(false);
+                        if ((this.warehouseTransactions || []).length <= before) break;
+                    }
+                    this.tgOfflineQueue.shift();
+                    this.saveTgOfflineQueue();
+                    sent++;
+                }
+                if (sent > 0) {
+                    this.showToast(sent + ' data offline berhasil dikirim ke server!');
+                }
+            } finally {
+                this.tgFlushingQueue = false;
+                this.scheduleIconRefresh();
+            }
+        },
 
         getTgAvailableTabs() {
             const tabs = [];
@@ -138,6 +206,10 @@ function tgWaspangApp() {
         async init() {
             this.isMobile = true;
             this.whMutasiDisplayLimit = 20;
+            this.loadTgOfflineQueue();
+            window.addEventListener('online', () => {
+                this.flushTgOfflineQueue();
+            });
             if (typeof this.$watch === 'function') {
                 const refresh = () => this.scheduleIconRefresh();
                 this.$watch('isLoggedIn', refresh);
@@ -277,6 +349,13 @@ function tgWaspangApp() {
         },
 
         async submitWaspangFromTg() {
+            if (!navigator.onLine) {
+                this.enqueueTgOfflineAction('waspang', this.waspangForm);
+                this.waspangForm.volume = '';
+                this.waspangForm.keterangan = '';
+                this.showToast('Sinyal terputus: Progress disimpan di antrian offline & akan dikirim saat online.');
+                return;
+            }
             const prevCount = (this.waspangLogs || []).length;
             await this.submitWaspangDaily();
             if ((this.waspangLogs || []).length > prevCount) {
@@ -287,6 +366,12 @@ function tgWaspangApp() {
         },
 
         async submitPermitFromTg() {
+            if (!navigator.onLine) {
+                this.enqueueTgOfflineAction('permit', this.permitForm);
+                this.permitForm.keterangan = '';
+                this.showToast('Sinyal terputus: Update Permit disimpan di antrian offline.');
+                return;
+            }
             const prevCount = (this.permitLogs || []).length;
             await this.savePermitUpdate();
             if ((this.permitLogs || []).length > prevCount) {
@@ -300,8 +385,18 @@ function tgWaspangApp() {
         },
 
         async submitWhMutasiFromTg(downloadPdfAfter = false) {
-            const prevCount = (this.warehouseTransactions || []).length;
             const currentType = this.formWarehouseTx?.jenisTx || 'MASUK';
+            if (!navigator.onLine) {
+                if (!this.formWarehouseTx?.items?.length) {
+                    this.warehouseFormError = 'Pilih minimal 1 Material terlebih dahulu.';
+                    return;
+                }
+                this.enqueueTgOfflineAction('mutasi', this.formWarehouseTx);
+                this.initTgWarehouseTxForm(currentType);
+                this.showToast('Sinyal terputus: Mutasi disimpan di antrian offline.');
+                return;
+            }
+            const prevCount = (this.warehouseTransactions || []).length;
             await this.saveWarehouseTx(downloadPdfAfter);
 
             if ((this.warehouseTransactions || []).length > prevCount && !this.warehouseFormError) {
