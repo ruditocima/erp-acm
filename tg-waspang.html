@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#0b1120">
     <meta name="robots" content="noindex, nofollow">
-    <title>Waspang &amp; Mutasi Barang | ACM-ERP Telegram</title>
+    <title>ACM-ERP Telegram</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <link rel="stylesheet" href="css/tailwind.min.css?v=1.0">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -59,7 +59,7 @@
         </div>
     </template>
 
-    <!-- 3. WORKSPACE MINI APP (WASPANG & MUTASI BARANG) -->
+    <!-- 3. WORKSPACE MINI APP (UPDATE, PERMIT & MUTASI BARANG) -->
     <template x-if="!tgChecking && isLoggedIn">
         <div class="min-h-[100dvh] pb-10">
             <header class="sticky top-0 z-20 bg-[#0b1120]/95 backdrop-blur border-b border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
@@ -84,32 +84,25 @@
             <div class="max-w-xl mx-auto px-3.5 pt-3 space-y-3.5">
 
                 <!-- NAVIGASI TAB MINI APP -->
-                <div x-show="canAccessTab('waspang-daily') || canAccessTab('wh-mutasi')"
+                <div x-show="getTgAvailableTabs().length > 0"
                      class="grid gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800"
-                     :class="(canAccessTab('waspang-daily') && canAccessTab('wh-mutasi')) ? 'grid-cols-2' : 'grid-cols-1'">
-                    <button type="button"
-                            x-show="canAccessTab('waspang-daily')"
-                            @click="switchTgTab('waspang-daily')"
-                            :class="currentTab === 'waspang-daily' ? 'bg-amber-600 text-white font-semibold' : 'text-slate-400 hover:text-slate-200'"
-                            class="py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition">
-                        <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
-                        <span>Update Waspang</span>
-                    </button>
-                    <button type="button"
-                            x-show="canAccessTab('wh-mutasi')"
-                            @click="switchTgTab('wh-mutasi')"
-                            :class="currentTab === 'wh-mutasi' ? 'bg-purple-600 text-white font-semibold' : 'text-slate-400 hover:text-slate-200'"
-                            class="py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition">
-                        <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
-                        <span>Mutasi Barang</span>
-                    </button>
+                     :style="'grid-template-columns: repeat(' + getTgAvailableTabs().length + ', minmax(0, 1fr))'">
+                    <template x-for="t in getTgAvailableTabs()" :key="'tg-nav-' + t.id">
+                        <button type="button"
+                                @click="switchTgTab(t.id)"
+                                :class="currentTab === t.id ? t.activeCls : 'text-slate-400 hover:text-slate-200'"
+                                class="py-2 px-2 rounded-lg text-[11px] flex items-center justify-center gap-1 transition truncate">
+                            <i :data-lucide="t.icon" class="w-3.5 h-3.5 shrink-0"></i>
+                            <span class="truncate" x-text="t.label"></span>
+                        </button>
+                    </template>
                 </div>
 
-                <div x-show="!canAccessTab('waspang-daily') && !canAccessTab('wh-mutasi')" class="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-xs text-rose-200">
-                    Akun Anda (<strong x-text="currentRole"></strong>) tidak memiliki izin untuk mengakses Update Waspang maupun Mutasi Barang.
+                <div x-show="getTgAvailableTabs().length === 0" class="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-xs text-rose-200">
+                    Akun Anda (<strong x-text="currentRole"></strong>) tidak memiliki izin untuk mengakses Update Waspang, Update Permit, maupun Mutasi Barang.
                 </div>
 
-                <!-- ==================== TAB 1: UPDATE WASPANG ==================== -->
+                <!-- ==================== TAB 1: UPDATE (WASPANG HARIAN) ==================== -->
                 <template x-if="currentTab === 'waspang-daily'">
                     <div class="space-y-3.5">
                         <div x-show="!canPerm('waspang_update', 'C')" class="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-xs text-rose-200">
@@ -254,7 +247,209 @@
                     </div>
                 </template>
 
-                <!-- ==================== TAB 2: MUTASI BARANG (MASUK, KELUAR, RETURN) ==================== -->
+                <!-- ==================== TAB 2: UPDATE PERMIT ==================== -->
+                <template x-if="currentTab === 'prj-permit'">
+                    <div class="space-y-3.5">
+                        <!-- RINGKASAN STATUS PERMIT -->
+                        <div class="grid grid-cols-3 gap-2">
+                            <div class="acm-card p-2.5 text-center">
+                                <span class="text-[9.5px] text-slate-400 uppercase block">Total Permit</span>
+                                <span class="text-sm font-bold font-mono text-white" x-text="getPermitSummaryStats().total"></span>
+                            </div>
+                            <div class="acm-card p-2.5 text-center">
+                                <span class="text-[9.5px] text-amber-400 uppercase block">Proses / Kendala</span>
+                                <span class="text-sm font-bold font-mono text-amber-300" x-text="getPermitSummaryStats().onProgress + getPermitSummaryStats().kendala"></span>
+                            </div>
+                            <div class="acm-card p-2.5 text-center">
+                                <span class="text-[9.5px] text-emerald-400 uppercase block">Approve / Closed</span>
+                                <span class="text-sm font-bold font-mono text-emerald-400" x-text="getPermitSummaryStats().approved"></span>
+                            </div>
+                        </div>
+
+                        <div x-show="!canPerm('permit_update', 'C') && !canPerm('permit_update', 'U')" class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+                            Mode Lihat Saja: Role Anda (<strong x-text="currentRole"></strong>) tidak memiliki izin memperbarui Status Permit.
+                        </div>
+
+                        <!-- FORM UPDATE STATUS PERMIT -->
+                        <div x-show="canPerm('permit_update', 'C') || canPerm('permit_update', 'U')" class="acm-card p-3.5 space-y-3">
+                            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                                <h2 class="text-xs font-semibold text-white">Update Status Permit</h2>
+                                <span class="text-[10px] text-emerald-400 font-mono" x-text="isSyncingSupabase ? 'Syncing...' : 'Live'"></span>
+                            </div>
+
+                            <form @submit.prevent="submitPermitFromTg()" class="space-y-2.5">
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Tanggal</label>
+                                    <input type="date" x-model="permitForm.tanggal" required
+                                           class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
+                                </div>
+
+                                <div>
+                                    <label class="block text-[10px] text-cyan-400 uppercase mb-1">1. Pilih Project (Tipe Permit)</label>
+                                    <div class="relative w-full" x-data="{ open: false, q: '' }" @click.outside="open = false">
+                                        <button type="button" @click="open = !open; if (open) { $nextTick(() => $refs.permitSearchInput.focus()); }"
+                                                class="w-full flex items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-left">
+                                            <span class="truncate" :class="permitForm.kodeProject ? 'text-white font-semibold' : 'text-slate-400'"
+                                                  x-text="getProjectSelectLabel(permitForm.kodeProject, 'Pilih Project Permit...')"></span>
+                                            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                        </button>
+                                        <div x-show="open" x-transition.opacity.duration.100ms
+                                             class="absolute left-0 right-0 mt-1 z-40 bg-[#0f1628] border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
+                                            <div class="p-2 border-b border-slate-800">
+                                                <input type="text" x-ref="permitSearchInput" x-model="q" @keydown.escape.stop="open = false"
+                                                       placeholder="Cari project Permit..."
+                                                       class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none">
+                                            </div>
+                                            <div class="max-h-60 overflow-y-auto divide-y divide-slate-800/40">
+                                                <template x-for="p in filterPermitProjectsByQuery(q)" :key="'tg-prm-psel-' + p.kodeProject">
+                                                    <button type="button"
+                                                            @click="permitForm.kodeProject = p.kodeProject; onPermitFormProjectChange(); open = false; q = ''"
+                                                            class="w-full text-left px-3 py-2.5 text-xs hover:bg-sky-500/15 flex flex-col gap-0.5">
+                                                        <div class="flex justify-between gap-2">
+                                                            <span class="font-mono font-semibold text-cyan-400 text-[11px]" x-text="p.kodeProject + ' • ' + (p.region || '-')"></span>
+                                                            <span class="text-[10px] text-amber-300 shrink-0" x-text="getProjectStatusPermit(p)"></span>
+                                                        </div>
+                                                        <span class="text-[11px] text-slate-200" x-text="p.projectName"></span>
+                                                    </button>
+                                                </template>
+                                                <div x-show="filterPermitProjectsByQuery(q).length === 0"
+                                                     class="px-3 py-4 text-center text-[11px] text-slate-500">Tidak ada project bertipe Permit.</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-[10px] text-sky-400 uppercase mb-1">2. Status Permit</label>
+                                    <select x-model="permitForm.status" required
+                                            class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-amber-300 font-semibold">
+                                        <template x-for="st in permitStatusOptions" :key="'tg-prm-opt-' + st">
+                                            <option :value="st" x-text="st"></option>
+                                        </template>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">3. Keterangan / No. Rekom</label>
+                                    <input type="text" x-model="permitForm.keterangan" placeholder="Catatan / No. Rekom / Kendala..."
+                                           class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                                </div>
+
+                                <div class="space-y-2">
+                                    <label class="block text-[10px] text-slate-400 uppercase">4. Lampiran Dokumen / Foto (Opsional)</label>
+                                    <input type="file" x-ref="permitFileInput" accept="image/*,.pdf" @change="handleFileUpload($event, 'permit')"
+                                           class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[10.5px] file:bg-sky-600/20 file:text-sky-300">
+                                    <input type="url" x-model="permitForm.attachmentUrl" placeholder="Atau tempel URL lampiran..."
+                                           class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200">
+                                    <p x-show="permitForm.attachmentUrl" class="text-[10.5px] text-emerald-400 truncate"
+                                       x-text="'✓ Lampiran siap: ' + (permitForm.attachmentName || permitForm.attachmentUrl)"></p>
+                                </div>
+
+                                <button type="submit" :disabled="!permitForm.kodeProject || isSubmitting || isUploadingAttachment"
+                                        class="w-full bg-sky-600 hover:bg-sky-500 disabled:opacity-40 text-white font-semibold py-2.5 px-4 rounded-xl text-xs shadow-lg"
+                                        x-text="isUploadingAttachment ? 'Mengunggah ke Drive...' : (isSubmitting ? 'Menyimpan...' : 'Simpan Update Permit')"></button>
+                            </form>
+                        </div>
+
+                        <!-- FILTER & DAFTAR STATUS / RIWAYAT PERMIT -->
+                        <div class="space-y-2.5">
+                            <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800">
+                                <button type="button" @click="tgPermitSubView = 'projects'"
+                                        :class="tgPermitSubView === 'projects' ? 'bg-amber-600 text-white font-semibold' : 'text-slate-400'"
+                                        class="py-1.5 px-2 rounded-lg text-[11px] transition">
+                                    Status Project (<span x-text="getFilteredPermitProjects().length"></span>)
+                                </button>
+                                <button type="button" @click="tgPermitSubView = 'logs'"
+                                        :class="tgPermitSubView === 'logs' ? 'bg-sky-600 text-white font-semibold' : 'text-slate-400'"
+                                        class="py-1.5 px-2 rounded-lg text-[11px] transition">
+                                    Riwayat Log (<span x-text="getFilteredPermitLogs().length"></span>)
+                                </button>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2">
+                                <select x-model="selectedPermitProject" @change="permitDisplayLimit = 30"
+                                        class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-cyan-300">
+                                    <option value="">Semua Project Permit</option>
+                                    <template x-for="p in filterPermitProjectsByQuery('')" :key="'tg-prm-flt-' + p.kodeProject">
+                                        <option :value="p.kodeProject" x-text="p.kodeProject + ' - ' + p.projectName"></option>
+                                    </template>
+                                </select>
+                                <select x-model="permitFilterStatus" @change="permitDisplayLimit = 30"
+                                        class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1.5 text-[11px] text-amber-300">
+                                    <option value="ALL">Semua Status</option>
+                                    <template x-for="st in permitStatusOptions" :key="'tg-prm-fopt-' + st">
+                                        <option :value="st" x-text="st"></option>
+                                    </template>
+                                </select>
+                            </div>
+
+                            <!-- SUB-VIEW 1: STATUS PROJECT PERMIT -->
+                            <div x-show="tgPermitSubView === 'projects'" class="space-y-2">
+                                <template x-for="prj in getFilteredPermitProjects().slice(0, 30)" :key="'tg-prm-prj-' + prj.kodeProject">
+                                    <div class="acm-card p-3 space-y-1.5">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <div class="min-w-0">
+                                                <span class="font-mono font-bold text-cyan-400 text-xs" x-text="prj.kodeProject"></span>
+                                                <span class="text-[10px] text-slate-400 ml-1" x-text="prj.region"></span>
+                                                <div class="text-xs text-white font-medium mt-0.5" x-text="prj.projectName"></div>
+                                            </div>
+                                            <button type="button"
+                                                    x-show="canPerm('permit_update', 'C') || canPerm('permit_update', 'U')"
+                                                    @click="selectProjectForPermit(prj); window.scrollTo({ top: 0, behavior: 'smooth' })"
+                                                    class="px-2.5 py-1 rounded bg-sky-500/15 text-sky-300 text-[10.5px] font-semibold shrink-0">
+                                                Update
+                                            </button>
+                                        </div>
+                                        <div class="flex items-center justify-between gap-2 pt-1">
+                                            <span class="text-[10px] font-mono text-slate-400" x-text="'PO: ' + (prj.noPO || '-')"></span>
+                                            <span class="px-2 py-0.5 rounded text-[9.5px] font-semibold"
+                                                  :class="getPermitStatusBadgeClass(getProjectStatusPermit(prj))"
+                                                  x-text="getProjectStatusPermit(prj)"></span>
+                                        </div>
+                                    </div>
+                                </template>
+                                <div x-show="getFilteredPermitProjects().length === 0" class="acm-card p-5 text-center text-xs text-slate-500">
+                                    Tidak ada project bertipe Permit.
+                                </div>
+                            </div>
+
+                            <!-- SUB-VIEW 2: RIWAYAT LOG PERMIT -->
+                            <div x-show="tgPermitSubView === 'logs'" class="space-y-2">
+                                <template x-for="log in getVisiblePermitLogs()" :key="'tg-prm-log-' + log.id">
+                                    <div class="acm-card p-3 space-y-1.5">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-mono text-[10px] text-slate-400" x-text="log.tanggal + ' • ' + (log.updatedBy || '-')"></span>
+                                            <span class="px-2 py-0.5 rounded text-[9.5px] font-semibold"
+                                                  :class="getPermitStatusBadgeClass(log.status)"
+                                                  x-text="log.status"></span>
+                                        </div>
+                                        <div class="text-xs font-semibold text-cyan-400 font-mono" x-text="log.kodeProject"></div>
+                                        <div class="text-[11px] text-slate-200" x-text="log.projectName || (getProjectByCode(log.kodeProject)?.projectName || '')"></div>
+                                        <div class="flex items-center justify-between gap-2 pt-1 text-[10.5px]">
+                                            <span class="text-slate-400 truncate" x-text="log.keterangan || '-'"></span>
+                                            <button x-show="log.attachmentUrl" type="button"
+                                                    @click="openAttachmentPreview('Lampiran Permit • ' + log.kodeProject, log.attachmentUrl, log.attachmentName)"
+                                                    class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 text-[10px] shrink-0">Lihat Lampiran</button>
+                                        </div>
+                                    </div>
+                                </template>
+
+                                <div x-show="getFilteredPermitLogs().length > getVisiblePermitLogs().length" class="text-center pt-1">
+                                    <button type="button" @click="loadMorePermitLogs()"
+                                            class="px-3.5 py-1.5 rounded-lg bg-slate-800 text-sky-300 text-[11px] font-semibold">
+                                        + Muat 40 Berikutnya
+                                    </button>
+                                </div>
+
+                                <div x-show="getFilteredPermitLogs().length === 0" class="acm-card p-5 text-center text-xs text-slate-500">
+                                    Belum ada riwayat update Permit.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+
+                <!-- ==================== TAB 3: MUTASI BARANG (MASUK, KELUAR, RETURN) ==================== -->
                 <template x-if="currentTab === 'wh-mutasi'">
                     <div class="space-y-3.5">
                         <div x-show="!canPerm('warehouse_mutasi', 'C')" class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
@@ -661,7 +856,7 @@
 <script defer src="js/modules-warehouse.js?v=1.1"></script>
 <script defer src="js/export-pdf.js?v=1.6"></script>
 <script defer src="js/app.js?v=1.0"></script>
-<script defer src="js/tg-waspang.js?v=1.1"></script>
+<script defer src="js/tg-waspang.js?v=1.2"></script>
 <script defer src="js/vendor/alpine.min.js?v=3.14.8"></script>
 </body>
 </html>
