@@ -4075,9 +4075,24 @@ window.ACM_ModulesFinance = {
                 ? Math.min(100, Math.max(0, Math.round((sudahCairDpp / totalBoqFinal) * 1000) / 10))
                 : 0;
 
+            const flatRows = [];
+            areas.forEach(area => {
+                flatRows.push({ key: 'mrep-h-' + area.wilayah, kind: 'header', area, p: null });
+                area.projects.forEach(p => {
+                    flatRows.push({ key: 'mrep-p-' + area.wilayah + '-' + p.kodeProject, kind: 'prj', area, p });
+                });
+                flatRows.push({ key: 'mrep-sub-' + area.wilayah, kind: 'subtotal', area, p: null });
+                if (area.nonPrjTotal > 0) {
+                    flatRows.push({ key: 'mrep-np-' + area.wilayah, kind: 'nonprj', area, p: null });
+                }
+                flatRows.push({ key: 'mrep-gj-' + area.wilayah, kind: 'gaji', area, p: null });
+                flatRows.push({ key: 'mrep-tot-' + area.wilayah, kind: 'areatotal', area, p: null });
+            });
+
             return {
                 periodeLabel,
                 areas,
+                flatRows,
                 kpi: {
                     totalSite: filteredProjects.length,
                     sudahPoCount,
