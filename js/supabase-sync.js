@@ -132,45 +132,86 @@ window.ACM_SupabaseSync = {
         return rest;
     },
 
-    async fetchTableRows(tableName) {
+    async fetchTableRows(tableName, sinceIso = '') {
         const pageSize = 1000;
         const maxRowsGuard = 250000;
         const orderCol = this.TABLE_SYNC_META?.[tableName]?.pkDb || '';
-        let allRows = [];
-        let from = 0;
-        let truncated = false;
+        const useDelta = Boolean(sinceIso && this._supportsIncrementalSync !== false);
+        const filterActiveOnly = !useDelta && this._supportsIncrementalSync !== false;
 
-        while (true) {
-            let query = supabaseClient
-                .from(tableName)
-                .select('*');
+        const runPagedFetch = async (withSyncFilters, withDelta) => {
+            let allRows = [];
+            let from = 0;
+            let truncated = false;
 
-            if (orderCol) {
-                query = query.order(orderCol, { ascending: true });
+            while (true) {
+                let query = supabaseClient.from(tableName).select('*');
+                if (withSyncFilters) {
+                    if (withDelta) {
+                        query = query.gte('sync_updated_at', sinceIso);
+                    } else {
+                        query = query.is('deleted_at', null);
+                    }
+                }
+                if (orderCol) {
+                    query = query.order(orderCol, { ascending: true });
+                }
+
+                const { data, error } = await query.range(from, from + pageSize - 1);
+                if (error) return { data: null, error, truncated: false };
+
+                const batch = Array.isArray(data) ? data : [];
+                allRows = allRows.concat(batch);
+
+                if (batch.length < pageSize) break;
+                from += pageSize;
+                if (from >= maxRowsGuard) {
+                    truncated = true;
+                    console.warn(`[Supabase Pull] Tabel "${tableName}" mencapai batas ${maxRowsGuard} baris.`);
+                    break;
+                }
             }
+            return { data: allRows, error: null, truncated };
+        };
 
-            const { data, error } = await query.range(from, from + pageSize - 1);
+        let res = await runPagedFetch(useDelta || filterActiveOnly, useDelta);
+        if (res.error) {
+            const msg = String(res.error.message || '').toLowerCase();
+            if (msg.includes('sync_updated_at') || msg.includes('deleted_at') || msg.includes('schema cache')) {
+                this._supportsIncrementalSync = false;
+                this._supportsSoftDelete = false;
+                this._hasSyncCols = false;
+                res = await runPagedFetch(false, false);
+                return { ...res, mode: 'full', maxSyncUpdatedAt: '' };
+            }
+            return res;
+        }
 
-            if (error) return { data: null, error };
-            const batch = Array.isArray(data) ? data : [];
-            allRows = allRows.concat(batch);
-
-            if (batch.length < pageSize) break;
-            from += pageSize;
-            if (from >= maxRowsGuard) {
-                truncated = true;
-                console.warn(`[Supabase Pull] Tabel "${tableName}" mencapai batas ${maxRowsGuard} baris.`);
-                break;
+        let maxSync = '';
+        if (Array.isArray(res.data) && res.data.length > 0) {
+            if (Object.prototype.hasOwnProperty.call(res.data[0], 'sync_updated_at')) {
+                this._hasSyncCols = true;
+            }
+            for (const row of res.data) {
+                const ts = row?.sync_updated_at ? String(row.sync_updated_at) : '';
+                if (ts && (!maxSync || ts > maxSync)) maxSync = ts;
             }
         }
-        return { data: allRows, error: null, truncated };
+        return {
+            ...res,
+            mode: useDelta ? 'delta' : 'full',
+            maxSyncUpdatedAt: maxSync || sinceIso || new Date().toISOString()
+        };
     },
 
     async upsertRows(table, rows, conflictCol) {
         if (!supabaseClient || !rows || !rows.length) return [];
+        const payloadRows = (this._hasSyncCols && (table === 'master_barang' || table === 'warehouses'))
+            ? rows.map(r => ({ ...r, deleted_at: null, deleted_by: '' }))
+            : rows;
         const { data, error } = await supabaseClient
             .from(table)
-            .upsert(rows, { onConflict: conflictCol })
+            .upsert(payloadRows, { onConflict: conflictCol })
             .select();
         if (error) {
             const msg = String(error.message || '');
@@ -331,11 +372,51 @@ window.ACM_SupabaseSync = {
 
     async deleteRowDirect(table, pkCol, pkVal) {
         if (!supabaseClient || !pkVal) return true;
+        if (this._supportsSoftDelete !== false) {
+            const { error } = await supabaseClient
+                .from(table)
+                .update({
+                    deleted_at: new Date().toISOString(),
+                    deleted_by: this.currentUser || this.userEmail || 'SYSTEM'
+                })
+                .eq(pkCol, pkVal);
+            if (!error) return true;
+            const msg = String(error.message || '').toLowerCase();
+            if (!msg.includes('deleted_at') && !msg.includes('deleted_by') && !msg.includes('schema cache')) {
+                throw new Error(`[${table} delete] ${error.message}`);
+            }
+            this._supportsSoftDelete = false;
+        }
         const { error } = await supabaseClient
             .from(table)
             .delete()
             .eq(pkCol, pkVal);
         if (error) throw new Error(`[${table} delete] ${error.message}`);
+        return true;
+    },
+
+    async softDeleteRowsIn(table, col, vals) {
+        if (!supabaseClient || !Array.isArray(vals) || vals.length === 0) return true;
+        if (this._supportsSoftDelete !== false) {
+            const { error } = await supabaseClient
+                .from(table)
+                .update({
+                    deleted_at: new Date().toISOString(),
+                    deleted_by: this.currentUser || this.userEmail || 'SYSTEM'
+                })
+                .in(col, vals);
+            if (!error) return true;
+            const msg = String(error.message || '').toLowerCase();
+            if (!msg.includes('deleted_at') && !msg.includes('deleted_by') && !msg.includes('schema cache')) {
+                throw new Error(`[${table} batch delete] ${error.message}`);
+            }
+            this._supportsSoftDelete = false;
+        }
+        const { error } = await supabaseClient
+            .from(table)
+            .delete()
+            .in(col, vals);
+        if (error) throw new Error(`[${table} batch delete] ${error.message}`);
         return true;
     },
 
@@ -652,6 +733,19 @@ window.ACM_SupabaseSync = {
                 }
             } else if (evt === 'INSERT' || evt === 'UPDATE') {
                 if (!payload.new) return false;
+                if (payload.new.sync_updated_at) {
+                    if (!this._tableCursors) this._tableCursors = {};
+                    const ts = String(payload.new.sync_updated_at);
+                    if (!this._tableCursors[tbl] || ts > this._tableCursors[tbl]) {
+                        this._tableCursors[tbl] = ts;
+                    }
+                }
+                if (payload.new.deleted_at) {
+                    return this.applyRealtimePayload(tbl, {
+                        eventType: 'DELETE',
+                        old: { [meta.pkDb]: payload.new[meta.pkDb] }
+                    });
+                }
                 const mapped = this[meta.mapper](payload.new);
                 const pkVal = mapped[meta.pkApp] || (meta.altPkApp ? mapped[meta.altPkApp] : '');
                 if (!pkVal) return false;
@@ -809,7 +903,56 @@ window.ACM_SupabaseSync = {
         }
     },
 
-    async pullTablesFromSupabase(tableNames, showFeedback = false) {
+    applyDeltaTableData(deltaMap) {
+        if (!deltaMap || typeof deltaMap !== 'object') return false;
+        const orderedTables = [
+            'master_projects', 'warehouses', 'subconts', 'subcont_rates',
+            ...Object.keys(deltaMap).filter(t => !['master_projects', 'warehouses', 'subconts', 'subcont_rates'].includes(t))
+        ];
+
+        const restricted = typeof this.isRegionRestricted === 'function' ? this.isRegionRestricted() : false;
+        let hasAnyChange = false;
+        const fallbackFullTables = [];
+
+        orderedTables.forEach((tbl) => {
+            const rows = deltaMap[tbl];
+            if (!Array.isArray(rows) || rows.length === 0) return;
+
+            if (restricted && (tbl === 'subconts' || tbl === 'subcont_rates')) {
+                fallbackFullTables.push(tbl);
+                return;
+            }
+
+            const meta = this.TABLE_SYNC_META[tbl];
+            if (!meta) return;
+
+            rows.forEach((r) => {
+                if (!r) return;
+                hasAnyChange = true;
+                if (r.deleted_at) {
+                    this.applyRealtimePayload(tbl, {
+                        eventType: 'DELETE',
+                        old: { [meta.pkDb]: r[meta.pkDb] }
+                    });
+                } else {
+                    this.applyRealtimePayload(tbl, {
+                        eventType: 'UPDATE',
+                        new: r
+                    });
+                }
+            });
+        });
+
+        if (fallbackFullTables.length > 0) {
+            this.pullTablesFromSupabase(fallbackFullTables, false, true).catch(() => {});
+        }
+        if (hasAnyChange && typeof this.invalidateMemo === 'function') {
+            this.invalidateMemo();
+        }
+        return hasAnyChange;
+    },
+
+    async pullTablesFromSupabase(tableNames, showFeedback = false, forceFull = false) {
         if (!supabaseClient || !Array.isArray(tableNames) || tableNames.length === 0) return false;
 
         if (window._acmActivePullPromise) {
@@ -817,6 +960,9 @@ window.ACM_SupabaseSync = {
         }
 
         const isFullPull = tableNames.length >= this.getRequiredSyncTablesForRole().length;
+        const restricted = typeof this.isRegionRestricted === 'function' ? this.isRegionRestricted() : false;
+        const cursors = this._tableCursors || {};
+
         const runPull = async () => {
             this.isSyncingSupabase = true;
             this.supabaseSyncStatus = 'Syncing';
@@ -824,7 +970,22 @@ window.ACM_SupabaseSync = {
                 const results = await Promise.all(
                     tableNames.map(async (tbl) => {
                         try {
-                            const res = await this.fetchTableRows(tbl);
+                            const meta = this.TABLE_SYNC_META?.[tbl];
+                            const hasLocalArr = meta && Array.isArray(this[meta.prop]);
+                            const canDelta = !forceFull
+                                && this._supportsIncrementalSync !== false
+                                && Boolean(cursors[tbl])
+                                && hasLocalArr
+                                && !(restricted && (tbl === 'subconts' || tbl === 'subcont_rates'));
+
+                            let sinceIso = '';
+                            if (canDelta) {
+                                const ms = Date.parse(cursors[tbl]);
+                                if (!isNaN(ms)) {
+                                    sinceIso = new Date(Math.max(0, ms - 5000)).toISOString();
+                                }
+                            }
+                            const res = await this.fetchTableRows(tbl, sinceIso);
                             return { tbl, ...res };
                         } catch (err) {
                             return { tbl, data: null, error: err };
@@ -832,10 +993,14 @@ window.ACM_SupabaseSync = {
                     })
                 );
 
-                const resMap = {};
+                const fullResMap = {};
+                const deltaResMap = {};
                 const failedTables = [];
                 const truncatedTables = [];
                 let anyTableSucceeded = false;
+                let totalDeltaRows = 0;
+
+                if (!this._tableCursors) this._tableCursors = {};
 
                 results.forEach((res) => {
                     if (res.error) {
@@ -843,7 +1008,18 @@ window.ACM_SupabaseSync = {
                         console.warn(`[Supabase Pull] Tabel "${res.tbl}" gagal dimuat:`, res.error);
                     } else {
                         anyTableSucceeded = true;
-                        resMap[res.tbl] = Array.isArray(res.data) ? res.data : [];
+                        const rows = Array.isArray(res.data) ? res.data : [];
+                        if (res.maxSyncUpdatedAt) {
+                            this._tableCursors[res.tbl] = res.maxSyncUpdatedAt;
+                        }
+                        if (res.mode === 'delta') {
+                            if (rows.length > 0) {
+                                deltaResMap[res.tbl] = rows;
+                                totalDeltaRows += rows.length;
+                            }
+                        } else {
+                            fullResMap[res.tbl] = rows.filter(r => !r?.deleted_at);
+                        }
                         if (res.truncated) truncatedTables.push(res.tbl);
                     }
                 });
@@ -863,20 +1039,38 @@ window.ACM_SupabaseSync = {
                     throw new Error(failedTables[0].message);
                 }
                 if (!this.isLoggedIn) return false;
-                this.applyPulledTableData(resMap);
-                this.saveLocalSnapshot(resMap).catch(() => {});
+
+                const hasFullTables = Object.keys(fullResMap).length > 0;
+                const hasDeltaTables = totalDeltaRows > 0;
+
+                if (hasFullTables) {
+                    this.applyPulledTableData(fullResMap);
+                }
+                if (hasDeltaTables) {
+                    this.applyDeltaTableData(deltaResMap);
+                }
+                if (hasFullTables || hasDeltaTables) {
+                    this.saveLocalSnapshot(fullResMap, deltaResMap).catch(() => {});
+                }
 
                 const criticalErrors = failedTables.filter(f => ['master_projects', 'subconts'].includes(f.table));
                 if (criticalErrors.length > 0) {
                     this.showToast('Gagal memuat ' + criticalErrors.map(e => e.table).join(', ') + ': ' + criticalErrors[0].message);
                 } else if (showFeedback) {
-                    this.showToast('Data terbaru (' + this.userRegion() + ') berhasil ditarik dari Supabase!');
+                    const msg = hasFullTables
+                        ? ('Data terbaru (' + this.userRegion() + ') berhasil ditarik dari Supabase!')
+                        : (totalDeltaRows > 0
+                            ? ('Sinkron cepat: ' + totalDeltaRows + ' perubahan baru diperbarui!')
+                            : 'Data sudah paling baru (0 perubahan).');
+                    this.showToast(msg);
                 }
 
                 this.supabaseReady = true;
                 this.supabaseSyncStatus = failedTables.length > 0 ? 'Partial' : 'Connected';
                 this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
-                this.scheduleIconRefresh();
+                if (hasFullTables || hasDeltaTables) {
+                    this.scheduleIconRefresh();
+                }
                 return true;
             } catch (err) {
                 console.error('Supabase pull error:', err);
@@ -917,8 +1111,12 @@ window.ACM_SupabaseSync = {
         });
     },
 
-    async saveLocalSnapshot(resMap) {
-        if (!this.currentUserId || !resMap || typeof resMap !== 'object') return;
+    async saveLocalSnapshot(fullMap, deltaMap = null) {
+        if (!this.currentUserId) return;
+        const hasFull = fullMap && typeof fullMap === 'object' && Object.keys(fullMap).length > 0;
+        const hasDelta = deltaMap && typeof deltaMap === 'object' && Object.keys(deltaMap).length > 0;
+        if (!hasFull && !hasDelta) return;
+
         const db = await this._openIdbCache();
         if (!db) return;
         try {
@@ -930,7 +1128,34 @@ window.ACM_SupabaseSync = {
                 g.onsuccess = () => res(g.result || {});
                 g.onerror = () => res({});
             });
-            store.put({ ...existing, ...resMap, _savedAt: Date.now() }, key);
+
+            const nextSnap = { ...existing, ...(fullMap || {}) };
+            if (hasDelta) {
+                Object.keys(deltaMap).forEach((tbl) => {
+                    const deltaRows = deltaMap[tbl];
+                    const pkDb = this.TABLE_SYNC_META?.[tbl]?.pkDb || 'id';
+                    if (!Array.isArray(deltaRows) || deltaRows.length === 0) return;
+
+                    const baseArr = Array.isArray(nextSnap[tbl]) ? nextSnap[tbl] : [];
+                    const rowMap = new Map();
+                    baseArr.forEach(r => {
+                        if (r && r[pkDb] !== undefined && r[pkDb] !== null && !r.deleted_at) {
+                            rowMap.set(String(r[pkDb]), r);
+                        }
+                    });
+                    deltaRows.forEach(r => {
+                        if (!r || r[pkDb] === undefined || r[pkDb] === null) return;
+                        const k = String(r[pkDb]);
+                        if (r.deleted_at) rowMap.delete(k);
+                        else rowMap.set(k, r);
+                    });
+                    nextSnap[tbl] = Array.from(rowMap.values());
+                });
+            }
+
+            nextSnap._tableCursors = { ...(existing._tableCursors || {}), ...(this._tableCursors || {}) };
+            nextSnap._savedAt = Date.now();
+            store.put(nextSnap, key);
         } catch (_) {}
     },
 
@@ -947,7 +1172,10 @@ window.ACM_SupabaseSync = {
                 g.onerror = () => res(null);
             });
             if (snap && typeof snap === 'object') {
-                const { _savedAt, ...tablesOnly } = snap;
+                const { _savedAt, _tableCursors, ...tablesOnly } = snap;
+                if (_tableCursors && typeof _tableCursors === 'object') {
+                    this._tableCursors = { ..._tableCursors };
+                }
                 if (Object.keys(tablesOnly).length > 0) {
                     this.applyPulledTableData(tablesOnly);
                     return true;
@@ -966,10 +1194,10 @@ window.ACM_SupabaseSync = {
         } catch (_) {}
     },
 
-    async pullFromSupabase(showFeedback = false) {
+    async pullFromSupabase(showFeedback = false, forceFull = false) {
         const allTables = this.getRequiredSyncTablesForRole();
-        if (showFeedback || allTables.length <= 10) {
-            const ok = await this.pullTablesFromSupabase(allTables, showFeedback);
+        if (showFeedback || forceFull || allTables.length <= 10) {
+            const ok = await this.pullTablesFromSupabase(allTables, showFeedback, forceFull);
             return ok;
         }
         const heavyBgTables = new Set([
@@ -980,10 +1208,10 @@ window.ACM_SupabaseSync = {
         const coreTables = allTables.filter(t => !heavyBgTables.has(t));
         const bgTables = allTables.filter(t => heavyBgTables.has(t));
 
-        const ok = await this.pullTablesFromSupabase(coreTables, false);
+        const ok = await this.pullTablesFromSupabase(coreTables, false, false);
         if (ok && bgTables.length > 0 && this.isLoggedIn) {
             setTimeout(() => {
-                if (this.isLoggedIn) this.pullTablesFromSupabase(bgTables, false);
+                if (this.isLoggedIn) this.pullTablesFromSupabase(bgTables, false, false);
             }, 120);
         }
         return ok;
@@ -1102,8 +1330,8 @@ window.ACM_SupabaseSync = {
         this.showToast('Koneksi Supabase diputuskan.');
     },
 
-    async manualSyncSupabase() {
-        await this.pullFromSupabase(true);
+    async manualSyncSupabase(forceFull = false) {
+        await this.pullFromSupabase(true, Boolean(forceFull));
     },
 
     copySupabaseSetupSql() {
