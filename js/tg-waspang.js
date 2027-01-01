@@ -11,17 +11,50 @@ function tgWaspangApp() {
         tgUserPreview: null,
         tgStatusMessage: 'Menghubungkan dengan Telegram...',
         tgAllowedMutasiTypes: ['MASUK', 'KELUAR_SUBCONT', 'RETURN_SUBCONT'],
+        tgPermitSubView: 'projects', // 'projects' | 'logs'
+
+        getTgAvailableTabs() {
+            const tabs = [];
+            if (typeof this.canAccessTab === 'function') {
+                if (this.canAccessTab('waspang-daily')) {
+                    tabs.push({
+                        id: 'waspang-daily',
+                        label: 'Update',
+                        icon: 'clipboard-check',
+                        activeCls: 'bg-amber-600 text-white font-semibold'
+                    });
+                }
+                if (this.canAccessTab('prj-permit')) {
+                    tabs.push({
+                        id: 'prj-permit',
+                        label: 'Update Permit',
+                        icon: 'file-signature',
+                        activeCls: 'bg-sky-600 text-white font-semibold'
+                    });
+                }
+                if (this.canAccessTab('wh-mutasi')) {
+                    tabs.push({
+                        id: 'wh-mutasi',
+                        label: 'Mutasi Barang',
+                        icon: 'arrow-left-right',
+                        activeCls: 'bg-purple-600 text-white font-semibold'
+                    });
+                }
+            }
+            return tabs;
+        },
 
         getDefaultTgTab() {
             if (typeof this.canAccessTab === 'function') {
                 if (this.canAccessTab('waspang-daily')) return 'waspang-daily';
+                if (this.canAccessTab('prj-permit')) return 'prj-permit';
                 if (this.canAccessTab('wh-mutasi')) return 'wh-mutasi';
             }
             return 'waspang-daily';
         },
 
         switchTgTab(tab) {
-            if (tab !== 'waspang-daily' && tab !== 'wh-mutasi') return;
+            if (!['waspang-daily', 'prj-permit', 'wh-mutasi'].includes(tab)) return;
             if (typeof this.canAccessTab === 'function' && !this.canAccessTab(tab)) {
                 this.showToast('Akses ditolak: Akun Anda tidak memiliki izin membuka menu ini.');
                 return;
@@ -36,6 +69,10 @@ function tgWaspangApp() {
                 } else if (!this.formWarehouseTx?.gudangId && (this.warehouses || []).length > 0) {
                     this.formWarehouseTx.gudangId = this.warehouses[0].id;
                     this.onWarehouseTxGudangOrModeChange();
+                }
+            } else if (tab === 'prj-permit') {
+                if (this.permitForm && !this.permitForm.tanggal) {
+                    this.permitForm.tanggal = new Date().toISOString().split('T')[0];
                 }
             }
             this.scheduleIconRefresh();
@@ -107,6 +144,7 @@ function tgWaspangApp() {
                 this.$watch('currentTab', refresh);
                 this.$watch('activeModal', refresh);
                 this.$watch('waspangLogs', refresh);
+                this.$watch('permitLogs', refresh);
                 this.$watch('warehouseTransactions', refresh);
                 this.$watch('warehouses', (list) => {
                     if (Array.isArray(list) && list.length > 0 && this.formWarehouseTx && !this.formWarehouseTx.gudangId) {
@@ -242,6 +280,19 @@ function tgWaspangApp() {
             const prevCount = (this.waspangLogs || []).length;
             await this.submitWaspangDaily();
             if ((this.waspangLogs || []).length > prevCount) {
+                try {
+                    window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('success');
+                } catch (_) {}
+            }
+        },
+
+        async submitPermitFromTg() {
+            const prevCount = (this.permitLogs || []).length;
+            await this.savePermitUpdate();
+            if ((this.permitLogs || []).length > prevCount) {
+                if (this.$refs?.permitFileInput) {
+                    this.$refs.permitFileInput.value = '';
+                }
                 try {
                     window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('success');
                 } catch (_) {}
