@@ -2298,26 +2298,46 @@ window.ACM_ExportPdf = {
         });
 
         rows.push({ type: 'section', no: 'B.', label: 'CIVIL WORK & DOCUMENT CONTROL' });
-        (rep.cwRows || []).forEach(r => {
-            const isWarn = r.label === 'TTD KLIEN' || r.label === 'MENUNGGU FORM OPNAME';
-            rows.push({
-                type: isWarn ? 'warn' : 'data',
-                no: '',
-                label: r.label,
-                pCnt: fmtNum(r.prev?.count, false),
-                pVal: fmtNum(r.prev?.boqFinal, false),
-                cCnt: fmtNum(r.curr?.count, false),
-                cVal: fmtNum(r.curr?.boqFinal, false),
-                piutang: fmtNum(r.piutang, false),
-                pct: fmtPct(r.pctPiutang, (Number(r.piutang) || 0) > 0),
-                linkCurr: true
+        if (!this.dcSectionCollapse?.B) {
+            (rep.cwRows || []).forEach(r => {
+                const isWarn = r.label === 'TTD KLIEN' || r.label === 'MENUNGGU FORM OPNAME';
+                rows.push({
+                    type: isWarn ? 'warn' : 'data',
+                    no: '',
+                    label: r.label,
+                    pCnt: fmtNum(r.prev?.count, false),
+                    pVal: fmtNum(r.prev?.boqFinal, false),
+                    cCnt: fmtNum(r.curr?.count, false),
+                    cVal: fmtNum(r.curr?.boqFinal, false),
+                    piutang: fmtNum(r.piutang, false),
+                    pct: fmtPct(r.pctPiutang, (Number(r.piutang) || 0) > 0),
+                    linkCurr: true
+                });
             });
-        });
+        }
+
+        rows.push({ type: 'section_c', no: 'C.', label: 'PERMIT / SND ORDER' });
+        if (!this.dcSectionCollapse?.C) {
+            (rep.permitSndRows || []).forEach(r => {
+                rows.push({
+                    type: 'c_row',
+                    no: '',
+                    label: r.label,
+                    pCnt: fmtNum(r.prev?.count, false),
+                    pVal: fmtNum(r.prev?.boqFinal, false),
+                    cCnt: fmtNum(r.curr?.count, false),
+                    cVal: fmtNum(r.curr?.boqFinal, false),
+                    piutang: fmtNum(r.piutang, false),
+                    pct: fmtPct(r.pctPiutang, (Number(r.piutang) || 0) > 0),
+                    linkCurr: true
+                });
+            });
+        }
 
         rows.push({
             type: 'section',
-            no: 'C.',
-            label: 'PLAN PROJECT',
+            no: 'D.',
+            label: 'PLAN PROJECT (DI LUAR TOTAL ORDER)',
             pCnt: fmtNum(rep.planTotalPrev?.count, false),
             pVal: fmtNum(rep.planTotalPrev?.boqFinal, false),
             cCnt: fmtNum(rep.planTotalCurr?.count, false),
@@ -2326,20 +2346,22 @@ window.ACM_ExportPdf = {
             pct: '',
             linkCurr: true
         });
-        (rep.planRows || []).forEach(r => {
-            rows.push({
-                type: 'data',
-                no: '',
-                label: r.label,
-                pCnt: fmtNum(r.prev?.count, false),
-                pVal: fmtNum(r.prev?.boqFinal, false),
-                cCnt: fmtNum(r.curr?.count, false),
-                cVal: fmtNum(r.curr?.boqFinal, false),
-                piutang: '',
-                pct: '',
-                linkCurr: true
+        if (!this.dcSectionCollapse?.D) {
+            (rep.planRows || []).forEach(r => {
+                rows.push({
+                    type: 'data',
+                    no: '',
+                    label: r.label,
+                    pCnt: fmtNum(r.prev?.count, false),
+                    pVal: fmtNum(r.prev?.boqFinal, false),
+                    cCnt: fmtNum(r.curr?.count, false),
+                    cVal: fmtNum(r.curr?.boqFinal, false),
+                    piutang: '',
+                    pct: '',
+                    linkCurr: true
+                });
             });
-        });
+        }
 
         const scale = 2;
         const pageW = 1120;
@@ -2482,6 +2504,8 @@ window.ACM_ExportPdf = {
         rows.forEach((r) => {
             let bg = '#ffffff';
             if (r.type === 'section') bg = '#dbeafe';
+            else if (r.type === 'section_c') bg = '#fde68a';
+            else if (r.type === 'c_row') bg = '#fffbeb';
             else if (r.type === 'total') bg = '#f1f5f9';
             else if (r.type === 'subtotal') bg = '#f8fafc';
             else if (r.type === 'warn') bg = '#fef9c3';
@@ -2501,7 +2525,7 @@ window.ACM_ExportPdf = {
             }
             ctx.stroke();
 
-            const isBold = r.type === 'section' || r.type === 'total' || r.type === 'subtotal';
+            const isBold = r.type === 'section' || r.type === 'section_c' || r.type === 'total' || r.type === 'subtotal';
             ctx.font = (isBold ? 'bold ' : '500 ') + '11px Inter, system-ui, sans-serif';
             ctx.fillStyle = '#0f172a';
             const midY = curY + rowH / 2;
