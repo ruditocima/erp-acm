@@ -83,6 +83,15 @@
 
             <div class="max-w-xl mx-auto px-3.5 pt-3 space-y-3.5">
 
+                <!-- BANNER ANTRIAN OFFLINE -->
+                <div x-show="tgOfflineQueue && tgOfflineQueue.length > 0"
+                     class="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-between gap-2 text-xs text-amber-200">
+                    <span><strong x-text="tgOfflineQueue.length"></strong> data tersimpan offline menunggu sinyal.</span>
+                    <button type="button" @click="flushTgOfflineQueue()" :disabled="tgFlushingQueue"
+                            class="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[11px] font-semibold shrink-0"
+                            x-text="tgFlushingQueue ? 'Mengirim...' : 'Kirim Sekarang'"></button>
+                </div>
+
                 <!-- NAVIGASI TAB MINI APP -->
                 <div x-show="getTgAvailableTabs().length > 0"
                      class="grid gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800"
