@@ -2309,22 +2309,21 @@ window.ACM_ExportPdf = {
             pct: fmtPct(rep.cwTotalPctPiutang, (Number(rep.cwTotalPiutang) || 0) > 0),
             linkCurr: true
         });
-        if (!this.dcSectionCollapse?.B) {
-            (rep.cwRows || []).forEach(r => {
-                rows.push({
-                    type: 'data',
-                    no: '',
-                    label: r.label,
-                    pCnt: fmtNum(r.prev?.count, false),
-                    pVal: fmtNum(r.prev?.boqFinal, false),
-                    cCnt: fmtNum(r.curr?.count, false),
-                    cVal: fmtNum(r.curr?.boqFinal, false),
-                    piutang: fmtNum(r.piutang, false),
-                    pct: fmtPct(r.pctPiutang, (Number(r.piutang) || 0) > 0),
-                    linkCurr: true
-                });
+        (rep.cwRows || []).forEach(r => {
+            if (this.dcSectionCollapse?.B && r.label !== 'IMPLEMENTASI') return;
+            rows.push({
+                type: 'data',
+                no: '',
+                label: r.label,
+                pCnt: fmtNum(r.prev?.count, false),
+                pVal: fmtNum(r.prev?.boqFinal, false),
+                cCnt: fmtNum(r.curr?.count, false),
+                cVal: fmtNum(r.curr?.boqFinal, false),
+                piutang: fmtNum(r.piutang, false),
+                pct: fmtPct(r.pctPiutang, (Number(r.piutang) || 0) > 0),
+                linkCurr: true
             });
-        }
+        });
 
         rows.push({
             type: 'section',
