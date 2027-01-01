@@ -949,9 +949,27 @@ window.ACM_ModulesProjectMaster = {
                     subcont_ids: Array.isArray(prj.subcontIds) ? prj.subcontIds : []
                 };
 
+                let renamedAtomically = false;
+                if (newCode !== oldCode) {
+                    const { error: rpcErr } = await supabaseClient.rpc('rename_project_code', {
+                        p_old_code: oldCode,
+                        p_new_code: newCode,
+                        p_new_name: newName
+                    });
+                    if (!rpcErr) {
+                        renamedAtomically = true;
+                    } else {
+                        const rpcMsg = String(rpcErr.message || '').toLowerCase();
+                        if (!rpcMsg.includes('does not exist') && !rpcMsg.includes('could not find the function')) {
+                            throw rpcErr;
+                        }
+                    }
+                }
+
+                const lookupKode = renamedAtomically ? newCode : oldCode;
                 const runUpdate = async (updObj) => prj.id
                     ? await supabaseClient.from('master_projects').update(updObj).eq('id', prj.id).select().single()
-                    : await supabaseClient.from('master_projects').update(updObj).eq('kode_project', oldCode).select().single();
+                    : await supabaseClient.from('master_projects').update(updObj).eq('kode_project', lookupKode).select().single();
 
                 let res = await runUpdate(dbUpdate);
                 if (res.error && (String(res.error.message || '').includes('tipe') || String(res.error.message || '').includes('start_date') || String(res.error.message || '').includes('finish_date') || String(res.error.message || '').includes('schema cache'))) {
@@ -961,14 +979,14 @@ window.ACM_ModulesProjectMaster = {
 
                 if (res.error) {
                     if (res.error.code === '23503') {
-                        throw new Error('Foreign key di Supabase memblokir perubahan Kode Project. Tambahkan ON UPDATE CASCADE atau biarkan Kode Project tetap sama.');
+                        throw new Error('Foreign key memblokir perubahan Kode Project. Jalankan SQL fungsi rename_project_code terlebih dahulu.');
                     }
                     throw res.error;
                 }
                 if (!res.data) throw new Error('Baris tidak terupdate di database. Periksa RLS policy.');
                 if (res.data.id) prj.id = res.data.id;
 
-                if (newCode !== oldCode) {
+                if (newCode !== oldCode && !renamedAtomically) {
                     const childUpdates = [
                         { table: 'project_boq_lines', payload: { kode_project: newCode } },
                         { table: 'subcont_boq_lines', payload: { kode_project: newCode } },
