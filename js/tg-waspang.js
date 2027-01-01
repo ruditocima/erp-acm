@@ -42,6 +42,55 @@ function tgWaspangApp() {
             this.saveTgOfflineQueue();
         },
 
+        async handleFileUpload(event, target) {
+            if (navigator.onLine) {
+                return await base.handleFileUpload.call(this, event, target);
+            }
+            const inputEl = event?.target;
+            const file = inputEl?.files?.[0];
+            if (!file) return;
+            try {
+                const payloadFile = await this._readFileAsBase64Payload(file);
+                const localPreviewUrl = 'data:' + payloadFile.mimeType + ';base64,' + payloadFile.base64;
+                if (target === 'waspang') {
+                    this.waspangForm._offlineFile = payloadFile;
+                    this.waspangForm.attachmentUrl = localPreviewUrl;
+                    this.waspangForm.attachmentName = payloadFile.fileName;
+                } else if (target === 'permit') {
+                    this.permitForm._offlineFile = payloadFile;
+                    this.permitForm.attachmentUrl = localPreviewUrl;
+                    this.permitForm.attachmentName = payloadFile.fileName;
+                }
+                this.showToast('Offline: Foto dikompres & disimpan lokal, akan diunggah otomatis saat online.');
+            } catch (err) {
+                if (inputEl) inputEl.value = '';
+                this.showToast('Gagal memproses foto offline: ' + (err.message || err));
+            }
+        },
+
+        async _uploadQueuedOfflineFile(payload, moduleName) {
+            if (!payload?._offlineFile || !supabaseClient) return;
+            const pf = payload._offlineFile;
+            const datePrefix = new Date().toISOString().split('T')[0];
+            const finalName = datePrefix + '_' + pf.fileName;
+            const fnName = typeof GDRIVE_EDGE_FUNCTION !== 'undefined' ? GDRIVE_EDGE_FUNCTION : 'gdrive-upload';
+            const { data: json, error: fnErr } = await supabaseClient.functions.invoke(fnName, {
+                body: {
+                    fileName: finalName,
+                    mimeType: pf.mimeType,
+                    base64: pf.base64,
+                    moduleName,
+                    kodeProject: payload.kodeProject || ''
+                }
+            });
+            if (fnErr || !json || !json.ok || !json.viewUrl) {
+                throw new Error(fnErr?.message || json?.error || 'Gagal upload foto antrian offline.');
+            }
+            payload.attachmentUrl = json.viewUrl;
+            payload.attachmentName = json.fileName || finalName;
+            delete payload._offlineFile;
+        },
+
         async flushTgOfflineQueue() {
             if (this.tgFlushingQueue || !navigator.onLine || !this.isLoggedIn) return;
             this.loadTgOfflineQueue();
@@ -53,12 +102,16 @@ function tgWaspangApp() {
                 while (this.tgOfflineQueue.length > 0 && navigator.onLine) {
                     const item = this.tgOfflineQueue[0];
                     if (item.kind === 'waspang') {
-                        this.waspangForm = { ...item.payload };
+                        const draft = { ...item.payload };
+                        await this._uploadQueuedOfflineFile(draft, 'Waspang');
+                        this.waspangForm = draft;
                         const before = (this.waspangLogs || []).length;
                         await this.submitWaspangDaily();
                         if ((this.waspangLogs || []).length <= before) break;
                     } else if (item.kind === 'permit') {
-                        this.permitForm = { ...item.payload };
+                        const draft = { ...item.payload };
+                        await this._uploadQueuedOfflineFile(draft, 'Permit');
+                        this.permitForm = draft;
                         const before = (this.permitLogs || []).length;
                         await this.savePermitUpdate();
                         if ((this.permitLogs || []).length <= before) break;
@@ -75,6 +128,8 @@ function tgWaspangApp() {
                 if (sent > 0) {
                     this.showToast(sent + ' data offline berhasil dikirim ke server!');
                 }
+            } catch (err) {
+                this.showToast('Gagal sinkron antrian offline: ' + (err.message || err));
             } finally {
                 this.tgFlushingQueue = false;
                 this.scheduleIconRefresh();
