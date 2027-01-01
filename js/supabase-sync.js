@@ -58,6 +58,7 @@ window.ACM_SupabaseSync = {
                 'prj-keuangan-summary': ['project_doc_status', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'subcont_invoices', 'client_invoices', 'finance_transactions', 'reimbursements'],
                 'prj-keuangan-detail': ['project_doc_status', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'subcont_invoices', 'client_invoices', 'finance_transactions', 'reimbursements'],
                 'prj-keuangan-monthly': ['project_doc_status', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'subcont_invoices', 'client_invoices', 'finance_transactions', 'reimbursements'],
+                'prj-analisa-keuangan': ['project_doc_status', 'project_doc_logs', 'project_permit_logs', 'project_snd_logs', 'project_boq_lines', 'subcont_boq_lines', 'subcont_invoices', 'client_invoices', 'client_ba_rekon_documents', 'finance_transactions', 'reimbursements'],
                 'reimburse-submit': ['reimbursements'],
                 'prj-rekon-client': ['khs_versions', 'khs_items', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'waspang_logs', 'warehouses', 'master_barang', 'warehouse_transactions', 'client_invoices', 'client_ba_rekon_documents'],
                 'prj-subcont': ['khs_items', 'subcont_rates', 'subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
