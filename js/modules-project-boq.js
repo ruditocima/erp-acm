@@ -355,6 +355,11 @@ window.ACM_ModulesProjectBoq = {
             this.showToast(this.boqFormError);
             return;
         }
+        if (typeof this.isClientBaRekonApproved === 'function' && this.isClientBaRekonApproved(this.selectedBoqProject)) {
+            this.boqFormError = 'Terkunci: BA Rekon Klien untuk project ini sudah Approved dan tidak dapat ditambah lagi.';
+            this.showToast(this.boqFormError);
+            return;
+        }
         const items = Array.isArray(this.formBoqKhs?.items) ? this.formBoqKhs.items : [];
         if (items.length === 0) {
             this.boqFormError = 'Pilih minimal 1 designator dari daftar KHS terlebih dahulu.';
@@ -460,6 +465,10 @@ window.ACM_ModulesProjectBoq = {
         if (this.isSubmitting) return;
         const line = (this.projectBoqLines || []).find(l => l.id === this.formAdendum.id);
         if (!line) return;
+        if (typeof this.isClientBaRekonApproved === 'function' && this.isClientBaRekonApproved(line.kodeProject)) {
+            this.showToast('Terkunci: BA Rekon Klien sudah Approved sehingga adendum tidak dapat dilakukan.');
+            return;
+        }
 
         const oldVol = Number(line.volAwal) || 0;
         const oldMat = Number(line.hargaMaterial) || 0;
