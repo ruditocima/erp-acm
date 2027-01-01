@@ -457,7 +457,7 @@ window.ACM_SupabaseSync = {
         });
         this.masterProject.forEach(p => {
             if (!p) return;
-            if ((!p.statusPermit || p.statusPermit === 'BELUM MULAI') && latestPermit[p.kodeProject]) {
+            if ((!p.statusPermit || p.statusPermit === 'BELUM MULAI' || p.statusPermit === '01. TIDAK PERLU PERMIT') && latestPermit[p.kodeProject]) {
                 p.statusPermit = latestPermit[p.kodeProject];
             }
             if ((!p.statusSnd || p.statusSnd === 'BELUM MULAI' || p.statusSnd === '01.BELUM MULAI' || p.statusSnd === '01. BELUM MULAI') && latestSnd[p.kodeProject]) {
@@ -480,7 +480,7 @@ window.ACM_SupabaseSync = {
             if (!existing) {
                 this.projectDocStatus.push({
                     kodeProject: kode,
-                    status: latestDoc[kode].status || 'BELUM LENGKAP',
+                    status: latestDoc[kode].status || 'BELUM MULAI',
                     statusPo: latestDoc[kode].statusPo || '',
                     updatedBy: latestDoc[kode].updatedBy || '',
                     updatedAt: latestDoc[kode].updatedAt || ''
