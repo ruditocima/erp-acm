@@ -421,12 +421,19 @@
                                             </tr>
 
                                             <!-- B. CIVIL WORK & DOCUMENT CONTROL -->
-                                            <tr class="bg-slate-900/80 font-semibold text-sky-300">
+                                            <tr @click="dcSectionCollapse.B = !dcSectionCollapse.B"
+                                                class="bg-slate-900/80 hover:bg-slate-900 font-semibold text-sky-300 cursor-pointer select-none transition">
                                                 <td class="text-center font-mono">B.</td>
-                                                <td colspan="7">CIVIL WORK &amp; DOCUMENT CONTROL</td>
+                                                <td colspan="7">
+                                                    <div class="flex items-center justify-between gap-2">
+                                                        <span>CIVIL WORK &amp; DOCUMENT CONTROL</span>
+                                                        <span class="text-[10px] font-normal text-sky-300/80 font-mono"
+                                                              x-text="dcSectionCollapse.B ? '▸ Tampilkan (12 baris)' : '▾ Sembunyikan'"></span>
+                                                    </div>
+                                                </td>
                                             </tr>
                                             <template x-for="row in dcRep.cwRows" :key="'dc-cw-' + row.label">
-                                                <tr>
+                                                <tr x-show="!dcSectionCollapse.B">
                                                     <td></td>
                                                     <td class="text-slate-200" x-text="row.label"></td>
                                                     <td class="text-right font-mono text-slate-300" x-text="row.prev.count || '-'"></td>
@@ -444,19 +451,57 @@
                                                 </tr>
                                             </template>
 
-                                            <!-- C. PLAN PROJECT (NON-SND / NON-PERMIT) -->
-                                            <tr class="bg-slate-900/80 font-semibold text-indigo-300">
+                                            <!-- C. PERMIT / SND ORDER -->
+                                            <tr @click="dcSectionCollapse.C = !dcSectionCollapse.C"
+                                                class="bg-amber-950/40 hover:bg-amber-950/60 font-semibold text-amber-300 cursor-pointer select-none transition">
                                                 <td class="text-center font-mono">C.</td>
-                                                <td>PLAN PROJECT (DI LUAR TOTAL ORDER)</td>
+                                                <td colspan="7">
+                                                    <div class="flex items-center justify-between gap-2">
+                                                        <span>PERMIT / SND ORDER</span>
+                                                        <span class="text-[10px] font-normal text-amber-300/80 font-mono"
+                                                              x-text="dcSectionCollapse.C ? '▸ Tampilkan (3 baris)' : '▾ Sembunyikan'"></span>
+                                                    </div>
+                                                </td>
+                                            </tr>
+                                            <template x-for="row in dcRep.permitSndRows" :key="'dc-ps-' + row.label">
+                                                <tr x-show="!dcSectionCollapse.C" class="bg-amber-950/15">
+                                                    <td></td>
+                                                    <td class="font-medium text-amber-200" x-text="row.label"></td>
+                                                    <td class="text-right font-mono text-slate-300" x-text="row.prev.count || '-'"></td>
+                                                    <td class="text-right font-mono text-slate-300" x-text="row.prev.boqFinal ? formatRupiah(row.prev.boqFinal) : '-'"></td>
+                                                    <td class="text-right font-mono">
+                                                        <button type="button" x-show="row.curr.count > 0" @click="openDcReportDrilldown('Permit/SND: ' + row.label, row.curr)" class="text-amber-300 hover:underline font-semibold" x-text="row.curr.count"></button>
+                                                        <span x-show="!row.curr.count" class="text-slate-600">-</span>
+                                                    </td>
+                                                    <td class="text-right font-mono">
+                                                        <button type="button" x-show="row.curr.boqFinal > 0" @click="openDcReportDrilldown('Permit/SND: ' + row.label, row.curr)" class="text-amber-300 hover:underline font-semibold" x-text="formatRupiah(row.curr.boqFinal)"></button>
+                                                        <span x-show="!row.curr.boqFinal" class="text-slate-600">-</span>
+                                                    </td>
+                                                    <td class="text-right font-mono text-amber-300" x-text="row.piutang > 0 ? formatRupiah(row.piutang) : '-'"></td>
+                                                    <td class="text-right font-mono text-slate-300" x-text="row.piutang > 0 ? (row.pctPiutang.toFixed(1).replace('.', ',') + '%') : '-'"></td>
+                                                </tr>
+                                            </template>
+
+                                            <!-- D. PLAN PROJECT (DI LUAR TOTAL ORDER) -->
+                                            <tr @click="dcSectionCollapse.D = !dcSectionCollapse.D"
+                                                class="bg-slate-900/80 hover:bg-slate-900 font-semibold text-indigo-300 cursor-pointer select-none transition">
+                                                <td class="text-center font-mono">D.</td>
+                                                <td>
+                                                    <div class="flex items-center justify-between gap-2">
+                                                        <span>PLAN PROJECT (DI LUAR TOTAL ORDER)</span>
+                                                        <span class="text-[10px] font-normal text-indigo-300/80 font-mono"
+                                                              x-text="dcSectionCollapse.D ? '▸ Tampilkan (5 baris)' : '▾ Sembunyikan'"></span>
+                                                    </div>
+                                                </td>
                                                 <td class="text-right font-mono text-white" x-text="dcRep.planTotalPrev.count || '-'"></td>
                                                 <td class="text-right font-mono text-white" x-text="dcRep.planTotalPrev.boqFinal ? formatRupiah(dcRep.planTotalPrev.boqFinal) : '-'"></td>
-                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.planTotalCurr.count > 0" @click="openDcReportDrilldown('PLAN PROJECT', dcRep.planTotalCurr)" class="text-cyan-300 hover:underline" x-text="dcRep.planTotalCurr.count"></button><span x-show="!dcRep.planTotalCurr.count">-</span></td>
-                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.planTotalCurr.boqFinal > 0" @click="openDcReportDrilldown('PLAN PROJECT', dcRep.planTotalCurr)" class="text-cyan-300 hover:underline" x-text="formatRupiah(dcRep.planTotalCurr.boqFinal)"></button><span x-show="!dcRep.planTotalCurr.boqFinal">-</span></td>
+                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.planTotalCurr.count > 0" @click.stop="openDcReportDrilldown('PLAN PROJECT', dcRep.planTotalCurr)" class="text-cyan-300 hover:underline" x-text="dcRep.planTotalCurr.count"></button><span x-show="!dcRep.planTotalCurr.count">-</span></td>
+                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.planTotalCurr.boqFinal > 0" @click.stop="openDcReportDrilldown('PLAN PROJECT', dcRep.planTotalCurr)" class="text-cyan-300 hover:underline" x-text="formatRupiah(dcRep.planTotalCurr.boqFinal)"></button><span x-show="!dcRep.planTotalCurr.boqFinal">-</span></td>
                                                 <td></td>
                                                 <td></td>
                                             </tr>
                                             <template x-for="row in dcRep.planRows" :key="'dc-pln-' + row.label">
-                                                <tr>
+                                                <tr x-show="!dcSectionCollapse.D">
                                                     <td></td>
                                                     <td class="text-slate-300" x-text="row.label"></td>
                                                     <td class="text-right font-mono text-slate-400" x-text="row.prev.count || '-'"></td>
@@ -1596,7 +1641,7 @@
                                 <div class="acm-card p-2.5">
                                     <span class="text-[9.5px] font-semibold text-rose-400 uppercase block truncate" title="Belum / Impl / Pra ATP / ATP">Blm/Impl/Pra/ATP</span>
                                     <div class="mt-0.5 flex flex-wrap items-center gap-0.5 font-mono text-xs sm:text-sm font-bold text-rose-400">
-                                        <button type="button" @click="openDocStatusProjectsModal('belum', 'BELUM LENGKAP')" class="hover:text-white hover:underline transition cursor-pointer" title="BELUM LENGKAP" x-text="getDocSummaryStats().belum"></button>
+                                        <button type="button" @click="openDocStatusProjectsModal('belum', 'BELUM MULAI')" class="hover:text-white hover:underline transition cursor-pointer" title="BELUM MULAI" x-text="getDocSummaryStats().belum"></button>
                                         <span class="text-slate-600 font-normal">/</span>
                                         <button type="button" @click="openDocStatusProjectsModal('impl', 'IMPLEMENTASI')" class="hover:text-white hover:underline transition cursor-pointer" title="IMPLEMENTASI" x-text="getDocSummaryStats().impl"></button>
                                         <span class="text-slate-600 font-normal">/</span>
@@ -1608,7 +1653,7 @@
                                 <div class="acm-card p-2.5">
                                     <span class="text-[9.5px] font-semibold text-amber-400 uppercase block truncate" title="Ongoing / Menunggu Form Opname / TTD Klien / RFSC">Ong/Opn/TTD/RFSC</span>
                                     <div class="mt-0.5 flex flex-wrap items-center gap-0.5 font-mono text-xs sm:text-sm font-bold text-amber-300">
-                                        <button type="button" @click="openDocStatusProjectsModal('ongoing', 'ONGOING')" class="hover:text-white hover:underline transition cursor-pointer" title="ONGOING" x-text="getDocSummaryStats().ongoing"></button>
+                                        <button type="button" @click="openDocStatusProjectsModal('ongoing', 'ONGOING DOC PROJECT')" class="hover:text-white hover:underline transition cursor-pointer" title="ONGOING DOC PROJECT" x-text="getDocSummaryStats().ongoing"></button>
                                         <span class="text-slate-600 font-normal">/</span>
                                         <button type="button" @click="openDocStatusProjectsModal('opname', 'MENUNGGU FORM OPNAME')" class="hover:text-white hover:underline transition cursor-pointer" title="MENUNGGU FORM OPNAME" x-text="getDocSummaryStats().opname"></button>
                                         <span class="text-slate-600 font-normal">/</span>
