@@ -1783,6 +1783,28 @@ window.ACM_ModulesFinance = {
         }
     },
 
+    async deleteClientInvoice(inv) {
+        if (!this.canPerm('accounting_main', 'D')) {
+            this.showToast('Akses ditolak: Hanya Accounting / Super Admin yang dapat menghapus invoice klien.');
+            return;
+        }
+        if (!inv || !inv.id) return;
+        try {
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                await this.deleteRowDirect('client_invoices', 'id', inv.id);
+            }
+            this.clientInvoices = (this.clientInvoices || []).filter(x => x.id !== inv.id);
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.showToast('Data invoice "' + (inv.noInvoice || inv.noPO || inv.statusPembayaran) + '" dihapus.');
+            this.scheduleIconRefresh();
+        } catch (err) {
+            this.showToast('Gagal hapus invoice klien: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
     // --- TRANSAKSI KEUANGAN, PERPUTARAN KAS & ANALISIS KEUNTUNGAN ---
     getPoToProjectMap() {
         return this.memoizeFrame('poToPrjMap', () => {
