@@ -778,5 +778,107 @@ window.ACM_ModulesProjectBoq = {
         } finally {
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
+    },
+
+    async removeProjectBoqLine(line) {
+        if (!this.canPerm('subcont_boq_spk', 'D') && !this.canPerm('rekon_client', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus item BoQ Klien.');
+            return;
+        }
+        if (!line || !line.id) return;
+        if (typeof this.isClientBaRekonApproved === 'function' && this.isClientBaRekonApproved(line.kodeProject)) {
+            this.showToast('Terkunci: BA Rekon Klien sudah Approved sehingga item BoQ tidak dapat dihapus.');
+            return;
+        }
+        const allocatedSub = this.getAllocatedSubcontVolumeForDesignator(line.kodeProject, line.designator);
+        if (allocatedSub > 0) {
+            this.showToast('Tidak dapat dihapus: Designator "' + line.designator + '" sudah dialokasikan ke SPK Subcont.');
+            return;
+        }
+        try {
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                await this.deleteRowDirect('project_boq_lines', 'id', line.id);
+            }
+            this.projectBoqLines = (this.projectBoqLines || []).filter(x => x.id !== line.id);
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            if (typeof this.autoClosePoStatusIfMatched === 'function') {
+                await this.autoClosePoStatusIfMatched([line.kodeProject]);
+            }
+            this.showToast('Item BoQ Klien "' + line.designator + '" berhasil dihapus.');
+        } catch (err) {
+            this.showToast('Gagal hapus item BoQ Klien: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
+    openEditSubcontBoqModal(sline) {
+        if (!this.canPerm('subcont_boq_spk', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengedit item SPK Subcont.');
+            return;
+        }
+        if (!sline) return;
+        if (typeof this.isBaRekonApproved === 'function' && this.isBaRekonApproved(sline.kodeProject, sline.subcontId, sline.segmen || '')) {
+            this.showToast('Terkunci: BA Rekon untuk Subcont/Segmen ini sudah Approved.');
+            return;
+        }
+        this.modalTitle = 'Edit Item BoQ / SPK Subcont • ' + sline.designator;
+        this.formEditSubcontBoq = {
+            id: sline.id,
+            kodeProject: sline.kodeProject,
+            subcontId: sline.subcontId,
+            segmen: sline.segmen || '',
+            designator: sline.designator,
+            namaPekerjaan: sline.namaPekerjaan,
+            satuan: sline.satuan || 'Unit',
+            volAwal: Number(sline.volAwal) || 0,
+            hargaSubcont: Number(sline.hargaSubcont) || 0
+        };
+        this.activeModal = 'edit-subcont-boq';
+        this.scheduleIconRefresh();
+    },
+
+    async saveEditSubcontBoqLine() {
+        if (!this.canPerm('subcont_boq_spk', 'U')) {
+            this.showToast('Akses ditolak.');
+            return;
+        }
+        if (this.isSubmitting) return;
+        const f = this.formEditSubcontBoq;
+        const target = (this.subcontBoqLines || []).find(x => x.id === f.id);
+        if (!target) return;
+
+        const cleanVol = Number(String(f.volAwal ?? '').replace(',', '.')) || 0;
+        const cleanHarga = Number(String(f.hargaSubcont ?? '').replace(',', '.')) || 0;
+        const cleanSegmen = (f.segmen || '').trim().toUpperCase();
+        if (cleanVol <= 0 || cleanHarga < 0) {
+            this.showToast('Volume target harus > 0 dan harga tidak boleh negatif.');
+            return;
+        }
+
+        const prev = { volAwal: target.volAwal, hargaSubcont: target.hargaSubcont, segmen: target.segmen };
+        target.volAwal = cleanVol;
+        target.hargaSubcont = cleanHarga;
+        target.segmen = cleanSegmen;
+
+        this.isSubmitting = true;
+        try {
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                await this.upsertRows('subcont_boq_lines', [this.mapSubcontBoqToDb(target)], 'id');
+            }
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.activeModal = '';
+            this.showToast('Item BoQ Subcont "' + target.designator + '" diperbarui.');
+        } catch (err) {
+            target.volAwal = prev.volAwal;
+            target.hargaSubcont = prev.hargaSubcont;
+            target.segmen = prev.segmen;
+            this.showToast('Gagal update item BoQ Subcont: ' + (err.message || err));
+        } finally {
+            this.isSubmitting = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
     }
 };
