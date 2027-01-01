@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <meta name="theme-color" content="#0b1120">
     <meta name="robots" content="noindex, nofollow">
-    <title>Update Waspang | ACM-ERP Telegram</title>
+    <title>Waspang &amp; Mutasi Barang | ACM-ERP Telegram</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
     <link rel="stylesheet" href="css/tailwind.min.css?v=1.0">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -17,7 +17,7 @@
     <template x-if="tgChecking">
         <div class="min-h-[100dvh] flex flex-col items-center justify-center px-6 text-center space-y-3">
             <div class="animate-spin rounded-full h-9 w-9 border-2 border-cyan-500 border-t-transparent"></div>
-            <p class="text-xs font-semibold text-white">ACM-ERP • Update Waspang</p>
+            <p class="text-xs font-semibold text-white">ACM-ERP • Telegram Mini App</p>
             <p class="text-[11px] text-slate-400" x-text="tgStatusMessage"></p>
         </div>
     </template>
@@ -30,7 +30,7 @@
                     <div class="inline-flex items-center justify-center w-11 h-11 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 mb-1">
                         <i data-lucide="clipboard-check" class="w-5 h-5"></i>
                     </div>
-                    <h1 class="text-base font-bold text-white">Hubungkan Akun Waspang</h1>
+                    <h1 class="text-base font-bold text-white">Hubungkan Akun ACM-ERP</h1>
                     <p class="text-[11px] text-slate-400">
                         <span x-show="tgInTelegram">Login cukup <strong>1 kali</strong> untuk menautkan akun Telegram Anda ke ACM-ERP.</span>
                         <span x-show="!tgInTelegram">Masuk dengan akun ACM-ERP Anda.</span>
@@ -59,7 +59,7 @@
         </div>
     </template>
 
-    <!-- 3. FORM UPDATE WASPANG -->
+    <!-- 3. WORKSPACE MINI APP (WASPANG & MUTASI BARANG) -->
     <template x-if="!tgChecking && isLoggedIn">
         <div class="min-h-[100dvh] pb-10">
             <header class="sticky top-0 z-20 bg-[#0b1120]/95 backdrop-blur border-b border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
@@ -82,145 +82,475 @@
             </header>
 
             <div class="max-w-xl mx-auto px-3.5 pt-3 space-y-3.5">
-                <div x-show="!canPerm('waspang_update', 'C')" class="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-xs text-rose-200">
-                    Akun Anda (<strong x-text="currentRole"></strong>) tidak memiliki izin untuk menginput Update Waspang.
+
+                <!-- NAVIGASI TAB MINI APP -->
+                <div x-show="canAccessTab('waspang-daily') || canAccessTab('wh-mutasi')"
+                     class="grid gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800"
+                     :class="(canAccessTab('waspang-daily') && canAccessTab('wh-mutasi')) ? 'grid-cols-2' : 'grid-cols-1'">
+                    <button type="button"
+                            x-show="canAccessTab('waspang-daily')"
+                            @click="switchTgTab('waspang-daily')"
+                            :class="currentTab === 'waspang-daily' ? 'bg-amber-600 text-white font-semibold' : 'text-slate-400 hover:text-slate-200'"
+                            class="py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
+                        <span>Update Waspang</span>
+                    </button>
+                    <button type="button"
+                            x-show="canAccessTab('wh-mutasi')"
+                            @click="switchTgTab('wh-mutasi')"
+                            :class="currentTab === 'wh-mutasi' ? 'bg-purple-600 text-white font-semibold' : 'text-slate-400 hover:text-slate-200'"
+                            class="py-2 px-3 rounded-lg text-xs flex items-center justify-center gap-1.5 transition">
+                        <i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i>
+                        <span>Mutasi Barang</span>
+                    </button>
                 </div>
 
-                <div x-show="canPerm('waspang_update', 'C')" class="acm-card p-3.5 space-y-3">
-                    <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-                        <h2 class="text-xs font-semibold text-white">Input Progress Harian Waspang</h2>
-                        <span class="text-[10px] text-emerald-400 font-mono" x-text="isSyncingSupabase ? 'Syncing...' : 'Live'"></span>
+                <div x-show="!canAccessTab('waspang-daily') && !canAccessTab('wh-mutasi')" class="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-xs text-rose-200">
+                    Akun Anda (<strong x-text="currentRole"></strong>) tidak memiliki izin untuk mengakses Update Waspang maupun Mutasi Barang.
+                </div>
+
+                <!-- ==================== TAB 1: UPDATE WASPANG ==================== -->
+                <template x-if="currentTab === 'waspang-daily'">
+                    <div class="space-y-3.5">
+                        <div x-show="!canPerm('waspang_update', 'C')" class="p-3.5 rounded-xl bg-rose-500/15 border border-rose-500/35 text-xs text-rose-200">
+                            Akun Anda (<strong x-text="currentRole"></strong>) tidak memiliki izin untuk menginput Update Waspang.
+                        </div>
+
+                        <div x-show="canPerm('waspang_update', 'C')" class="acm-card p-3.5 space-y-3">
+                            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                                <h2 class="text-xs font-semibold text-white">Input Progress Harian Waspang</h2>
+                                <span class="text-[10px] text-emerald-400 font-mono" x-text="isSyncingSupabase ? 'Syncing...' : 'Live'"></span>
+                            </div>
+
+                            <form @submit.prevent="submitWaspangFromTg()" class="space-y-3">
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Tanggal</label>
+                                    <input type="date" x-model="waspangForm.tanggal" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
+                                </div>
+
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">1. Pilih Project</label>
+                                    <div class="relative w-full" x-data="{ open: false, q: '' }" @click.outside="open = false">
+                                        <button type="button" @click="open = !open; if (open) { $nextTick(() => $refs.searchInput.focus()); }" class="w-full flex items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-left">
+                                            <span class="truncate" :class="waspangForm.kodeProject ? 'text-white font-semibold' : 'text-slate-400'" x-text="getProjectSelectLabel(waspangForm.kodeProject, 'Pilih Project...')"></span>
+                                            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                        </button>
+                                        <div x-show="open" x-transition.opacity.duration.100ms class="absolute left-0 right-0 mt-1 z-40 bg-[#0f1628] border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
+                                            <div class="p-2 border-b border-slate-800">
+                                                <input type="text" x-ref="searchInput" x-model="q" @keydown.escape.stop="open = false" placeholder="Ketik kode / nama project..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none">
+                                            </div>
+                                            <div class="max-h-60 overflow-y-auto divide-y divide-slate-800/40">
+                                                <template x-for="p in filterWaspangProjectsByQuery(q)" :key="'tg-psel-' + p.kodeProject">
+                                                    <button type="button" @click="waspangForm.kodeProject = p.kodeProject; waspangForm.subcontId = ''; waspangForm.subcontBoqLineId = ''; waspangForm.kegiatan = ''; waspangDisplayLimit = 20; open = false; q = ''" class="w-full text-left px-3 py-2.5 text-xs hover:bg-amber-500/15 flex flex-col gap-0.5">
+                                                        <span class="font-mono font-semibold text-cyan-400 text-[11px]" x-text="p.kodeProject + ' • ' + (p.region || '-')"></span>
+                                                        <span class="text-[11px] text-slate-200" x-text="p.projectName"></span>
+                                                    </button>
+                                                </template>
+                                                <div x-show="filterWaspangProjectsByQuery(q).length === 0" class="px-3 py-4 text-center text-[11px] text-slate-500">Project tidak ditemukan.</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-[10px] text-amber-400 uppercase mb-1">2. Pelaksana</label>
+                                    <select x-model="waspangForm.subcontId" @change="waspangForm.subcontBoqLineId = ''; waspangForm.kegiatan = ''" required :disabled="!waspangForm.kodeProject" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-40" :class="waspangForm.subcontId === 'INTERNAL' ? 'text-cyan-300' : 'text-amber-300'">
+                                        <option value="">-- Pilih Pelaksana --</option>
+                                        <option value="INTERNAL" x-show="waspangForm.kodeProject">Tim Internal</option>
+                                        <template x-for="sid in (getProjectByCode(waspangForm.kodeProject)?.subcontIds || [])" :key="'tg-sub-' + sid">
+                                            <option :value="sid" x-text="getSubcontName(sid)"></option>
+                                        </template>
+                                    </select>
+                                </div>
+
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">3. Item Pekerjaan</label>
+                                    <div class="relative w-full" x-data="{ open: false, q: '' }" x-effect="if (!waspangForm.subcontId) { open = false; q = ''; }" @click.outside="open = false">
+                                        <button type="button" :disabled="!waspangForm.subcontId" @click="if (!waspangForm.subcontId) return; open = !open; if (open) { $nextTick(() => $refs.itemSearchInput.focus()); }" class="w-full flex items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-left disabled:opacity-40">
+                                            <span class="truncate" :class="waspangForm.subcontBoqLineId ? 'text-white font-semibold' : 'text-slate-400'" x-text="getWaspangSelectedItemLabel()"></span>
+                                            <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                                        </button>
+                                        <div x-show="open" x-transition.opacity.duration.100ms class="absolute left-0 right-0 mt-1 z-40 bg-[#0f1628] border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
+                                            <div class="p-2 border-b border-slate-800">
+                                                <input type="text" x-ref="itemSearchInput" x-model="q" @keydown.escape.stop="open = false" placeholder="Cari designator / item..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none">
+                                            </div>
+                                            <div class="max-h-60 overflow-y-auto divide-y divide-slate-800/40">
+                                                <template x-for="item in filterWaspangItemsByQuery(q)" :key="'tg-it-' + item.id">
+                                                    <button type="button" @click="waspangForm.subcontBoqLineId = item.id; onWaspangItemChange(); open = false; q = ''" class="w-full text-left px-3 py-2.5 text-xs hover:bg-amber-500/15 flex flex-col gap-0.5">
+                                                        <div class="flex justify-between gap-2">
+                                                            <span class="font-mono font-semibold text-cyan-400 text-[11px]" x-text="(item.segmen ? '[' + item.segmen + '] ' : '') + item.designator"></span>
+                                                            <span class="text-[10px] text-amber-300 font-mono" x-text="item.volRealisasi + '/' + item.volTarget"></span>
+                                                        </div>
+                                                        <span class="text-[11px] text-slate-300" x-text="item.namaPekerjaan"></span>
+                                                    </button>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="space-y-2">
+                                    <div x-show="getWaspangKegiatanForSelectedItem().length > 0">
+                                        <label class="block text-[10px] text-indigo-300 uppercase mb-1">4a. Jenis Kegiatan</label>
+                                        <select x-model="waspangForm.kegiatan" :required="getWaspangKegiatanForSelectedItem().length > 0" class="w-full bg-slate-950 border border-indigo-500/40 rounded-lg px-3 py-2 text-xs text-indigo-300 font-semibold">
+                                            <template x-for="keg in getWaspangKegiatanForSelectedItem()" :key="'tg-keg-' + keg.key">
+                                                <option :value="keg.key" x-text="keg.label + ' (Sisa: ' + keg.sisa + ')'"></option>
+                                            </template>
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label class="block text-[10px] text-slate-400 uppercase mb-1">4. Volume Harian</label>
+                                        <input type="number" step="any" min="0.01" inputmode="decimal" x-model="waspangForm.volume" required placeholder="Masukkan angka volume..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
+                                        <template x-if="getWaspangRemainingInfo()">
+                                            <div class="mt-1.5 p-2 rounded-lg bg-slate-950/70 border border-slate-800/80 space-y-0.5">
+                                                <span class="block text-[10.5px] text-cyan-400 font-mono" x-text="getWaspangRemainingInfo().label + ': ' + getWaspangRemainingInfo().sisa + ' ' + getWaspangRemainingInfo().satuan"></span>
+                                                <span x-show="getWaspangRemainingInfo().breakdownText" class="block text-[10px] text-indigo-300 font-mono" x-text="'Progres Item ' + getWaspangRemainingInfo().pct + '% (' + getWaspangRemainingInfo().breakdownText + ')'"></span>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 uppercase mb-1">5. Keterangan Lokasi / Segmen</label>
+                                    <input type="text" x-model="waspangForm.keterangan" placeholder="Contoh: Segmen Jl. Merdeka / Tiang 1-5" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
+                                </div>
+
+                                <div class="space-y-2">
+                                    <label class="block text-[10px] text-slate-400 uppercase">6. Dokumentasi Foto (Otomatis ke Drive)</label>
+                                    <input type="file" accept="image/*,.pdf" @change="handleFileUpload($event, 'waspang')" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[10.5px] file:bg-amber-600/20 file:text-amber-300">
+                                    <p x-show="waspangForm.attachmentUrl" class="text-[10.5px] text-emerald-400 truncate" x-text="'✓ Terunggah: ' + (waspangForm.attachmentName || 'Lampiran siap')"></p>
+                                </div>
+
+                                <button type="submit" :disabled="!waspangForm.kodeProject || isSubmitting || isUploadingAttachment" class="w-full bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-semibold py-2.5 px-4 rounded-xl text-xs shadow-lg" x-text="isUploadingAttachment ? 'Mengunggah Foto ke Drive...' : (isSubmitting ? 'Menyimpan...' : 'Simpan Progress')"></button>
+                            </form>
+                        </div>
+
+                        <!-- Riwayat Waspang Project Dipilih -->
+                        <div class="space-y-2" x-show="waspangForm.kodeProject">
+                            <div class="flex items-center justify-between px-1">
+                                <span class="text-[11px] font-semibold text-slate-300">Riwayat Update (<span x-text="getFilteredWaspangLogs().length"></span>)</span>
+                                <span class="text-[10px] font-mono text-cyan-400" x-text="waspangForm.kodeProject"></span>
+                            </div>
+                            <template x-for="log in getVisibleWaspangLogs()" :key="'tg-log-' + log.id">
+                                <div class="acm-card p-3 space-y-1">
+                                    <div class="flex justify-between items-center">
+                                        <span class="font-mono text-[10px] text-slate-400" x-text="log.tanggal + ' • ' + (log.waspangName || '-')"></span>
+                                        <span class="font-mono font-bold text-amber-400 text-xs" x-text="'+' + log.volume"></span>
+                                    </div>
+                                    <div class="text-xs text-cyan-300 font-semibold">
+                                        <span x-text="log.designator"></span>
+                                        <span x-show="log.kegiatan" class="ml-1 px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 text-[9.5px]" x-text="getWaspangKegiatanLabel(log)"></span>
+                                    </div>
+                                    <div class="text-[11px] text-slate-200" x-text="(log.subcontName || 'Tim Internal') + (log.keterangan ? ' — ' + log.keterangan : '')"></div>
+                                    <div class="flex justify-between items-center pt-1 text-[10px]">
+                                        <span class="text-emerald-400 font-mono" x-text="'Progress: ' + (log.subcontId ? getSubcontPhysicalProgress(log.kodeProject, log.subcontId, log.segmen || null) : getProjectPhysicalProgress(log.kodeProject)) + '%'"></span>
+                                        <button x-show="log.attachmentUrl" type="button" @click="openAttachmentPreview('Foto • ' + log.designator, log.attachmentUrl, log.attachmentName)" class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">Lihat Foto</button>
+                                    </div>
+                                </div>
+                            </template>
+                            <div x-show="getFilteredWaspangLogs().length === 0" class="acm-card p-5 text-center text-xs text-slate-500">Belum ada riwayat update pada project ini.</div>
+                        </div>
                     </div>
+                </template>
 
-                    <form @submit.prevent="submitWaspangFromTg()" class="space-y-3">
-                        <div>
-                            <label class="block text-[10px] text-slate-400 uppercase mb-1">Tanggal</label>
-                            <input type="date" x-model="waspangForm.tanggal" required class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
+                <!-- ==================== TAB 2: MUTASI BARANG (MASUK, KELUAR, RETURN) ==================== -->
+                <template x-if="currentTab === 'wh-mutasi'">
+                    <div class="space-y-3.5">
+                        <div x-show="!canPerm('warehouse_mutasi', 'C')" class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200">
+                            Mode Lihat Saja: Role Anda (<strong x-text="currentRole"></strong>) tidak memiliki izin mencatat mutasi barang baru.
                         </div>
 
-                        <div>
-                            <label class="block text-[10px] text-slate-400 uppercase mb-1">1. Pilih Project</label>
-                            <div class="relative w-full" x-data="{ open: false, q: '' }" @click.outside="open = false">
-                                <button type="button" @click="open = !open; if (open) { $nextTick(() => $refs.searchInput.focus()); }" class="w-full flex items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-left">
-                                    <span class="truncate" :class="waspangForm.kodeProject ? 'text-white font-semibold' : 'text-slate-400'" x-text="getProjectSelectLabel(waspangForm.kodeProject, 'Pilih Project...')"></span>
-                                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
+                        <!-- FORM MUTASI BARANG -->
+                        <div x-show="canPerm('warehouse_mutasi', 'C')" class="acm-card p-3.5 space-y-3">
+                            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
+                                <h2 class="text-xs font-semibold text-white">Catat Mutasi Barang (Masuk / Keluar / Return)</h2>
+                                <span class="text-[10px] font-mono text-cyan-300" x-text="formWarehouseTx.noDokumen"></span>
+                            </div>
+
+                            <!-- PILIHAN JENIS: HANYA MASUK, KELUAR, RETURN -->
+                            <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-slate-950 border border-slate-800">
+                                <button type="button" @click="setTgWarehouseTxType('MASUK')"
+                                        :class="formWarehouseTx.jenisTx === 'MASUK' ? 'bg-emerald-600 text-white font-semibold' : 'text-slate-400 hover:text-slate-200'"
+                                        class="py-1.5 px-2 rounded-lg text-[11px] transition">
+                                    + Masuk
                                 </button>
-                                <div x-show="open" x-transition.opacity.duration.100ms class="absolute left-0 right-0 mt-1 z-40 bg-[#0f1628] border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
-                                    <div class="p-2 border-b border-slate-800">
-                                        <input type="text" x-ref="searchInput" x-model="q" @keydown.escape.stop="open = false" placeholder="Ketik kode / nama project..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none">
+                                <button type="button" @click="setTgWarehouseTxType('KELUAR_SUBCONT')"
+                                        :class="formWarehouseTx.jenisTx === 'KELUAR_SUBCONT' ? 'bg-amber-600 text-white font-semibold' : 'text-slate-400 hover:text-slate-200'"
+                                        class="py-1.5 px-2 rounded-lg text-[11px] transition">
+                                    - Keluar
+                                </button>
+                                <button type="button" @click="setTgWarehouseTxType('RETURN_SUBCONT')"
+                                        :class="formWarehouseTx.jenisTx === 'RETURN_SUBCONT' ? 'bg-cyan-600 text-white font-semibold' : 'text-slate-400 hover:text-slate-200'"
+                                        class="py-1.5 px-2 rounded-lg text-[11px] transition">
+                                    &#8617; Return
+                                </button>
+                            </div>
+
+                            <form novalidate @submit.prevent="submitWhMutasiFromTg(false)" class="space-y-2.5">
+                                <div class="grid grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-[10px] text-slate-400 uppercase mb-1">Tanggal</label>
+                                        <input type="date" x-model="formWarehouseTx.tanggal" @change="onWarehouseTxDateChange()"
+                                               class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-white font-mono">
                                     </div>
-                                    <div class="max-h-60 overflow-y-auto divide-y divide-slate-800/40">
-                                        <template x-for="p in filterWaspangProjectsByQuery(q)" :key="'tg-psel-' + p.kodeProject">
-                                            <button type="button" @click="waspangForm.kodeProject = p.kodeProject; waspangForm.subcontId = ''; waspangForm.subcontBoqLineId = ''; waspangForm.kegiatan = ''; waspangDisplayLimit = 20; open = false; q = ''" class="w-full text-left px-3 py-2.5 text-xs hover:bg-amber-500/15 flex flex-col gap-0.5">
-                                                <span class="font-mono font-semibold text-cyan-400 text-[11px]" x-text="p.kodeProject + ' • ' + (p.region || '-')"></span>
-                                                <span class="text-[11px] text-slate-200" x-text="p.projectName"></span>
-                                            </button>
-                                        </template>
-                                        <div x-show="filterWaspangProjectsByQuery(q).length === 0" class="px-3 py-4 text-center text-[11px] text-slate-500">Project tidak ditemukan.</div>
+                                    <div>
+                                        <label class="block text-[10px] text-cyan-400 uppercase mb-1">Gudang</label>
+                                        <select x-model="formWarehouseTx.gudangId" @change="onWarehouseTxGudangOrModeChange()"
+                                                class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2 py-2 text-xs text-cyan-200">
+                                            <option value="">-- Pilih Gudang --</option>
+                                            <template x-for="w in warehouses" :key="'tg-gdg-' + w.id">
+                                                <option :value="w.id" x-text="w.kodeGudang + ' - ' + w.namaGudang"></option>
+                                            </template>
+                                        </select>
                                     </div>
                                 </div>
-                            </div>
-                        </div>
 
-                        <div>
-                            <label class="block text-[10px] text-amber-400 uppercase mb-1">2. Pelaksana</label>
-                            <select x-model="waspangForm.subcontId" @change="waspangForm.subcontBoqLineId = ''; waspangForm.kegiatan = ''" required :disabled="!waspangForm.kodeProject" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-40" :class="waspangForm.subcontId === 'INTERNAL' ? 'text-cyan-300' : 'text-amber-300'">
-                                <option value="">-- Pilih Pelaksana --</option>
-                                <option value="INTERNAL" x-show="waspangForm.kodeProject">Tim Internal</option>
-                                <template x-for="sid in (getProjectByCode(waspangForm.kodeProject)?.subcontIds || [])" :key="'tg-sub-' + sid">
-                                    <option :value="sid" x-text="getSubcontName(sid)"></option>
-                                </template>
-                            </select>
-                        </div>
-
-                        <div>
-                            <label class="block text-[10px] text-slate-400 uppercase mb-1">3. Item Pekerjaan</label>
-                            <div class="relative w-full" x-data="{ open: false, q: '' }" x-effect="if (!waspangForm.subcontId) { open = false; q = ''; }" @click.outside="open = false">
-                                <button type="button" :disabled="!waspangForm.subcontId" @click="if (!waspangForm.subcontId) return; open = !open; if (open) { $nextTick(() => $refs.itemSearchInput.focus()); }" class="w-full flex items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-left disabled:opacity-40">
-                                    <span class="truncate" :class="waspangForm.subcontBoqLineId ? 'text-white font-semibold' : 'text-slate-400'" x-text="getWaspangSelectedItemLabel()"></span>
-                                    <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-400 shrink-0"></i>
-                                </button>
-                                <div x-show="open" x-transition.opacity.duration.100ms class="absolute left-0 right-0 mt-1 z-40 bg-[#0f1628] border border-slate-700 rounded-xl shadow-2xl overflow-hidden">
-                                    <div class="p-2 border-b border-slate-800">
-                                        <input type="text" x-ref="itemSearchInput" x-model="q" @keydown.escape.stop="open = false" placeholder="Cari designator / item..." class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-2 text-xs text-white focus:outline-none">
+                                <!-- PROJECT & SUBCONT (KHUSUS KELUAR & RETURN) -->
+                                <div x-show="formWarehouseTx.jenisTx === 'KELUAR_SUBCONT' || formWarehouseTx.jenisTx === 'RETURN_SUBCONT'" class="space-y-2.5">
+                                    <div>
+                                        <label class="block text-[10px] text-cyan-400 uppercase mb-1"
+                                               x-text="formWarehouseTx.jenisTx === 'RETURN_SUBCONT' ? 'Project Asal Return (Wajib)' : 'Project Tujuan'"></label>
+                                        <div class="relative w-full"
+                                             x-data="{ open: false, q: '' }"
+                                             x-init="q = formWarehouseTx.kodeProject ? getProjectSelectLabel(formWarehouseTx.kodeProject, '') : ''"
+                                             x-effect="if (!open) { q = formWarehouseTx.kodeProject ? getProjectSelectLabel(formWarehouseTx.kodeProject, '') : ''; }"
+                                             @click.outside="open = false">
+                                            <div class="relative flex items-center">
+                                                <input type="text" x-ref="tgWhPrjInput" x-model="q"
+                                                       @focus="open = true; if (formWarehouseTx.kodeProject) { $el.select(); }"
+                                                       @input="open = true"
+                                                       @keydown.escape.stop="open = false; q = formWarehouseTx.kodeProject ? getProjectSelectLabel(formWarehouseTx.kodeProject, '') : ''"
+                                                       placeholder="Ketik kode / nama project..."
+                                                       class="w-full bg-slate-950 border border-slate-800 focus:border-cyan-500 rounded-lg pl-3 pr-14 py-2 text-xs text-white focus:outline-none">
+                                                <button type="button" x-show="q || formWarehouseTx.kodeProject"
+                                                        @click="selectProjectForWarehouseTx(''); q = ''; open = true; $nextTick(() => $refs.tgWhPrjInput.focus())"
+                                                        class="absolute right-7 text-slate-400 hover:text-white text-[11px] font-bold px-1">✕</button>
+                                                <button type="button" @click="open = !open; if (open) { $nextTick(() => $refs.tgWhPrjInput.focus()); }"
+                                                        class="absolute right-1.5 text-slate-400 p-1">
+                                                    <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+                                                </button>
+                                            </div>
+                                            <div x-show="open" class="absolute left-0 right-0 mt-1 z-40 bg-[#0f1628] border border-slate-700 rounded-xl shadow-2xl max-h-56 overflow-y-auto divide-y divide-slate-800/40">
+                                                <template x-for="p in filterWarehouseProjectsByQuery(formWarehouseTx.kodeProject && q === getProjectSelectLabel(formWarehouseTx.kodeProject, '') ? '' : q)" :key="'tg-whprj-' + p.kodeProject">
+                                                    <button type="button"
+                                                            @click="selectProjectForWarehouseTx(p.kodeProject); q = getProjectSelectLabel(p.kodeProject, ''); open = false"
+                                                            class="w-full text-left px-3 py-2 text-xs hover:bg-cyan-500/15 flex flex-col gap-0.5">
+                                                        <span class="font-mono font-semibold text-cyan-400 text-[11px]" x-text="p.kodeProject + ' • ' + (p.region || '-')"></span>
+                                                        <span class="truncate text-[11px] text-slate-200" x-text="p.projectName"></span>
+                                                    </button>
+                                                </template>
+                                                <div x-show="filterWarehouseProjectsByQuery(formWarehouseTx.kodeProject && q === getProjectSelectLabel(formWarehouseTx.kodeProject, '') ? '' : q).length === 0"
+                                                     class="px-3 py-3 text-center text-[11px] text-slate-500">Project tidak ditemukan.</div>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div class="max-h-60 overflow-y-auto divide-y divide-slate-800/40">
-                                        <template x-for="item in filterWaspangItemsByQuery(q)" :key="'tg-it-' + item.id">
-                                            <button type="button" @click="waspangForm.subcontBoqLineId = item.id; onWaspangItemChange(); open = false; q = ''" class="w-full text-left px-3 py-2.5 text-xs hover:bg-amber-500/15 flex flex-col gap-0.5">
-                                                <div class="flex justify-between gap-2">
-                                                    <span class="font-mono font-semibold text-cyan-400 text-[11px]" x-text="(item.segmen ? '[' + item.segmen + '] ' : '') + item.designator"></span>
-                                                    <span class="text-[10px] text-amber-300 font-mono" x-text="item.volRealisasi + '/' + item.volTarget"></span>
+
+                                    <div>
+                                        <label class="block text-[10px] text-amber-400 uppercase mb-1"
+                                               x-text="formWarehouseTx.jenisTx === 'RETURN_SUBCONT' ? 'Tim Subcont (Wajib)' : 'Tim Subcont'"></label>
+                                        <select x-model="formWarehouseTx.subcontId" @change="onWarehouseTxSubcontChange()"
+                                                class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-amber-300">
+                                            <option value="">-- Pilih Subcont --</option>
+                                            <template x-for="s in getSelectableSubcontsForWarehouseTx()" :key="'tg-whsub-' + s.id">
+                                                <option :value="s.id" x-text="s.name + ' (' + s.area + ')'"></option>
+                                            </template>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                <!-- NO DOKUMEN & KETERANGAN -->
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                    <div>
+                                        <label class="block text-[10px] text-slate-400 uppercase mb-1">No. Dokumen</label>
+                                        <div class="flex gap-1.5">
+                                            <input type="text" x-model="formWarehouseTx.noDokumen"
+                                                   class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-cyan-300 font-mono">
+                                            <button type="button" @click="regenerateWarehouseDocNo()"
+                                                    class="px-2.5 rounded-lg bg-slate-800 text-cyan-300 text-[10.5px] font-medium shrink-0">Auto</button>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label class="block text-[10px] text-slate-400 uppercase mb-1">Keterangan</label>
+                                        <input type="text" x-model="formWarehouseTx.keterangan" placeholder="Surat Jalan / BAST..."
+                                               class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-2 text-xs text-white">
+                                    </div>
+                                </div>
+
+                                <!-- PILIH MATERIAL -->
+                                <div>
+                                    <div class="flex justify-between mb-1">
+                                        <label class="text-[10px] text-purple-300 uppercase font-semibold">Pilih Material</label>
+                                        <span class="text-[10px] text-amber-300 font-mono" x-text="(formWarehouseTx.items || []).length + ' Item'"></span>
+                                    </div>
+                                    <div class="relative w-full" @click.outside="formWarehouseTx.dropdownOpen = false">
+                                        <div class="relative flex items-center">
+                                            <input type="text" x-model="formWarehouseTx.searchQuery"
+                                                   @focus="formWarehouseTx.dropdownOpen = true"
+                                                   @input="formWarehouseTx.dropdownOpen = true"
+                                                   placeholder="Ketik kode / nama barang..."
+                                                   class="w-full bg-slate-950 border border-slate-800 focus:border-purple-500 rounded-lg pl-3 pr-20 py-2 text-xs text-white focus:outline-none">
+                                            <button type="button" @click="formWarehouseTx.dropdownOpen = !formWarehouseTx.dropdownOpen"
+                                                    class="absolute right-1.5 px-2.5 py-1 rounded bg-slate-800 text-[10px] text-purple-300">Daftar</button>
+                                        </div>
+                                        <div x-show="formWarehouseTx.dropdownOpen"
+                                             class="absolute left-0 right-0 mt-1 z-40 bg-[#0f1628] border border-slate-700 rounded-xl shadow-2xl max-h-56 overflow-y-auto divide-y divide-slate-800/50">
+                                            <template x-for="b in getFilteredBarangForTxModal()" :key="'tg-brgpick-' + b.kodeBarang">
+                                                <button type="button" @click="toggleBarangInTxModal(b)"
+                                                        class="w-full text-left px-3 py-2.5 text-xs hover:bg-purple-500/10 flex justify-between items-center gap-2"
+                                                        :class="isBarangSelectedInTxModal(b.kodeBarang) ? 'bg-purple-500/20' : ''">
+                                                    <div class="min-w-0">
+                                                        <span class="font-mono font-semibold text-purple-300" x-text="b.kodeBarang"></span>
+                                                        <div class="text-[11px] text-slate-200 truncate" x-text="b.namaBarang"></div>
+                                                    </div>
+                                                    <span class="font-mono text-[10px] text-emerald-400 shrink-0"
+                                                          x-text="getBarangStockStats(b.kodeBarang, formWarehouseTx.gudangId || 'ALL').stokTersedia.toLocaleString('id-ID') + ' ' + b.sat"></span>
+                                                </button>
+                                            </template>
+                                            <div x-show="getFilteredBarangForTxModal().length === 0"
+                                                 class="px-3 py-3 text-center text-[11px] text-slate-500">Material tidak ditemukan.</div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- DAFTAR MATERIAL TERPILIH -->
+                                <div class="space-y-2 max-h-64 overflow-y-auto">
+                                    <template x-for="it in (formWarehouseTx.items || [])" :key="'tg-whit-' + it.kodeBarang">
+                                        <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                                            <div class="flex justify-between items-center gap-2">
+                                                <div class="min-w-0 flex-1">
+                                                    <div class="font-mono font-semibold text-purple-300 text-xs" x-text="it.kodeBarang"></div>
+                                                    <div class="text-[11px] text-slate-300 truncate" x-text="it.namaBarang"></div>
                                                 </div>
-                                                <span class="text-[11px] text-slate-300" x-text="item.namaPekerjaan"></span>
-                                            </button>
-                                        </template>
-                                    </div>
+                                                <div class="flex items-center gap-1.5 shrink-0">
+                                                    <input type="number" step="any" min="0.01" inputmode="decimal" x-model="it.qty"
+                                                           @input="onWarehouseTxItemQtyChange(it)" placeholder="Qty"
+                                                           class="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-1.5 text-xs text-emerald-300 font-mono">
+                                                    <span class="text-[10.5px] text-slate-400" x-text="it.satuan"></span>
+                                                    <button type="button" @click="removeBarangFromTxModal(it.kodeBarang)" class="text-rose-400 px-1.5 py-1">✕</button>
+                                                </div>
+                                            </div>
+
+                                            <!-- ADSS MASUK: AUTO SPLIT DRUM -->
+                                            <div x-show="it.isAdss && formWarehouseTx.jenisTx === 'MASUK'" class="space-y-1">
+                                                <div class="text-[10px] text-indigo-300">Alokasi ID Drum (Maks 3.000m / drum):</div>
+                                                <div class="grid grid-cols-2 gap-1.5">
+                                                    <template x-for="(al, dIdx) in (it.drumAllocations || [])" :key="'tg-al-' + it.kodeBarang + '-' + dIdx">
+                                                        <div class="flex gap-1 bg-slate-900 p-1 rounded">
+                                                            <input type="text" x-model="al.drumId" class="w-16 bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[10.5px] font-mono text-indigo-200">
+                                                            <input type="number" step="any" min="0.01" max="3000" inputmode="decimal" x-model="al.qty" @input="onWarehouseTxInboundDrumEdit(it)"
+                                                                   class="w-16 bg-slate-950 border border-slate-700 rounded px-1.5 py-1 text-[10.5px] font-mono text-emerald-300">
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </div>
+
+                                            <!-- ADSS KELUAR: PILIH DRUM AKTIF -->
+                                            <div x-show="it.isAdss && formWarehouseTx.jenisTx === 'KELUAR_SUBCONT'" class="space-y-1">
+                                                <div class="text-[10px] text-amber-300">Ambil dari Drum:</div>
+                                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                                                    <template x-for="pk in (it.drumPicks || [])" :key="'tg-pk-' + it.kodeBarang + '-' + pk.drumId">
+                                                        <div class="flex items-center justify-between gap-1 bg-slate-900 p-1.5 rounded text-[10.5px]">
+                                                            <span class="font-mono text-indigo-200" x-text="pk.drumId + ' (' + pk.available + ')'"></span>
+                                                            <div class="flex items-center gap-1">
+                                                                <button type="button" @click="setWarehouseTxDrumPickMax(it, pk)" class="px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300 text-[9px]">Max</button>
+                                                                <input type="number" step="any" min="0" :max="pk.available" inputmode="decimal" x-model="pk.takeQty" @input="onWarehouseTxDrumPickEdit(it)"
+                                                                       class="w-16 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 font-mono text-amber-300">
+                                                            </div>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </div>
+
+                                            <!-- ADSS RETURN: ID DRUM -->
+                                            <div x-show="it.isAdss && formWarehouseTx.jenisTx === 'RETURN_SUBCONT'" class="space-y-1.5">
+                                                <div class="flex items-center gap-2 text-[11px]">
+                                                    <span class="text-slate-400">Drum Return:</span>
+                                                    <input type="text" x-model="it.returnDrumId" placeholder="Drum01"
+                                                           class="w-28 bg-slate-900 border border-slate-700 rounded px-2 py-1 font-mono text-cyan-200">
+                                                </div>
+                                                <div x-show="it.takenDrums && it.takenDrums.length > 0" class="flex flex-wrap gap-1">
+                                                    <template x-for="td in it.takenDrums" :key="'tg-td-' + it.kodeBarang + '-' + td.drumId">
+                                                        <button type="button" @click="it.returnDrumId = td.drumId"
+                                                                class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-[10px] font-mono text-cyan-300"
+                                                                x-text="td.drumId + ' (Sisa: ' + td.remaining + ')'"></button>
+                                                    </template>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </template>
                                 </div>
-                            </div>
+
+                                <p x-show="warehouseFormError" class="text-[11px] text-rose-300 bg-rose-500/15 border border-rose-500/30 rounded-lg px-3 py-2" x-text="warehouseFormError"></p>
+
+                                <div class="grid grid-cols-2 gap-2 pt-1">
+                                    <button type="submit" :disabled="isSavingWarehouse || !formWarehouseTx.items?.length"
+                                            class="w-full py-2.5 px-3 rounded-xl bg-purple-600 hover:bg-purple-500 disabled:opacity-40 text-white font-semibold text-xs shadow-lg"
+                                            x-text="isSavingWarehouse ? 'Menyimpan...' : 'Ajukan BAST'"></button>
+                                    <button type="button" @click="submitWhMutasiFromTg(true)" :disabled="isSavingWarehouse || !formWarehouseTx.items?.length"
+                                            class="w-full py-2.5 px-3 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-40 text-white font-semibold text-xs shadow-lg">
+                                        Ajukan &amp; PDF
+                                    </button>
+                                </div>
+                            </form>
                         </div>
 
+                        <!-- RIWAYAT MUTASI (MASUK / KELUAR / RETURN) -->
                         <div class="space-y-2">
-                            <div x-show="getWaspangKegiatanForSelectedItem().length > 0">
-                                <label class="block text-[10px] text-indigo-300 uppercase mb-1">4a. Jenis Kegiatan</label>
-                                <select x-model="waspangForm.kegiatan" :required="getWaspangKegiatanForSelectedItem().length > 0" class="w-full bg-slate-950 border border-indigo-500/40 rounded-lg px-3 py-2 text-xs text-indigo-300 font-semibold">
-                                    <template x-for="keg in getWaspangKegiatanForSelectedItem()" :key="'tg-keg-' + keg.key">
-                                        <option :value="keg.key" x-text="keg.label + ' (Sisa: ' + keg.sisa + ')'"></option>
-                                    </template>
+                            <div class="flex items-center justify-between gap-2 px-0.5">
+                                <span class="text-[11px] font-semibold text-purple-300">Riwayat Mutasi (<span x-text="getTgMutasiFilteredAll().length"></span>)</span>
+                                <select x-model="warehouseMutTypeFilter" @change="whMutasiDisplayLimit = 20"
+                                        class="bg-slate-950 border border-slate-800 rounded-lg px-2 py-1 text-[11px] text-slate-200">
+                                    <option value="ALL">Masuk / Keluar / Return</option>
+                                    <option value="MASUK">Masuk</option>
+                                    <option value="KELUAR_SUBCONT">Keluar</option>
+                                    <option value="RETURN_SUBCONT">Return</option>
                                 </select>
                             </div>
+                            <input type="text" x-model.debounce.200ms="warehouseMutSearch" @input="whMutasiDisplayLimit = 20"
+                                   placeholder="Cari dokumen, barang, drum, project..."
+                                   class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-500">
 
-                            <div>
-                                <label class="block text-[10px] text-slate-400 uppercase mb-1">4. Volume Harian</label>
-                                <input type="number" step="any" min="0.01" inputmode="decimal" x-model="waspangForm.volume" required placeholder="Masukkan angka volume..." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white font-mono">
-                                <template x-if="getWaspangRemainingInfo()">
-                                    <div class="mt-1.5 p-2 rounded-lg bg-slate-950/70 border border-slate-800/80 space-y-0.5">
-                                        <span class="block text-[10.5px] text-cyan-400 font-mono" x-text="getWaspangRemainingInfo().label + ': ' + getWaspangRemainingInfo().sisa + ' ' + getWaspangRemainingInfo().satuan"></span>
-                                        <span x-show="getWaspangRemainingInfo().breakdownText" class="block text-[10px] text-indigo-300 font-mono" x-text="'Progres Item ' + getWaspangRemainingInfo().pct + '% (' + getWaspangRemainingInfo().breakdownText + ')'"></span>
+                            <template x-for="tx in getTgMutasiHistoryList()" :key="'tg-mtx-' + tx.id">
+                                <div class="acm-card p-3 space-y-1.5">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <span class="font-mono font-bold text-cyan-400 text-xs" x-text="tx.noDokumen"></span>
+                                            <div class="text-[10px] text-slate-400 truncate" x-text="tx.tanggal + ' • ' + getWarehouseLabelShort(tx.gudangId)"></div>
+                                        </div>
+                                        <div class="flex items-center gap-1 shrink-0">
+                                            <span class="px-1.5 py-0.5 rounded text-[9px] font-semibold" :class="getWarehouseTxBadgeClass(tx.jenisTx)" x-text="getWarehouseTxLabel(tx.jenisTx)"></span>
+                                            <span class="px-1.5 py-0.5 rounded text-[9px]" :class="getWarehouseBastStatusBadgeClass(tx.status)" x-text="tx.status || 'Approved'"></span>
+                                        </div>
                                     </div>
-                                </template>
+                                    <div class="text-xs text-white" x-text="tx.kodeBarang + (tx.drumId ? ' [' + tx.drumId + ']' : '') + ' — ' + tx.namaBarang"></div>
+                                    <div x-show="tx.kodeProject || tx.subcontId" class="text-[10.5px] text-amber-300"
+                                         x-text="(tx.kodeProject || '') + (tx.subcontId ? (' • ' + getSubcontName(tx.subcontId)) : '')"></div>
+                                    <div class="flex items-center justify-between pt-1">
+                                        <span class="font-mono font-bold text-emerald-400 text-xs" x-text="Number(tx.qty).toLocaleString('id-ID') + ' ' + tx.satuan"></span>
+                                        <div class="flex gap-1.5">
+                                            <button type="button" @click="openWarehouseBastPreviewModal(tx.noDokumen || tx)"
+                                                    class="px-2.5 py-1 rounded bg-slate-800 text-cyan-300 text-[10px]">Detail</button>
+                                            <button type="button" @click="downloadBastBarangPdf(tx)"
+                                                    class="px-2.5 py-1 rounded bg-rose-500/15 text-rose-300 text-[10px]">PDF</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <div x-show="getTgMutasiFilteredAll().length > getTgMutasiHistoryList().length" class="text-center pt-1">
+                                <button type="button" @click="loadMoreTgMutasi()"
+                                        class="px-3.5 py-1.5 rounded-lg bg-slate-800 text-purple-300 text-[11px] font-semibold">
+                                    + Muat 20 Berikutnya
+                                </button>
+                            </div>
+
+                            <div x-show="getTgMutasiHistoryList().length === 0" class="acm-card p-5 text-center text-xs text-slate-500">
+                                Belum ada riwayat mutasi (Masuk / Keluar / Return).
                             </div>
                         </div>
-
-                        <div>
-                            <label class="block text-[10px] text-slate-400 uppercase mb-1">5. Keterangan Lokasi / Segmen</label>
-                            <input type="text" x-model="waspangForm.keterangan" placeholder="Contoh: Segmen Jl. Merdeka / Tiang 1-5" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white">
-                        </div>
-
-                        <div class="space-y-2">
-                            <label class="block text-[10px] text-slate-400 uppercase">6. Dokumentasi Foto (Otomatis ke Drive)</label>
-                            <input type="file" accept="image/*,.pdf" @change="handleFileUpload($event, 'waspang')" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-300 file:mr-2 file:py-1 file:px-2.5 file:rounded file:border-0 file:text-[10.5px] file:bg-amber-600/20 file:text-amber-300">
-                            <p x-show="waspangForm.attachmentUrl" class="text-[10.5px] text-emerald-400 truncate" x-text="'✓ Terunggah: ' + (waspangForm.attachmentName || 'Lampiran siap')"></p>
-                        </div>
-
-                        <button type="submit" :disabled="!waspangForm.kodeProject || isSubmitting || isUploadingAttachment" class="w-full bg-amber-600 hover:bg-amber-500 disabled:opacity-40 text-white font-semibold py-2.5 px-4 rounded-xl text-xs shadow-lg" x-text="isUploadingAttachment ? 'Mengunggah Foto ke Drive...' : (isSubmitting ? 'Menyimpan...' : 'Simpan Progress')"></button>
-                    </form>
-                </div>
-
-                <!-- Riwayat Project Dipilih -->
-                <div class="space-y-2" x-show="waspangForm.kodeProject">
-                    <div class="flex items-center justify-between px-1">
-                        <span class="text-[11px] font-semibold text-slate-300">Riwayat Update (<span x-text="getFilteredWaspangLogs().length"></span>)</span>
-                        <span class="text-[10px] font-mono text-cyan-400" x-text="waspangForm.kodeProject"></span>
                     </div>
-                    <template x-for="log in getVisibleWaspangLogs()" :key="'tg-log-' + log.id">
-                        <div class="acm-card p-3 space-y-1">
-                            <div class="flex justify-between items-center">
-                                <span class="font-mono text-[10px] text-slate-400" x-text="log.tanggal + ' • ' + (log.waspangName || '-')"></span>
-                                <span class="font-mono font-bold text-amber-400 text-xs" x-text="'+' + log.volume"></span>
-                            </div>
-                            <div class="text-xs text-cyan-300 font-semibold">
-                                <span x-text="log.designator"></span>
-                                <span x-show="log.kegiatan" class="ml-1 px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 text-[9.5px]" x-text="getWaspangKegiatanLabel(log)"></span>
-                            </div>
-                            <div class="text-[11px] text-slate-200" x-text="(log.subcontName || 'Tim Internal') + (log.keterangan ? ' — ' + log.keterangan : '')"></div>
-                            <div class="flex justify-between items-center pt-1 text-[10px]">
-                                <span class="text-emerald-400 font-mono" x-text="'Progress: ' + (log.subcontId ? getSubcontPhysicalProgress(log.kodeProject, log.subcontId, log.segmen || null) : getProjectPhysicalProgress(log.kodeProject)) + '%'"></span>
-                                <button x-show="log.attachmentUrl" type="button" @click="openAttachmentPreview('Foto • ' + log.designator, log.attachmentUrl, log.attachmentName)" class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300">Lihat Foto</button>
-                            </div>
-                        </div>
-                    </template>
-                    <div x-show="getFilteredWaspangLogs().length === 0" class="acm-card p-5 text-center text-xs text-slate-500">Belum ada riwayat update pada project ini.</div>
-                </div>
+                </template>
             </div>
         </div>
     </template>
@@ -243,6 +573,65 @@
                     <template x-if="isSafeUrl(previewAttachment.url)">
                         <a :href="previewAttachment.url" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-lg bg-cyan-600 text-white text-xs font-semibold">Buka di Google Drive</a>
                     </template>
+                </div>
+            </div>
+        </div>
+    </template>
+
+    <!-- MODAL DETAIL & APPROVAL BAST WAREHOUSE -->
+    <template x-if="activeModal === 'wh-bast-preview'">
+        <div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 backdrop-blur-sm px-3">
+            <div class="w-full max-w-md max-h-[90dvh] flex flex-col bg-[#0f1628] border border-slate-800 rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-2 shrink-0">
+                    <h3 class="text-xs font-semibold text-white truncate" x-text="modalTitle"></h3>
+                    <button type="button" @click="activeModal = ''" class="text-slate-400 hover:text-white p-1"><i data-lucide="x" class="w-4 h-4"></i></button>
+                </div>
+
+                <div class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 flex flex-wrap items-center gap-2 text-[11px] shrink-0">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-semibold" :class="getWarehouseBastStatusBadgeClass(whBastDraft.status)" x-text="whBastDraft.status"></span>
+                    <span class="text-purple-300 font-medium" x-text="whBastDraft.jenisLabel"></span>
+                    <span class="text-slate-400">Oleh: <strong class="text-cyan-300" x-text="whBastDraft.createdBy"></strong></span>
+                </div>
+
+                <div x-show="whBastDraft.status === 'Rejected' && whBastDraft.rejectedReason"
+                     class="p-2 rounded-lg bg-rose-500/15 text-[11px] text-rose-200 shrink-0"
+                     x-text="'Ditolak: ' + whBastDraft.rejectedReason"></div>
+
+                <div class="p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-[11px] space-y-1 shrink-0">
+                    <div>No: <strong class="font-mono text-cyan-300" x-text="whBastDraft.noDokumen"></strong> • <span x-text="whBastDraft.tanggal"></span></div>
+                    <div>Gudang: <strong x-text="whBastDraft.gudangLabel"></strong></div>
+                    <div x-show="whBastDraft.kodeProject">Project: <strong class="text-cyan-300" x-text="whBastDraft.kodeProject"></strong></div>
+                    <div x-show="whBastDraft.subcontName">Subcont: <strong class="text-amber-300" x-text="whBastDraft.subcontName"></strong></div>
+                    <div>Ket: <span x-text="whBastDraft.keterangan || '-'"></span></div>
+                </div>
+
+                <div class="flex-1 overflow-y-auto rounded-lg border border-slate-800 divide-y divide-slate-800/60 bg-slate-950/60">
+                    <template x-for="(it, idx) in (whBastDraft.items || [])" :key="'tg-bast-it-' + idx">
+                        <div class="p-2.5 flex items-center justify-between gap-2 text-xs">
+                            <div class="min-w-0">
+                                <div class="font-mono text-purple-300 font-semibold" x-text="it.kodeBarang + (it.drumId ? ' [' + it.drumId + ']' : '')"></div>
+                                <div class="text-[11px] text-slate-300 truncate" x-text="it.namaBarang"></div>
+                            </div>
+                            <span class="font-mono font-bold text-emerald-400 shrink-0" x-text="Number(it.qty).toLocaleString('id-ID') + ' ' + it.satuan"></span>
+                        </div>
+                    </template>
+                </div>
+
+                <div x-show="rejectDocBox.show && rejectDocBox.type === 'WH_BAST'" class="p-2 rounded-lg bg-rose-950/40 border border-rose-500/40 flex gap-1.5 shrink-0">
+                    <input type="text" x-model="rejectDocBox.reason" placeholder="Alasan penolakan..." class="flex-1 bg-slate-950 border border-rose-500/40 rounded px-2.5 py-1.5 text-xs text-white">
+                    <button type="button" @click="confirmRejectWarehouseBast()" class="px-2.5 py-1.5 bg-rose-600 text-white rounded text-xs">Tolak</button>
+                    <button type="button" @click="rejectDocBox.show = false" class="px-2.5 py-1.5 bg-slate-800 text-slate-300 rounded text-xs">Batal</button>
+                </div>
+
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800 shrink-0">
+                    <div class="flex gap-1.5" x-show="whBastDraft.status === 'Pending Approval' && canApproveWarehouseBast(whBastDraft)">
+                        <button type="button" @click="approveWarehouseBast(whBastDraft.noDokumen)" :disabled="isSavingWarehouse" class="px-3 py-1.5 bg-emerald-600 text-white font-semibold rounded-lg text-xs">Approve</button>
+                        <button type="button" @click="openRejectBox('WH_BAST')" class="px-2.5 py-1.5 bg-rose-600/20 text-rose-300 rounded-lg text-xs">Tolak</button>
+                    </div>
+                    <div class="flex gap-1.5 ml-auto">
+                        <button type="button" @click="activeModal = ''" class="px-3 py-1.5 bg-slate-800 rounded-lg text-xs">Tutup</button>
+                        <button type="button" @click="downloadBastBarangPdf(whBastDraft.noDokumen)" class="px-3 py-1.5 bg-rose-600 text-white font-semibold rounded-lg text-xs">Cetak PDF</button>
+                    </div>
                 </div>
             </div>
         </div>
@@ -272,7 +661,7 @@
 <script defer src="js/modules-warehouse.js?v=1.1"></script>
 <script defer src="js/export-pdf.js?v=1.6"></script>
 <script defer src="js/app.js?v=1.0"></script>
-<script defer src="js/tg-waspang.js?v=1.0"></script>
+<script defer src="js/tg-waspang.js?v=1.1"></script>
 <script defer src="js/vendor/alpine.min.js?v=3.14.8"></script>
 </body>
 </html>
