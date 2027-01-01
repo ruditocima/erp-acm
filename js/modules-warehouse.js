@@ -2046,25 +2046,27 @@ window.ACM_ModulesWarehouse = {
         let cleanDocNo = (f.noDokumen || '').trim();
         const isCustomDocNo = Boolean(cleanDocNo) && cleanDocNo !== (f._autoNoDokumen || '');
 
+        const prefixMap = {
+            'STOK_AWAL': 'WH-INIT-',
+            'MASUK': 'WH-IN-',
+            'KELUAR_SUBCONT': 'BAST-OUT-',
+            'RETURN_SUBCONT': 'BAST-RET-',
+            'TRANSFER': 'WH-TRF-',
+            'PENYESUAIAN_KURANG': 'WH-ADJ-'
+        };
+        const dStr = (tanggal || new Date().toISOString().split('T')[0]).replace(/-/g, '');
+        const yymm = dStr.length >= 6 ? dStr.slice(2, 6) : '';
+        const docPrefix = (prefixMap[f.jenisTx] || 'WH-TX-') + yymm;
+
         this.isSavingWarehouse = true;
         try {
             let remoteDocRows = null;
             if (supabaseClient) {
-                const prefixMap = {
-                    'STOK_AWAL': 'WH-INIT-',
-                    'MASUK': 'WH-IN-',
-                    'KELUAR_SUBCONT': 'BAST-OUT-',
-                    'RETURN_SUBCONT': 'BAST-RET-',
-                    'TRANSFER': 'WH-TRF-',
-                    'PENYESUAIAN_KURANG': 'WH-ADJ-'
-                };
-                const dStr = (tanggal || new Date().toISOString().split('T')[0]).replace(/-/g, '');
-                const yymm = dStr.length >= 6 ? dStr.slice(2, 6) : '';
-                const docPrefix = (prefixMap[f.jenisTx] || 'WH-TX-') + yymm;
                 const { data, error } = await supabaseClient
                     .from('warehouse_transactions')
                     .select('no_dokumen')
                     .ilike('no_dokumen', docPrefix + '%')
+                    .order('no_dokumen', { ascending: false })
                     .limit(1000);
                 if (!error && Array.isArray(data)) {
                     remoteDocRows = data;
@@ -2166,6 +2168,36 @@ window.ACM_ModulesWarehouse = {
             if (supabaseClient) {
                 this.isLocalPushing = true;
                 await this.upsertRows('warehouse_transactions', newRows.map(r => this.mapWarehouseTxToDb(r)), 'id');
+
+                if (editingIdsSet.size === 0 && !isCustomDocNo) {
+                    const { data: sameDocRows } = await supabaseClient
+                        .from('warehouse_transactions')
+                        .select('id')
+                        .eq('no_dokumen', cleanDocNo)
+                        .limit(50);
+                    const myIdSet = new Set(newRows.map(r => r.id));
+                    const foreignRows = (sameDocRows || []).filter(r => r && !myIdSet.has(r.id));
+                    if (foreignRows.length > 0) {
+                        const myMinId = [...myIdSet].sort()[0] || '';
+                        const hasEarlierForeign = foreignRows.some(r => String(r.id || '') < myMinId);
+                        if (hasEarlierForeign) {
+                            const { data: latestDocs } = await supabaseClient
+                                .from('warehouse_transactions')
+                                .select('no_dokumen')
+                                .ilike('no_dokumen', docPrefix + '%')
+                                .order('no_dokumen', { ascending: false })
+                                .limit(1000);
+                            cleanDocNo = this.autoGenerateWarehouseDocNo(f.jenisTx, tanggal, latestDocs || []);
+                            newRows.forEach(r => { r.noDokumen = cleanDocNo; });
+                            await supabaseClient
+                                .from('warehouse_transactions')
+                                .update({ no_dokumen: cleanDocNo })
+                                .in('id', Array.from(myIdSet));
+                            notif.title = 'Pengajuan Approval BAST Warehouse: ' + cleanDocNo;
+                        }
+                    }
+                }
+
                 if (editingIdsSet.size > 0) {
                     await this.softDeleteRowsIn('warehouse_transactions', 'id', Array.from(editingIdsSet));
                 }
