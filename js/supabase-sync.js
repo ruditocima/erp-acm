@@ -834,6 +834,7 @@ window.ACM_SupabaseSync = {
 
                 const resMap = {};
                 const failedTables = [];
+                const truncatedTables = [];
                 let anyTableSucceeded = false;
 
                 results.forEach((res) => {
@@ -843,8 +844,13 @@ window.ACM_SupabaseSync = {
                     } else {
                         anyTableSucceeded = true;
                         resMap[res.tbl] = Array.isArray(res.data) ? res.data : [];
+                        if (res.truncated) truncatedTables.push(res.tbl);
                     }
                 });
+
+                if (truncatedTables.length > 0 && showFeedback) {
+                    this.showToast('Peringatan: Data pada ' + truncatedTables.join(', ') + ' sangat besar (mencapai batas tarik). Pertimbangkan arsip data lama.');
+                }
 
                 if (isFullPull) {
                     const extTables = ['warehouses', 'warehouse_transactions', 'spk_documents', 'ba_rekon_documents', 'client_ba_rekon_documents', 'project_permit_logs', 'project_snd_logs', 'project_doc_logs', 'finance_transactions', 'reimbursements'];
