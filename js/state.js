@@ -109,6 +109,7 @@ window.ACM_State = {
     keuanganViewMode: 'summary', // 'summary' | 'detail' | 'monthly'
     finSummaryFilter: { region: 'ALL', month: 'ALL', year: 'ALL' },
     finMonthlyFilter: { region: 'ALL', month: 'ALL', year: 'ALL' },
+    advisorFilter: { region: 'ALL', month: 'ALL', year: 'ALL' },
     finReportModal: { title: '', kind: 'SITES', search: '', items: [] },
     selectedDocProject: '',
     masterProjectSearchName: '',
