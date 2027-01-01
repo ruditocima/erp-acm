@@ -13,6 +13,8 @@ function tgWaspangApp() {
         tgStatusMessage: 'Menghubungkan dengan Telegram...',
         tgAllowedMutasiTypes: ['MASUK', 'KELUAR_SUBCONT', 'RETURN_SUBCONT'],
         tgPermitSubView: 'projects', // 'projects' | 'logs'
+        idleTimeoutMs: 60 * 60 * 1000,
+        idleWarningMs: 55 * 60 * 1000,
         tgOfflineQueue: [],
         tgFlushingQueue: false,
 
