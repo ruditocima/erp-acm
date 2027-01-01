@@ -3302,11 +3302,20 @@ window.ACM_ExportPdf = {
         });
 
         const pageH = 22 + bannerH + 16 + kpiH + 18 + thH + totalRowsH + 28;
+        const maxSafeCanvasPx = 15000;
+        let effectiveScale = scale;
+        if (pageH * effectiveScale > maxSafeCanvasPx) {
+            effectiveScale = 1;
+        }
+        if (pageH > maxSafeCanvasPx) {
+            const okPdf = await this.exportProjectMonthlyDetailPdfFallback(rep, flatRows, regLabel, printedStr);
+            if (okPdf) return;
+        }
         const canvas = document.createElement('canvas');
-        canvas.width = pageW * scale;
-        canvas.height = pageH * scale;
+        canvas.width = pageW * effectiveScale;
+        canvas.height = pageH * effectiveScale;
         const ctx = canvas.getContext('2d');
-        ctx.scale(scale, scale);
+        ctx.scale(effectiveScale, effectiveScale);
 
         const drawRoundRect = (x, y, w, h, r) => {
             ctx.beginPath();
@@ -3523,6 +3532,81 @@ window.ACM_ExportPdf = {
         } else {
             triggerDownload(canvas.toDataURL('image/png'), false);
         }
+    },
+
+    async exportProjectMonthlyDetailPdfFallback(rep, flatRows, regLabel, printedStr) {
+        const loaded = await this.ensureJsPdfLoaded();
+        if (!loaded || !window.jspdf || !window.jspdf.jsPDF) return false;
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+        const pageW = doc.internal.pageSize.getWidth();
+        const pageH = doc.internal.pageSize.getHeight();
+        const margin = 10;
+        const cols = [
+            { label: 'NO', w: 10, align: 'center' },
+            { label: 'NAMA PEKERJAAN', w: 80, align: 'left' },
+            { label: 'BOQ FINAL', w: 28, align: 'right' },
+            { label: 'SUBCONT', w: 26, align: 'right' },
+            { label: 'KANTOR', w: 26, align: 'right' },
+            { label: 'SISA', w: 28, align: 'right' },
+            { label: '%', w: 14, align: 'right' },
+            { label: 'STATUS DOKUMEN', w: 37, align: 'center' },
+            { label: 'CASH & BANK', w: 28, align: 'right' }
+        ];
+
+        const drawHeader = (sy) => {
+            let cx = margin;
+            cols.forEach(c => {
+                doc.setFillColor(22, 34, 56);
+                doc.setDrawColor(51, 65, 85);
+                doc.rect(cx, sy, c.w, 6.5, 'FD');
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(7);
+                doc.setTextColor(255, 255, 255);
+                const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 1.5 : cx + 1.5);
+                doc.text(c.label, tx, sy + 4.4, { align: c.align });
+                cx += c.w;
+            });
+            return sy + 6.5;
+        };
+
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text('REKAPITULASI PEKERJAAN YOFC — DETAIL BULANAN PER AREA', margin, 12);
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(8);
+        doc.text(`PERIODE: ${rep.periodeLabel}  •  WILAYAH: ${regLabel}  •  ${printedStr}`, margin, 17);
+
+        let y = drawHeader(20);
+        flatRows.forEach(r => {
+            doc.setFont('helvetica', r.type === 'project' ? 'normal' : 'bold');
+            doc.setFontSize(7);
+            const lines = doc.splitTextToSize(String(r.nama || '-'), cols[1].w - 3);
+            const rh = Math.max(5.5, lines.length * 3.2 + 2);
+            if (y + rh > pageH - 10) {
+                doc.addPage();
+                y = drawHeader(12);
+            }
+            const vals = [r.no || '', lines, r.boqFinal || '', r.subcont || '', r.kantor || '', r.sisa || '', r.pct || '', r.statusDoc || '', r.cashBank || ''];
+            let cx = margin;
+            cols.forEach((c, ci) => {
+                doc.setDrawColor(203, 213, 225);
+                doc.rect(cx, y, c.w, rh);
+                doc.setTextColor(15, 23, 42);
+                const tx = c.align === 'center' ? cx + c.w / 2 : (c.align === 'right' ? cx + c.w - 1.5 : cx + 1.5);
+                doc.text(vals[ci], tx, y + 3.8, { align: c.align });
+                cx += c.w;
+            });
+            y += rh;
+        });
+
+        const safePer = String(rep.periodeLabel || 'Semua').replace(/[^a-zA-Z0-9_-]/g, '_');
+        const safeReg = String(regLabel || 'SEMUA').replace(/[^a-zA-Z0-9_-]/g, '_');
+        const filename = `Detail_Bulanan_YOFC_${safeReg}_${safePer}_${new Date().toISOString().split('T')[0]}.pdf`;
+        doc.save(filename);
+        this.showToast('Data sangat besar: otomatis diexport ke PDF "' + filename + '".');
+        return true;
     },
 
     showToast(msg) {
