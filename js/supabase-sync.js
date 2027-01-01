@@ -727,7 +727,7 @@ window.ACM_SupabaseSync = {
         this.waspangLogs = (this.waspangLogs || []).filter(w => w && w.subcontId === mySubId);
     },
 
-    applyRealtimePayload(tbl, payload) {
+    applyRealtimePayload(tbl, payload, skipPostProcess = false) {
         try {
             if (!payload || !this.isLoggedIn) return false;
             const meta = this.TABLE_SYNC_META[tbl];
@@ -828,23 +828,27 @@ window.ACM_SupabaseSync = {
                     arr.push(mapped);
                 }
 
-                if (tbl === 'master_projects' && typeof this.sortProjectsNewestFirst === 'function') {
-                    this.masterProject = this.sortProjectsNewestFirst(this.masterProject);
-                }
-                if (tbl === 'project_permit_logs' || tbl === 'project_snd_logs' || tbl === 'master_projects') {
-                    this.reconcileProjectPermitSndFromLogs();
-                }
-                if (tbl === 'project_doc_logs' || tbl === 'project_doc_status') {
-                    this.reconcileProjectDocFromLogs();
+                if (!skipPostProcess) {
+                    if (tbl === 'master_projects' && typeof this.sortProjectsNewestFirst === 'function') {
+                        this.masterProject = this.sortProjectsNewestFirst(this.masterProject);
+                    }
+                    if (tbl === 'project_permit_logs' || tbl === 'project_snd_logs' || tbl === 'master_projects') {
+                        this.reconcileProjectPermitSndFromLogs();
+                    }
+                    if (tbl === 'project_doc_logs' || tbl === 'project_doc_status') {
+                        this.reconcileProjectDocFromLogs();
+                    }
                 }
             } else {
                 return false;
             }
 
-            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
-            this.reconcileActiveSelections();
-            this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
-            this.scheduleIconRefresh();
+            if (!skipPostProcess) {
+                if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+                this.reconcileActiveSelections();
+                this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+                this.scheduleIconRefresh();
+            }
             return true;
         } catch (err) {
             console.warn('[Realtime Patch Fallback]', tbl, err);
@@ -960,12 +964,12 @@ window.ACM_SupabaseSync = {
                     this.applyRealtimePayload(tbl, {
                         eventType: 'DELETE',
                         old: { [meta.pkDb]: r[meta.pkDb] }
-                    });
+                    }, true);
                 } else {
                     this.applyRealtimePayload(tbl, {
                         eventType: 'UPDATE',
                         new: r
-                    });
+                    }, true);
                 }
             });
         });
@@ -974,10 +978,22 @@ window.ACM_SupabaseSync = {
             this.pullTablesFromSupabase(fallbackFullTables, false, true).catch(() => {});
         }
         if (hasAnyChange) {
+            if (deltaMap.master_projects && typeof this.sortProjectsNewestFirst === 'function') {
+                this.masterProject = this.sortProjectsNewestFirst(this.masterProject);
+            }
+            if (deltaMap.project_permit_logs || deltaMap.project_snd_logs || deltaMap.master_projects) {
+                this.reconcileProjectPermitSndFromLogs();
+            }
+            if (deltaMap.project_doc_logs || deltaMap.project_doc_status) {
+                this.reconcileProjectDocFromLogs();
+            }
             this.applyMitraSubcontScope();
-        }
-        if (hasAnyChange && typeof this.invalidateMemo === 'function') {
-            this.invalidateMemo();
+            this.reconcileActiveSelections();
+            if (typeof this.invalidateMemo === 'function') {
+                this.invalidateMemo();
+            }
+            this.lastSupabaseSync = new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' WIB';
+            this.scheduleIconRefresh();
         }
         return hasAnyChange;
     },
