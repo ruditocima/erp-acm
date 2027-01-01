@@ -454,31 +454,42 @@
         getProjectStatusPermit(prj) {
             const kode = typeof prj === 'string' ? prj : (prj?.kodeProject || '');
             const direct = typeof prj === 'object' ? (prj?.statusPermit || '').trim() : '';
-            if (direct) return direct;
+            if (direct && direct.toUpperCase() !== 'BELUM MULAI') return direct;
             if (kode) {
                 const latest = this._getPermitLogLatestMap().get(kode);
-                if (latest) return latest;
+                if (latest && latest.toUpperCase() !== 'BELUM MULAI') return latest;
             }
-            return 'BELUM MULAI';
+            return '01. TIDAK PERLU PERMIT';
         },
 
         getProjectStatusSnd(prj) {
             const kode = typeof prj === 'string' ? prj : (prj?.kodeProject || '');
             const direct = typeof prj === 'object' ? (prj?.statusSnd || '').trim() : '';
-            if (direct) return direct;
+            const normDirect = direct.toUpperCase().replace(/\s+/g, ' ');
+            if (direct && normDirect !== 'BELUM MULAI' && normDirect !== '01.BELUM MULAI' && normDirect !== '01. BELUM MULAI') {
+                return direct;
+            }
             if (kode) {
                 const latest = this._getSndLogLatestMap().get(kode);
-                if (latest) return latest;
+                if (latest) {
+                    const normLatest = latest.trim().toUpperCase().replace(/\s+/g, ' ');
+                    if (normLatest === 'BELUM MULAI' || normLatest === '01.BELUM MULAI' || normLatest === '01. BELUM MULAI') {
+                        return '01. BELUM MULAI';
+                    }
+                    return latest;
+                }
             }
             return '01. BELUM MULAI';
         },
 
         getPermitStatusBadgeClass(status) {
             const st = String(status || '').toUpperCase();
+            if (st === '' || st.includes('BELUM MULAI') || st.includes('TIDAK PERLU')) {
+                return 'bg-slate-800 text-slate-400 border border-slate-700';
+            }
             if (
                 st.includes('APPROVE')
                 || st.includes('TERBIT')
-                || st.includes('TIDAK PERLU')
                 || st.includes('DOCUMENT KIRIM')
                 || st.includes('CLOSED')
             ) {
@@ -486,9 +497,6 @@
             }
             if (st.includes('REVISI') || st.includes('KENDALA') || st.includes('RENEGO')) {
                 return 'bg-rose-500/15 text-rose-300 border border-rose-500/30';
-            }
-            if (st === '' || st.includes('BELUM MULAI')) {
-                return 'bg-slate-800 text-slate-400 border border-slate-700';
             }
             return 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
         },
@@ -1522,14 +1530,14 @@
 
         normalizeDocStatus(rawStatus) {
             const st = String(rawStatus || '').trim().toUpperCase();
-            if (!st || st === 'BELUM LENGKAP') return 'BELUM LENGKAP';
+            if (!st || st === 'BELUM MULAI' || st === 'BELUM LENGKAP') return 'BELUM MULAI';
             if (st === 'CLOSED DC' || st === 'CLOSED PO' || st === 'CLOSED DOCUMENT') return 'CLOSED DOCUMENT';
             if (st === 'FAC | BAST FINAL' || st === 'FAC |BAST FINAL') return 'FAC |BAST FINAL';
             if (st === 'PAC | BAST I' || st === 'PAC |BAST I') return 'PAC |BAST I';
             if (st === 'RECON ACM-YOFC' || st === 'RECON ACM YOFC') return 'RECON ACM YOFC';
             if (st === 'RFS CERTIFICATE' || st === 'RFSC') return 'RFSC';
             if (st === 'TANDA TANGAN DOC YOFC-EMR' || st === 'TTD KLIEN') return 'TTD KLIEN';
-            if (st === 'ONGOING DOCUMENT' || st === 'ONGOING') return 'ONGOING';
+            if (st === 'ONGOING DOCUMENT' || st === 'ONGOING' || st === 'ONGOING DOC PROJECT') return 'ONGOING DOC PROJECT';
             if (st === 'UPLOAD') return 'MENUNGGU FORM OPNAME';
             return st;
         },
@@ -1539,15 +1547,35 @@
             return ['PERMIT', 'SURVEY', 'DESIGN', 'DRM', 'DELIVERY'].includes(st);
         },
 
+        getPermitDcStage(rawPermitStatus) {
+            const norm = String(rawPermitStatus || '').trim().toUpperCase().replace(/\s+/g, ' ');
+            if (!norm || norm === 'BELUM MULAI' || norm === '01. TIDAK PERLU PERMIT' || norm === '01.TIDAK PERLU PERMIT' || norm === 'TIDAK PERLU PERMIT') {
+                return 'PERMIT / SND (ORDER)';
+            }
+            if (norm.startsWith('11.') || norm.includes('BA CLOSED')) {
+                return 'CLOSED DOCUMEN SND/PERMIT';
+            }
+            return 'ONGOING DOC PERMIT / SND';
+        },
+
+        getSndDcStage(rawSndStatus) {
+            const norm = String(rawSndStatus || '').trim().toUpperCase().replace(/\s+/g, ' ');
+            if (!norm || norm === 'BELUM MULAI' || norm === '01.BELUM MULAI' || norm === '01. BELUM MULAI') {
+                return 'PERMIT / SND (ORDER)';
+            }
+            if (norm.startsWith('12.') || norm === 'CLOSED') {
+                return 'CLOSED DOCUMEN SND/PERMIT';
+            }
+            return 'ONGOING DOC PERMIT / SND';
+        },
+
         isProjectExcludedFromTotalByPlan(prj, statusDoc) {
             const tipe = String(prj?.tipe || '').trim().toUpperCase();
             if (tipe === 'SND' || tipe === 'S&D') {
-                const sndNorm = String(this.getProjectStatusSnd(prj) || '').trim().toUpperCase().replace(/\s+/g, ' ');
-                return !sndNorm || sndNorm === 'BELUM MULAI' || sndNorm === '01.BELUM MULAI' || sndNorm === '01. BELUM MULAI';
+                return this.getSndDcStage(this.getProjectStatusSnd(prj)) === 'PERMIT / SND (ORDER)';
             }
             if (tipe === 'PERMIT') {
-                const prmNorm = String(this.getProjectStatusPermit(prj) || '').trim().toUpperCase().replace(/\s+/g, ' ');
-                return prmNorm === '01. TIDAK PERLU PERMIT' || prmNorm === '01.TIDAK PERLU PERMIT' || prmNorm === 'TIDAK PERLU PERMIT';
+                return this.getPermitDcStage(this.getProjectStatusPermit(prj)) === 'PERMIT / SND (ORDER)';
             }
             return this.isPlanProjectStatus(statusDoc);
         },
@@ -1817,7 +1845,7 @@
             if (['PERMIT', 'SURVEY', 'DESIGN', 'DRM', 'DELIVERY'].includes(st)) {
                 return 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30';
             }
-            if (st === '' || st === 'BELUM LENGKAP') {
+            if (st === '' || st === 'BELUM MULAI' || st === 'BELUM LENGKAP') {
                 return 'bg-rose-500/15 text-rose-300 border border-rose-500/30';
             }
             return 'bg-amber-500/15 text-amber-300 border border-amber-500/30';
@@ -1866,7 +1894,7 @@
                 };
                 this.getFilteredDocProjects().forEach(p => {
                     const st = this.getProjectStatusDoc(p.kodeProject);
-                    if (['IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING', 'MENUNGGU FORM OPNAME', 'TTD KLIEN', 'RFSC'].includes(st)) {
+                    if (['IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING DOC PROJECT', 'MENUNGGU FORM OPNAME', 'TTD KLIEN', 'RFSC'].includes(st)) {
                         stats['ONGOING'] += 1;
                     } else if (['RECON ACM YOFC', 'VERIF PUSAT', 'PAC |BAST I'].includes(st)) {
                         stats['LENGKAP (Siap Dibayar)'] += 1;
@@ -2184,19 +2212,26 @@
                     if (vk > 0) entry.hasRekon = true;
                 });
 
-                const logsByProject = new Map();
-                (this.docLogs || []).forEach(l => {
-                    if (!l || !l.kodeProject) return;
-                    let arr = logsByProject.get(l.kodeProject);
-                    if (!arr) {
-                        arr = [];
-                        logsByProject.set(l.kodeProject, arr);
-                    }
-                    arr.push(l);
-                });
-                logsByProject.forEach(arr => {
-                    arr.sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
-                });
+                const buildLogsIndex = (arrList) => {
+                    const map = new Map();
+                    (arrList || []).forEach(l => {
+                        if (!l || !l.kodeProject) return;
+                        let arr = map.get(l.kodeProject);
+                        if (!arr) {
+                            arr = [];
+                            map.set(l.kodeProject, arr);
+                        }
+                        arr.push(l);
+                    });
+                    map.forEach(arr => {
+                        arr.sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (b.id || '').localeCompare(a.id || ''));
+                    });
+                    return map;
+                };
+
+                const logsByProject = buildLogsIndex(this.docLogs);
+                const permitLogsByProject = buildLogsIndex(this.permitLogs);
+                const sndLogsByProject = buildLogsIndex(this.sndLogs);
 
                 const cwStatuses = [
                     'CLOSED DOCUMENT',
@@ -2207,11 +2242,14 @@
                     'RFSC',
                     'TTD KLIEN',
                     'MENUNGGU FORM OPNAME',
-                    'ONGOING',
+                    'ONGOING DOC PROJECT',
                     'ATP',
                     'PRA ATP',
-                    'IMPLEMENTASI',
-                    'BELUM LENGKAP',
+                    'IMPLEMENTASI'
+                ];
+                const permitSndStatuses = [
+                    'CLOSED DOCUMEN SND/PERMIT',
+                    'ONGOING DOC PERMIT / SND',
                     'PERMIT / SND (ORDER)'
                 ];
                 const planStatuses = ['DELIVERY', 'DRM', 'DESIGN', 'SURVEY', 'PERMIT'];
@@ -2345,6 +2383,8 @@
                     const piutangBucket = makeBucket();
                     const cwMap = {};
                     cwStatuses.forEach(s => { cwMap[s] = makeBucket(); });
+                    const permitSndMap = {};
+                    permitSndStatuses.forEach(s => { permitSndMap[s] = makeBucket(); });
                     const planMap = {};
                     planStatuses.forEach(s => { planMap[s] = makeBucket(); });
                     const planTotal = makeBucket();
@@ -2354,13 +2394,10 @@
                         if (cutoffStr && effMasa && effMasa > cutoffStr) return;
 
                         const prjLogs = logsByProject.get(p.kodeProject) || [];
-                        let statusDoc = 'BELUM LENGKAP';
+                        let statusDoc = 'BELUM MULAI';
                         let statusPo = '';
 
-                        if (!cutoffStr) {
-                            statusDoc = this.getProjectStatusDoc(p.kodeProject);
-                            statusPo = this.getProjectStatusPo(p.kodeProject);
-                        } else if (prjLogs.length === 0) {
+                        if (!cutoffStr || prjLogs.length === 0) {
                             statusDoc = this.getProjectStatusDoc(p.kodeProject);
                             statusPo = this.getProjectStatusPo(p.kodeProject);
                         } else {
@@ -2369,9 +2406,23 @@
                                 statusDoc = this.normalizeDocStatus(pastLog.status);
                                 statusPo = pastLog.statusPo || '';
                             } else {
-                                statusDoc = 'BELUM LENGKAP';
+                                statusDoc = 'BELUM MULAI';
                                 statusPo = '';
                             }
+                        }
+
+                        const pPermitLogs = permitLogsByProject.get(p.kodeProject) || [];
+                        let statusPermitAt = this.getProjectStatusPermit(p);
+                        if (cutoffStr && pPermitLogs.length > 0) {
+                            const pastPrm = pPermitLogs.find(l => !l.tanggal || l.tanggal <= cutoffStr);
+                            statusPermitAt = pastPrm ? pastPrm.status : '01. TIDAK PERLU PERMIT';
+                        }
+
+                        const pSndLogs = sndLogsByProject.get(p.kodeProject) || [];
+                        let statusSndAt = this.getProjectStatusSnd(p);
+                        if (cutoffStr && pSndLogs.length > 0) {
+                            const pastSnd = pSndLogs.find(l => !l.tanggal || l.tanggal <= cutoffStr);
+                            statusSndAt = pastSnd ? pastSnd.status : '01. BELUM MULAI';
                         }
 
                         const approvedBa = typeof this.getApprovedClientBaRekonDoc === 'function'
@@ -2405,10 +2456,50 @@
                             statusPo: statusPo || '-'
                         };
 
-                        if (this.isProjectExcludedFromTotalByPlan(p, statusDoc)) {
-                            const tipeUpper = String(p?.tipe || '').trim().toUpperCase();
-                            const fallbackPlanKey = (tipeUpper === 'SND' || tipeUpper === 'S&D') ? 'SURVEY' : 'PERMIT';
-                            const bucket = planMap[statusDoc] || planMap[fallbackPlanKey];
+                        const tipeUpper = String(p?.tipe || '').trim().toUpperCase();
+
+                        // 1. Tipe PERMIT & SND -> Section C (PERMIT / SND ORDER)
+                        if (tipeUpper === 'PERMIT' || tipeUpper === 'SND' || tipeUpper === 'S&D') {
+                            const stage = tipeUpper === 'PERMIT'
+                                ? this.getPermitDcStage(statusPermitAt)
+                                : this.getSndDcStage(statusSndAt);
+                            const psBucket = permitSndMap[stage];
+
+                            if (stage === 'PERMIT / SND (ORDER)') {
+                                psBucket.count++;
+                                psBucket.boqFinal += boqFinal;
+                                psBucket.projects.push(prjRow);
+                                return;
+                            }
+
+                            // Status Permit 02..11 / Status SND 02..12 masuk ke Project & Total Order
+                            totalOrder.count++;
+                            totalOrder.boqFinal += boqFinal;
+                            totalOrder.piutang += piutang;
+                            totalOrder.projects.push(prjRow);
+
+                            if (piutang > 0) {
+                                piutangBucket.count++;
+                                piutangBucket.boqFinal += piutang;
+                                piutangBucket.projects.push(prjRow);
+                            }
+
+                            const poUpper = String(statusPo || '').trim().toUpperCase();
+                            const targetPoBucket = poUpper === 'CLOSED PO' ? poClosed : (poUpper === 'SUDAH PO' ? sudahPo : belumPo);
+                            targetPoBucket.count++;
+                            targetPoBucket.boqFinal += boqFinal;
+                            targetPoBucket.projects.push(prjRow);
+
+                            psBucket.count++;
+                            psBucket.boqFinal += boqFinal;
+                            psBucket.piutang += piutang;
+                            psBucket.projects.push(prjRow);
+                            return;
+                        }
+
+                        // 2. Tipe Lainnya: Plan Project (DELIVERY/DRM/DESIGN/SURVEY/PERMIT) -> Section D
+                        if (this.isPlanProjectStatus(statusDoc)) {
+                            const bucket = planMap[statusDoc] || planMap['PERMIT'];
                             bucket.count++;
                             bucket.boqFinal += boqFinal;
                             bucket.projects.push(prjRow);
@@ -2418,6 +2509,7 @@
                             return;
                         }
 
+                        // 3. Tipe Lainnya: Project Aktif (Civil Work) -> Section B
                         totalOrder.count++;
                         totalOrder.boqFinal += boqFinal;
                         totalOrder.piutang += piutang;
@@ -2435,12 +2527,13 @@
                         targetPoBucket.boqFinal += boqFinal;
                         targetPoBucket.projects.push(prjRow);
 
-                        const cwKey = cwMap[statusDoc] ? statusDoc : (this.isPlanProjectStatus(statusDoc) ? 'PERMIT / SND (ORDER)' : 'BELUM LENGKAP');
-                        const cwBucket = cwMap[cwKey];
-                        cwBucket.count++;
-                        cwBucket.boqFinal += boqFinal;
-                        cwBucket.piutang += piutang;
-                        cwBucket.projects.push(prjRow);
+                        const cwBucket = cwMap[statusDoc] || null;
+                        if (cwBucket) {
+                            cwBucket.count++;
+                            cwBucket.boqFinal += boqFinal;
+                            cwBucket.piutang += piutang;
+                            cwBucket.projects.push(prjRow);
+                        }
                     });
 
                     return {
@@ -2454,6 +2547,7 @@
                         totalOrder,
                         piutang: piutangBucket,
                         cwMap,
+                        permitSndMap,
                         planMap,
                         planTotal
                     };
@@ -2473,14 +2567,23 @@
                     { no: 'A.7', label: 'BELUM PO', prev: prev.belumPo, curr: curr.belumPo }
                 ];
 
-                const cwRows = cwStatuses
-                    .filter(s => s !== 'PERMIT / SND (ORDER)' || curr.cwMap[s].count > 0 || prev.cwMap[s].count > 0)
-                    .map(s => {
-                        const c = curr.cwMap[s];
-                        const p = prev.cwMap[s];
-                        const pct = totalPiutangDenom > 0 ? Math.round((c.piutang / totalPiutangDenom) * 1000) / 10 : 0;
-                        return { label: s, prev: p, curr: c, piutang: c.piutang, pctPiutang: pct };
-                    });
+                const cwRows = cwStatuses.map(s => {
+                    const c = curr.cwMap[s];
+                    const p = prev.cwMap[s];
+                    const pct = totalPiutangDenom > 0 ? Math.round((c.piutang / totalPiutangDenom) * 1000) / 10 : 0;
+                    return { label: s, prev: p, curr: c, piutang: c.piutang, pctPiutang: pct };
+                });
+
+                const permitSndRows = permitSndStatuses.map(s => {
+                    const c = curr.permitSndMap[s];
+                    const p = prev.permitSndMap[s];
+                    const isOrderOnly = s === 'PERMIT / SND (ORDER)';
+                    const piutangVal = isOrderOnly ? 0 : c.piutang;
+                    const pct = (!isOrderOnly && totalPiutangDenom > 0)
+                        ? Math.round((piutangVal / totalPiutangDenom) * 1000) / 10
+                        : 0;
+                    return { label: s, prev: p, curr: c, piutang: piutangVal, pctPiutang: pct };
+                });
 
                 const planRows = planStatuses.map(s => ({
                     label: s,
@@ -2497,6 +2600,7 @@
                     piutangPrev: prev.piutang,
                     piutangCurr: curr.piutang,
                     cwRows,
+                    permitSndRows,
                     planTotalPrev: prev.planTotal,
                     planTotalCurr: curr.planTotal,
                     planRows
@@ -2632,7 +2736,7 @@
                 if (roleKey === 'DC' && this.canPerm('doc_control', 'U')) {
                     const notDone = (this.masterProject || []).filter(p => {
                         const st = this.getProjectStatusDoc(p.kodeProject);
-                        return st === 'BELUM LENGKAP' || st === 'IMPLEMENTASI';
+                        return st === 'BELUM MULAI' || st === 'BELUM LENGKAP' || st === 'IMPLEMENTASI';
                     });
                     if (notDone.length > 0) {
                         items.push({
