@@ -94,8 +94,8 @@ window.ACM_SupabaseMappers = {
             project_name: p.projectName,
             subcont_ids: Array.isArray(p.subcontIds) ? p.subcontIds : [],
             segments: Array.isArray(p.segments) ? p.segments : [],
-            status_permit: (p.statusPermit || '').trim() || 'BELUM MULAI',
-            status_snd: (p.statusSnd || '').trim() || '01.BELUM MULAI'
+            status_permit: (p.statusPermit || '').trim() || '01. TIDAK PERLU PERMIT',
+            status_snd: (p.statusSnd || '').trim() || '01. BELUM MULAI'
         };
         if (includeId && p.id) row.id = p.id;
         return row;
@@ -197,7 +197,7 @@ window.ACM_SupabaseMappers = {
     mapDocStatusToDb(d) {
         return {
             kode_project: d.kodeProject,
-            status: d.status || 'BELUM LENGKAP',
+            status: d.status || 'BELUM MULAI',
             status_po: d.statusPo || 'Belum PO',
             updated_by: d.updatedBy || '',
             updated_at: d.updatedAt || ''
@@ -206,7 +206,7 @@ window.ACM_SupabaseMappers = {
     mapDocStatusFromDb(r) {
         return {
             kodeProject: r.kode_project,
-            status: r.status || 'BELUM LENGKAP',
+            status: r.status || 'BELUM MULAI',
             statusPo: (r.status_po || '').trim(),
             updatedBy: r.updated_by || '',
             updatedAt: r.updated_at || ''
@@ -219,7 +219,7 @@ window.ACM_SupabaseMappers = {
             tanggal: d.tanggal || null,
             kode_project: d.kodeProject,
             project_name: d.projectName || '',
-            status: d.status || 'IMPLEMENTASI',
+            status: d.status || 'BELUM MULAI',
             status_po: d.statusPo || '',
             keterangan: d.keterangan || '',
             attachment_url: d.attachmentUrl || '',
@@ -234,7 +234,7 @@ window.ACM_SupabaseMappers = {
             tanggal: r.tanggal ? String(r.tanggal).slice(0, 10) : '',
             kodeProject: r.kode_project || '',
             projectName: r.project_name || '',
-            status: r.status || 'IMPLEMENTASI',
+            status: r.status || 'BELUM MULAI',
             statusPo: (r.status_po || '').trim(),
             keterangan: r.keterangan || '',
             attachmentUrl: r.attachment_url || '',
