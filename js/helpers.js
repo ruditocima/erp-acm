@@ -2601,7 +2601,7 @@
                     return { prev: prevSum, curr: currSum, piutang: currSum.piutang, pctPiutang };
                 };
 
-                const cwTotals = sumSectionRows(cwRows);
+                const cwTotals = sumSectionRows(cwRows.filter(r => r.label !== 'IMPLEMENTASI'));
                 const permitSndTotals = sumSectionRows(permitSndRows);
 
                 const planRows = planStatuses.map(s => ({
