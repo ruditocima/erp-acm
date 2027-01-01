@@ -145,7 +145,7 @@ window.ACM_State = {
         '11. BA CLOSED'
     ],
     sndStatusOptions: [
-        '01.BELUM MULAI',
+        '01. BELUM MULAI',
         '02.SURVEY LAPANGAN',
         '03.SND KASAR',
         '04.PRE APD',
@@ -179,7 +179,7 @@ window.ACM_State = {
     sndForm: {
         tanggal: new Date().toISOString().split('T')[0],
         kodeProject: '',
-        status: '01.BELUM MULAI',
+        status: '01. BELUM MULAI',
         keterangan: '',
         attachmentUrl: '',
         attachmentName: ''
@@ -359,8 +359,9 @@ window.ACM_State = {
     notifications: [],
     subcontInvoices: [],
 
-    docStatusOptions: ['BELUM LENGKAP', 'PERMIT', 'SURVEY', 'DESIGN', 'DRM', 'DELIVERY', 'IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING', 'MENUNGGU FORM OPNAME', 'TTD KLIEN', 'RFSC', 'RECON ACM YOFC', 'VERIF PUSAT', 'PAC |BAST I', 'FAC |BAST FINAL', 'CLOSED DOCUMENT'],
+    docStatusOptions: ['BELUM MULAI', 'PERMIT', 'SURVEY', 'DESIGN', 'DRM', 'DELIVERY', 'IMPLEMENTASI', 'PRA ATP', 'ATP', 'ONGOING DOC PROJECT', 'MENUNGGU FORM OPNAME', 'TTD KLIEN', 'RFSC', 'RECON ACM YOFC', 'VERIF PUSAT', 'PAC |BAST I', 'FAC |BAST FINAL', 'CLOSED DOCUMENT'],
     docPoStatusOptions: ['Belum PO', 'Sudah PO', 'Closed PO'],
+    dcSectionCollapse: { B: false, C: false, D: false },
     projectDocStatus: [],
     docLogs: [],
     docFilterStatus: 'ALL',
@@ -373,7 +374,7 @@ window.ACM_State = {
     docForm: {
         tanggal: new Date().toISOString().split('T')[0],
         kodeProject: '',
-        status: 'BELUM LENGKAP',
+        status: 'BELUM MULAI',
         statusPo: '',
         keterangan: '',
         attachmentUrl: '',
