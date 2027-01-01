@@ -23,6 +23,14 @@
     <style>
         .acm-table.acm-table-xs th { padding: 5px 10px !important; font-size: 9.5px !important; }
         .acm-table.acm-table-xs td { padding: 4px 10px !important; font-size: 11px !important; line-height: 1.25 !important; }
+        .acm-table.acm-table-dc th,
+        .acm-table.acm-table-reimburse th { font-size: 10.5px !important; }
+        .acm-table.acm-table-dc td,
+        .acm-table.acm-table-reimburse td { font-size: 12px !important; }
+        .acm-table.acm-table-dc th { padding: 5px 10px !important; }
+        .acm-table.acm-table-dc td { padding: 4.5px 10px !important; line-height: 1.2 !important; }
+        .acm-table.acm-table-reimburse th { padding: 7px 10px !important; }
+        .acm-table.acm-table-reimburse td { padding: 6.5px 10px !important; line-height: 1.35 !important; }
     </style>
 </head>
 <body class="antialiased selection:bg-cyan-500 selection:text-slate-950"
@@ -358,7 +366,7 @@
                                     </div>
                                 </div>
                                 <div class="overflow-x-auto">
-                                    <table class="acm-table">
+                                    <table class="acm-table acm-table-dc">
                                         <thead>
                                             <tr>
                                                 <th rowspan="2" class="w-12 text-center align-middle">NO</th>
@@ -556,7 +564,7 @@
                                     </div>
                                 </div>
                                 <div class="overflow-x-auto">
-                                    <table class="acm-table acm-table-xs">
+                                    <table class="acm-table acm-table-reimburse">
                                         <thead>
                                             <tr>
                                                 <th class="w-16">NO</th>
