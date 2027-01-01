@@ -1085,7 +1085,22 @@ window.ACM_ModulesWarehouse = {
         return 'bg-rose-500/15 text-rose-300 border border-rose-500/30';
     },
 
-    autoGenerateWarehouseDocNo(jenisTx, dateStr = '', remoteRows = null) {
+    getWarehouseDocAreaTag(gudangId = '') {
+        const wh = gudangId ? this.getWarehouseObj(gudangId) : null;
+        let raw = wh ? (wh.kodeGudang || wh.region || '') : '';
+        if (!raw && typeof this.isRegionRestricted === 'function' && this.isRegionRestricted()) {
+            raw = this.getDefaultUserRegion();
+        }
+        const cleaned = String(raw || '')
+            .trim()
+            .toUpperCase()
+            .replace(/^(GDG|GUDANG|WH)[-_]?/i, '')
+            .replace(/[^A-Z0-9-]+/g, '')
+            .replace(/^-+|-+$/g, '');
+        return cleaned ? cleaned.slice(0, 12) : 'PUSAT';
+    },
+
+    getWarehouseDocPrefix(jenisTx, dateStr = '', gudangId = '') {
         const prefixMap = {
             'STOK_AWAL': 'WH-INIT-',
             'MASUK': 'WH-IN-',
@@ -1094,10 +1109,15 @@ window.ACM_ModulesWarehouse = {
             'TRANSFER': 'WH-TRF-',
             'PENYESUAIAN_KURANG': 'WH-ADJ-'
         };
-        const prefix = prefixMap[jenisTx] || 'WH-TX-';
+        const basePrefix = prefixMap[jenisTx] || 'WH-TX-';
         const d = (dateStr || new Date().toISOString().split('T')[0]).replace(/-/g, '');
         const yymm = d.length >= 6 ? d.slice(2, 6) : (String(new Date().getFullYear()).slice(-2) + String(new Date().getMonth() + 1).padStart(2, '0'));
-        const fullPrefix = prefix + yymm + '-';
+        const areaTag = this.getWarehouseDocAreaTag(gudangId);
+        return basePrefix + areaTag + '-' + yymm + '-';
+    },
+
+    autoGenerateWarehouseDocNo(jenisTx, dateStr = '', remoteRows = null, gudangId = '') {
+        const fullPrefix = this.getWarehouseDocPrefix(jenisTx, dateStr, gudangId);
         const fullPrefixUpper = fullPrefix.toUpperCase();
 
         let maxSeq = 0;
@@ -1136,7 +1156,9 @@ window.ACM_ModulesWarehouse = {
         if (!this.formWarehouseTx) return;
         const nextNo = this.autoGenerateWarehouseDocNo(
             this.formWarehouseTx.jenisTx,
-            this.formWarehouseTx.tanggal
+            this.formWarehouseTx.tanggal,
+            null,
+            this.formWarehouseTx.gudangId
         );
         this.formWarehouseTx.noDokumen = nextNo;
         this.formWarehouseTx._autoNoDokumen = nextNo;
@@ -1386,9 +1408,20 @@ window.ACM_ModulesWarehouse = {
                 this.masterBarang.push(itemObj);
 
                 if (stokAwal > 0) {
-                    const docNo = this.autoGenerateWarehouseDocNo('STOK_AWAL');
                     const nowStr = new Date().toLocaleString('id-ID');
                     const today = new Date().toISOString().split('T')[0];
+                    let remoteInitDocs = null;
+                    if (supabaseClient) {
+                        const initPrefix = this.getWarehouseDocPrefix('STOK_AWAL', today, gudangId);
+                        const { data: rDocs } = await supabaseClient
+                            .from('warehouse_transactions')
+                            .select('no_dokumen')
+                            .ilike('no_dokumen', initPrefix + '%')
+                            .order('no_dokumen', { ascending: false })
+                            .limit(1000);
+                        if (Array.isArray(rDocs)) remoteInitDocs = rDocs;
+                    }
+                    const docNo = this.autoGenerateWarehouseDocNo('STOK_AWAL', today, remoteInitDocs, gudangId);
                     const baseTs = Date.now();
                     let initRows = [];
 
@@ -1688,6 +1721,19 @@ window.ACM_ModulesWarehouse = {
 
     onWarehouseTxGudangOrModeChange() {
         this.warehouseFormError = '';
+        if (this.formWarehouseTx && !this.formWarehouseTx._editingDocNo) {
+            const curNo = (this.formWarehouseTx.noDokumen || '').trim();
+            if (!curNo || curNo === (this.formWarehouseTx._autoNoDokumen || '')) {
+                const autoNo = this.autoGenerateWarehouseDocNo(
+                    this.formWarehouseTx.jenisTx,
+                    this.formWarehouseTx.tanggal,
+                    null,
+                    this.formWarehouseTx.gudangId
+                );
+                this.formWarehouseTx.noDokumen = autoNo;
+                this.formWarehouseTx._autoNoDokumen = autoNo;
+            }
+        }
         const items = Array.isArray(this.formWarehouseTx?.items) ? this.formWarehouseTx.items : [];
         items.forEach(it => this.syncWarehouseTxItemDrums(it, true));
     },
@@ -1781,7 +1827,7 @@ window.ACM_ModulesWarehouse = {
             || (this.warehouseMutGudangFilter && this.warehouseMutGudangFilter !== 'ALL' ? this.warehouseMutGudangFilter : '')
             || (this.warehouses?.[0]?.id || '');
 
-        const autoNo = this.autoGenerateWarehouseDocNo(defaultType, today);
+        const autoNo = this.autoGenerateWarehouseDocNo(defaultType, today, null, defGudang);
 
         this.modalTitle = 'Catat Mutasi Gudang (' + this.getWarehouseTxLabel(defaultType) + ')';
         this.formWarehouseTx = {
@@ -1821,7 +1867,9 @@ window.ACM_ModulesWarehouse = {
         this.warehouseFormError = '';
         const autoNo = this.autoGenerateWarehouseDocNo(
             this.formWarehouseTx.jenisTx,
-            this.formWarehouseTx.tanggal
+            this.formWarehouseTx.tanggal,
+            null,
+            this.formWarehouseTx.gudangId
         );
         this.formWarehouseTx.noDokumen = autoNo;
         this.formWarehouseTx._autoNoDokumen = autoNo;
@@ -1842,7 +1890,9 @@ window.ACM_ModulesWarehouse = {
         if (!curNo || curNo === (this.formWarehouseTx._autoNoDokumen || '')) {
             const autoNo = this.autoGenerateWarehouseDocNo(
                 this.formWarehouseTx.jenisTx,
-                this.formWarehouseTx.tanggal
+                this.formWarehouseTx.tanggal,
+                null,
+                this.formWarehouseTx.gudangId
             );
             this.formWarehouseTx.noDokumen = autoNo;
             this.formWarehouseTx._autoNoDokumen = autoNo;
@@ -2046,17 +2096,7 @@ window.ACM_ModulesWarehouse = {
         let cleanDocNo = (f.noDokumen || '').trim();
         const isCustomDocNo = Boolean(cleanDocNo) && cleanDocNo !== (f._autoNoDokumen || '');
 
-        const prefixMap = {
-            'STOK_AWAL': 'WH-INIT-',
-            'MASUK': 'WH-IN-',
-            'KELUAR_SUBCONT': 'BAST-OUT-',
-            'RETURN_SUBCONT': 'BAST-RET-',
-            'TRANSFER': 'WH-TRF-',
-            'PENYESUAIAN_KURANG': 'WH-ADJ-'
-        };
-        const dStr = (tanggal || new Date().toISOString().split('T')[0]).replace(/-/g, '');
-        const yymm = dStr.length >= 6 ? dStr.slice(2, 6) : '';
-        const docPrefix = (prefixMap[f.jenisTx] || 'WH-TX-') + yymm;
+        const docPrefix = this.getWarehouseDocPrefix(f.jenisTx, tanggal, f.gudangId);
 
         this.isSavingWarehouse = true;
         try {
@@ -2098,14 +2138,14 @@ window.ACM_ModulesWarehouse = {
             }
 
             if (!cleanDocNo) {
-                cleanDocNo = this.autoGenerateWarehouseDocNo(f.jenisTx, tanggal, remoteDocRows);
+                cleanDocNo = this.autoGenerateWarehouseDocNo(f.jenisTx, tanggal, remoteDocRows, f.gudangId);
             } else if (existingDocSet.has(cleanDocNo.toUpperCase())) {
                 if (isCustomDocNo) {
                     this.warehouseFormError = 'Nomor Dokumen "' + cleanDocNo + '" sudah digunakan transaksi lain! Gunakan tombol Auto atau nomor unik.';
                     this.isSavingWarehouse = false;
                     return;
                 }
-                cleanDocNo = this.autoGenerateWarehouseDocNo(f.jenisTx, tanggal, remoteDocRows);
+                cleanDocNo = this.autoGenerateWarehouseDocNo(f.jenisTx, tanggal, remoteDocRows, f.gudangId);
             }
 
             const resolvedProject = (f.jenisTx === 'KELUAR_SUBCONT' || f.jenisTx === 'RETURN_SUBCONT')
@@ -2187,7 +2227,7 @@ window.ACM_ModulesWarehouse = {
                                 .ilike('no_dokumen', docPrefix + '%')
                                 .order('no_dokumen', { ascending: false })
                                 .limit(1000);
-                            cleanDocNo = this.autoGenerateWarehouseDocNo(f.jenisTx, tanggal, latestDocs || []);
+                            cleanDocNo = this.autoGenerateWarehouseDocNo(f.jenisTx, tanggal, latestDocs || [], f.gudangId);
                             newRows.forEach(r => { r.noDokumen = cleanDocNo; });
                             await supabaseClient
                                 .from('warehouse_transactions')
