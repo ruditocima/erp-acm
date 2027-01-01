@@ -235,23 +235,26 @@ window.ACM_ModulesProjectBoq = {
     },
 
     getFilteredSubcontInvoicesList() {
-        if (!Array.isArray(this.subcontInvoices)) return [];
-        if (!this.subcontInvProjectFilter) return [];
+        if (!Array.isArray(this.subcontInvoices) || !this.subcontInvProjectFilter) return [];
+        const prjF = this.subcontInvProjectFilter;
+        const stF = this.subcontInvStatusFilter || 'ALL';
         const q = (this.subcontInvSearch || '').trim().toLowerCase();
-        return this.subcontInvoices.filter(inv => {
-            if (this.subcontInvProjectFilter !== 'ALL' && inv.kodeProject !== this.subcontInvProjectFilter) return false;
-            if (this.subcontInvStatusFilter === 'Paid' && inv.status !== 'Paid') return false;
-            if (this.subcontInvStatusFilter === 'UNPAID' && inv.status === 'Paid') return false;
-            if (q) {
-                const matched = (inv.noInvoice || '').toLowerCase().includes(q)
-                    || (inv.projectName || '').toLowerCase().includes(q)
-                    || (inv.subcontName || '').toLowerCase().includes(q)
-                    || (inv.termin || '').toLowerCase().includes(q)
-                    || (inv.segmen || '').toLowerCase().includes(q);
-                if (!matched) return false;
-            }
-            return true;
-        });
+        return this.memoizeFrame('filtSubInvs:' + prjF + ':' + stF + ':' + q, () =>
+            this.subcontInvoices.filter(inv => {
+                if (prjF !== 'ALL' && inv.kodeProject !== prjF) return false;
+                if (stF === 'Paid' && inv.status !== 'Paid') return false;
+                if (stF === 'UNPAID' && inv.status === 'Paid') return false;
+                if (q) {
+                    const matched = (inv.noInvoice || '').toLowerCase().includes(q)
+                        || (inv.projectName || '').toLowerCase().includes(q)
+                        || (inv.subcontName || '').toLowerCase().includes(q)
+                        || (inv.termin || '').toLowerCase().includes(q)
+                        || (inv.segmen || '').toLowerCase().includes(q);
+                    if (!matched) return false;
+                }
+                return true;
+            })
+        );
     },
 
     getVisibleSubcontInvoicesList() {
