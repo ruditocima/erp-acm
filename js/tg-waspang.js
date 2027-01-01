@@ -19,7 +19,7 @@ function tgWaspangApp() {
                 if (this.canAccessTab('waspang-daily')) {
                     tabs.push({
                         id: 'waspang-daily',
-                        label: 'Update',
+                        label: 'Waspang',
                         icon: 'clipboard-check',
                         activeCls: 'bg-amber-600 text-white font-semibold'
                     });
@@ -27,7 +27,7 @@ function tgWaspangApp() {
                 if (this.canAccessTab('prj-permit')) {
                     tabs.push({
                         id: 'prj-permit',
-                        label: 'Update Permit',
+                        label: 'Permit',
                         icon: 'file-signature',
                         activeCls: 'bg-sky-600 text-white font-semibold'
                     });
@@ -35,7 +35,7 @@ function tgWaspangApp() {
                 if (this.canAccessTab('wh-mutasi')) {
                     tabs.push({
                         id: 'wh-mutasi',
-                        label: 'Mutasi Barang',
+                        label: 'Barang',
                         icon: 'arrow-left-right',
                         activeCls: 'bg-purple-600 text-white font-semibold'
                     });
