@@ -963,24 +963,25 @@
         getFilteredClientInvoicesList() {
             const q = (this.clientInvSearch || '').trim().toLowerCase();
             const stFilter = (this.clientInvStatusFilter || 'ALL').trim().toUpperCase();
-            const list = Array.isArray(this.clientInvoices) ? this.clientInvoices : [];
-
-            return list.filter(inv => {
-                if (!inv) return false;
-                const st = String(inv.statusPembayaran || '').trim().toUpperCase();
-                if (stFilter === 'INVOICE_ONLY') {
-                    if (st === 'NON FAKTUR' || st === 'DOC INV') return false;
-                } else if (stFilter !== 'ALL' && st !== stFilter) {
-                    return false;
-                }
-                if (q) {
-                    return (inv.area || '').toLowerCase().includes(q)
-                        || (inv.noPO || '').toLowerCase().includes(q)
-                        || (inv.lokasiPekerjaan || '').toLowerCase().includes(q)
-                        || (inv.noInvoice || '').toLowerCase().includes(q)
-                        || (inv.statusPembayaran || '').toLowerCase().includes(q);
-                }
-                return true;
+            return this.memoizeFrame('filtClientInvs:' + stFilter + ':' + q, () => {
+                const list = Array.isArray(this.clientInvoices) ? this.clientInvoices : [];
+                return list.filter(inv => {
+                    if (!inv) return false;
+                    const st = String(inv.statusPembayaran || '').trim().toUpperCase();
+                    if (stFilter === 'INVOICE_ONLY') {
+                        if (st === 'NON FAKTUR' || st === 'DOC INV') return false;
+                    } else if (stFilter !== 'ALL' && st !== stFilter) {
+                        return false;
+                    }
+                    if (q) {
+                        return (inv.area || '').toLowerCase().includes(q)
+                            || (inv.noPO || '').toLowerCase().includes(q)
+                            || (inv.lokasiPekerjaan || '').toLowerCase().includes(q)
+                            || (inv.noInvoice || '').toLowerCase().includes(q)
+                            || (inv.statusPembayaran || '').toLowerCase().includes(q);
+                    }
+                    return true;
+                });
             });
         },
 
