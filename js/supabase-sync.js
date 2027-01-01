@@ -202,7 +202,7 @@ window.ACM_SupabaseSync = {
         return {
             ...res,
             mode: useDelta ? 'delta' : 'full',
-            maxSyncUpdatedAt: maxSync || sinceIso || new Date().toISOString()
+            maxSyncUpdatedAt: maxSync || (useDelta ? '' : new Date().toISOString())
         };
     },
 
