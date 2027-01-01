@@ -267,7 +267,7 @@ function tgWaspangApp() {
             const prevGudang = this.formWarehouseTx?.gudangId || '';
             const validPrevGudang = (this.warehouses || []).some(w => w.id === prevGudang) ? prevGudang : '';
             const defGudang = validPrevGudang || (this.warehouses?.[0]?.id || '');
-            const autoNo = this.autoGenerateWarehouseDocNo(safeType, today);
+            const autoNo = this.autoGenerateWarehouseDocNo(safeType, today, null, defGudang);
 
             this.warehouseFormError = '';
             this.formWarehouseTx = {
