@@ -101,8 +101,9 @@ self.addEventListener('fetch', (event) => {
           if (response && response.status === 200) {
             const responseClone = response.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(request, responseClone));
+            return response;
           }
-          return response;
+          return matchCacheWithFallback(request).then((cached) => cached || response);
         })
         .catch(() => matchCacheWithFallback(request))
     );
