@@ -2311,9 +2311,8 @@ window.ACM_ExportPdf = {
         });
         if (!this.dcSectionCollapse?.B) {
             (rep.cwRows || []).forEach(r => {
-                const isWarn = r.label === 'TTD KLIEN' || r.label === 'MENUNGGU FORM OPNAME';
                 rows.push({
-                    type: isWarn ? 'warn' : 'data',
+                    type: 'data',
                     no: '',
                     label: r.label,
                     pCnt: fmtNum(r.prev?.count, false),
@@ -2328,7 +2327,7 @@ window.ACM_ExportPdf = {
         }
 
         rows.push({
-            type: 'section_c',
+            type: 'section',
             no: 'C.',
             label: 'PERMIT / SND ORDER',
             pCnt: fmtNum(rep.permitSndTotalPrev?.count, false),
@@ -2342,7 +2341,7 @@ window.ACM_ExportPdf = {
         if (!this.dcSectionCollapse?.C) {
             (rep.permitSndRows || []).forEach(r => {
                 rows.push({
-                    type: 'c_row',
+                    type: 'data',
                     no: '',
                     label: r.label,
                     pCnt: fmtNum(r.prev?.count, false),
@@ -2526,11 +2525,8 @@ window.ACM_ExportPdf = {
         rows.forEach((r) => {
             let bg = '#ffffff';
             if (r.type === 'section') bg = '#dbeafe';
-            else if (r.type === 'section_c') bg = '#fde68a';
-            else if (r.type === 'c_row') bg = '#fffbeb';
             else if (r.type === 'total') bg = '#f1f5f9';
             else if (r.type === 'subtotal') bg = '#f8fafc';
-            else if (r.type === 'warn') bg = '#fef9c3';
 
             ctx.fillStyle = bg;
             ctx.fillRect(padX, curY, tableW, rowH);
@@ -2547,7 +2543,7 @@ window.ACM_ExportPdf = {
             }
             ctx.stroke();
 
-            const isBold = r.type === 'section' || r.type === 'section_c' || r.type === 'total' || r.type === 'subtotal';
+            const isBold = r.type === 'section' || r.type === 'total' || r.type === 'subtotal';
             ctx.font = (isBold ? 'bold ' : '500 ') + '11px Inter, system-ui, sans-serif';
             ctx.fillStyle = '#0f172a';
             const midY = curY + rowH / 2;
