@@ -303,8 +303,10 @@ window.ACM_State = {
         items: [], totalQty: 0
     },
     formGudang: { isEdit: false, id: '', kodeGudang: '', namaGudang: '', region: '', alamat: '', pic: '' },
-    formBarang: { isEdit: false, kodeBarang: '', kategori: 'Kabel FO', jenis: 'Material ACM', namaBarang: '', isClientSupplied: false, sat: 'Meter', hargaSatuan: 0, stokAwal: 0, gudangId: '' },
+    formBarang: { isEdit: false, kodeBarang: '', kategori: 'Kabel FO', jenis: 'Material ACM', namaBarang: '', isClientSupplied: false, sat: 'Meter', hargaSatuan: 0, minStok: 0, stokAwal: 0, gudangId: '' },
     formWarehouseTx: {
+        _editingDocNo: '',
+        _editingRowIds: [],
         tanggal: new Date().toISOString().split('T')[0],
         jenisTx: 'MASUK',
         gudangId: '',
@@ -315,6 +317,8 @@ window.ACM_State = {
         noDokumen: '',
         _autoNoDokumen: '',
         keterangan: '',
+        attachmentUrl: '',
+        attachmentName: '',
         searchQuery: '',
         dropdownOpen: false,
         drumReuseEmpty: true,
