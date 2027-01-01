@@ -1,7 +1,8 @@
-const CACHE_NAME = 'acm-erp-v2.1';
+const CACHE_NAME = 'acm-erp-v2.2';
 const STATIC_ASSETS = [
   './',
   './index.html',
+  './tg-waspang.html',
   './js/vendor/supabase.min.js',
   './js/vendor/lucide.min.js',
   './js/vendor/alpine.min.js',
@@ -29,7 +30,8 @@ const STATIC_ASSETS = [
   './js/modules-finance.js',
   './js/modules-warehouse.js',
   './js/export-pdf.js',
-  './js/app.js'
+  './js/app.js',
+  './js/tg-waspang.js'
 ];
 
 const CACHEABLE_CDN_HOSTS = [
