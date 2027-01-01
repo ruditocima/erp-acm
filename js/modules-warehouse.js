@@ -569,8 +569,12 @@ window.ACM_ModulesWarehouse = {
                         ? (Math.max(0, stats.stokTersedia) * hargaSatuan)
                         : 0;
 
+                    const minStok = Number(b.minStok) || 0;
+                    const isLowStock = minStok > 0 && stats.stokTersedia <= minStok;
                     return {
                         ...b,
+                        minStok,
+                        isLowStock,
                         hargaSatuan,
                         nilaiStok,
                         isAdss,
@@ -1247,6 +1251,7 @@ window.ACM_ModulesWarehouse = {
             isClientSupplied: false,
             sat: 'Meter',
             hargaSatuan: 0,
+            minStok: 0,
             stokAwal: 0,
             gudangId: defGudang
         };
@@ -1267,6 +1272,7 @@ window.ACM_ModulesWarehouse = {
             isClientSupplied: Boolean(item.isClientSupplied),
             sat: item.sat || 'Meter',
             hargaSatuan: canSeePrice ? (Number(item.hargaSatuan) || 0) : 0,
+            minStok: Number(item.minStok) || 0,
             stokAwal: 0,
             gudangId: ''
         };
@@ -1321,6 +1327,8 @@ window.ACM_ModulesWarehouse = {
             return;
         }
 
+        const rawMinStok = Number(String(this.formBarang.minStok ?? '').replace(',', '.'));
+        const minStok = (Number.isFinite(rawMinStok) && rawMinStok > 0) ? rawMinStok : 0;
         const itemObj = {
             kodeBarang: kode,
             kategori: kategori || 'Umum',
@@ -1328,7 +1336,8 @@ window.ACM_ModulesWarehouse = {
             namaBarang: nama,
             isClientSupplied,
             sat,
-            hargaSatuan
+            hargaSatuan,
+            minStok
         };
 
         this.isSavingWarehouse = true;
@@ -1703,6 +1712,8 @@ window.ACM_ModulesWarehouse = {
             noDokumen: payload.noDokumen,
             _autoNoDokumen: payload.noDokumen,
             keterangan: head.keterangan || '',
+            attachmentUrl: head.attachmentUrl || '',
+            attachmentName: head.attachmentName || '',
             searchQuery: '',
             dropdownOpen: false,
             drumReuseEmpty: true,
@@ -1755,6 +1766,8 @@ window.ACM_ModulesWarehouse = {
             noDokumen: autoNo,
             _autoNoDokumen: autoNo,
             keterangan: '',
+            attachmentUrl: '',
+            attachmentName: '',
             searchQuery: '',
             dropdownOpen: false,
             drumReuseEmpty: true,
@@ -2096,7 +2109,9 @@ window.ACM_ModulesWarehouse = {
                 approvedByJabatan: '',
                 approvedAt: '',
                 rejectedBy: '',
-                rejectedReason: ''
+                rejectedReason: '',
+                attachmentUrl: f.attachmentUrl || '',
+                attachmentName: f.attachmentName || ''
             }));
 
             const totalQty = newRows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
