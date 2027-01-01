@@ -10,14 +10,112 @@ function tgWaspangApp() {
         tgInitData: '',
         tgUserPreview: null,
         tgStatusMessage: 'Menghubungkan dengan Telegram...',
+        tgAllowedMutasiTypes: ['MASUK', 'KELUAR_SUBCONT', 'RETURN_SUBCONT'],
+
+        getDefaultTgTab() {
+            if (typeof this.canAccessTab === 'function') {
+                if (this.canAccessTab('waspang-daily')) return 'waspang-daily';
+                if (this.canAccessTab('wh-mutasi')) return 'wh-mutasi';
+            }
+            return 'waspang-daily';
+        },
+
+        switchTgTab(tab) {
+            if (tab !== 'waspang-daily' && tab !== 'wh-mutasi') return;
+            if (typeof this.canAccessTab === 'function' && !this.canAccessTab(tab)) {
+                this.showToast('Akses ditolak: Akun Anda tidak memiliki izin membuka menu ini.');
+                return;
+            }
+            this.currentTab = tab;
+            if (tab === 'wh-mutasi') {
+                const curType = this.tgAllowedMutasiTypes.includes(this.formWarehouseTx?.jenisTx)
+                    ? this.formWarehouseTx.jenisTx
+                    : 'MASUK';
+                if (!this.formWarehouseTx?.noDokumen) {
+                    this.initTgWarehouseTxForm(curType);
+                } else if (!this.formWarehouseTx?.gudangId && (this.warehouses || []).length > 0) {
+                    this.formWarehouseTx.gudangId = this.warehouses[0].id;
+                    this.onWarehouseTxGudangOrModeChange();
+                }
+            }
+            this.scheduleIconRefresh();
+        },
+
+        initTgWarehouseTxForm(defaultType = 'MASUK') {
+            const safeType = this.tgAllowedMutasiTypes.includes(defaultType) ? defaultType : 'MASUK';
+            const today = new Date().toISOString().split('T')[0];
+            const prevGudang = this.formWarehouseTx?.gudangId || '';
+            const validPrevGudang = (this.warehouses || []).some(w => w.id === prevGudang) ? prevGudang : '';
+            const defGudang = validPrevGudang || (this.warehouses?.[0]?.id || '');
+            const autoNo = this.autoGenerateWarehouseDocNo(safeType, today);
+
+            this.warehouseFormError = '';
+            this.formWarehouseTx = {
+                tanggal: today,
+                jenisTx: safeType,
+                gudangId: defGudang,
+                targetGudangId: '',
+                kodeProject: '',
+                subcontId: '',
+                segmen: '',
+                noDokumen: autoNo,
+                _autoNoDokumen: autoNo,
+                keterangan: '',
+                searchQuery: '',
+                dropdownOpen: false,
+                drumReuseEmpty: true,
+                items: []
+            };
+            this.scheduleIconRefresh();
+        },
+
+        setTgWarehouseTxType(jenisTx) {
+            if (!this.tgAllowedMutasiTypes.includes(jenisTx)) return;
+            if (!this.formWarehouseTx?.noDokumen) {
+                this.initTgWarehouseTxForm(jenisTx);
+                return;
+            }
+            this.formWarehouseTx.jenisTx = jenisTx;
+            this.onWarehouseTxTypeChange();
+            if (!this.formWarehouseTx.gudangId && (this.warehouses || []).length > 0) {
+                this.formWarehouseTx.gudangId = this.warehouses[0].id;
+                this.onWarehouseTxGudangOrModeChange();
+            }
+            this.scheduleIconRefresh();
+        },
+
+        getTgMutasiFilteredAll() {
+            const allowedSet = new Set(this.tgAllowedMutasiTypes);
+            return this.getFilteredWarehouseTransactions().filter(tx => allowedSet.has(tx.jenisTx));
+        },
+
+        getTgMutasiHistoryList() {
+            return this.getTgMutasiFilteredAll().slice(0, this.whMutasiDisplayLimit || 20);
+        },
+
+        loadMoreTgMutasi() {
+            this.whMutasiDisplayLimit = (this.whMutasiDisplayLimit || 20) + 20;
+            this.scheduleIconRefresh();
+        },
 
         async init() {
             this.isMobile = true;
+            this.whMutasiDisplayLimit = 20;
             if (typeof this.$watch === 'function') {
                 const refresh = () => this.scheduleIconRefresh();
                 this.$watch('isLoggedIn', refresh);
+                this.$watch('currentTab', refresh);
                 this.$watch('activeModal', refresh);
                 this.$watch('waspangLogs', refresh);
+                this.$watch('warehouseTransactions', refresh);
+                this.$watch('warehouses', (list) => {
+                    if (Array.isArray(list) && list.length > 0 && this.formWarehouseTx && !this.formWarehouseTx.gudangId) {
+                        this.formWarehouseTx.gudangId = list[0].id;
+                        if (typeof this.onWarehouseTxGudangOrModeChange === 'function') {
+                            this.onWarehouseTxGudangOrModeChange();
+                        }
+                    }
+                });
             }
 
             if (!supabaseClient && this.supaConfigForm.url && this.supaConfigForm.anonKey) {
@@ -53,7 +151,7 @@ function tgWaspangApp() {
                     }
                     const ok = await this.hydrateUserProfileAndRole(sessData.session.user);
                     if (ok) {
-                        this.currentTab = 'waspang-daily';
+                        this.switchTgTab(this.getDefaultTgTab());
                         this.subscribeSupabaseRealtime();
                         this.tgLinked = true;
                         this.tgChecking = false;
@@ -86,7 +184,7 @@ function tgWaspangApp() {
                         }
                         const ok = await this.hydrateUserProfileAndRole(otpData.user);
                         if (ok) {
-                            this.currentTab = 'waspang-daily';
+                            this.switchTgTab(this.getDefaultTgTab());
                             this.subscribeSupabaseRealtime();
                             this.tgLinked = true;
                         }
@@ -108,7 +206,7 @@ function tgWaspangApp() {
             await baseLogin.call(this);
             if (!this.isLoggedIn) return;
 
-            this.currentTab = 'waspang-daily';
+            this.switchTgTab(this.getDefaultTgTab());
 
             if (this.tgInitData && supabaseClient) {
                 try {
@@ -146,6 +244,23 @@ function tgWaspangApp() {
             if ((this.waspangLogs || []).length > prevCount) {
                 try {
                     window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('success');
+                } catch (_) {}
+            }
+        },
+
+        async submitWhMutasiFromTg(downloadPdfAfter = false) {
+            const prevCount = (this.warehouseTransactions || []).length;
+            const currentType = this.formWarehouseTx?.jenisTx || 'MASUK';
+            await this.saveWarehouseTx(downloadPdfAfter);
+
+            if ((this.warehouseTransactions || []).length > prevCount && !this.warehouseFormError) {
+                try {
+                    window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('success');
+                } catch (_) {}
+                this.initTgWarehouseTxForm(currentType);
+            } else if (this.warehouseFormError) {
+                try {
+                    window.Telegram?.WebApp?.HapticFeedback?.notificationOccurred('error');
                 } catch (_) {}
             }
         },
