@@ -527,9 +527,10 @@ window.ACM_ModulesWarehouse = {
         const gdgFilter = this.warehouseGudangFilter || 'ALL';
         const regFilter = this.warehouseRegionFilter || 'ALL';
         const showEmpty = Boolean(this.whShowEmptyStock);
+        const showLowOnly = Boolean(this.whShowLowStockOnly);
         const q = (this.warehouseSearch || '').trim();
         const cat = this.warehouseCategoryFilter || 'ALL';
-        const cacheKey = 'whFiltBrg:' + gdgFilter + ':' + regFilter + ':' + showEmpty + ':' + cat + ':' + q;
+        const cacheKey = 'whFiltBrg:' + gdgFilter + ':' + regFilter + ':' + showEmpty + ':' + showLowOnly + ':' + cat + ':' + q;
 
         return this.memoizeFrame(cacheKey, () => {
             const stockMap = this.getWarehouseStockMap(gdgFilter, regFilter);
@@ -571,6 +572,7 @@ window.ACM_ModulesWarehouse = {
 
                     const minStok = Number(b.minStok) || 0;
                     const isLowStock = minStok > 0 && stats.stokTersedia <= minStok;
+                    if (showLowOnly && !isLowStock) return null;
                     return {
                         ...b,
                         minStok,
@@ -610,6 +612,7 @@ window.ACM_ModulesWarehouse = {
             let acmCount = 0;
             let clientCount = 0;
             let emptyCount = 0;
+            let lowStockCount = 0;
             let totalAssetValue = 0;
 
             for (const b of list) {
@@ -618,6 +621,8 @@ window.ACM_ModulesWarehouse = {
                 else acmCount++;
                 const st = stockMap[b.kodeBarang]?.stokTersedia ?? 0;
                 if (st <= 0) emptyCount++;
+                const minStok = Number(b.minStok) || 0;
+                if (minStok > 0 && st <= minStok) lowStockCount++;
                 if (canSeePrice && !b.isClientSupplied && st > 0) {
                     totalAssetValue += st * (Number(b.hargaSatuan) || 0);
                 }
@@ -627,6 +632,7 @@ window.ACM_ModulesWarehouse = {
                 acmCount,
                 clientCount,
                 emptyCount,
+                lowStockCount,
                 totalAssetValue,
                 warehouseCount: this.getWarehousesByRegion(regFilter, false).length
             };
@@ -2552,30 +2558,34 @@ window.ACM_ModulesWarehouse = {
     },
 
     getWhRekapPrjTotals() {
-        const prjList = this.getWhRekapPrjProjectSummary();
-        let totalAmbil = 0;
-        let totalReturn = 0;
-        let totalTerpasang = 0;
-        let totalSisa = 0;
-        let totalPotongan = 0;
-        let totalBiayaMaterialAcm = 0;
+        const f = this.whRekapPrjFilter || {};
+        const keyCache = 'whRkPrjTot:' + (f.kodeProject || '') + ':' + (f.region || 'ALL') + ':' + (f.gudangId || 'ALL') + ':' + (f.subcontId || 'ALL') + ':' + (f.search || '');
+        return this.memoizeFrame(keyCache, () => {
+            const prjList = this.getWhRekapPrjProjectSummary();
+            let totalAmbil = 0;
+            let totalReturn = 0;
+            let totalTerpasang = 0;
+            let totalSisa = 0;
+            let totalPotongan = 0;
+            let totalBiayaMaterialAcm = 0;
 
-        for (const p of prjList) {
-            totalAmbil += p.totalAmbil;
-            totalReturn += p.totalReturn;
-            totalTerpasang += p.totalTerpasangRekon;
-            totalSisa += p.totalSisaBelumRekon;
-            totalPotongan += p.totalPotonganKlaim;
-            totalBiayaMaterialAcm += (p.totalBiayaMaterialAcm || 0);
-        }
-        return {
-            projectCount: prjList.length,
-            totalAmbil,
-            totalReturn,
-            totalTerpasang,
-            totalSisa,
-            totalPotongan,
-            totalBiayaMaterialAcm
-        };
+            for (const p of prjList) {
+                totalAmbil += p.totalAmbil;
+                totalReturn += p.totalReturn;
+                totalTerpasang += p.totalTerpasangRekon;
+                totalSisa += p.totalSisaBelumRekon;
+                totalPotongan += p.totalPotonganKlaim;
+                totalBiayaMaterialAcm += (p.totalBiayaMaterialAcm || 0);
+            }
+            return {
+                projectCount: prjList.length,
+                totalAmbil,
+                totalReturn,
+                totalTerpasang,
+                totalSisa,
+                totalPotongan,
+                totalBiayaMaterialAcm
+            };
+        });
     }
 };
