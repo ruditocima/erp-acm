@@ -15,6 +15,9 @@ window.ACM_Auth = {
                 const run = () => {
                     if (!document.querySelector('i[data-lucide]')) return;
                     window.lucide.createIcons();
+                    document.querySelectorAll('svg[data-lucide]').forEach((svg) => {
+                        svg.removeAttribute('data-lucide');
+                    });
                 };
                 if (typeof window.requestIdleCallback === 'function') {
                     window.requestIdleCallback(run, { timeout: 120 });
@@ -149,6 +152,18 @@ window.ACM_Auth = {
             }
         });
 
+        window.addEventListener('pageshow', (e) => {
+            if (e.persisted && this.isLoggedIn) {
+                this.startIdleMonitor();
+                if (typeof this.subscribeSupabaseRealtime === 'function') {
+                    this.subscribeSupabaseRealtime();
+                }
+                if (typeof this.pullFromSupabase === 'function') {
+                    this.pullFromSupabase(false);
+                }
+            }
+        });
+
         if (!supabaseClient && this.supaConfigForm.url && this.supaConfigForm.anonKey) {
             supabaseClient = createSupabaseInstance(this.supaConfigForm.url, this.supaConfigForm.anonKey);
         }
@@ -279,6 +294,7 @@ window.ACM_Auth = {
         this.showWhMutasiRekap = false;
         this.showWhMutasiRiwayat = false;
         this.showFinTxBreakdown = false;
+        this.whShowLowStockOnly = false;
         this.whMasterDisplayLimit = 50;
         this.whMutasiDisplayLimit = 50;
         this.finTxDisplayLimit = 50;
