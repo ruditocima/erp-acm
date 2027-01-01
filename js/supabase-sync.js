@@ -134,14 +134,22 @@ window.ACM_SupabaseSync = {
 
     async fetchTableRows(tableName) {
         const pageSize = 1000;
+        const maxRowsGuard = 250000;
+        const orderCol = this.TABLE_SYNC_META?.[tableName]?.pkDb || '';
         let allRows = [];
         let from = 0;
+        let truncated = false;
 
         while (true) {
-            const { data, error } = await supabaseClient
+            let query = supabaseClient
                 .from(tableName)
-                .select('*')
-                .range(from, from + pageSize - 1);
+                .select('*');
+
+            if (orderCol) {
+                query = query.order(orderCol, { ascending: true });
+            }
+
+            const { data, error } = await query.range(from, from + pageSize - 1);
 
             if (error) return { data: null, error };
             const batch = Array.isArray(data) ? data : [];
@@ -149,9 +157,13 @@ window.ACM_SupabaseSync = {
 
             if (batch.length < pageSize) break;
             from += pageSize;
-            if (from > 25000) break;
+            if (from >= maxRowsGuard) {
+                truncated = true;
+                console.warn(`[Supabase Pull] Tabel "${tableName}" mencapai batas ${maxRowsGuard} baris.`);
+                break;
+            }
         }
-        return { data: allRows, error: null };
+        return { data: allRows, error: null, truncated };
     },
 
     async upsertRows(table, rows, conflictCol) {
