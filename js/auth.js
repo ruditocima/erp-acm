@@ -226,6 +226,7 @@ window.ACM_Auth = {
         this.userJabatan = '';
         this.userDivisi = '';
         this.userRegionName = 'Sumatera Integrated';
+        this.userSubcontId = '';
         this.userAllowedMenus = null;
         this.usersList = [];
         this.usersLoading = false;
@@ -416,6 +417,7 @@ window.ACM_Auth = {
             this.userJabatan = profile?.jabatan || '';
             this.userDivisi = profile?.divisi || '';
             this.userRegionName = (profile?.region || authUser.user_metadata?.region || '').trim() || 'Sumatera Integrated';
+            this.userSubcontId = (profile?.subcont_id || '').trim();
             this.userAllowedMenus = typeof this.parseUserAllowedMenusField === 'function'
                 ? this.parseUserAllowedMenusField(profile?.allowed_menus)
                 : (Array.isArray(profile?.allowed_menus) ? [...profile.allowed_menus] : null);
