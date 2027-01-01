@@ -459,7 +459,7 @@
 
                                             <!-- C. PERMIT / SND ORDER -->
                                             <tr @click="dcSectionCollapse.C = !dcSectionCollapse.C"
-                                                class="bg-amber-950/40 hover:bg-amber-950/60 font-semibold text-amber-300 cursor-pointer select-none transition">
+                                                class="bg-slate-900/80 hover:bg-slate-900 font-semibold text-sky-300 cursor-pointer select-none transition">
                                                 <td class="text-center font-mono">C.</td>
                                                 <td>
                                                     <div class="flex items-center justify-between gap-2">
@@ -470,23 +470,23 @@
                                                 </td>
                                                 <td class="text-right font-mono text-white" x-text="dcRep.permitSndTotalPrev.count || '-'"></td>
                                                 <td class="text-right font-mono text-white" x-text="dcRep.permitSndTotalPrev.boqFinal ? formatRupiah(dcRep.permitSndTotalPrev.boqFinal) : '-'"></td>
-                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.permitSndTotalCurr.count > 0" @click.stop="openDcReportDrilldown('PERMIT / SND ORDER', dcRep.permitSndTotalCurr)" class="text-amber-200 hover:underline" x-text="dcRep.permitSndTotalCurr.count"></button><span x-show="!dcRep.permitSndTotalCurr.count">-</span></td>
-                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.permitSndTotalCurr.boqFinal > 0" @click.stop="openDcReportDrilldown('PERMIT / SND ORDER', dcRep.permitSndTotalCurr)" class="text-amber-200 hover:underline" x-text="formatRupiah(dcRep.permitSndTotalCurr.boqFinal)"></button><span x-show="!dcRep.permitSndTotalCurr.boqFinal">-</span></td>
+                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.permitSndTotalCurr.count > 0" @click.stop="openDcReportDrilldown('PERMIT / SND ORDER', dcRep.permitSndTotalCurr)" class="text-cyan-300 hover:underline" x-text="dcRep.permitSndTotalCurr.count"></button><span x-show="!dcRep.permitSndTotalCurr.count">-</span></td>
+                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.permitSndTotalCurr.boqFinal > 0" @click.stop="openDcReportDrilldown('PERMIT / SND ORDER', dcRep.permitSndTotalCurr)" class="text-cyan-300 hover:underline" x-text="formatRupiah(dcRep.permitSndTotalCurr.boqFinal)"></button><span x-show="!dcRep.permitSndTotalCurr.boqFinal">-</span></td>
                                                 <td class="text-right font-mono text-amber-300" x-text="dcRep.permitSndTotalPiutang > 0 ? formatRupiah(dcRep.permitSndTotalPiutang) : '-'"></td>
                                                 <td class="text-right font-mono text-slate-200" x-text="dcRep.permitSndTotalPiutang > 0 ? (dcRep.permitSndTotalPctPiutang.toFixed(1).replace('.', ',') + '%') : '-'"></td>
                                             </tr>
                                             <template x-for="row in dcRep.permitSndRows" :key="'dc-ps-' + row.label">
-                                                <tr x-show="!dcSectionCollapse.C" class="bg-amber-950/15">
+                                                <tr x-show="!dcSectionCollapse.C">
                                                     <td></td>
-                                                    <td class="font-medium text-amber-200" x-text="row.label"></td>
+                                                    <td class="text-slate-200" x-text="row.label"></td>
                                                     <td class="text-right font-mono text-slate-300" x-text="row.prev.count || '-'"></td>
                                                     <td class="text-right font-mono text-slate-300" x-text="row.prev.boqFinal ? formatRupiah(row.prev.boqFinal) : '-'"></td>
                                                     <td class="text-right font-mono">
-                                                        <button type="button" x-show="row.curr.count > 0" @click="openDcReportDrilldown('Permit/SND: ' + row.label, row.curr)" class="text-amber-300 hover:underline font-semibold" x-text="row.curr.count"></button>
+                                                        <button type="button" x-show="row.curr.count > 0" @click="openDcReportDrilldown('Permit/SND: ' + row.label, row.curr)" class="text-cyan-400 hover:underline font-semibold" x-text="row.curr.count"></button>
                                                         <span x-show="!row.curr.count" class="text-slate-600">-</span>
                                                     </td>
                                                     <td class="text-right font-mono">
-                                                        <button type="button" x-show="row.curr.boqFinal > 0" @click="openDcReportDrilldown('Permit/SND: ' + row.label, row.curr)" class="text-amber-300 hover:underline font-semibold" x-text="formatRupiah(row.curr.boqFinal)"></button>
+                                                        <button type="button" x-show="row.curr.boqFinal > 0" @click="openDcReportDrilldown('Permit/SND: ' + row.label, row.curr)" class="text-cyan-400 hover:underline font-semibold" x-text="formatRupiah(row.curr.boqFinal)"></button>
                                                         <span x-show="!row.curr.boqFinal" class="text-slate-600">-</span>
                                                     </td>
                                                     <td class="text-right font-mono text-amber-300" x-text="row.piutang > 0 ? formatRupiah(row.piutang) : '-'"></td>
