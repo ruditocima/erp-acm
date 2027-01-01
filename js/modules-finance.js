@@ -772,6 +772,82 @@ window.ACM_ModulesFinance = {
         }
     },
 
+    async deleteWaspangLog(log) {
+        if (!this.canPerm('waspang_update', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus laporan Waspang.');
+            return;
+        }
+        if (!log || !log.id || this.isSubmitting) return;
+
+        const subId = (log.subcontId || '').trim();
+        const segmen = (log.segmen || '').trim();
+        if (subId && typeof this.isBaRekonApproved === 'function' && this.isBaRekonApproved(log.kodeProject, subId, segmen)) {
+            this.showToast('Terkunci: BA Rekon untuk Subcont/Segmen ini sudah Approved sehingga log tidak dapat dihapus.');
+            return;
+        }
+
+        const normDes = String(log.designator || '').trim().toUpperCase();
+        const prevLogs = [...(this.waspangLogs || [])];
+        let targetSline = null;
+        let prevVolAkhir = 0;
+
+        if (subId) {
+            const candidates = (this.subcontBoqLines || []).filter(s =>
+                s && s.kodeProject === log.kodeProject
+                && s.subcontId === subId
+                && String(s.designator || '').trim().toUpperCase() === normDes
+            );
+            targetSline = candidates.find(s => (s.segmen || '').trim().toUpperCase() === segmen.toUpperCase())
+                || candidates[0]
+                || null;
+            if (targetSline) {
+                prevVolAkhir = Number(targetSline.volAkhir) || 0;
+            }
+        }
+
+        this.isSubmitting = true;
+        try {
+            this.waspangLogs = (this.waspangLogs || []).filter(l => l && l.id !== log.id);
+
+            if (targetSline) {
+                const splitOpts = this.getWaspangKegiatanOptions(targetSline.designator);
+                if (splitOpts.length > 0) {
+                    const afterStats = this.getWaspangSplitStatsForItem(
+                        targetSline.kodeProject,
+                        subId,
+                        targetSline.designator,
+                        targetSline.volAwal,
+                        0,
+                        targetSline.segmen || ''
+                    );
+                    targetSline.volAkhir = afterStats ? afterStats.effectiveVol : 0;
+                } else {
+                    const rem = Math.max(0, Math.round((prevVolAkhir - (Number(log.volume) || 0)) * 10000) / 10000);
+                    targetSline.volAkhir = rem;
+                }
+            }
+
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                await this.deleteRowDirect('waspang_logs', 'id', log.id);
+                if (targetSline) {
+                    await this.upsertRows('subcont_boq_lines', [this.mapSubcontBoqToDb(targetSline)], 'id');
+                }
+            }
+
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.showToast('Laporan Waspang dihapus & realisasi volume otomatis disesuaikan.');
+            this.scheduleIconRefresh();
+        } catch (err) {
+            this.waspangLogs = prevLogs;
+            if (targetSline) targetSline.volAkhir = prevVolAkhir;
+            this.showToast('Gagal menghapus log Waspang: ' + (err.message || err));
+        } finally {
+            this.isSubmitting = false;
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
     // --- TAGIHAN SUBCONT & VERIFIKASI ACCOUNTING ---
     getSelectableSubcontsForInv(kodeProject) {
         if (!kodeProject) return [];
