@@ -143,6 +143,8 @@ window.ACM_SupabaseSync = {
             let allRows = [];
             let from = 0;
             let truncated = false;
+            const isRecentNotifCap = tableName === 'notifications' && !withDelta;
+            const effectivePageSize = isRecentNotifCap ? 500 : pageSize;
 
             while (true) {
                 let query = supabaseClient.from(tableName).select('*');
@@ -154,17 +156,17 @@ window.ACM_SupabaseSync = {
                     }
                 }
                 if (orderCol) {
-                    query = query.order(orderCol, { ascending: true });
+                    query = query.order(orderCol, { ascending: !isRecentNotifCap });
                 }
 
-                const { data, error } = await query.range(from, from + pageSize - 1);
+                const { data, error } = await query.range(from, from + effectivePageSize - 1);
                 if (error) return { data: null, error, truncated: false };
 
                 const batch = Array.isArray(data) ? data : [];
                 allRows = allRows.concat(batch);
 
-                if (batch.length < pageSize) break;
-                from += pageSize;
+                if (isRecentNotifCap || batch.length < effectivePageSize) break;
+                from += effectivePageSize;
                 if (from >= maxRowsGuard) {
                     truncated = true;
                     console.warn(`[Supabase Pull] Tabel "${tableName}" mencapai batas ${maxRowsGuard} baris.`);
@@ -1149,10 +1151,9 @@ window.ACM_SupabaseSync = {
         if (!db) return;
         try {
             const key = this.getActiveWorkspaceId() + ':' + this.currentUserId;
-            const tx = db.transaction('snapshots', 'readwrite');
-            const store = tx.objectStore('snapshots');
             const existing = await new Promise((res) => {
-                const g = store.get(key);
+                const readTx = db.transaction('snapshots', 'readonly');
+                const g = readTx.objectStore('snapshots').get(key);
                 g.onsuccess = () => res(g.result || {});
                 g.onerror = () => res({});
             });
@@ -1183,7 +1184,13 @@ window.ACM_SupabaseSync = {
 
             nextSnap._tableCursors = { ...(existing._tableCursors || {}), ...(this._tableCursors || {}) };
             nextSnap._savedAt = Date.now();
-            store.put(nextSnap, key);
+
+            await new Promise((res) => {
+                const writeTx = db.transaction('snapshots', 'readwrite');
+                writeTx.objectStore('snapshots').put(nextSnap, key);
+                writeTx.oncomplete = () => res(true);
+                writeTx.onerror = () => res(false);
+            });
         } catch (_) {}
     },
 
