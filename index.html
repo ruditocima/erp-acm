@@ -439,7 +439,7 @@
                                                 <td class="text-right font-mono text-slate-200" x-text="dcRep.cwTotalPiutang > 0 ? (dcRep.cwTotalPctPiutang.toFixed(1).replace('.', ',') + '%') : '-'"></td>
                                             </tr>
                                             <template x-for="row in dcRep.cwRows" :key="'dc-cw-' + row.label">
-                                                <tr x-show="!dcSectionCollapse.B">
+                                                <tr x-show="row.label === 'IMPLEMENTASI' || !dcSectionCollapse.B">
                                                     <td></td>
                                                     <td class="text-slate-200" x-text="row.label"></td>
                                                     <td class="text-right font-mono text-slate-300" x-text="row.prev.count || '-'"></td>
