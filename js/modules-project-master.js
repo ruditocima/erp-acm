@@ -511,6 +511,26 @@ window.ACM_ModulesProjectMaster = {
         }
     },
 
+    async deleteSubcontRate(id) {
+        if (!this.canPerm('subcont_data', 'D')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus harga subcont.');
+            return;
+        }
+        try {
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                await this.deleteRowDirect('subcont_rates', 'id', id);
+            }
+            this.subcontRates = (this.subcontRates || []).filter(r => r.id !== id);
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.showToast('Harga satuan subcont berhasil dihapus.');
+        } catch (err) {
+            this.showToast('Gagal hapus harga subcont: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
     // --- MASTER PROJECT CRUD ---
     onFormProjectClientChange() {
         const list = typeof this.getFormProjectKhsVersions === 'function'
