@@ -379,7 +379,7 @@ window.ACM_SupabaseSync = {
             if ((!p.statusPermit || p.statusPermit === 'BELUM MULAI') && latestPermit[p.kodeProject]) {
                 p.statusPermit = latestPermit[p.kodeProject];
             }
-            if ((!p.statusSnd || p.statusSnd === 'BELUM MULAI' || p.statusSnd === '01. BELUM MULAI') && latestSnd[p.kodeProject]) {
+            if ((!p.statusSnd || p.statusSnd === 'BELUM MULAI' || p.statusSnd === '01.BELUM MULAI' || p.statusSnd === '01. BELUM MULAI') && latestSnd[p.kodeProject]) {
                 p.statusSnd = latestSnd[p.kodeProject];
             }
         });
