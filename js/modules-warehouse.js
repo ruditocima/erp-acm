@@ -834,7 +834,30 @@ window.ACM_ModulesWarehouse = {
         try {
             if (supabaseClient) {
                 this.isLocalPushing = true;
-                await this.upsertRows('warehouse_transactions', pendingRows.map(r => this.mapWarehouseTxToDb(r)), 'id');
+                const rowIds = pendingRows.map(r => r.id).filter(Boolean);
+                const headDb = this.mapWarehouseTxToDb(pendingRows[0]);
+                const { data, error } = await supabaseClient
+                    .from('warehouse_transactions')
+                    .update({
+                        status: 'Approved',
+                        approved_by: headDb.approved_by,
+                        approved_by_id: headDb.approved_by_id,
+                        approved_by_role: headDb.approved_by_role,
+                        approved_by_jabatan: headDb.approved_by_jabatan,
+                        approved_at: headDb.approved_at,
+                        rejected_by: '',
+                        rejected_reason: ''
+                    })
+                    .in('id', rowIds)
+                    .eq('status', 'Pending Approval')
+                    .select('id');
+
+                if (error) {
+                    await this.upsertRows('warehouse_transactions', pendingRows.map(r => this.mapWarehouseTxToDb(r)), 'id');
+                } else if (!Array.isArray(data) || data.length === 0) {
+                    await this.pullTablesFromSupabase(['warehouse_transactions'], false);
+                    throw new Error('BAST ini sudah diproses/di-approve oleh user lain.');
+                }
             }
 
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
