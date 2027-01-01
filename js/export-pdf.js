@@ -3131,7 +3131,7 @@ window.ACM_ExportPdf = {
         }
     },
 
-    exportProjectMonthlyDetailPNG() {
+    async exportProjectMonthlyDetailPNG() {
         if (typeof this.getProjectMonthlyDetailReport !== 'function') {
             this.showToast('Data Rekapitulasi Bulanan belum siap.');
             return;
