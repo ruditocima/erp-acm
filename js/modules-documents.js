@@ -482,7 +482,32 @@ window.ACM_ModulesDocuments = {
         try {
             if (supabaseClient) {
                 this.isLocalPushing = true;
-                await this.upsertRows('spk_documents', [this.mapSpkDocToDb(updated)], 'id');
+                let dbRow = this.mapSpkDocToDb(updated);
+                let { data, error } = await supabaseClient
+                    .from('spk_documents')
+                    .update(dbRow)
+                    .eq('id', updated.id)
+                    .eq('status', 'Pending Approval')
+                    .select()
+                    .maybeSingle();
+
+                if (error && String(error.message || '').includes('_jabatan')) {
+                    const { created_by_jabatan, approved_by_jabatan, ...legacyRow } = dbRow;
+                    const retry = await supabaseClient
+                        .from('spk_documents')
+                        .update(legacyRow)
+                        .eq('id', updated.id)
+                        .eq('status', 'Pending Approval')
+                        .select()
+                        .maybeSingle();
+                    data = retry.data;
+                    error = retry.error;
+                }
+                if (error) throw error;
+                if (!data) {
+                    await this.pullTablesFromSupabase(['spk_documents'], false);
+                    throw new Error('SPK ini sudah diproses oleh approver lain.');
+                }
             }
             if (!Array.isArray(this.spkDocuments)) this.spkDocuments = [];
             const idx = this.spkDocuments.findIndex(x => x.id === updated.id);
@@ -1188,7 +1213,32 @@ window.ACM_ModulesDocuments = {
         try {
             if (supabaseClient) {
                 this.isLocalPushing = true;
-                await this.upsertRows('ba_rekon_documents', [this.mapBaRekonDocToDb(updated)], 'id');
+                let dbRow = this.mapBaRekonDocToDb(updated);
+                let { data, error } = await supabaseClient
+                    .from('ba_rekon_documents')
+                    .update(dbRow)
+                    .eq('id', updated.id)
+                    .eq('status', 'Pending L1 (PM)')
+                    .select()
+                    .maybeSingle();
+
+                if (error && String(error.message || '').includes('_jabatan')) {
+                    const { created_by_jabatan, approved_l1_jabatan, approved_l2_jabatan, ...legacyRow } = dbRow;
+                    const retry = await supabaseClient
+                        .from('ba_rekon_documents')
+                        .update(legacyRow)
+                        .eq('id', updated.id)
+                        .eq('status', 'Pending L1 (PM)')
+                        .select()
+                        .maybeSingle();
+                    data = retry.data;
+                    error = retry.error;
+                }
+                if (error) throw error;
+                if (!data) {
+                    await this.pullTablesFromSupabase(['ba_rekon_documents'], false);
+                    throw new Error('BA Rekon L1 sudah diproses oleh user lain.');
+                }
             }
             if (!Array.isArray(this.baRekonDocuments)) this.baRekonDocuments = [];
             const idx = this.baRekonDocuments.findIndex(x => x.id === updated.id);
@@ -1250,7 +1300,32 @@ window.ACM_ModulesDocuments = {
         try {
             if (supabaseClient) {
                 this.isLocalPushing = true;
-                await this.upsertRows('ba_rekon_documents', [this.mapBaRekonDocToDb(updated)], 'id');
+                let dbRow = this.mapBaRekonDocToDb(updated);
+                let { data, error } = await supabaseClient
+                    .from('ba_rekon_documents')
+                    .update(dbRow)
+                    .eq('id', updated.id)
+                    .eq('status', 'Pending L2 (ACC/BOD)')
+                    .select()
+                    .maybeSingle();
+
+                if (error && String(error.message || '').includes('_jabatan')) {
+                    const { created_by_jabatan, approved_l1_jabatan, approved_l2_jabatan, ...legacyRow } = dbRow;
+                    const retry = await supabaseClient
+                        .from('ba_rekon_documents')
+                        .update(legacyRow)
+                        .eq('id', updated.id)
+                        .eq('status', 'Pending L2 (ACC/BOD)')
+                        .select()
+                        .maybeSingle();
+                    data = retry.data;
+                    error = retry.error;
+                }
+                if (error) throw error;
+                if (!data) {
+                    await this.pullTablesFromSupabase(['ba_rekon_documents'], false);
+                    throw new Error('BA Rekon L2 sudah diproses oleh approver lain.');
+                }
             }
             if (!Array.isArray(this.baRekonDocuments)) this.baRekonDocuments = [];
             const idx = this.baRekonDocuments.findIndex(x => x.id === updated.id);
