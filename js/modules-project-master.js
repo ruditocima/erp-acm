@@ -1314,6 +1314,20 @@ window.ACM_ModulesProjectMaster = {
         });
     },
 
+    getVisiblePermitProjects() {
+        return this.getFilteredPermitProjects().slice(0, this.permitProjectDisplayLimit || 30);
+    },
+
+    loadMorePermitProjects() {
+        this.permitProjectDisplayLimit = (this.permitProjectDisplayLimit || 30) + 30;
+        this.scheduleIconRefresh();
+    },
+
+    showAllPermitProjects() {
+        this.permitProjectDisplayLimit = this.getFilteredPermitProjects().length || 9999;
+        this.scheduleIconRefresh();
+    },
+
     getPermitSummaryStats() {
         return this.memoizeFrame('permitStats', () => {
             const list = (Array.isArray(this.masterProject) ? this.masterProject : []).filter(p => this.isPermitProject(p));
@@ -1522,6 +1536,20 @@ window.ACM_ModulesProjectMaster = {
         });
     },
 
+    getVisibleSndProjects() {
+        return this.getFilteredSndProjects().slice(0, this.sndProjectDisplayLimit || 30);
+    },
+
+    loadMoreSndProjects() {
+        this.sndProjectDisplayLimit = (this.sndProjectDisplayLimit || 30) + 30;
+        this.scheduleIconRefresh();
+    },
+
+    showAllSndProjects() {
+        this.sndProjectDisplayLimit = this.getFilteredSndProjects().length || 9999;
+        this.scheduleIconRefresh();
+    },
+
     getSndSummaryStats() {
         return this.memoizeFrame('sndStats', () => {
             const list = Array.isArray(this.masterProject) ? this.masterProject : [];
@@ -1726,6 +1754,20 @@ window.ACM_ModulesProjectMaster = {
             else if (selPo !== 'ALL' && selPo !== 'EMPTY' && po !== selPo) return false;
             return true;
         });
+    },
+
+    getVisibleDocControlProjects() {
+        return this.getFilteredDocControlProjects().slice(0, this.docProjectDisplayLimit || 30);
+    },
+
+    loadMoreDocControlProjects() {
+        this.docProjectDisplayLimit = (this.docProjectDisplayLimit || 30) + 30;
+        this.scheduleIconRefresh();
+    },
+
+    showAllDocControlProjects() {
+        this.docProjectDisplayLimit = this.getFilteredDocControlProjects().length || 9999;
+        this.scheduleIconRefresh();
     },
 
     getDocStatusBucketKey(status) {
