@@ -497,12 +497,13 @@ window.ACM_RbacNotif = {
             role: r.role || '-',
             divisi: r.divisi || '',
             region: r.region || '-',
+            subcontId: r.subcont_id || '',
             isActive: r.is_active !== false,
             hasCustomMenus: hasCustom,
             allowedMenus: effective,
             _isCustomSaved: hasCustom,
             _savedRole: r.role || '-',
-            _savedMetaKey: JSON.stringify([r.jabatan || '', r.divisi || '', r.region || '-', r.is_active !== false]),
+            _savedMetaKey: JSON.stringify([r.jabatan || '', r.divisi || '', r.region || '-', r.subcont_id || '', r.is_active !== false]),
             _savedKey: JSON.stringify(hasCustom ? [...effective].sort() : null)
         };
     },
@@ -572,7 +573,7 @@ window.ACM_RbacNotif = {
     isUserMenuDirty(u) {
         if (!u) return false;
         const curKey = JSON.stringify(u.hasCustomMenus ? [...(u.allowedMenus || [])].sort() : null);
-        const curMeta = JSON.stringify([u.jabatan || '', u.divisi || '', u.region || '-', u.isActive !== false]);
+        const curMeta = JSON.stringify([u.jabatan || '', u.divisi || '', u.region || '-', u.subcontId || '', u.isActive !== false]);
         return curKey !== u._savedKey || (u.role || '-') !== (u._savedRole || '-') || curMeta !== u._savedMetaKey;
     },
 
@@ -677,18 +678,26 @@ window.ACM_RbacNotif = {
 
         this.usersSavingId = u.id;
         try {
-            const { error } = await supabaseClient
+            const payloadUpdate = {
+                role: payloadRole,
+                jabatan: (u.jabatan || '').trim(),
+                divisi: (u.divisi || '').trim(),
+                region: (u.region || '').trim() || 'Sumatera Integrated',
+                subcont_id: (u.subcontId || '').trim(),
+                is_active: u.isActive !== false,
+                allowed_menus: payloadMenus,
+                updated_at: new Date().toISOString()
+            };
+            let { error } = await supabaseClient
                 .from('user_profiles')
-                .update({
-                    role: payloadRole,
-                    jabatan: (u.jabatan || '').trim(),
-                    divisi: (u.divisi || '').trim(),
-                    region: (u.region || '').trim() || 'Sumatera Integrated',
-                    is_active: u.isActive !== false,
-                    allowed_menus: payloadMenus,
-                    updated_at: new Date().toISOString()
-                })
+                .update(payloadUpdate)
                 .eq('id', u.id);
+
+            if (error && String(error.message || '').includes('subcont_id')) {
+                const { subcont_id, ...legacyUpd } = payloadUpdate;
+                const retry = await supabaseClient.from('user_profiles').update(legacyUpd).eq('id', u.id);
+                error = retry.error;
+            }
 
             if (error) {
                 const msg = String(error.message || '');
@@ -703,7 +712,10 @@ window.ACM_RbacNotif = {
 
             u._isCustomSaved = u.hasCustomMenus;
             u._savedRole = payloadRole;
-            u._savedMetaKey = JSON.stringify([u.jabatan || '', u.divisi || '', u.region || '-', u.isActive !== false]);
+            u._savedMetaKey = JSON.stringify([u.jabatan || '', u.divisi || '', u.region || '-', u.subcontId || '', u.isActive !== false]);
+            if (u.id === this.currentUserId) {
+                this.userSubcontId = (u.subcontId || '').trim();
+            }
             u._savedKey = JSON.stringify(payloadMenus ? [...payloadMenus].sort() : null);
 
             if (u.id === this.currentUserId) {
@@ -833,6 +845,102 @@ window.ACM_RbacNotif = {
             this.showToast(oldIds.length + ' notifikasi lama (> ' + daysOld + ' hari) dibersihkan.');
         } catch (err) {
             this.showToast('Gagal membersihkan notifikasi: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
+    async openTrashModal() {
+        if (this.getNormalizedRoleKey() !== 'SUPER_ADMIN') {
+            this.showToast('Akses ditolak: Hanya Super Admin yang dapat memulihkan data terhapus.');
+            return;
+        }
+        this.modalTitle = 'Recycle Bin • Pulihkan Data Terhapus (Soft Delete)';
+        this.trashFilterTable = 'ALL';
+        this.trashSearch = '';
+        this.activeModal = 'admin-trash';
+        await this.loadTrashRecords();
+    },
+
+    async loadTrashRecords() {
+        if (!supabaseClient || this.getNormalizedRoleKey() !== 'SUPER_ADMIN') return;
+        const targetTables = [
+            { table: 'master_projects', pkCol: 'id', labelFn: r => (r.kode_project || '-') + ' — ' + (r.project_name || '') },
+            { table: 'project_boq_lines', pkCol: 'id', labelFn: r => (r.kode_project || '-') + ' • ' + (r.designator || '') + ' (' + (r.nama_pekerjaan || '') + ')' },
+            { table: 'subcont_boq_lines', pkCol: 'id', labelFn: r => (r.kode_project || '-') + ' • ' + (r.designator || '') + ' (' + (r.subcont_id || '') + ')' },
+            { table: 'waspang_logs', pkCol: 'id', labelFn: r => (r.kode_project || '-') + ' • ' + (r.designator || '') + ' (+' + (r.volume || 0) + ')' },
+            { table: 'warehouse_transactions', pkCol: 'id', labelFn: r => (r.no_dokumen || '-') + ' • ' + (r.kode_barang || '') + ' (' + (r.qty || 0) + ')' },
+            { table: 'client_invoices', pkCol: 'id', labelFn: r => (r.no_invoice || r.no_po || '-') + ' • ' + (r.lokasi_pekerjaan || '') },
+            { table: 'subcont_invoices', pkCol: 'id', labelFn: r => (r.no_invoice || '-') + ' • ' + (r.subcont_name || '') },
+            { table: 'finance_transactions', pkCol: 'id', labelFn: r => (r.tanggal || '-') + ' • ' + (r.kategori || '') + ' (' + this.formatRupiah(r.nominal) + ')' },
+            { table: 'reimbursements', pkCol: 'id', labelFn: r => (r.no_reimburse || '-') + ' • ' + (r.kategori || '') + ' (' + this.formatRupiah(r.nominal_pengajuan) + ')' },
+            { table: 'project_doc_logs', pkCol: 'id', labelFn: r => (r.kode_project || '-') + ' • ' + (r.status || '') }
+        ];
+
+        this.trashLoading = true;
+        try {
+            const results = await Promise.all(
+                targetTables.map(async (cfg) => {
+                    try {
+                        const { data, error } = await supabaseClient
+                            .from(cfg.table)
+                            .select('*')
+                            .not('deleted_at', 'is', null)
+                            .order('deleted_at', { ascending: false })
+                            .limit(40);
+                        if (error) return [];
+                        return (data || []).map(row => ({
+                            key: cfg.table + '::' + row[cfg.pkCol],
+                            table: cfg.table,
+                            pkCol: cfg.pkCol,
+                            pkVal: row[cfg.pkCol],
+                            summary: cfg.labelFn(row),
+                            deletedAt: row.deleted_at ? String(row.deleted_at).slice(0, 19).replace('T', ' ') : '-',
+                            deletedBy: row.deleted_by || '-'
+                        }));
+                    } catch (_) {
+                        return [];
+                    }
+                })
+            );
+            this.trashItems = results.flat().sort((a, b) => (b.deletedAt || '').localeCompare(a.deletedAt || ''));
+        } catch (err) {
+            this.showToast('Gagal memuat Recycle Bin: ' + (err.message || err));
+        } finally {
+            this.trashLoading = false;
+            this.scheduleIconRefresh();
+        }
+    },
+
+    getFilteredTrashItems() {
+        const tbl = this.trashFilterTable || 'ALL';
+        const q = (this.trashSearch || '').trim().toLowerCase();
+        return (this.trashItems || []).filter(it => {
+            if (tbl !== 'ALL' && it.table !== tbl) return false;
+            if (q) {
+                return (it.summary || '').toLowerCase().includes(q)
+                    || (it.table || '').toLowerCase().includes(q)
+                    || (it.deletedBy || '').toLowerCase().includes(q);
+            }
+            return true;
+        });
+    },
+
+    async restoreTrashedRecord(item) {
+        if (!supabaseClient || !item || this.getNormalizedRoleKey() !== 'SUPER_ADMIN') return;
+        try {
+            this.isLocalPushing = true;
+            const { error } = await supabaseClient
+                .from(item.table)
+                .update({ deleted_at: null, deleted_by: '' })
+                .eq(item.pkCol, item.pkVal);
+            if (error) throw error;
+
+            this.trashItems = (this.trashItems || []).filter(x => x.key !== item.key);
+            await this.pullTablesFromSupabase([item.table], false, true);
+            this.showToast('Data "' + item.summary + '" berhasil dipulihkan!');
+        } catch (err) {
+            this.showToast('Gagal memulihkan data: ' + (err.message || err));
         } finally {
             setTimeout(() => { this.isLocalPushing = false; }, 1000);
         }
