@@ -4794,24 +4794,26 @@ window.ACM_ModulesFinance = {
         const stF = f.status || 'ALL';
         const q = (f.search || '').trim().toLowerCase();
 
-        return (this.reimbursements || []).filter(r => {
-            if (!r) return false;
-            if (scF !== 'ALL' && r.scope !== scF) return false;
-            if (katF !== 'ALL' && r.kategori !== katF) return false;
-            if (wilF !== 'ALL' && (r.wilayah || '').toUpperCase() !== wilF) return false;
-            if (stF !== 'ALL' && r.status !== stF) return false;
-            if (q) {
-                const match = (r.noReimburse || '').toLowerCase().includes(q)
-                    || (r.kategori || '').toLowerCase().includes(q)
-                    || (r.kodeProject || '').toLowerCase().includes(q)
-                    || (r.projectName || '').toLowerCase().includes(q)
-                    || (r.wilayah || '').toLowerCase().includes(q)
-                    || (r.keterangan || '').toLowerCase().includes(q)
-                    || (r.submittedBy || '').toLowerCase().includes(q);
-                if (!match) return false;
-            }
-            return true;
-        });
+        return this.memoizeFrame('filtRmb:' + scF + ':' + katF + ':' + wilF + ':' + stF + ':' + q, () =>
+            (this.reimbursements || []).filter(r => {
+                if (!r) return false;
+                if (scF !== 'ALL' && r.scope !== scF) return false;
+                if (katF !== 'ALL' && r.kategori !== katF) return false;
+                if (wilF !== 'ALL' && (r.wilayah || '').toUpperCase() !== wilF) return false;
+                if (stF !== 'ALL' && r.status !== stF) return false;
+                if (q) {
+                    const match = (r.noReimburse || '').toLowerCase().includes(q)
+                        || (r.kategori || '').toLowerCase().includes(q)
+                        || (r.kodeProject || '').toLowerCase().includes(q)
+                        || (r.projectName || '').toLowerCase().includes(q)
+                        || (r.wilayah || '').toLowerCase().includes(q)
+                        || (r.keterangan || '').toLowerCase().includes(q)
+                        || (r.submittedBy || '').toLowerCase().includes(q);
+                    if (!match) return false;
+                }
+                return true;
+            })
+        );
     },
 
     getVisibleReimbursements() {
