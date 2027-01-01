@@ -31,18 +31,17 @@
         .acm-table.acm-table-dc td { padding: 4.5px 10px !important; line-height: 1.2 !important; }
         .acm-table.acm-table-reimburse th { padding: 7px 10px !important; }
         .acm-table.acm-table-reimburse td { padding: 6.5px 10px !important; line-height: 1.35 !important; }
-        @keyframes acm-marquee-scroll {
-            0% { transform: translateX(0); }
-            100% { transform: translateX(-50%); }
-        }
-        .acm-marquee-track {
+        .acm-vtick-track {
             display: flex;
-            width: max-content;
-            min-width: 200%;
-            animation: acm-marquee-scroll 30s linear infinite;
+            flex-direction: column;
         }
-        .acm-marquee-wrap:hover .acm-marquee-track {
-            animation-play-state: paused;
+        .acm-vtick-track.is-animating {
+            transition: transform 0.45s ease-in-out;
+        }
+        .acm-vtick-item {
+            height: 28px;
+            line-height: 28px;
+            flex-shrink: 0;
         }
     </style>
 </head>
@@ -256,47 +255,77 @@
                     </div>
                 </header>
 
-                <!-- PESAN BERJALAN: PROJECT STATUS IMPLEMENTASI -->
-                <div x-data="{ get tickerItems() { return getImplementingProjectsTickerItems(); } }"
-                     x-show="tickerItems.length > 0"
-                     class="acm-marquee-wrap border-b border-slate-800/80 bg-slate-950/95 px-3.5 md:px-5 py-1.5 flex items-center gap-2.5 overflow-hidden shrink-0">
-                    <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[9.5px] font-bold uppercase tracking-wider shrink-0">
-                        Implementasi (<span x-text="tickerItems.length"></span>)
-                    </span>
-                    <div class="flex-1 overflow-hidden">
-                        <div class="acm-marquee-track items-center text-[11px]"
-                             :style="'animation-duration: ' + Math.max(18, tickerItems.length * 7) + 's'">
-                            <div class="flex items-center gap-6 pr-6 shrink-0 min-w-[50%]">
-                                <template x-for="it in tickerItems" :key="'tick-1-' + it.kodeProject">
+                <!-- PESAN BERJALAN VERTIKAL (HANYA DESKTOP): PROJECT STATUS IMPLEMENTASI -->
+                <template x-if="!isMobile">
+                    <div x-data="{
+                            idx: 0,
+                            animate: true,
+                            paused: false,
+                            _timer: null,
+                            _snapTimer: null,
+                            get tickerItems() { return getImplementingProjectsTickerItems(); },
+                            get displayItems() {
+                                const list = this.tickerItems;
+                                return list.length > 1 ? [...list, list[0]] : list;
+                            },
+                            init() {
+                                this.$watch('tickerItems.length', () => {
+                                    if (this._snapTimer) clearTimeout(this._snapTimer);
+                                    this.animate = false;
+                                    this.idx = 0;
+                                    this.$nextTick(() => { this.animate = true; });
+                                });
+                                this._timer = setInterval(() => {
+                                    const len = this.tickerItems.length;
+                                    if (len <= 1 || this.paused || document.hidden) return;
+                                    this.animate = true;
+                                    this.idx += 1;
+                                    if (this.idx >= len) {
+                                        if (this._snapTimer) clearTimeout(this._snapTimer);
+                                        this._snapTimer = setTimeout(() => {
+                                            this.animate = false;
+                                            this.idx = 0;
+                                            requestAnimationFrame(() => {
+                                                requestAnimationFrame(() => { this.animate = true; });
+                                            });
+                                        }, 460);
+                                    }
+                                }, 3500);
+                            },
+                            destroy() {
+                                if (this._timer) clearInterval(this._timer);
+                                if (this._snapTimer) clearTimeout(this._snapTimer);
+                            }
+                         }"
+                         x-show="tickerItems.length > 0"
+                         @mouseenter="paused = true"
+                         @mouseleave="paused = false"
+                         class="hidden md:flex border-b border-slate-800/80 bg-slate-950/95 px-5 py-1 items-center gap-3 overflow-hidden shrink-0">
+                        <span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 text-[9.5px] font-bold uppercase tracking-wider shrink-0">
+                            Implementasi (<span x-text="tickerItems.length"></span>)
+                        </span>
+                        <div class="flex-1 overflow-hidden relative" style="height: 28px;">
+                            <div class="acm-vtick-track"
+                                 :class="animate ? 'is-animating' : ''"
+                                 :style="'transform: translateY(-' + (idx * 28) + 'px)'">
+                                <template x-for="(it, i) in displayItems" :key="'vtick-' + i + '-' + it.kodeProject">
                                     <button type="button"
                                             @click="if (canAccessTab('prj-list')) jumpToProjectStep(it.kodeProject, 'prj-list')"
-                                            class="inline-flex items-center gap-1 whitespace-nowrap hover:underline cursor-pointer">
-                                        <span class="text-cyan-300 font-semibold" x-text="it.area"></span>
-                                        <span class="text-slate-500">-</span>
-                                        <span class="text-slate-100" x-text="it.projectName"></span>
-                                        <span class="text-slate-500">-</span>
-                                        <span class="font-mono font-bold" :class="it.progress >= 100 ? 'text-emerald-400' : 'text-amber-300'" x-text="it.progress + '%'"></span>
-                                        <span class="text-slate-700 pl-4">•</span>
-                                    </button>
-                                </template>
-                            </div>
-                            <div class="flex items-center gap-6 pr-6 shrink-0 min-w-[50%]" aria-hidden="true">
-                                <template x-for="it in tickerItems" :key="'tick-2-' + it.kodeProject">
-                                    <button type="button"
-                                            @click="if (canAccessTab('prj-list')) jumpToProjectStep(it.kodeProject, 'prj-list')"
-                                            class="inline-flex items-center gap-1 whitespace-nowrap hover:underline cursor-pointer">
-                                        <span class="text-cyan-300 font-semibold" x-text="it.area"></span>
-                                        <span class="text-slate-500">-</span>
-                                        <span class="text-slate-100" x-text="it.projectName"></span>
-                                        <span class="text-slate-500">-</span>
-                                        <span class="font-mono font-bold" :class="it.progress >= 100 ? 'text-emerald-400' : 'text-amber-300'" x-text="it.progress + '%'"></span>
-                                        <span class="text-slate-700 pl-4">•</span>
+                                            class="acm-vtick-item w-full text-left flex items-center gap-1.5 text-[11.5px] truncate hover:underline cursor-pointer">
+                                        <span class="text-cyan-300 font-semibold shrink-0" x-text="it.area"></span>
+                                        <span class="text-slate-500 shrink-0">-</span>
+                                        <span class="text-slate-100 truncate" x-text="it.projectName"></span>
+                                        <span class="text-slate-500 shrink-0">-</span>
+                                        <span class="font-mono font-bold shrink-0" :class="it.progress >= 100 ? 'text-emerald-400' : 'text-amber-300'" x-text="it.progress + '%'"></span>
                                     </button>
                                 </template>
                             </div>
                         </div>
+                        <span x-show="tickerItems.length > 1"
+                              class="text-[10px] font-mono text-slate-500 shrink-0"
+                              x-text="((idx % tickerItems.length) + 1) + '/' + tickerItems.length"></span>
                     </div>
-                </div>
+                </template>
 
                 <div class="w-full max-w-[1440px] mx-auto px-3.5 pt-2.5 pb-24 md:px-5 md:pt-3 md:pb-8 space-y-3">
 
