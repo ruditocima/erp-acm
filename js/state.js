@@ -50,6 +50,9 @@ window.ACM_State = {
     usersSavingId: '',
     userSearch: '',
     userRoleFilter: 'ALL',
+    auditLogs: [],
+    auditLogsLoading: false,
+    auditLogFilter: { table: 'ALL', action: 'ALL', search: '' },
     profileSaving: false,
     passwordSaving: false,
     profileForm: {
@@ -291,6 +294,7 @@ window.ACM_State = {
     whRekapTxDisplayLimit: 50,
     whRekapPrjFilter: { kodeProject: '', region: 'ALL', gudangId: 'ALL', subcontId: 'ALL', search: '' },
     whAdssDetailModal: { kodeBarang: '', namaBarang: '', sat: '', totalStok: 0, scopeLabel: '', drums: [] },
+    whStockCardModal: { kodeBarang: '', namaBarang: '', sat: '', scopeLabel: '', endingStock: 0, rows: [] },
     whBastDraft: {
         noDokumen: '', tanggal: '', jenisTx: '', jenisLabel: '', docTitle: '',
         gudangLabel: '', targetGudangLabel: '', kodeProject: '', projectName: '',
