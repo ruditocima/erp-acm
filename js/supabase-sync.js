@@ -236,7 +236,7 @@ window.ACM_SupabaseSync = {
                 const buildLegacyWhRows = (stripDrum, stripFkSubcont = false) => rows.map(r => {
                     const {
                         status, approved_by, approved_by_id, approved_by_role, approved_by_jabatan, approved_at,
-                        rejected_by, rejected_reason, drum_id, ...rest
+                        rejected_by, rejected_reason, drum_id, attachment_url, attachment_name, ...rest
                     } = r;
                     const tags = [];
                     if (stripDrum && drum_id) tags.push(`[DRUM:${drum_id}]`);
@@ -312,9 +312,9 @@ window.ACM_SupabaseSync = {
                 if (retry.error) throw new Error(`[${table}] ${retry.error.message}`);
                 return retry.data || [];
             }
-            if (table === 'master_barang' && (msg.includes('harga_satuan') || msg.includes('schema cache'))) {
+            if (table === 'master_barang' && (msg.includes('harga_satuan') || msg.includes('min_stok') || msg.includes('schema cache'))) {
                 const legacyRows = rows.map(r => {
-                    const { harga_satuan, ...rest } = r;
+                    const { harga_satuan, min_stok, ...rest } = r;
                     return rest;
                 });
                 const retry = await supabaseClient
