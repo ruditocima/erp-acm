@@ -3640,12 +3640,12 @@ window.ACM_ModulesFinance = {
             const posisiKasRiil = (totals.sudahCair + reimburseTotals.cair) - (totals.totalBiaya + reimburseTotals.pengajuan);
 
             const reimburseRows = [
-                { type: 'section', no: 'D.', label: 'TALANGAN & REIMBURSEMENT KLIEN (NON-PENDAPATAN)' },
-                { type: 'data', no: 'D.1', ...reimburseBuckets['Donasi'] },
-                { type: 'data', no: 'D.2', ...reimburseBuckets['Comcase'] },
-                { type: 'data', no: 'D.3', ...reimburseBuckets['Transport Material'] },
-                { type: 'data', no: 'D.4', ...reimburseBuckets['Biaya Loading/Unloading'] },
-                ...(reimburseBuckets['Lainnya (Reimburse)'].count > 0 ? [{ type: 'data', no: 'D.5', ...reimburseBuckets['Lainnya (Reimburse)'] }] : []),
+                { type: 'section', no: 'A.', label: 'TALANGAN & REIMBURSEMENT KLIEN (NON-PENDAPATAN)' },
+                { type: 'data', no: 'A.1', ...reimburseBuckets['Donasi'] },
+                { type: 'data', no: 'A.2', ...reimburseBuckets['Comcase'] },
+                { type: 'data', no: 'A.3', ...reimburseBuckets['Transport Material'] },
+                { type: 'data', no: 'A.4', ...reimburseBuckets['Biaya Loading/Unloading'] },
+                ...(reimburseBuckets['Lainnya (Reimburse)'].count > 0 ? [{ type: 'data', no: 'A.5', ...reimburseBuckets['Lainnya (Reimburse)'] }] : []),
                 { type: 'subtotal', no: '', kategori: 'TOTAL TALANGAN REIMBURSEMENT', scopeLabel: 'All', ...reimburseTotals, items: allReimburseItems }
             ];
 
