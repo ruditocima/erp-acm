@@ -3609,6 +3609,58 @@ window.ACM_ExportPdf = {
         return true;
     },
 
+    exportFullSystemBackupJSON() {
+        if (this.getNormalizedRoleKey() !== 'SUPER_ADMIN') {
+            this.showToast('Akses ditolak: Hanya Super Admin yang dapat mengunduh Full Backup.');
+            return;
+        }
+        const backup = {
+            exportedAt: new Date().toISOString(),
+            exportedBy: this.currentUser || 'SUPER_ADMIN',
+            workspaceId: this.getActiveWorkspaceId(),
+            data: {
+                clients: this.clients || [],
+                khsVersions: this.khsVersions || [],
+                khsItems: this.khsItems || [],
+                subconts: this.subconts || [],
+                subcontRates: this.subcontRates || [],
+                masterProject: this.masterProject || [],
+                projectDocStatus: this.projectDocStatus || [],
+                docLogs: this.docLogs || [],
+                permitLogs: this.permitLogs || [],
+                sndLogs: this.sndLogs || [],
+                projectBoqLines: this.projectBoqLines || [],
+                subcontBoqLines: this.subcontBoqLines || [],
+                adendumLogs: this.adendumLogs || [],
+                waspangLogs: this.waspangLogs || [],
+                warehouses: this.allWarehouses || this.warehouses || [],
+                masterBarang: this.masterBarang || [],
+                warehouseTransactions: this.warehouseTransactions || [],
+                spkDocuments: this.spkDocuments || [],
+                baRekonDocuments: this.baRekonDocuments || [],
+                clientBaRekonDocuments: this.clientBaRekonDocuments || [],
+                rekonMaterials: this.rekonMaterials || [],
+                subcontInvoices: this.subcontInvoices || [],
+                clientInvoices: this.clientInvoices || [],
+                financeTransactions: this.financeTransactions || [],
+                reimbursements: this.reimbursements || [],
+                notifications: this.notifications || []
+            }
+        };
+        const jsonStr = JSON.stringify(backup, null, 2);
+        const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const fname = 'ACM_ERP_FULL_BACKUP_' + new Date().toISOString().split('T')[0] + '.json';
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+        this.showToast('Full Backup "' + fname + '" berhasil diunduh.');
+    },
+
     showToast(msg) {
         this.toast.message = msg;
         this.toast.show = true;
