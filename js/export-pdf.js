@@ -554,17 +554,29 @@ window.ACM_ExportPdf = {
             y += 8;
         }
         doc.setFontSize(8);
-        doc.setTextColor(15, 23, 42);
-        doc.setFont('helvetica', 'normal');
-        doc.text('Kode Project : ' + (d.kodeProject || '-'), margin, y);
-        doc.text('Klien        : ' + (d.clientName || '-'), margin + 95, y);
-        y += 4.5;
-        doc.text('Nama Project : ' + (d.projectName || '-'), margin, y);
-        doc.text('No. PO Klien : ' + (d.noPO || '-'), margin + 95, y);
-        y += 4.5;
-        doc.text('Area / Region: ' + (d.region || '-'), margin, y);
-        doc.text('Tanggal BA   : ' + (d.tanggal || '-'), margin + 95, y);
-        y += 7;
+        const drawMeta = (x, rowY, label, val, maxW = 65) => {
+            doc.setFont('helvetica', 'normal');
+            doc.setTextColor(71, 85, 105);
+            doc.text(label, x, rowY);
+            doc.text(':', x + 22, rowY);
+            doc.setFont('helvetica', 'bold');
+            doc.setTextColor(15, 23, 42);
+            const lines = doc.splitTextToSize(String(val || '-'), maxW);
+            doc.text(lines, x + 24.5, rowY);
+            return Math.max(4.6, lines.length * 3.8 + 1);
+        };
+
+        let yL = y;
+        yL += drawMeta(margin, yL, 'Kode Project', d.kodeProject, 68);
+        yL += drawMeta(margin, yL, 'Nama Project', d.projectName, 68);
+        yL += drawMeta(margin, yL, 'Area / Region', d.region, 68);
+
+        let yR = y;
+        yR += drawMeta(margin + 98, yR, 'Klien', d.clientName, 62);
+        yR += drawMeta(margin + 98, yR, 'No. PO Klien', d.noPO, 62);
+        yR += drawMeta(margin + 98, yR, 'Tanggal BA', d.tanggal, 62);
+
+        y = Math.max(yL, yR) + 4;
 
         doc.setFont('helvetica', 'bold');
         doc.setFontSize(8.2);
