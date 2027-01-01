@@ -1836,19 +1836,21 @@ window.ACM_ModulesProjectMaster = {
 
     // --- MENU: UPDATE DOKUMEN PROJECT (DOCUMENT CONTROL TRACKER) ---
     getFilteredDocControlProjects() {
-        const list = Array.isArray(this.masterProject) ? this.masterProject : [];
         const selPrj = this.selectedDocProject || '';
         const selSt = this.docFilterStatus || 'ALL';
         const selPo = this.docFilterPoStatus || 'ALL';
-        return list.filter(p => {
-            if (!p) return false;
-            if (selPrj && selPrj !== 'ALL' && p.kodeProject !== selPrj) return false;
-            const st = this.getProjectStatusDoc(p.kodeProject);
-            if (selSt !== 'ALL' && st !== selSt) return false;
-            const po = this.getProjectStatusPo(p.kodeProject);
-            if (selPo === 'EMPTY' && po) return false;
-            else if (selPo !== 'ALL' && selPo !== 'EMPTY' && po !== selPo) return false;
-            return true;
+        return this.memoizeFrame('filtDocPrj:' + selPrj + ':' + selSt + ':' + selPo, () => {
+            const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+            return list.filter(p => {
+                if (!p) return false;
+                if (selPrj && selPrj !== 'ALL' && p.kodeProject !== selPrj) return false;
+                const st = this.getProjectStatusDoc(p.kodeProject);
+                if (selSt !== 'ALL' && st !== selSt) return false;
+                const po = this.getProjectStatusPo(p.kodeProject);
+                if (selPo === 'EMPTY' && po) return false;
+                else if (selPo !== 'ALL' && selPo !== 'EMPTY' && po !== selPo) return false;
+                return true;
+            });
         });
     },
 
@@ -2037,19 +2039,21 @@ window.ACM_ModulesProjectMaster = {
     },
 
     getFilteredDocLogs() {
-        const list = Array.isArray(this.docLogs) ? this.docLogs : [];
         const filterCode = (this.selectedDocProject && this.selectedDocProject !== 'ALL')
             ? this.selectedDocProject
             : '';
         const selSt = this.docFilterStatus || 'ALL';
         const selPo = this.docFilterPoStatus || 'ALL';
-        return list.filter(l => {
-            if (!l) return false;
-            if (filterCode && l.kodeProject !== filterCode) return false;
-            if (selSt !== 'ALL' && l.status !== selSt) return false;
-            if (selPo === 'EMPTY' && (l.statusPo || '')) return false;
-            else if (selPo !== 'ALL' && selPo !== 'EMPTY' && (l.statusPo || '') !== selPo) return false;
-            return true;
+        return this.memoizeFrame('filtDocLogs:' + filterCode + ':' + selSt + ':' + selPo, () => {
+            const list = Array.isArray(this.docLogs) ? this.docLogs : [];
+            return list.filter(l => {
+                if (!l) return false;
+                if (filterCode && l.kodeProject !== filterCode) return false;
+                if (selSt !== 'ALL' && l.status !== selSt) return false;
+                if (selPo === 'EMPTY' && (l.statusPo || '')) return false;
+                else if (selPo !== 'ALL' && selPo !== 'EMPTY' && (l.statusPo || '') !== selPo) return false;
+                return true;
+            });
         });
     },
     getVisibleDocLogs() {
