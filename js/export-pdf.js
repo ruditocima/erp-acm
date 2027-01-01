@@ -2297,7 +2297,18 @@ window.ACM_ExportPdf = {
             linkCurr: true
         });
 
-        rows.push({ type: 'section', no: 'B.', label: 'CIVIL WORK & DOCUMENT CONTROL' });
+        rows.push({
+            type: 'section',
+            no: 'B.',
+            label: 'CIVIL WORK & DOCUMENT CONTROL',
+            pCnt: fmtNum(rep.cwTotalPrev?.count, false),
+            pVal: fmtNum(rep.cwTotalPrev?.boqFinal, false),
+            cCnt: fmtNum(rep.cwTotalCurr?.count, false),
+            cVal: fmtNum(rep.cwTotalCurr?.boqFinal, false),
+            piutang: fmtNum(rep.cwTotalPiutang, false),
+            pct: fmtPct(rep.cwTotalPctPiutang, (Number(rep.cwTotalPiutang) || 0) > 0),
+            linkCurr: true
+        });
         if (!this.dcSectionCollapse?.B) {
             (rep.cwRows || []).forEach(r => {
                 const isWarn = r.label === 'TTD KLIEN' || r.label === 'MENUNGGU FORM OPNAME';
@@ -2316,7 +2327,18 @@ window.ACM_ExportPdf = {
             });
         }
 
-        rows.push({ type: 'section_c', no: 'C.', label: 'PERMIT / SND ORDER' });
+        rows.push({
+            type: 'section_c',
+            no: 'C.',
+            label: 'PERMIT / SND ORDER',
+            pCnt: fmtNum(rep.permitSndTotalPrev?.count, false),
+            pVal: fmtNum(rep.permitSndTotalPrev?.boqFinal, false),
+            cCnt: fmtNum(rep.permitSndTotalCurr?.count, false),
+            cVal: fmtNum(rep.permitSndTotalCurr?.boqFinal, false),
+            piutang: fmtNum(rep.permitSndTotalPiutang, false),
+            pct: fmtPct(rep.permitSndTotalPctPiutang, (Number(rep.permitSndTotalPiutang) || 0) > 0),
+            linkCurr: true
+        });
         if (!this.dcSectionCollapse?.C) {
             (rep.permitSndRows || []).forEach(r => {
                 rows.push({
@@ -2425,7 +2447,7 @@ window.ACM_ExportPdf = {
         ctx.fillStyle = '#0f172a';
         ctx.font = 'bold 14px Inter, system-ui, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(`II. STATUS DOCUMENT CONTROL (DC)  •  Minggu Lalu (s.d. Jumat ${rep.lastFridayLabel || '-'}) vs Minggu Ini`, padX, curY + 6);
+        ctx.fillText(`II. STATUS DOCUMENT CONTROL (DC)  •  Minggu Lalu (s.d. Sabtu ${rep.lastFridayLabel || '-'}) vs Minggu Ini`, padX, curY + 6);
         curY += 24;
 
         // Columns (total = 1064)
