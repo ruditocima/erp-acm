@@ -955,7 +955,32 @@ window.ACM_ModulesRekonClient = {
         try {
             if (supabaseClient) {
                 this.isLocalPushing = true;
-                await this.upsertRows('client_ba_rekon_documents', [this.mapClientBaRekonDocToDb(updated)], 'id');
+                let dbRow = this.mapClientBaRekonDocToDb(updated);
+                let { data, error } = await supabaseClient
+                    .from('client_ba_rekon_documents')
+                    .update(dbRow)
+                    .eq('id', updated.id)
+                    .eq('status', 'Pending Approval')
+                    .select()
+                    .maybeSingle();
+
+                if (error && String(error.message || '').includes('_jabatan')) {
+                    const { created_by_jabatan, approved_by_jabatan, ...legacyRow } = dbRow;
+                    const retry = await supabaseClient
+                        .from('client_ba_rekon_documents')
+                        .update(legacyRow)
+                        .eq('id', updated.id)
+                        .eq('status', 'Pending Approval')
+                        .select()
+                        .maybeSingle();
+                    data = retry.data;
+                    error = retry.error;
+                }
+                if (error) throw error;
+                if (!data) {
+                    await this.pullTablesFromSupabase(['client_ba_rekon_documents'], false);
+                    throw new Error('BA Rekon Klien ini sudah diproses oleh approver lain.');
+                }
             }
             if (!Array.isArray(this.clientBaRekonDocuments)) this.clientBaRekonDocuments = [];
             const idx = this.clientBaRekonDocuments.findIndex(x => x.id === updated.id);
