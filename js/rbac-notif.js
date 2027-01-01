@@ -742,6 +742,102 @@ window.ACM_RbacNotif = {
         }
     },
 
+    async sendUserPasswordResetByAdmin(u) {
+        if (this.getNormalizedRoleKey() !== 'SUPER_ADMIN' || !supabaseClient || !u?.email) return;
+        try {
+            const configuredUrl = (typeof APP_PUBLIC_URL !== 'undefined' ? String(APP_PUBLIC_URL || '').trim() : '').replace(/\/+$/, '');
+            const redirectTo = configuredUrl ? (configuredUrl + '/index.html') : (window.location.origin + window.location.pathname);
+            const { error } = await supabaseClient.auth.resetPasswordForEmail(u.email, { redirectTo });
+            if (error) throw error;
+            this.showToast('Email reset password telah dikirim ke ' + u.email);
+        } catch (err) {
+            this.showToast('Gagal kirim reset password: ' + (err.message || err));
+        }
+    },
+
+    async openAuditLogsModal() {
+        if (!['SUPER_ADMIN', 'BOD'].includes(this.getNormalizedRoleKey())) {
+            this.showToast('Akses ditolak: Hanya Super Admin & BOD yang dapat membuka Log Audit.');
+            return;
+        }
+        this.modalTitle = 'Audit Trail Sistem (200 Aktivitas Terbaru)';
+        this.activeModal = 'audit-logs';
+        await this.loadAuditLogs();
+    },
+
+    async loadAuditLogs() {
+        if (!supabaseClient) return;
+        this.auditLogsLoading = true;
+        try {
+            const { data, error } = await supabaseClient
+                .from('audit_logs')
+                .select('*')
+                .order('created_at', { ascending: false })
+                .limit(200);
+            if (error) throw error;
+            this.auditLogs = Array.isArray(data) ? data : [];
+        } catch (err) {
+            this.showToast('Gagal memuat Audit Logs: ' + (err.message || err));
+        } finally {
+            this.auditLogsLoading = false;
+            this.scheduleIconRefresh();
+        }
+    },
+
+    getFilteredAuditLogs() {
+        const f = this.auditLogFilter || {};
+        const tbl = f.table || 'ALL';
+        const act = f.action || 'ALL';
+        const q = (f.search || '').trim().toLowerCase();
+        return (this.auditLogs || []).filter(a => {
+            if (!a) return false;
+            if (tbl !== 'ALL' && a.table_name !== tbl) return false;
+            if (act !== 'ALL' && a.action !== act) return false;
+            if (q) {
+                const hay = ((a.actor_email || '') + ' ' + (a.table_name || '') + ' ' + (a.record_id || '') + ' ' + JSON.stringify(a.new_data || a.old_data || {})).toLowerCase();
+                if (!hay.includes(q)) return false;
+            }
+            return true;
+        });
+    },
+
+    async cleanupOldNotifications(daysOld = 90) {
+        if (this.getNormalizedRoleKey() !== 'SUPER_ADMIN') {
+            this.showToast('Hanya Super Admin yang dapat membersihkan notifikasi lama.');
+            return;
+        }
+        const cutoffMs = Date.now() - (daysOld * 24 * 60 * 60 * 1000);
+        const oldIds = (this.notifications || [])
+            .filter(n => {
+                const ms = this.parseNotificationTimeMs(n);
+                return ms > 0 && ms < cutoffMs;
+            })
+            .map(n => n.id)
+            .filter(Boolean);
+
+        if (oldIds.length === 0) {
+            this.showToast('Tidak ada notifikasi yang lebih lama dari ' + daysOld + ' hari.');
+            return;
+        }
+        try {
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                for (let i = 0; i < oldIds.length; i += 200) {
+                    const chunk = oldIds.slice(i, i + 200);
+                    const { error } = await supabaseClient.from('notifications').delete().in('id', chunk);
+                    if (error) throw error;
+                }
+            }
+            const idSet = new Set(oldIds);
+            this.notifications = (this.notifications || []).filter(n => !idSet.has(n.id));
+            this.showToast(oldIds.length + ' notifikasi lama (> ' + daysOld + ' hari) dibersihkan.');
+        } catch (err) {
+            this.showToast('Gagal membersihkan notifikasi: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
     // --- NOTIFIKASI: PARSING WAKTU, SORTING TERBARU, & FILTER BELUM DIBACA ---
     parseNotificationTimeMs(n) {
         if (!n) return 0;
