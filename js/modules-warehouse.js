@@ -2209,6 +2209,11 @@ window.ACM_ModulesWarehouse = {
             this.showToast('Akses ditolak: Anda tidak memiliki izin menghapus mutasi gudang.');
             return;
         }
+        const target = (this.warehouseTransactions || []).find(t => t && t.id === id);
+        if (target && this.isWarehouseTxApproved(target) && this.getNormalizedRoleKey() !== 'SUPER_ADMIN') {
+            this.showToast('Terkunci: BAST yang sudah Approved tidak dapat dihapus kecuali oleh Super Admin.');
+            return;
+        }
         try {
             if (supabaseClient) {
                 this.isLocalPushing = true;
