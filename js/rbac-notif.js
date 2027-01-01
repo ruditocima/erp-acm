@@ -516,7 +516,7 @@ window.ACM_RbacNotif = {
 
     async loadUsersList(showFeedback = false) {
         if (this.getNormalizedRoleKey() !== 'SUPER_ADMIN') return;
-        if (!supabaseClient) return;
+        if (!supabaseClient || this.usersLoading) return;
         this.usersLoading = true;
         try {
             const { data, error } = await supabaseClient
