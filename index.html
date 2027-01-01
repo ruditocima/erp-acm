@@ -334,7 +334,7 @@
                                     <div>
                                         <h3 class="text-xs sm:text-sm font-semibold text-white">II. STATUS DOCUMENT CONTROL (DC)</h3>
                                         <p class="text-[10.5px] text-slate-400 mt-0.5">
-                                            Minggu Lalu (s.d. Jumat <strong class="text-amber-300 font-mono" x-text="dcRep.lastFridayLabel"></strong>) vs Minggu Ini (Update Sekarang)
+                                            Minggu Lalu (s.d. Sabtu <strong class="text-amber-300 font-mono" x-text="dcRep.lastFridayLabel"></strong>) vs Minggu Ini (Update Sekarang)
                                         </p>
                                     </div>
                                     <div class="flex flex-wrap items-center gap-1.5">
@@ -424,13 +424,19 @@
                                             <tr @click="dcSectionCollapse.B = !dcSectionCollapse.B"
                                                 class="bg-slate-900/80 hover:bg-slate-900 font-semibold text-sky-300 cursor-pointer select-none transition">
                                                 <td class="text-center font-mono">B.</td>
-                                                <td colspan="7">
+                                                <td>
                                                     <div class="flex items-center justify-between gap-2">
                                                         <span>CIVIL WORK &amp; DOCUMENT CONTROL</span>
-                                                        <span class="text-[10px] font-normal text-sky-300/80 font-mono"
-                                                              x-text="dcSectionCollapse.B ? '▸ Tampilkan (12 baris)' : '▾ Sembunyikan'"></span>
+                                                        <span class="inline-block font-mono text-xs transition-transform duration-150"
+                                                              :class="dcSectionCollapse.B ? '-rotate-90' : 'rotate-90'">&gt;</span>
                                                     </div>
                                                 </td>
+                                                <td class="text-right font-mono text-white" x-text="dcRep.cwTotalPrev.count || '-'"></td>
+                                                <td class="text-right font-mono text-white" x-text="dcRep.cwTotalPrev.boqFinal ? formatRupiah(dcRep.cwTotalPrev.boqFinal) : '-'"></td>
+                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.cwTotalCurr.count > 0" @click.stop="openDcReportDrilldown('CIVIL WORK & DOCUMENT CONTROL', dcRep.cwTotalCurr)" class="text-cyan-300 hover:underline" x-text="dcRep.cwTotalCurr.count"></button><span x-show="!dcRep.cwTotalCurr.count">-</span></td>
+                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.cwTotalCurr.boqFinal > 0" @click.stop="openDcReportDrilldown('CIVIL WORK & DOCUMENT CONTROL', dcRep.cwTotalCurr)" class="text-cyan-300 hover:underline" x-text="formatRupiah(dcRep.cwTotalCurr.boqFinal)"></button><span x-show="!dcRep.cwTotalCurr.boqFinal">-</span></td>
+                                                <td class="text-right font-mono text-amber-300" x-text="dcRep.cwTotalPiutang > 0 ? formatRupiah(dcRep.cwTotalPiutang) : '-'"></td>
+                                                <td class="text-right font-mono text-slate-200" x-text="dcRep.cwTotalPiutang > 0 ? (dcRep.cwTotalPctPiutang.toFixed(1).replace('.', ',') + '%') : '-'"></td>
                                             </tr>
                                             <template x-for="row in dcRep.cwRows" :key="'dc-cw-' + row.label">
                                                 <tr x-show="!dcSectionCollapse.B">
@@ -455,13 +461,19 @@
                                             <tr @click="dcSectionCollapse.C = !dcSectionCollapse.C"
                                                 class="bg-amber-950/40 hover:bg-amber-950/60 font-semibold text-amber-300 cursor-pointer select-none transition">
                                                 <td class="text-center font-mono">C.</td>
-                                                <td colspan="7">
+                                                <td>
                                                     <div class="flex items-center justify-between gap-2">
                                                         <span>PERMIT / SND ORDER</span>
-                                                        <span class="text-[10px] font-normal text-amber-300/80 font-mono"
-                                                              x-text="dcSectionCollapse.C ? '▸ Tampilkan (3 baris)' : '▾ Sembunyikan'"></span>
+                                                        <span class="inline-block font-mono text-xs transition-transform duration-150"
+                                                              :class="dcSectionCollapse.C ? '-rotate-90' : 'rotate-90'">&gt;</span>
                                                     </div>
                                                 </td>
+                                                <td class="text-right font-mono text-white" x-text="dcRep.permitSndTotalPrev.count || '-'"></td>
+                                                <td class="text-right font-mono text-white" x-text="dcRep.permitSndTotalPrev.boqFinal ? formatRupiah(dcRep.permitSndTotalPrev.boqFinal) : '-'"></td>
+                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.permitSndTotalCurr.count > 0" @click.stop="openDcReportDrilldown('PERMIT / SND ORDER', dcRep.permitSndTotalCurr)" class="text-amber-200 hover:underline" x-text="dcRep.permitSndTotalCurr.count"></button><span x-show="!dcRep.permitSndTotalCurr.count">-</span></td>
+                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.permitSndTotalCurr.boqFinal > 0" @click.stop="openDcReportDrilldown('PERMIT / SND ORDER', dcRep.permitSndTotalCurr)" class="text-amber-200 hover:underline" x-text="formatRupiah(dcRep.permitSndTotalCurr.boqFinal)"></button><span x-show="!dcRep.permitSndTotalCurr.boqFinal">-</span></td>
+                                                <td class="text-right font-mono text-amber-300" x-text="dcRep.permitSndTotalPiutang > 0 ? formatRupiah(dcRep.permitSndTotalPiutang) : '-'"></td>
+                                                <td class="text-right font-mono text-slate-200" x-text="dcRep.permitSndTotalPiutang > 0 ? (dcRep.permitSndTotalPctPiutang.toFixed(1).replace('.', ',') + '%') : '-'"></td>
                                             </tr>
                                             <template x-for="row in dcRep.permitSndRows" :key="'dc-ps-' + row.label">
                                                 <tr x-show="!dcSectionCollapse.C" class="bg-amber-950/15">
@@ -489,8 +501,8 @@
                                                 <td>
                                                     <div class="flex items-center justify-between gap-2">
                                                         <span>PLAN PROJECT (DI LUAR TOTAL ORDER)</span>
-                                                        <span class="text-[10px] font-normal text-indigo-300/80 font-mono"
-                                                              x-text="dcSectionCollapse.D ? '▸ Tampilkan (5 baris)' : '▾ Sembunyikan'"></span>
+                                                        <span class="inline-block font-mono text-xs transition-transform duration-150"
+                                                              :class="dcSectionCollapse.D ? '-rotate-90' : 'rotate-90'">&gt;</span>
                                                     </div>
                                                 </td>
                                                 <td class="text-right font-mono text-white" x-text="dcRep.planTotalPrev.count || '-'"></td>
