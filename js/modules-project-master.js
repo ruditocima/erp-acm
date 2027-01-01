@@ -126,6 +126,7 @@ window.ACM_ModulesProjectMaster = {
     openKhsItemModal() {
         this.modalTitle = 'Tambah Item Master KHS (' + this.getClientName(this.selectedKhsClient) + ')';
         this.formKhs = {
+            id: '',
             khsVersionId: this.selectedKhsVersionId,
             designator: '',
             namaPekerjaan: '',
@@ -138,9 +139,31 @@ window.ACM_ModulesProjectMaster = {
         this.scheduleIconRefresh();
     },
 
+    openEditKhsItemModal(item) {
+        if (!this.canPerm('khs', 'U')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengubah item Master KHS.');
+            return;
+        }
+        if (!item) return;
+        this.modalTitle = 'Edit Item Master KHS • ' + item.designator;
+        this.formKhs = {
+            id: item.id,
+            khsVersionId: item.khsVersionId || this.selectedKhsVersionId,
+            designator: item.designator || '',
+            namaPekerjaan: item.namaPekerjaan || '',
+            satuan: item.satuan || 'Meter',
+            isClientMaterial: Boolean(item.isClientMaterial),
+            hargaMaterial: item.isClientMaterial ? 0 : (Number(item.hargaMaterial) || 0),
+            hargaJasa: Number(item.hargaJasa) || 0
+        };
+        this.activeModal = 'khs';
+        this.scheduleIconRefresh();
+    },
+
     async saveKhsItem() {
-        if (!this.canPerm('khs', 'C')) {
-            this.showToast('Akses ditolak: Anda tidak memiliki izin menambah item KHS.');
+        const isEdit = Boolean(this.formKhs && this.formKhs.id);
+        if (!this.canPerm('khs', isEdit ? 'U' : 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin menyimpan item KHS.');
             return;
         }
         if (this._isSavingKhs) return;
@@ -170,7 +193,7 @@ window.ACM_ModulesProjectMaster = {
             }
 
             const newItem = {
-                id: 'KHS-' + Date.now(),
+                id: isEdit ? this.formKhs.id : ('KHS-' + Date.now()),
                 clientId: clientId || '',
                 khsVersionId: khsVersionId || '',
                 designator,
@@ -187,7 +210,9 @@ window.ACM_ModulesProjectMaster = {
             }
 
             if (!Array.isArray(this.khsItems)) this.khsItems = [];
-            this.khsItems.push(newItem);
+            const existIdx = this.khsItems.findIndex(k => k.id === newItem.id);
+            if (existIdx !== -1) this.khsItems[existIdx] = newItem;
+            else this.khsItems.push(newItem);
             if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
 
             const versionName = this.getKhsVersionNameById(newItem.khsVersionId);
@@ -224,7 +249,41 @@ window.ACM_ModulesProjectMaster = {
         }
     },
 
-    // --- MASTER SUBCONT & MULTI-ITEM RATE CARD ---,
+    async deleteMasterProject(prj) {
+        if (this.getNormalizedRoleKey() !== 'SUPER_ADMIN') {
+            this.showToast('Akses ditolak: Hanya Super Admin yang dapat menghapus Master Project.');
+            return;
+        }
+        if (!prj || !prj.kodeProject) return;
+        const kode = prj.kodeProject;
+        const hasDeps = (this.projectBoqLines || []).some(x => x.kodeProject === kode)
+            || (this.subcontBoqLines || []).some(x => x.kodeProject === kode)
+            || (this.subcontInvoices || []).some(x => x.kodeProject === kode)
+            || (this.waspangLogs || []).some(x => x.kodeProject === kode)
+            || (this.warehouseTransactions || []).some(x => x.kodeProject === kode)
+            || (this.financeTransactions || []).some(x => x.kodeProject === kode);
+        if (hasDeps) {
+            this.showToast('Tidak dapat dihapus: Project "' + kode + '" sudah memiliki data BoQ/SPK/Waspang/Gudang/Keuangan.');
+            return;
+        }
+        try {
+            if (supabaseClient) {
+                this.isLocalPushing = true;
+                if (prj.id) await this.deleteRowDirect('master_projects', 'id', prj.id);
+                else await this.deleteRowDirect('master_projects', 'kode_project', kode);
+            }
+            this.masterProject = (this.masterProject || []).filter(p => p.kodeProject !== kode);
+            if (this._allProjectMetaMap) delete this._allProjectMetaMap[kode];
+            if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+            this.showToast('Master Project "' + kode + '" berhasil dihapus.');
+        } catch (err) {
+            this.showToast('Gagal hapus project: ' + (err.message || err));
+        } finally {
+            setTimeout(() => { this.isLocalPushing = false; }, 1000);
+        }
+    },
+
+    // --- MASTER SUBCONT & MULTI-ITEM RATE CARD ---
 
     // --- MASTER SUBCONT & MULTI-ITEM RATE CARD ---
     openSubcontModal() {
