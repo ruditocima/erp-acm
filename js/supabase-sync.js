@@ -694,10 +694,35 @@ window.ACM_SupabaseSync = {
             this.notifications = resMap.notifications.map(this.mapNotificationFromDb);
         }
 
+        this.applyMitraSubcontScope();
         this.reconcileProjectPermitSndFromLogs();
         this.reconcileProjectDocFromLogs();
         this.reconcileActiveSelections();
         if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+    },
+
+    applyMitraSubcontScope() {
+        const roleKey = typeof this.getNormalizedRoleKey === 'function' ? this.getNormalizedRoleKey() : '';
+        const mySubId = (this.userSubcontId || '').trim();
+        if (roleKey !== 'MITRA' || !mySubId) return;
+
+        const allowedPrjCodes = new Set();
+        (this.masterProject || []).forEach(p => {
+            if (p && Array.isArray(p.subcontIds) && p.subcontIds.includes(mySubId)) {
+                allowedPrjCodes.add(p.kodeProject);
+            }
+        });
+        (this.subcontBoqLines || []).forEach(s => {
+            if (s && s.subcontId === mySubId && s.kodeProject) {
+                allowedPrjCodes.add(s.kodeProject);
+            }
+        });
+
+        this.masterProject = (this.masterProject || []).filter(p => p && allowedPrjCodes.has(p.kodeProject));
+        this.subconts = (this.subconts || []).filter(s => s && s.id === mySubId);
+        this.subcontBoqLines = (this.subcontBoqLines || []).filter(s => s && s.subcontId === mySubId);
+        this.projectBoqLines = (this.projectBoqLines || []).filter(l => l && allowedPrjCodes.has(l.kodeProject));
+        this.waspangLogs = (this.waspangLogs || []).filter(w => w && w.subcontId === mySubId);
     },
 
     applyRealtimePayload(tbl, payload) {
