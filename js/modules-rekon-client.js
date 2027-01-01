@@ -32,7 +32,16 @@ window.ACM_ModulesRekonClient = {
 
     getApprovedClientBaRekonDoc(kodeProject) {
         if (!kodeProject || !Array.isArray(this.clientBaRekonDocuments)) return null;
-        return this.clientBaRekonDocuments.find(d => d.kodeProject === kodeProject && d.status === 'Approved') || null;
+        const idxMap = this.memoizeFrame('idxApprovedClientBa', () => {
+            const map = new Map();
+            (this.clientBaRekonDocuments || []).forEach(d => {
+                if (d && d.kodeProject && d.status === 'Approved' && !map.has(d.kodeProject)) {
+                    map.set(d.kodeProject, d);
+                }
+            });
+            return map;
+        });
+        return idxMap.get(kodeProject) || null;
     },
 
     isClientBaRekonApproved(kodeProject) {
@@ -78,78 +87,82 @@ window.ACM_ModulesRekonClient = {
         if (!kode) return [];
         const q = (this.clientRekonSearch || '').trim().toLowerCase();
 
-        return this.sortBoqItemsByKhsId(this.projectBoqLines || [], kode)
-            .filter(l => {
-                if (!l || l.kodeProject !== kode) return false;
-                if (q) {
-                    return (l.designator || '').toLowerCase().includes(q)
-                        || (l.namaPekerjaan || '').toLowerCase().includes(q)
-                        || (l.satuan || '').toLowerCase().includes(q);
-                }
-                return true;
-            })
-            .map(l => {
-                const volAwal = Number(l.volAwal) || 0;
-                const volAkhir = Number(l.volAkhir) || 0;
-                const volTambah = volAkhir > volAwal ? (volAkhir - volAwal) : 0;
-                const volKurang = volAkhir < volAwal ? (volAwal - volAkhir) : 0;
-                const hargaMat = l.isClientMaterial ? 0 : (Number(l.hargaMaterial) || 0);
-                const hargaJasa = Number(l.hargaJasa) || 0;
-                const hargaSatuan = hargaMat + hargaJasa;
-                const nilaiAwal = volAwal * hargaSatuan;
-                const nilaiAkhir = volAkhir * hargaSatuan;
-                const nilaiSelisih = nilaiAkhir - nilaiAwal;
-                const fieldRef = typeof this.getProjectFieldRealisasiForDesignator === 'function'
-                    ? this.getProjectFieldRealisasiForDesignator(kode, l.designator)
-                    : 0;
-                const isExtraWork = volAwal === 0 && volAkhir > 0;
+        return this.memoizeFrame('clRekRows:' + kode + ':' + q, () =>
+            this.sortBoqItemsByKhsId(this.projectBoqLines || [], kode)
+                .filter(l => {
+                    if (!l || l.kodeProject !== kode) return false;
+                    if (q) {
+                        return (l.designator || '').toLowerCase().includes(q)
+                            || (l.namaPekerjaan || '').toLowerCase().includes(q)
+                            || (l.satuan || '').toLowerCase().includes(q);
+                    }
+                    return true;
+                })
+                .map(l => {
+                    const volAwal = Number(l.volAwal) || 0;
+                    const volAkhir = Number(l.volAkhir) || 0;
+                    const volTambah = volAkhir > volAwal ? (volAkhir - volAwal) : 0;
+                    const volKurang = volAkhir < volAwal ? (volAwal - volAkhir) : 0;
+                    const hargaMat = l.isClientMaterial ? 0 : (Number(l.hargaMaterial) || 0);
+                    const hargaJasa = Number(l.hargaJasa) || 0;
+                    const hargaSatuan = hargaMat + hargaJasa;
+                    const nilaiAwal = volAwal * hargaSatuan;
+                    const nilaiAkhir = volAkhir * hargaSatuan;
+                    const nilaiSelisih = nilaiAkhir - nilaiAwal;
+                    const fieldRef = typeof this.getProjectFieldRealisasiForDesignator === 'function'
+                        ? this.getProjectFieldRealisasiForDesignator(kode, l.designator)
+                        : 0;
+                    const isExtraWork = volAwal === 0 && volAkhir > 0;
 
-                return {
-                    ...l,
-                    volAwal,
-                    volAkhir,
-                    volTambah,
-                    volKurang,
-                    hargaMat,
-                    hargaJasa,
-                    hargaSatuan,
-                    nilaiAwal,
-                    nilaiAkhir,
-                    nilaiSelisih,
-                    fieldRef,
-                    isExtraWork
-                };
-            });
+                    return {
+                        ...l,
+                        volAwal,
+                        volAkhir,
+                        volTambah,
+                        volKurang,
+                        hargaMat,
+                        hargaJasa,
+                        hargaSatuan,
+                        nilaiAwal,
+                        nilaiAkhir,
+                        nilaiSelisih,
+                        fieldRef,
+                        isExtraWork
+                    };
+                })
+        );
     },
 
     getClientRekonAllRowsUnfiltered() {
         const kode = this.selectedClientRekonProject;
         if (!kode) return [];
-        return this.sortBoqItemsByKhsId(this.projectBoqLines || [], kode)
-            .filter(l => l && l.kodeProject === kode)
-            .map(l => {
-                const volAwal = Number(l.volAwal) || 0;
-                const volAkhir = Number(l.volAkhir) || 0;
-                const volTambah = volAkhir > volAwal ? (volAkhir - volAwal) : 0;
-                const volKurang = volAkhir < volAwal ? (volAwal - volAkhir) : 0;
-                const hargaMat = l.isClientMaterial ? 0 : (Number(l.hargaMaterial) || 0);
-                const hargaJasa = Number(l.hargaJasa) || 0;
-                const hargaSatuan = hargaMat + hargaJasa;
-                return {
-                    ...l,
-                    volAwal,
-                    volAkhir,
-                    volTambah,
-                    volKurang,
-                    hargaMat,
-                    hargaJasa,
-                    hargaSatuan,
-                    nilaiAwal: volAwal * hargaSatuan,
-                    nilaiAkhir: volAkhir * hargaSatuan,
-                    nilaiSelisih: (volAkhir * hargaSatuan) - (volAwal * hargaSatuan),
-                    isExtraWork: volAwal === 0 && volAkhir > 0
-                };
-            });
+        return this.memoizeFrame('clRekAllRows:' + kode, () =>
+            this.sortBoqItemsByKhsId(this.projectBoqLines || [], kode)
+                .filter(l => l && l.kodeProject === kode)
+                .map(l => {
+                    const volAwal = Number(l.volAwal) || 0;
+                    const volAkhir = Number(l.volAkhir) || 0;
+                    const volTambah = volAkhir > volAwal ? (volAkhir - volAwal) : 0;
+                    const volKurang = volAkhir < volAwal ? (volAwal - volAkhir) : 0;
+                    const hargaMat = l.isClientMaterial ? 0 : (Number(l.hargaMaterial) || 0);
+                    const hargaJasa = Number(l.hargaJasa) || 0;
+                    const hargaSatuan = hargaMat + hargaJasa;
+                    return {
+                        ...l,
+                        volAwal,
+                        volAkhir,
+                        volTambah,
+                        volKurang,
+                        hargaMat,
+                        hargaJasa,
+                        hargaSatuan,
+                        nilaiAwal: volAwal * hargaSatuan,
+                        nilaiAkhir: volAkhir * hargaSatuan,
+                        nilaiSelisih: (volAkhir * hargaSatuan) - (volAwal * hargaSatuan),
+                        isExtraWork: volAwal === 0 && volAkhir > 0
+                    };
+                })
+        );
     },
 
     getClientRekonInvoices() {
@@ -168,59 +181,61 @@ window.ACM_ModulesRekonClient = {
     },
 
     getClientRekonSummary() {
-        const rows = this.getClientRekonAllRowsUnfiltered();
-        const invs = this.getClientRekonInvoices();
-        const kode = this.selectedClientRekonProject;
+        const kode = this.selectedClientRekonProject || '';
+        return this.memoizeFrame('clRekSum:' + kode, () => {
+            const rows = this.getClientRekonAllRowsUnfiltered();
+            const invs = this.getClientRekonInvoices();
 
-        let nilaiKontrakAwal = 0;
-        let nilaiTambah = 0;
-        let nilaiKurang = 0;
-        let totalNilaiAkhirKlien = 0;
-        let volAwalTotal = 0;
-        let volAkhirTotal = 0;
-        let jumlahItemSudahRekon = 0;
+            let nilaiKontrakAwal = 0;
+            let nilaiTambah = 0;
+            let nilaiKurang = 0;
+            let totalNilaiAkhirKlien = 0;
+            let volAwalTotal = 0;
+            let volAkhirTotal = 0;
+            let jumlahItemSudahRekon = 0;
 
-        for (const r of rows) {
-            volAwalTotal += r.volAwal;
-            volAkhirTotal += r.volAkhir;
-            nilaiKontrakAwal += r.nilaiAwal;
-            nilaiTambah += r.volTambah * r.hargaSatuan;
-            nilaiKurang += r.volKurang * r.hargaSatuan;
-            totalNilaiAkhirKlien += r.nilaiAkhir;
-            if (r.volAkhir > 0) jumlahItemSudahRekon++;
-        }
+            for (const r of rows) {
+                volAwalTotal += r.volAwal;
+                volAkhirTotal += r.volAkhir;
+                nilaiKontrakAwal += r.nilaiAwal;
+                nilaiTambah += r.volTambah * r.hargaSatuan;
+                nilaiKurang += r.volKurang * r.hargaSatuan;
+                totalNilaiAkhirKlien += r.nilaiAkhir;
+                if (r.volAkhir > 0) jumlahItemSudahRekon++;
+            }
 
-        const nilaiTambahKurang = nilaiTambah - nilaiKurang;
-        const totalSudahDitagihDpp = invs.reduce((s, i) => s + (Number(i.nilaiDpp) || 0), 0);
-        const totalSudahCairNett = invs
-            .filter(i => i.statusPembayaran === 'LUNAS')
-            .reduce((s, i) => s + (Number(i.nettTerima) || 0), 0);
-        const sisaBelumDitagihDpp = totalNilaiAkhirKlien - totalSudahDitagihDpp;
+            const nilaiTambahKurang = nilaiTambah - nilaiKurang;
+            const totalSudahDitagihDpp = invs.reduce((s, i) => s + (Number(i.nilaiDpp) || 0), 0);
+            const totalSudahCairNett = invs
+                .filter(i => i.statusPembayaran === 'LUNAS')
+                .reduce((s, i) => s + (Number(i.nettTerima) || 0), 0);
+            const sisaBelumDitagihDpp = totalNilaiAkhirKlien - totalSudahDitagihDpp;
 
-        const totalRekonSubcontAkhir = kode ? this.getAllSubcontsProjectBoqTotal(kode, 'akhir') : 0;
-        const totalSubcontAwal = kode ? this.getAllSubcontsProjectBoqTotal(kode, 'awal') : 0;
-        const canSeeWhPrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
-        const totalMaterialAcmCost = (kode && canSeeWhPrice) ? this.getProjectMaterialAcmCost(kode) : 0;
-        const estimasiMarginAkhir = totalNilaiAkhirKlien - totalRekonSubcontAkhir - totalMaterialAcmCost;
+            const totalRekonSubcontAkhir = kode ? this.getAllSubcontsProjectBoqTotal(kode, 'akhir') : 0;
+            const totalSubcontAwal = kode ? this.getAllSubcontsProjectBoqTotal(kode, 'awal') : 0;
+            const canSeeWhPrice = typeof this.canViewWarehousePrice === 'function' && this.canViewWarehousePrice();
+            const totalMaterialAcmCost = (kode && canSeeWhPrice) ? this.getProjectMaterialAcmCost(kode) : 0;
+            const estimasiMarginAkhir = totalNilaiAkhirKlien - totalRekonSubcontAkhir - totalMaterialAcmCost;
 
-        return {
-            volAwalTotal,
-            volAkhirTotal,
-            nilaiKontrakAwal,
-            nilaiTambah,
-            nilaiKurang,
-            nilaiTambahKurang,
-            totalNilaiAkhirKlien,
-            totalSudahDitagihDpp,
-            totalSudahCairNett,
-            sisaBelumDitagihDpp,
-            totalRekonSubcontAkhir,
-            totalSubcontAwal,
-            totalMaterialAcmCost,
-            estimasiMarginAkhir,
-            jumlahItemSudahRekon,
-            totalItemCount: rows.length
-        };
+            return {
+                volAwalTotal,
+                volAkhirTotal,
+                nilaiKontrakAwal,
+                nilaiTambah,
+                nilaiKurang,
+                nilaiTambahKurang,
+                totalNilaiAkhirKlien,
+                totalSudahDitagihDpp,
+                totalSudahCairNett,
+                sisaBelumDitagihDpp,
+                totalRekonSubcontAkhir,
+                totalSubcontAwal,
+                totalMaterialAcmCost,
+                estimasiMarginAkhir,
+                jumlahItemSudahRekon,
+                totalItemCount: rows.length
+            };
+        });
     },
 
     getAvailableKhsForClientRekon() {
