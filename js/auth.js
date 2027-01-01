@@ -12,7 +12,10 @@ window.ACM_Auth = {
         this._iconTimer = setTimeout(() => {
             this.$nextTick(() => {
                 if (!window.lucide) return;
-                const run = () => window.lucide.createIcons();
+                const run = () => {
+                    if (!document.querySelector('i[data-lucide]')) return;
+                    window.lucide.createIcons();
+                };
                 if (typeof window.requestIdleCallback === 'function') {
                     window.requestIdleCallback(run, { timeout: 120 });
                 } else if (typeof window.requestAnimationFrame === 'function') {
