@@ -417,7 +417,8 @@ window.ACM_SupabaseMappers = {
             nama_barang: b.namaBarang,
             is_client_supplied: Boolean(b.isClientSupplied),
             sat: b.sat || '',
-            harga_satuan: Number(b.hargaSatuan) || 0
+            harga_satuan: Number(b.hargaSatuan) || 0,
+            min_stok: Number(b.minStok) || 0
         };
     },
     mapBarangFromDb(r) {
@@ -428,7 +429,8 @@ window.ACM_SupabaseMappers = {
             namaBarang: r.nama_barang,
             isClientSupplied: Boolean(r.is_client_supplied),
             sat: r.sat || '',
-            hargaSatuan: Number(r.harga_satuan) || 0
+            hargaSatuan: Number(r.harga_satuan) || 0,
+            minStok: Number(r.min_stok) || 0
         };
     },
 
@@ -458,7 +460,9 @@ window.ACM_SupabaseMappers = {
             approved_by_jabatan: tx.approvedByJabatan || '',
             approved_at: tx.approvedAt || '',
             rejected_by: tx.rejectedBy || '',
-            rejected_reason: tx.rejectedReason || ''
+            rejected_reason: tx.rejectedReason || '',
+            attachment_url: tx.attachmentUrl || '',
+            attachment_name: tx.attachmentName || ''
         };
     },
     mapWarehouseTxFromDb(r) {
@@ -546,7 +550,9 @@ window.ACM_SupabaseMappers = {
             approvedByJabatan,
             approvedAt,
             rejectedBy,
-            rejectedReason
+            rejectedReason,
+            attachmentUrl: r.attachment_url || '',
+            attachmentName: r.attachment_name || ''
         };
     },
 
