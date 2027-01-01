@@ -4862,5 +4862,517 @@ window.ACM_ModulesFinance = {
                 r.status, r.verifiedBy || '-', r.noKlaimKlien || '-', r.submittedBy, r.catatanNegosiasi || '-', r.keterangan
             ])
         );
+    },
+
+    // --- ANALISA KEUANGAN & SOLUSI REALTIME (TABEL 1 & 2 DASHBOARD / KEUANGAN) ---
+    syncAdvisorFilterFromActive() {
+        const base = this.finSummaryFilter || { region: 'ALL', month: 'ALL', year: 'ALL' };
+        this.advisorFilter = {
+            region: base.region || 'ALL',
+            month: base.month || 'ALL',
+            year: base.year || 'ALL'
+        };
+        this.dcReportFilter = { ...this.advisorFilter };
+    },
+
+    onAdvisorFilterChange() {
+        const f = this.advisorFilter || { region: 'ALL', month: 'ALL', year: 'ALL' };
+        this.finSummaryFilter = { region: f.region || 'ALL', month: f.month || 'ALL', year: f.year || 'ALL' };
+        this.dcReportFilter = { region: f.region || 'ALL', month: f.month || 'ALL', year: f.year || 'ALL' };
+        if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+    },
+
+    resetAdvisorFilter() {
+        this.advisorFilter = { region: 'ALL', month: 'ALL', year: 'ALL' };
+        this.finSummaryFilter = { region: 'ALL', month: 'ALL', year: 'ALL' };
+        this.dcReportFilter = { region: 'ALL', month: 'ALL', year: 'ALL' };
+        if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
+    },
+
+    getRealtimeFinanceAnalysis() {
+        const dcF = this.dcReportFilter || {};
+        const finF = this.finSummaryFilter || {};
+        const cacheKey = 'rtFinAdvisor:' + (dcF.region || 'ALL') + ':' + (dcF.month || 'ALL') + ':' + (dcF.year || 'ALL')
+            + '|' + (finF.region || 'ALL') + ':' + (finF.month || 'ALL') + ':' + (finF.year || 'ALL');
+
+        return this.memoizeFrame(cacheKey, () => {
+            const dcRep = typeof this.getDashboardDcReport === 'function' ? this.getDashboardDcReport() : null;
+            const finRep = this.getProjectFinanceSummaryReport();
+            const t = finRep?.totals || { totalSite: 0, poAwal: 0, boqFinal: 0, sudahCair: 0, sisaPiutang: 0, subcont: 0, kantor: 0, gaji: 0, totalBiaya: 0, profit: 0, pctProfit: 0 };
+            const cashMargin = Number(finRep?.cashMargin) || 0;
+            const boqFinal = Number(t.boqFinal) || 0;
+            const sudahCair = Number(t.sudahCair) || 0;
+            const sisaPiutang = Number(t.sisaPiutang) || 0;
+            const totalBiaya = Number(t.totalBiaya) || 0;
+            const profit = Number(t.profit) || 0;
+            const pctProfit = Number(t.pctProfit) || 0;
+
+            const pctCair = boqFinal > 0 ? Math.round((sudahCair / boqFinal) * 1000) / 10 : 0;
+            const pctSubcont = boqFinal > 0 ? Math.round(((Number(t.subcont) || 0) / boqFinal) * 1000) / 10 : 0;
+            const pctKantor = boqFinal > 0 ? Math.round(((Number(t.kantor) || 0) / boqFinal) * 1000) / 10 : 0;
+            const pctGaji = boqFinal > 0 ? Math.round(((Number(t.gaji) || 0) / boqFinal) * 1000) / 10 : 0;
+            const pctBiaya = boqFinal > 0 ? Math.round((totalBiaya / boqFinal) * 1000) / 10 : 0;
+
+            const adm = Array.isArray(dcRep?.adminRows) ? dcRep.adminRows : [];
+            const dcA1Cair = adm[0] || { prev: { count: 0, boqFinal: 0 }, curr: { count: 0, boqFinal: 0, projects: [] } };
+            const dcA2Faktur = adm[1] || { curr: { count: 0, boqFinal: 0, projects: [] } };
+            const dcA3NonFaktur = adm[2] || { curr: { count: 0, boqFinal: 0, projects: [] } };
+            const dcA4DocInv = adm[3] || { curr: { count: 0, boqFinal: 0, projects: [] } };
+            const dcA7BelumPo = adm[6] || { curr: { count: 0, boqFinal: 0, projects: [] } };
+
+            const cwList = Array.isArray(dcRep?.cwRows) ? dcRep.cwRows : [];
+            const findCw = (lbl) => cwList.find(r => r.label === lbl) || { curr: { count: 0, boqFinal: 0, projects: [] }, piutang: 0 };
+            const cwVerif = findCw('VERIF PUSAT');
+            const cwPac = findCw('PAC |BAST I');
+            const cwFac = findCw('FAC |BAST FINAL');
+            const cwTtd = findCw('TTD KLIEN');
+            const cwOpname = findCw('MENUNGGU FORM OPNAME');
+            const cwRecon = findCw('RECON ACM YOFC');
+
+            const cfRows = Array.isArray(finRep?.cashflowRows) ? finRep.cashflowRows : [];
+            const a3InvRow = cfRows.find(r => r.no === 'A.3') || { count: 0, value: 0, items: [] };
+            const a4NfRow = cfRows.find(r => r.no === 'A.4') || { count: 0, value: 0, items: [] };
+
+            let score = 100;
+            if (boqFinal === 0 && totalBiaya === 0) {
+                score = 0;
+            } else {
+                if (cashMargin < 0) score -= 30;
+                else if (profit > 0 && cashMargin < profit * 0.4) score -= 12;
+
+                if (pctProfit < 0) score -= 30;
+                else if (pctProfit < 12) score -= 18;
+                else if (pctProfit < 20) score -= 8;
+
+                if (pctCair < 30 && boqFinal > 0) score -= 15;
+                else if (pctCair < 55 && boqFinal > 0) score -= 8;
+
+                if (pctKantor > 15) score -= 8;
+                if (pctGaji > 18) score -= 8;
+                if ((finRep?.reimburseTotals?.potongan || 0) > 0 && profit > 0 && finRep.reimburseTotals.potongan > profit * 0.05) score -= 6;
+
+                score = Math.max(5, Math.min(100, Math.round(score)));
+            }
+
+            const healthBadge = score >= 75
+                ? { label: 'SEHAT', cls: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' }
+                : score >= 50
+                ? { label: 'WASPADA', cls: 'bg-amber-500/15 text-amber-300 border border-amber-500/30' }
+                : { label: 'KRITIS', cls: 'bg-rose-500/15 text-rose-300 border border-rose-500/30' };
+
+            const recommendations = [];
+
+            if (cashMargin < 0) {
+                const deficit = Math.abs(cashMargin);
+                recommendations.push({
+                    id: 'rec-cash-deficit',
+                    priority: 1,
+                    severity: 'KRITIS',
+                    badgeCls: 'bg-rose-500/15 text-rose-300 border border-rose-500/30',
+                    cardCls: 'border-rose-500/30 bg-rose-500/10',
+                    source: 'Tabel 2 (Arus Kas C.2)',
+                    title: 'Defisit Kas Riil (Pengeluaran Melebihi Uang Cair)',
+                    impactAmount: -deficit,
+                    impactLabel: 'Defisit Kas: -' + this.formatRupiah(deficit),
+                    finding: 'Total biaya keluar (' + this.formatRupiah(totalBiaya) + ') lebih besar daripada uang masuk Cash & Bank (' + this.formatRupiah(sudahCair) + '). Pencairan baru ' + pctCair + '% dari BOQ Final.',
+                    solutions: [
+                        'Prioritaskan penagihan ' + a3InvRow.count + ' Invoice Sudah Faktur senilai ' + this.formatRupiah(a3InvRow.value) + ' untuk menutup defisit kas.',
+                        'Terapkan pencairan termin subcont berbasis back-to-back sesuai porsi dana yang cair dari klien.',
+                        'Tahan pengeluaran kantor non-esensial sampai posisi kas kembali positif.'
+                    ],
+                    actionLabel: a3InvRow.count > 0 ? 'Lihat Invoice Sudah Faktur →' : 'Lihat Rincian Biaya →',
+                    actionType: a3InvRow.count > 0 ? 'DRILLDOWN_INVOICES' : 'DRILLDOWN_EXPENSES',
+                    drillTitle: a3InvRow.count > 0 ? 'Invoice Sudah Faktur Siap Ditagih (A.3)' : 'Rincian Total Biaya Keluar',
+                    drillItems: a3InvRow.count > 0 ? a3InvRow.items : (finRep?.allBiayaItems || [])
+                });
+            } else if (boqFinal > 0 && profit > 0 && cashMargin < profit * 0.45) {
+                recommendations.push({
+                    id: 'rec-cash-gap',
+                    priority: 2,
+                    severity: 'PERINGATAN',
+                    badgeCls: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+                    cardCls: 'border-amber-500/30 bg-amber-500/10',
+                    source: 'Tabel 2 (C.1 vs C.2)',
+                    title: 'Kesenjangan Tinggi Antara Profit Kontrak & Kas Riil',
+                    impactAmount: profit - cashMargin,
+                    impactLabel: 'Tertahan di Piutang: ' + this.formatRupiah(sisaPiutang),
+                    finding: 'Profit tercatat ' + this.formatRupiah(profit) + ' (' + pctProfit.toFixed(1) + '%), namun kas riil baru ' + this.formatRupiah(cashMargin) + ' karena piutang klien masih ' + this.formatRupiah(sisaPiutang) + '.',
+                    solutions: [
+                        'Fokuskan tim Accounting & DC mengonversi piutang menjadi Cash & Bank agar profit kontrak menjadi uang tunai.',
+                        'Pantau estimasi mutasi dana masuk melalui fitur Analisa Bayar CB.'
+                    ],
+                    actionLabel: 'Lihat Sisa Piutang →',
+                    actionType: 'DRILLDOWN_SITES',
+                    drillTitle: 'Daftar Site Sisa Piutang Belum Cair',
+                    drillItems: finRep?.piutangSiteItems || []
+                });
+            }
+
+            const sudahFakturVal = Number(a3InvRow.value) || Number(dcA2Faktur.curr?.boqFinal) || 0;
+            const sudahFakturCnt = a3InvRow.count || dcA2Faktur.curr?.count || 0;
+            if (sudahFakturVal > 0) {
+                recommendations.push({
+                    id: 'rec-faktur-outst',
+                    priority: cashMargin < 0 ? 1 : 3,
+                    severity: 'PELUANG',
+                    badgeCls: 'bg-cyan-500/15 text-cyan-300 border border-cyan-500/30',
+                    cardCls: 'border-cyan-500/30 bg-cyan-500/10',
+                    source: 'Tabel DC A.2 & Arus Kas A.3',
+                    title: 'Tagihan Sudah Faktur Menunggu Pencairan Bank',
+                    impactAmount: sudahFakturVal,
+                    impactLabel: 'Siap Masuk Kas: ' + this.formatRupiah(sudahFakturVal),
+                    finding: 'Terdapat ' + sudahFakturCnt + ' invoice berstatus OUTSTANDING (Sudah Faktur) senilai ' + this.formatRupiah(sudahFakturVal) + ' yang secara administrasi sudah masuk ke klien.',
+                    solutions: [
+                        'Follow-up langsung ke bagian Finance Klien terkait jadwal transfer (CB).',
+                        'Gunakan fitur Analisa Bayar CB di menu Invoice Klien saat mutasi masuk.'
+                    ],
+                    actionLabel: 'Buka Invoice Klien →',
+                    actionType: 'GOTO_CLIENT_INV',
+                    drillTitle: 'Daftar Invoice Sudah Faktur (Outstanding)',
+                    drillItems: a3InvRow.items || []
+                });
+            }
+
+            const nfDocVal = Number(a4NfRow.value) || ((Number(dcA3NonFaktur.curr?.boqFinal) || 0) + (Number(dcA4DocInv.curr?.boqFinal) || 0));
+            const nfDocCnt = a4NfRow.count || ((dcA3NonFaktur.curr?.count || 0) + (dcA4DocInv.curr?.count || 0));
+            if (nfDocVal > 0) {
+                recommendations.push({
+                    id: 'rec-nf-docinv',
+                    priority: 2,
+                    severity: 'PERINGATAN',
+                    badgeCls: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+                    cardCls: 'border-amber-500/30 bg-amber-500/10',
+                    source: 'Tabel DC A.3 & A.4',
+                    title: 'Percepat Fakturasi Data Non Faktur & Persiapan Inv',
+                    impactAmount: nfDocVal,
+                    impactLabel: 'Potensi Faktur: ' + this.formatRupiah(nfDocVal),
+                    finding: 'Ada ' + nfDocCnt + ' data di tahap Belum Faktur (Non Faktur: ' + (dcA3NonFaktur.curr?.count || 0) + ') & Persiapan Dokumen Inv (' + (dcA4DocInv.curr?.count || 0) + ') senilai ' + this.formatRupiah(nfDocVal) + '.',
+                    solutions: [
+                        'Terbitkan Nomor Invoice & Faktur Pajak minggu ini untuk seluruh data berstatus Non Faktur.',
+                        'Lengkapi berkas lampiran untuk data Doc Inv agar segera berubah menjadi Sudah Faktur.'
+                    ],
+                    actionLabel: 'Cek Daftar NF / Doc Inv →',
+                    actionType: 'DRILLDOWN_INVOICES',
+                    drillTitle: 'Data Non Faktur & Doc Inv Siap Difakturkan',
+                    drillItems: a4NfRow.items || []
+                });
+            }
+
+            const siapTagihCwProjects = [
+                ...(cwVerif.curr?.projects || []),
+                ...(cwPac.curr?.projects || []),
+                ...(cwFac.curr?.projects || [])
+            ];
+            const siapTagihCwPiutang = (Number(cwVerif.piutang) || 0) + (Number(cwPac.piutang) || 0) + (Number(cwFac.piutang) || 0);
+            if (siapTagihCwProjects.length > 0 && siapTagihCwPiutang > 0) {
+                recommendations.push({
+                    id: 'rec-cw-siap-tagih',
+                    priority: 3,
+                    severity: 'PELUANG',
+                    badgeCls: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30',
+                    cardCls: 'border-emerald-500/30 bg-emerald-500/10',
+                    source: 'Tabel DC Bagian B (Verif / PAC / FAC)',
+                    title: 'Piutang Tinggi pada Site Tahap Verif Pusat, PAC & FAC',
+                    impactAmount: siapTagihCwPiutang,
+                    impactLabel: 'Piutang Siap Cair: ' + this.formatRupiah(siapTagihCwPiutang),
+                    finding: siapTagihCwProjects.length + ' site sudah masuk Verif Pusat (' + (cwVerif.curr?.count || 0) + '), PAC/BAST I (' + (cwPac.curr?.count || 0) + '), atau FAC/BAST Final (' + (cwFac.curr?.count || 0) + ') dengan piutang ' + this.formatRupiah(siapTagihCwPiutang) + '.',
+                    solutions: [
+                        'Kejar persetujuan BAST I / BAST Final pada ' + siapTagihCwProjects.length + ' site ini untuk membuka penagihan Term lanjutan.',
+                        'Ajukan invoice segera setelah BAST ditandatangani.'
+                    ],
+                    actionLabel: 'Lihat ' + siapTagihCwProjects.length + ' Site →',
+                    actionType: 'DRILLDOWN_DC',
+                    drillTitle: 'Site Tahap Verif Pusat, PAC & FAC (Siap Cair)',
+                    dcBucket: { projects: siapTagihCwProjects, col4Label: 'BOQ Final', col5Label: 'Piutang' }
+                });
+            }
+
+            const bottleneckDocProjects = [
+                ...(cwTtd.curr?.projects || []),
+                ...(cwOpname.curr?.projects || []),
+                ...(cwRecon.curr?.projects || [])
+            ];
+            const bottleneckPiutang = (Number(cwTtd.piutang) || 0) + (Number(cwOpname.piutang) || 0) + (Number(cwRecon.piutang) || 0);
+            if (bottleneckDocProjects.length > 0 && bottleneckPiutang > 0) {
+                recommendations.push({
+                    id: 'rec-cw-bottleneck',
+                    priority: 4,
+                    severity: 'PERINGATAN',
+                    badgeCls: 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+                    cardCls: 'border-amber-500/30 bg-amber-500/10',
+                    source: 'Tabel DC Bagian B (Opname / TTD / Recon)',
+                    title: 'Dokumen Tertahan di Form Opname, TTD Klien & Recon',
+                    impactAmount: bottleneckPiutang,
+                    impactLabel: 'Piutang Tertahan: ' + this.formatRupiah(bottleneckPiutang),
+                    finding: bottleneckDocProjects.length + ' site tertahan di Menunggu Form Opname (' + (cwOpname.curr?.count || 0) + '), TTD Klien (' + (cwTtd.curr?.count || 0) + '), dan Recon ACM YOFC (' + (cwRecon.curr?.count || 0) + ').',
+                    solutions: [
+                        'Jadwalkan follow-up intensif ke PIC Klien/Waspang untuk menyelesaikan tanda tangan dan rekonsiliasi BOQ Final minggu ini.',
+                        'Kunci nilai akhir melalui BA Rekon Klien sebelum submit ke Verif Pusat.'
+                    ],
+                    actionLabel: 'Lihat Site Tertahan →',
+                    actionType: 'DRILLDOWN_DC',
+                    drillTitle: 'Site Tertahan di Opname, TTD Klien & Recon',
+                    dcBucket: { projects: bottleneckDocProjects, col4Label: 'BOQ Final', col5Label: 'Piutang' }
+                });
+            }
+
+            if ((dcA7BelumPo.curr?.count || 0) > 0) {
+                recommendations.push({
+                    id: 'rec-belum-po',
+                    priority: 2,
+                    severity: 'KRITIS',
+                    badgeCls: 'bg-rose-500/15 text-rose-300 border border-rose-500/30',
+                    cardCls: 'border-rose-500/30 bg-rose-500/10',
+                    source: 'Tabel DC A.7 (Belum PO)',
+                    title: dcA7BelumPo.curr.count + ' Order Berjalan Belum Memiliki PO Resmi',
+                    impactAmount: Number(dcA7BelumPo.curr.boqFinal) || 0,
+                    impactLabel: 'Nilai Risiko: ' + this.formatRupiah(dcA7BelumPo.curr.boqFinal || 0),
+                    finding: 'Terdapat ' + dcA7BelumPo.curr.count + ' site berstatus Belum PO dengan nilai estimasi ' + this.formatRupiah(dcA7BelumPo.curr.boqFinal || 0) + '. Tanpa PO, invoice tidak dapat diterbitkan ke klien.',
+                    solutions: [
+                        'Minta PM & Admin segera mengurus penerbitan No PO dari Klien untuk site tersebut.',
+                        'Batasi pembayaran penuh ke subcont sebelum PO resmi terbit.'
+                    ],
+                    actionLabel: 'Lihat Site Belum PO →',
+                    actionType: 'DRILLDOWN_DC',
+                    drillTitle: 'Daftar Project Status Belum PO (A.7)',
+                    dcBucket: dcA7BelumPo.curr
+                });
+            }
+
+            const weakRegions = (finRep?.regionRows || []).filter(r =>
+                (r.boqFinal > 0 && (r.pctProfit === null || r.pctProfit < 15))
+                || (r.boqFinal === 0 && r.totalBiaya > 0 && r.wilayah !== 'PUSAT')
+            );
+            if (weakRegions.length > 0 || (boqFinal > 0 && pctProfit < 15)) {
+                const worstNames = weakRegions.slice(0, 4).map(r => r.wilayah + ' (' + (r.pctProfit !== null ? (r.pctProfit.toFixed(1) + '%') : 'Tanpa BOQ') + ')').join(', ');
+                const costNote = [];
+                if (pctSubcont > 65) costNote.push('Subcont ' + pctSubcont + '% (>65%)');
+                if (pctKantor > 12) costNote.push('Kantor ' + pctKantor + '% (>12%)');
+                if (pctGaji > 15) costNote.push('Gaji ' + pctGaji + '% (>15%)');
+
+                recommendations.push({
+                    id: 'rec-margin-region',
+                    priority: pctProfit < 10 ? 1 : 3,
+                    severity: pctProfit < 10 ? 'KRITIS' : 'PERINGATAN',
+                    badgeCls: pctProfit < 10 ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+                    cardCls: pctProfit < 10 ? 'border-rose-500/30 bg-rose-500/10' : 'border-amber-500/30 bg-amber-500/10',
+                    source: 'Tabel 1 (Rekap Wilayah) & B.1–B.3',
+                    title: 'Margin Tipis / Overcost pada Wilayah Tertentu',
+                    impactAmount: profit,
+                    impactLabel: 'Margin Total: ' + pctProfit.toFixed(1).replace('.', ',') + '%',
+                    finding: (worstNames ? ('Wilayah dengan margin rendah/defisit: ' + worstNames + '. ') : '')
+                        + (costNote.length ? ('Beban tinggi terdeteksi pada: ' + costNote.join(', ') + '.') : ('Rasio total biaya terhadap BOQ mencapai ' + pctBiaya + '%.')),
+                    solutions: [
+                        'Audit kembali item Kerja Tambah pada Rekon Klien untuk wilayah bermargin rendah agar seluruh volume lapangan tertagih.',
+                        'Evaluasi kesesuaian rate SPK Subcont terhadap KHS Klien serta tekan biaya operasional kantor & lembur di area terkait.'
+                    ],
+                    actionLabel: 'Buka Keuangan Project →',
+                    actionType: 'GOTO_KEUANGAN',
+                    drillTitle: 'Rincian Total Biaya',
+                    drillItems: finRep?.allBiayaItems || []
+                });
+            }
+
+            const rmbSisa = Number(finRep?.reimburseTotals?.sisa) || 0;
+            const rmbPotongan = Number(finRep?.reimburseTotals?.potongan) || 0;
+            if (rmbSisa > 0 || rmbPotongan > 0) {
+                recommendations.push({
+                    id: 'rec-reimburse',
+                    priority: 4,
+                    severity: rmbPotongan > 0 ? 'PERINGATAN' : 'PELUANG',
+                    badgeCls: 'bg-indigo-500/15 text-indigo-300 border border-indigo-500/30',
+                    cardCls: 'border-indigo-500/30 bg-indigo-500/10',
+                    source: 'Tabel III (Reimbursement)',
+                    title: 'Piutang Talangan & Dampak Potongan Negosiasi',
+                    impactAmount: rmbSisa,
+                    impactLabel: 'Sisa Tagih: ' + this.formatRupiah(rmbSisa),
+                    finding: 'Masih ada sisa piutang talangan sebesar ' + this.formatRupiah(rmbSisa)
+                        + (rmbPotongan > 0 ? (' serta potongan negosiasi ' + this.formatRupiah(rmbPotongan) + ' yang mengurangi profit bersih menjadi ' + this.formatRupiah(finRep.profitSetelahPotongan) + '.') : '.'),
+                    solutions: [
+                        'Lengkapi nota & berita acara talangan (Donasi/Comcase/Transport) untuk segera diklaim ke klien.',
+                        'Pastikan persetujuan nominal kompensasi dilakukan sebelum eksekusi lapangan agar tidak menjadi beban kantor.'
+                    ],
+                    actionLabel: 'Lihat Klaim Reimburse →',
+                    actionType: 'DRILLDOWN_REIMBURSE',
+                    drillTitle: 'Rincian Talangan & Reimbursement Klien',
+                    drillItems: finRep?.allReimburseItems || []
+                });
+            }
+
+            const cairPrevVal = Number(dcA1Cair.prev?.boqFinal) || 0;
+            const cairCurrVal = Number(dcA1Cair.curr?.boqFinal) || 0;
+            const cairDeltaWeek = cairCurrVal - cairPrevVal;
+            const piutangPrevVal = Number(dcRep?.piutangPrev?.boqFinal) || 0;
+            const piutangCurrVal = Number(dcRep?.piutangCurr?.boqFinal) || 0;
+            const piutangDeltaWeek = piutangCurrVal - piutangPrevVal;
+
+            if (dcRep && (cairCurrVal > 0 || piutangCurrVal > 0)) {
+                const isGrowingCash = cairDeltaWeek > 0;
+                recommendations.push({
+                    id: 'rec-weekly-trend',
+                    priority: isGrowingCash ? 6 : 3,
+                    severity: isGrowingCash ? 'SEHAT' : 'PERINGATAN',
+                    badgeCls: isGrowingCash ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/15 text-amber-300 border border-amber-500/30',
+                    cardCls: isGrowingCash ? 'border-emerald-500/30 bg-emerald-500/10' : 'border-amber-500/30 bg-amber-500/10',
+                    source: 'Tabel DC (Minggu Lalu vs Ini)',
+                    title: isGrowingCash ? 'Tren Pencairan Mingguan Positif' : 'Pencairan Cash & Bank Stagnan Minggu Ini',
+                    impactAmount: cairDeltaWeek,
+                    impactLabel: 'Cair Minggu Ini: ' + (cairDeltaWeek >= 0 ? '+' : '') + this.formatRupiah(cairDeltaWeek),
+                    finding: 'Dibanding cutoff Sabtu (' + (dcRep.lastFridayLabel || '-') + '), Cash & Bank '
+                        + (cairDeltaWeek > 0 ? ('naik ' + this.formatRupiah(cairDeltaWeek)) : 'belum bertambah')
+                        + ', sedangkan total piutang ' + (piutangDeltaWeek > 0 ? ('naik +' + this.formatRupiah(piutangDeltaWeek)) : (piutangDeltaWeek < 0 ? ('turun ' + this.formatRupiah(Math.abs(piutangDeltaWeek))) : 'tetap')) + '.',
+                    solutions: [
+                        isGrowingCash
+                            ? 'Pertahankan ritme penagihan dan segera alokasikan dana masuk untuk kewajiban subcont prioritas.'
+                            : 'Dorong penagihan invoice OUTSTANDING & penyelesaian BAST agar grafik pencairan minggu depan bergerak naik.'
+                    ],
+                    actionLabel: 'Buka Doc Control →',
+                    actionType: 'GOTO_DOC',
+                    drillTitle: 'Total Piutang Minggu Ini',
+                    dcBucket: dcRep.piutangCurr
+                });
+            }
+
+            if (recommendations.length === 0) {
+                recommendations.push({
+                    id: 'rec-healthy',
+                    priority: 9,
+                    severity: 'SEHAT',
+                    badgeCls: 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30',
+                    cardCls: 'border-emerald-500/30 bg-emerald-500/10',
+                    source: 'Tabel 1 & 2',
+                    title: 'Kondisi Keuangan & Penagihan Stabil',
+                    impactAmount: profit,
+                    impactLabel: 'Profit: ' + this.formatRupiah(profit),
+                    finding: 'Struktur biaya, rasio profit, dan arus kas berada dalam batas sehat.',
+                    solutions: ['Lanjutkan monitoring progres fisik dan penagihan termin secara berkala.'],
+                    actionLabel: 'Buka Keuangan Project →',
+                    actionType: 'GOTO_KEUANGAN',
+                    drillTitle: 'Daftar Site',
+                    drillItems: finRep?.allSiteItems || []
+                });
+            }
+
+            recommendations.sort((a, b) => a.priority - b.priority);
+
+            const regionInsights = (finRep?.regionRows || [])
+                .filter(r => r.totalSite > 0 || r.totalBiaya > 0)
+                .map(r => {
+                    let status = 'Sehat';
+                    let badgeCls = 'bg-emerald-500/15 text-emerald-300';
+                    let advice = 'Margin & kas wilayah terjaga.';
+                    if (r.profit < 0) {
+                        status = 'Defisit';
+                        badgeCls = 'bg-rose-500/15 text-rose-300';
+                        advice = r.boqFinal === 0
+                            ? 'Ada beban biaya tanpa BOQ Final (pastikan alokasi project/kode benar).'
+                            : 'Total biaya melebihi BOQ Final. Audit biaya kantor/gaji & kerja tambah.';
+                    } else if (r.pctProfit !== null && r.pctProfit < 15) {
+                        status = 'Margin Tipis';
+                        badgeCls = 'bg-amber-500/15 text-amber-300';
+                        advice = 'Margin < 15%. Periksa efisiensi SPK subcont & klaim rekon klien.';
+                    } else if (r.boqFinal > 0 && r.sisaPiutang > r.boqFinal * 0.6) {
+                        status = 'Piutang Tinggi';
+                        badgeCls = 'bg-sky-500/15 text-sky-300';
+                        advice = 'Lebih dari 60% BOQ masih piutang. Kejar BAST & fakturasi.';
+                    }
+                    return {
+                        wilayah: r.wilayah,
+                        boqFinal: r.boqFinal,
+                        sudahCair: r.sudahCair,
+                        sisaPiutang: r.sisaPiutang,
+                        totalBiaya: r.totalBiaya,
+                        profit: r.profit,
+                        pctProfit: r.pctProfit,
+                        status,
+                        badgeCls,
+                        advice
+                    };
+                });
+
+            return {
+                score,
+                healthBadge,
+                metrics: {
+                    boqFinal,
+                    sudahCair,
+                    sisaPiutang,
+                    totalBiaya,
+                    profit,
+                    pctProfit,
+                    cashMargin,
+                    pctCair,
+                    pctSubcont,
+                    pctKantor,
+                    pctGaji,
+                    pctBiaya,
+                    quickCashPotential: sudahFakturVal + nfDocVal,
+                    cairDeltaWeek,
+                    piutangDeltaWeek
+                },
+                recommendations,
+                regionInsights
+            };
+        });
+    },
+
+    runFinanceAdvisorAction(rec) {
+        if (!rec) return;
+        const t = rec.actionType;
+        if (t === 'DRILLDOWN_SITES' || t === 'DRILLDOWN_INVOICES' || t === 'DRILLDOWN_EXPENSES' || t === 'DRILLDOWN_REIMBURSE') {
+            const kind = t.replace('DRILLDOWN_', '');
+            this.openFinReportDrilldown(rec.drillTitle || rec.title, kind, rec.drillItems || []);
+        } else if (t === 'DRILLDOWN_DC') {
+            this.openDcReportDrilldown(rec.drillTitle || rec.title, rec.dcBucket || { projects: [] });
+        } else if (t === 'GOTO_CLIENT_INV') {
+            if (typeof this.canAccessTab === 'function' && this.canAccessTab('acc-client-inv')) {
+                this.switchTab('acc-client-inv');
+            } else {
+                this.openFinReportDrilldown(rec.drillTitle || rec.title, 'INVOICES', rec.drillItems || []);
+            }
+        } else if (t === 'GOTO_DOC') {
+            if (typeof this.canAccessTab === 'function' && this.canAccessTab('doccontrol')) {
+                this.switchTab('doccontrol');
+            } else {
+                this.openDcReportDrilldown(rec.drillTitle || rec.title, rec.dcBucket || { projects: [] });
+            }
+        } else if (t === 'GOTO_KEUANGAN') {
+            if (typeof this.canAccessTab === 'function' && this.canAccessTab('prj-keuangan')) {
+                this.keuanganViewMode = 'summary';
+                this.switchTab('prj-keuangan');
+            } else {
+                this.openFinReportDrilldown(rec.drillTitle || rec.title, 'SITES', rec.drillItems || []);
+            }
+        }
+    },
+
+    copyRealtimeFinanceAnalysisText() {
+        const rep = this.getRealtimeFinanceAnalysis();
+        if (!rep) return;
+        const m = rep.metrics;
+        const lines = [
+            '*ANALISA KEUANGAN & SOLUSI REALTIME ACM-ERP*',
+            'Skor Kesehatan: *' + rep.score + '/100 (' + rep.healthBadge.label + ')*',
+            '',
+            '*Ringkasan Angka (Tabel 1 & 2):*',
+            '• BOQ Final: ' + this.formatRupiah(m.boqFinal),
+            '• Sudah Cair: ' + this.formatRupiah(m.sudahCair) + ' (' + m.pctCair + '%)',
+            '• Sisa Piutang: ' + this.formatRupiah(m.sisaPiutang),
+            '• Total Biaya: ' + this.formatRupiah(m.totalBiaya) + ' (Sub ' + m.pctSubcont + '% | Knt ' + m.pctKantor + '% | Gaji ' + m.pctGaji + '%)',
+            '• Profit Kontrak: ' + this.formatRupiah(m.profit) + ' (' + m.pctProfit.toFixed(1) + '%)',
+            '• Cash Margin Riil: ' + this.formatRupiah(m.cashMargin),
+            '• Potensi Cash-In Terdekat: ' + this.formatRupiah(m.quickCashPotential),
+            '',
+            '*Temuan & Solusi Prioritas:*',
+            ...rep.recommendations.map((r, i) =>
+                (i + 1) + '. [' + r.severity + '] ' + r.title + ' (' + r.impactLabel + ')\n'
+                + '   Temuan: ' + r.finding + '\n'
+                + '   Solusi: ' + (r.solutions || []).join(' / ')
+            )
+        ];
+
+        navigator.clipboard.writeText(lines.join('\n'))
+            .then(() => this.showToast('Ringkasan Analisa & Solusi disalin ke clipboard!'))
+            .catch(() => this.showToast('Gagal menyalin otomatis.'));
     }
 };
