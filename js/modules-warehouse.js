@@ -1583,6 +1583,84 @@ window.ACM_ModulesWarehouse = {
     },
 
     // --- TRANSAKSI MUTASI GUDANG & TRANSFER ---
+    editWarehouseBast(noDokumen) {
+        if (!this.canPerm('warehouse_mutasi', 'U') && !this.canPerm('warehouse_mutasi', 'C')) {
+            this.showToast('Akses ditolak: Anda tidak memiliki izin mengedit BAST.');
+            return;
+        }
+        const payload = this.buildBastDocumentPayload(noDokumen);
+        if (!payload || !payload.items.length) {
+            this.showToast('Dokumen BAST tidak ditemukan.');
+            return;
+        }
+        if (payload.status === 'Approved') {
+            this.showToast('BAST sudah Approved dan tidak dapat diedit.');
+            return;
+        }
+        const head = payload.items[0];
+        this.warehouseFormError = '';
+        this.modalTitle = 'Edit & Ajukan Ulang BAST • ' + payload.noDokumen;
+
+        const groupedItems = {};
+        payload.items.forEach(tx => {
+            if (!groupedItems[tx.kodeBarang]) {
+                const brg = (this.masterBarang || []).find(b => b.kodeBarang === tx.kodeBarang) || {
+                    kodeBarang: tx.kodeBarang,
+                    namaBarang: tx.namaBarang,
+                    sat: tx.satuan,
+                    isClientSupplied: false
+                };
+                groupedItems[tx.kodeBarang] = this.buildTxItemDraft(brg, 0);
+                groupedItems[tx.kodeBarang]._rawDrums = [];
+            }
+            const qty = Number(tx.qty) || 0;
+            groupedItems[tx.kodeBarang].qty = (Number(groupedItems[tx.kodeBarang].qty) || 0) + qty;
+            if (tx.drumId) {
+                groupedItems[tx.kodeBarang]._rawDrums.push({ drumId: tx.drumId, qty });
+            }
+        });
+
+        this.formWarehouseTx = {
+            _editingDocNo: payload.noDokumen,
+            _editingRowIds: payload.items.map(r => r.id).filter(Boolean),
+            tanggal: head.tanggal || new Date().toISOString().split('T')[0],
+            jenisTx: head.jenisTx,
+            gudangId: head.gudangId || '',
+            targetGudangId: head.targetGudangId || '',
+            kodeProject: head.kodeProject || '',
+            subcontId: head.subcontId === 'Other Subcont' ? '' : (head.subcontId || ''),
+            segmen: head.segmen || '',
+            noDokumen: payload.noDokumen,
+            _autoNoDokumen: payload.noDokumen,
+            keterangan: head.keterangan || '',
+            searchQuery: '',
+            dropdownOpen: false,
+            drumReuseEmpty: true,
+            items: Object.values(groupedItems)
+        };
+
+        this.formWarehouseTx.items.forEach(it => {
+            this.syncWarehouseTxItemDrums(it, false);
+            if (it.isAdss && Array.isArray(it._rawDrums) && it._rawDrums.length > 0) {
+                if (head.jenisTx === 'MASUK' || head.jenisTx === 'STOK_AWAL') {
+                    it.drumAllocations = it._rawDrums.map(d => ({ drumId: d.drumId, qty: d.qty, isReuse: false }));
+                } else if (head.jenisTx === 'RETURN_SUBCONT') {
+                    it.returnDrumId = it._rawDrums[0].drumId;
+                } else if (Array.isArray(it.drumPicks)) {
+                    const pickMap = new Map(it._rawDrums.map(d => [d.drumId.toUpperCase(), d.qty]));
+                    it.drumPicks.forEach(p => {
+                        const hit = pickMap.get(p.drumId.toUpperCase());
+                        if (hit !== undefined) p.takeQty = hit;
+                    });
+                }
+            }
+            delete it._rawDrums;
+        });
+
+        this.activeModal = 'wh-tx';
+        this.scheduleIconRefresh();
+    },
+
     openWarehouseTxModal(defaultType = 'MASUK', preset = null) {
         this.warehouseFormError = '';
         const today = new Date().toISOString().split('T')[0];
@@ -1595,6 +1673,8 @@ window.ACM_ModulesWarehouse = {
 
         this.modalTitle = 'Catat Mutasi Gudang (' + this.getWarehouseTxLabel(defaultType) + ')';
         this.formWarehouseTx = {
+            _editingDocNo: '',
+            _editingRowIds: [],
             tanggal: today,
             jenisTx: defaultType,
             gudangId: defGudang,
@@ -1887,13 +1967,17 @@ window.ACM_ModulesWarehouse = {
                 }
             }
 
+            const editingIdsSet = new Set(Array.isArray(f._editingRowIds) ? f._editingRowIds : []);
+            const editingDocUpper = (f._editingDocNo || '').trim().toUpperCase();
             const existingDocSet = new Set();
             (this.warehouseTransactions || []).forEach(tx => {
+                if (editingIdsSet.has(tx.id)) return;
                 if (tx.noDokumen) existingDocSet.add(tx.noDokumen.trim().toUpperCase());
             });
             if (Array.isArray(remoteDocRows)) {
                 remoteDocRows.forEach(r => {
-                    if (r.no_dokumen) existingDocSet.add(String(r.no_dokumen).trim().toUpperCase());
+                    const rDoc = String(r.no_dokumen || '').trim().toUpperCase();
+                    if (rDoc && rDoc !== editingDocUpper) existingDocSet.add(rDoc);
                 });
             }
 
@@ -1965,10 +2049,19 @@ window.ACM_ModulesWarehouse = {
 
             if (supabaseClient) {
                 this.isLocalPushing = true;
+                if (editingIdsSet.size > 0) {
+                    await supabaseClient
+                        .from('warehouse_transactions')
+                        .delete()
+                        .in('id', Array.from(editingIdsSet));
+                }
                 await this.upsertRows('warehouse_transactions', newRows.map(r => this.mapWarehouseTxToDb(r)), 'id');
                 await this.upsertRows('notifications', [this.mapNotificationToDb(notif)], 'id').catch(() => {});
             }
             if (!Array.isArray(this.warehouseTransactions)) this.warehouseTransactions = [];
+            if (editingIdsSet.size > 0) {
+                this.warehouseTransactions = this.warehouseTransactions.filter(tx => !editingIdsSet.has(tx.id));
+            }
             for (let i = newRows.length - 1; i >= 0; i--) {
                 this.warehouseTransactions.unshift(newRows[i]);
             }
