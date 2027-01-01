@@ -776,6 +776,8 @@ window.ACM_ExportPdf = {
             approvedAt: head.approvedAt || '',
             rejectedBy: head.rejectedBy || '',
             rejectedReason: head.rejectedReason || '',
+            attachmentUrl: head.attachmentUrl || '',
+            attachmentName: head.attachmentName || '',
             items,
             totalQty
         };
