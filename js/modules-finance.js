@@ -2700,11 +2700,12 @@ window.ACM_ModulesFinance = {
     },
 
     _buildOutstandingGroupMaps(allWrappers) {
-        const byAreaTerm = new Map();
         const byTerm = new Map();
-        const byArea = new Map();
-        const byPo = new Map();
+        const byAreaTerm = new Map();
         const byDate = new Map();
+        const byAreaDate = new Map();
+        const byPo = new Map();
+        const byArea = new Map();
         const byMonth = new Map();
 
         const pushMap = (map, key, label, w) => {
@@ -2726,23 +2727,26 @@ window.ACM_ModulesFinance = {
             const monRaw = /^\d{4}-\d{2}/.test(tglRaw) ? tglRaw.slice(0, 7) : '';
 
             const areaKey = areaRaw.toLowerCase();
-            const termKey = termRaw.toLowerCase();
+            const termKey = termRaw.toLowerCase().replace(/\s+/g, ' ');
 
-            pushMap(byAreaTerm, areaKey + '::' + termKey, areaRaw + ' • ' + termRaw, w);
             pushMap(byTerm, termKey, termRaw, w);
-            pushMap(byArea, areaKey, areaRaw, w);
+            pushMap(byAreaTerm, areaKey + '::' + termKey, areaRaw + ' • ' + termRaw, w);
+            if (tglRaw) {
+                pushMap(byDate, tglRaw, tglRaw, w);
+                pushMap(byAreaDate, areaKey + '::' + tglRaw, areaRaw + ' • ' + tglRaw, w);
+            }
             if (poRaw) pushMap(byPo, poRaw.toLowerCase(), poRaw, w);
-            if (tglRaw) pushMap(byDate, tglRaw, tglRaw, w);
+            pushMap(byArea, areaKey, areaRaw, w);
             if (monRaw) pushMap(byMonth, monRaw, monRaw, w);
         });
 
-        return { byAreaTerm, byTerm, byArea, byPo, byDate, byMonth };
+        return { byTerm, byAreaTerm, byDate, byAreaDate, byPo, byArea, byMonth };
     },
 
     _classifyClientInvComboGroup(chosenInvoices, groupMaps, totalAllCount, metaHint = '') {
         const count = chosenInvoices.length;
         const areaSet = new Set(chosenInvoices.map(i => (i.area || '-').trim().toLowerCase()));
-        const termSet = new Set(chosenInvoices.map(i => (i.termInv || '-').trim().toLowerCase()));
+        const termSet = new Set(chosenInvoices.map(i => (i.termInv || '-').trim().toLowerCase().replace(/\s+/g, ' ')));
         const poSet = new Set(chosenInvoices.map(i => (i.noPO || '').trim().toLowerCase()).filter(Boolean));
         const dateSet = new Set(chosenInvoices.map(i => (i.tglInvoice || '').trim()).filter(Boolean));
         const monthSet = new Set(chosenInvoices.map(i => /^\d{4}-\d{2}/.test(i.tglInvoice || '') ? i.tglInvoice.slice(0, 7) : '').filter(Boolean));
@@ -2753,51 +2757,94 @@ window.ACM_ModulesFinance = {
         const singleDate = dateSet.size === 1 ? (chosenInvoices[0].tglInvoice || '').trim() : '';
         const singleMonth = monthSet.size === 1 ? (chosenInvoices[0].tglInvoice || '').slice(0, 7) : '';
 
-        if (count === totalAllCount && totalAllCount > 1) {
-            return { groupTier: 1, groupBadge: 'SEMUA OUTSTANDING', groupDetail: 'Seluruh ' + count + ' Invoice Outstanding' };
+        const normTermKey = singleTerm.toLowerCase().replace(/\s+/g, ' ');
+        const normAreaKey = singleArea.toLowerCase();
+
+        // PRIORITAS 1: TERM YANG SAMA (positif & minus)
+        if (singleTerm) {
+            const grpTerm = groupMaps.byTerm.get(normTermKey);
+            if (grpTerm && grpTerm.items.length === count) {
+                return {
+                    groupTier: 1,
+                    groupBadge: 'PENUH 1 TERM',
+                    groupDetail: singleTerm + ' (' + count + '/' + count + (singleDate ? (' • Tgl ' + singleDate) : '') + ')'
+                };
+            }
         }
         if (singleArea && singleTerm) {
-            const grp = groupMaps.byAreaTerm.get(singleArea.toLowerCase() + '::' + singleTerm.toLowerCase());
-            if (grp && grp.items.length === count) {
-                return { groupTier: 1, groupBadge: 'PENUH AREA + TERM', groupDetail: singleArea + ' • ' + singleTerm + ' (' + count + '/' + count + ')' };
+            const grpAT = groupMaps.byAreaTerm.get(normAreaKey + '::' + normTermKey);
+            if (grpAT && grpAT.items.length === count) {
+                return {
+                    groupTier: 2,
+                    groupBadge: 'PENUH AREA + TERM',
+                    groupDetail: singleArea + ' • ' + singleTerm + ' (' + count + '/' + count + ')'
+                };
             }
         }
         if (singleTerm) {
-            const grp = groupMaps.byTerm.get(singleTerm.toLowerCase());
-            if (grp && grp.items.length === count) {
-                return { groupTier: 1, groupBadge: 'PENUH 1 TERM', groupDetail: singleTerm + ' (' + count + '/' + count + ')' };
+            const grpTerm = groupMaps.byTerm.get(normTermKey);
+            const tot = grpTerm ? grpTerm.items.length : count;
+            return {
+                groupTier: 3,
+                groupBadge: singleArea ? 'AREA + TERM' : '1 TERM',
+                groupDetail: (singleArea ? (singleArea + ' • ') : '') + singleTerm + ' (' + count + '/' + tot + (singleDate ? (' • Tgl ' + singleDate) : '') + ')'
+            };
+        }
+
+        // PRIORITAS 2: TANGGAL INVOICE YANG SAMA (positif & minus)
+        if (singleDate) {
+            const grpDate = groupMaps.byDate.get(singleDate);
+            if (grpDate && grpDate.items.length === count) {
+                return {
+                    groupTier: 4,
+                    groupBadge: 'PENUH 1 TGL INV',
+                    groupDetail: 'Tgl ' + singleDate + ' (' + count + '/' + count + ' • ' + termSet.size + ' Term)'
+                };
+            }
+            if (singleArea) {
+                const grpAD = groupMaps.byAreaDate.get(normAreaKey + '::' + singleDate);
+                if (grpAD && grpAD.items.length === count) {
+                    return {
+                        groupTier: 5,
+                        groupBadge: 'PENUH AREA + TGL INV',
+                        groupDetail: singleArea + ' • Tgl ' + singleDate + ' (' + count + '/' + count + ')'
+                    };
+                }
+            }
+            const totD = grpDate ? grpDate.items.length : count;
+            return {
+                groupTier: 6,
+                groupBadge: singleArea ? 'AREA + TGL INV' : '1 TGL INV',
+                groupDetail: (singleArea ? (singleArea + ' • ') : '') + 'Tgl ' + singleDate + ' (' + count + '/' + totD + ')'
+            };
+        }
+
+        // PRIORITAS 3: KELOMPOK PENUH LAIN (PO / AREA / BULAN / SEMUA)
+        if (singlePo) {
+            const grpPo = groupMaps.byPo.get(singlePo.toLowerCase());
+            if (grpPo && grpPo.items.length === count) {
+                return { groupTier: 7, groupBadge: 'PENUH 1 PO', groupDetail: 'PO ' + singlePo + ' (' + count + '/' + count + ')' };
             }
         }
         if (singleArea) {
-            const grp = groupMaps.byArea.get(singleArea.toLowerCase());
-            if (grp && grp.items.length === count) {
-                return { groupTier: 1, groupBadge: 'PENUH 1 AREA', groupDetail: 'Area ' + singleArea + ' (' + count + '/' + count + ')' };
+            const grpArea = groupMaps.byArea.get(normAreaKey);
+            if (grpArea && grpArea.items.length === count) {
+                return { groupTier: 7, groupBadge: 'PENUH 1 AREA', groupDetail: 'Area ' + singleArea + ' (' + count + '/' + count + ')' };
             }
         }
-        if (singlePo) {
-            const grp = groupMaps.byPo.get(singlePo.toLowerCase());
-            if (grp && grp.items.length === count) {
-                return { groupTier: 1, groupBadge: 'PENUH 1 PO', groupDetail: 'PO ' + singlePo + ' (' + count + '/' + count + ')' };
+        if (singleMonth) {
+            const grpMon = groupMaps.byMonth.get(singleMonth);
+            if (grpMon && grpMon.items.length === count) {
+                return { groupTier: 7, groupBadge: 'PENUH 1 BULAN', groupDetail: 'Periode ' + singleMonth + ' (' + count + '/' + count + ')' };
             }
         }
-        if (singleDate) {
-            const grp = groupMaps.byDate.get(singleDate);
-            if (grp && grp.items.length === count) {
-                return { groupTier: 1, groupBadge: 'PENUH 1 TGL INV', groupDetail: 'Tgl ' + singleDate + ' (' + count + '/' + count + ')' };
-            }
+        if (count === totalAllCount && totalAllCount > 1) {
+            return { groupTier: 7, groupBadge: 'SEMUA OUTSTANDING', groupDetail: 'Seluruh ' + count + ' Invoice Outstanding' };
         }
-        if (singleArea && singleTerm) {
-            const grp = groupMaps.byAreaTerm.get(singleArea.toLowerCase() + '::' + singleTerm.toLowerCase());
-            const tot = grp ? grp.items.length : count;
-            return { groupTier: 2, groupBadge: 'AREA + TERM', groupDetail: singleArea + ' • ' + singleTerm + ' (' + count + '/' + tot + ')' };
-        }
-        if (singleTerm) {
-            const grp = groupMaps.byTerm.get(singleTerm.toLowerCase());
-            const tot = grp ? grp.items.length : count;
-            return { groupTier: 3, groupBadge: '1 TERM', groupDetail: singleTerm + ' (' + count + '/' + tot + ' • ' + areaSet.size + ' Area)' };
-        }
+
+        // PRIORITAS 4: GABUNGAN ANTAR KELOMPOK UTUH (GABUNGAN TERM / TGL / AREA)
         if (metaHint) {
-            return { groupTier: 4, groupBadge: 'GABUNGAN GRUP UTUH', groupDetail: metaHint };
+            return { groupTier: 8, groupBadge: 'GABUNGAN GRUP UTUH', groupDetail: metaHint };
         }
 
         const matchedFullTerms = [];
@@ -2810,7 +2857,20 @@ window.ACM_ModulesFinance = {
             }
         });
         if (matchedFullTerms.length >= 2 && fullTermsCount === count) {
-            return { groupTier: 4, groupBadge: 'GABUNGAN ' + matchedFullTerms.length + ' TERM', groupDetail: matchedFullTerms.join(' + ') };
+            return { groupTier: 8, groupBadge: 'GABUNGAN ' + matchedFullTerms.length + ' TERM', groupDetail: matchedFullTerms.join(' + ') };
+        }
+
+        const matchedFullDates = [];
+        let fullDatesCount = 0;
+        dateSet.forEach(dk => {
+            const grp = groupMaps.byDate.get(dk);
+            if (grp && grp.items.every(w => chosenInvoices.some(ci => ci.id === w.inv.id))) {
+                fullDatesCount += grp.items.length;
+                matchedFullDates.push(grp.label);
+            }
+        });
+        if (matchedFullDates.length >= 2 && fullDatesCount === count) {
+            return { groupTier: 8, groupBadge: 'GABUNGAN ' + matchedFullDates.length + ' TGL INV', groupDetail: matchedFullDates.join(' + ') };
         }
 
         const matchedFullAreas = [];
@@ -2823,16 +2883,16 @@ window.ACM_ModulesFinance = {
             }
         });
         if (matchedFullAreas.length >= 2 && fullAreasCount === count) {
-            return { groupTier: 4, groupBadge: 'GABUNGAN ' + matchedFullAreas.length + ' AREA', groupDetail: matchedFullAreas.join(' + ') };
+            return { groupTier: 8, groupBadge: 'GABUNGAN ' + matchedFullAreas.length + ' AREA', groupDetail: matchedFullAreas.join(' + ') };
         }
 
-        if (singlePo) return { groupTier: 5, groupBadge: '1 PO', groupDetail: 'PO ' + singlePo + ' (' + count + ' Term)' };
-        if (singleArea) return { groupTier: 5, groupBadge: '1 AREA', groupDetail: 'Area ' + singleArea + ' (' + termSet.size + ' Term)' };
-        if (singleDate) return { groupTier: 5, groupBadge: '1 BATCH TGL', groupDetail: 'Tgl Inv ' + singleDate };
-        if (singleMonth) return { groupTier: 5, groupBadge: '1 BULAN INV', groupDetail: 'Periode ' + singleMonth };
+        // PRIORITAS 5: SUBSET LAIN & LINTAS KELOMPOK
+        if (singlePo) return { groupTier: 9, groupBadge: '1 PO', groupDetail: 'PO ' + singlePo + ' (' + count + ' Inv)' };
+        if (singleArea) return { groupTier: 9, groupBadge: '1 AREA', groupDetail: 'Area ' + singleArea + ' (' + termSet.size + ' Term)' };
+        if (singleMonth) return { groupTier: 9, groupBadge: '1 BULAN INV', groupDetail: 'Periode ' + singleMonth };
 
         return {
-            groupTier: 6,
+            groupTier: 10,
             groupBadge: 'LINTAS KELOMPOK',
             groupDetail: areaSet.size + ' Area • ' + termSet.size + ' Term'
         };
@@ -2855,7 +2915,7 @@ window.ACM_ModulesFinance = {
         }
         const depthLimit = Math.max(1, Math.min(n, maxDepth));
 
-        const fifo = [...sorted].sort((a, b) => a.dateKey.localeCompare(b.dateKey) || b.netCb - a.netCb);
+        const fifo = [...sorted].sort((a, b) => a.dateKey.localeCompare(b.dateKey) || a.netCb - b.netCb);
         let fifoSum = 0;
         const fifoChosen = [];
         for (let i = 0; i < fifo.length; i++) {
@@ -2936,8 +2996,12 @@ window.ACM_ModulesFinance = {
 
             const signedDiff = target - sumVal;
             const diffAbs = Math.abs(signedDiff);
-            const chosenInvoices = chosenWrappers.map(c => c.inv).sort((a, b) => (a.tglInvoice || '').localeCompare(b.tglInvoice || ''));
+            const chosenInvoices = chosenWrappers.map(c => c.inv).sort((a, b) =>
+                (a.tglInvoice || '').localeCompare(b.tglInvoice || '')
+                || ((Number(a.nettTerima) || 0) - (Number(b.nettTerima) || 0))
+            );
             const oldestDate = chosenWrappers.reduce((minD, c) => (c.dateKey < minD ? c.dateKey : minD), '9999-99-99');
+            const negCount = chosenWrappers.filter(c => c.netCb < 0).length;
             const accuracyPct = Math.max(0, Math.min(100, Math.round((1 - (diffAbs / target)) * 10000) / 100));
             const isExact = diffAbs < 1;
             const matchType = isExact ? 'EXACT' : (diffAbs <= tol ? 'WITHIN_TOLERANCE' : 'NEAREST');
@@ -2948,6 +3012,7 @@ window.ACM_ModulesFinance = {
                 key: sortedIds,
                 items: chosenInvoices,
                 count: chosenInvoices.length,
+                negCount,
                 totalNetCb: sumVal,
                 signedDiff,
                 diffAbs,
@@ -2962,24 +3027,31 @@ window.ACM_ModulesFinance = {
             });
         };
 
-        // FASE 1: Cek Kelompok Utuh (Full Group)
+        // FASE 1: Analisa Awal Kelompok Utuh (Term -> Tanggal Invoice -> Area/PO/Bulan)
+        const groupListOrder = [
+            groupMaps.byTerm,
+            groupMaps.byAreaTerm,
+            groupMaps.byDate,
+            groupMaps.byAreaDate,
+            groupMaps.byPo,
+            groupMaps.byArea,
+            groupMaps.byMonth
+        ];
+        groupListOrder.forEach(gMap => {
+            gMap.forEach(g => registerCombo(g.items, g.sum));
+        });
         registerCombo(wrappers, wrappers.reduce((s, w) => s + w.netCb, 0));
-        [groupMaps.byAreaTerm, groupMaps.byTerm, groupMaps.byArea, groupMaps.byPo, groupMaps.byDate, groupMaps.byMonth]
-            .forEach(gMap => {
-                gMap.forEach(g => registerCombo(g.items, g.sum));
-            });
 
-        // FASE 2: Cek Subset / FIFO di dalam tiap Kelompok
-        [groupMaps.byAreaTerm, groupMaps.byTerm, groupMaps.byArea, groupMaps.byPo, groupMaps.byDate, groupMaps.byMonth]
-            .forEach(gMap => {
-                gMap.forEach(g => {
-                    if (g.items.length > 1) {
-                        this._runBoundedSubsetSearch(g.items, target, tol, depthLimit, 18, registerCombo);
-                    }
-                });
+        // FASE 2: Subset di dalam masing-masing kelompok (Term -> Tanggal Invoice -> lainnya)
+        groupListOrder.forEach(gMap => {
+            gMap.forEach(g => {
+                if (g.items.length > 1) {
+                    this._runBoundedSubsetSearch(g.items, target, tol, depthLimit, 18, registerCombo);
+                }
             });
+        });
 
-        // FASE 3: Cek Gabungan Antar Kelompok Utuh yang Saling Lepas
+        // FASE 3: Gabungan Antar Kelompok Utuh (Gabungan Term / Gabungan Tgl Inv / Gabungan Area)
         const searchMetaGroups = (gMap, labelPrefix) => {
             const units = Array.from(gMap.values())
                 .filter(g => g.sum !== 0)
@@ -3013,11 +3085,12 @@ window.ACM_ModulesFinance = {
             dfsMeta(0, 0, []);
         };
         searchMetaGroups(groupMaps.byTerm, 'Gabungan Term');
-        searchMetaGroups(groupMaps.byArea, 'Gabungan Area');
+        searchMetaGroups(groupMaps.byDate, 'Gabungan Tgl Inv');
         searchMetaGroups(groupMaps.byAreaTerm, 'Gabungan Area+Term');
+        searchMetaGroups(groupMaps.byArea, 'Gabungan Area');
 
-        // FASE 4: Pencarian Lintas Kelompok (Fallback jika exact per kelompok < 3)
-        const exactGroupCount = Array.from(poolMap.values()).filter(r => r.isExact && r.groupTier <= 4).length;
+        // FASE 4: Pencarian Lintas Kelompok (Fallback jika kecocokan persis per kelompok < 3)
+        const exactGroupCount = Array.from(poolMap.values()).filter(r => r.isExact && r.groupTier <= 8).length;
         if (exactGroupCount < 3) {
             this._runBoundedSubsetSearch(wrappers, target, tol, depthLimit, 45, registerCombo);
         }
@@ -3036,6 +3109,11 @@ window.ACM_ModulesFinance = {
                 if (Math.abs(a.diffAbs - b.diffAbs) >= 1) return a.diffAbs - b.diffAbs;
                 if (a.groupTier !== b.groupTier) return a.groupTier - b.groupTier;
             }
+            // Prioritaskan kombinasi yang mengikutsertakan potongan invoice minus
+            const aHasNeg = (a.negCount || 0) > 0 ? 1 : 0;
+            const bHasNeg = (b.negCount || 0) > 0 ? 1 : 0;
+            if (aHasNeg !== bHasNeg) return bHasNeg - aHasNeg;
+            if ((a.negCount || 0) !== (b.negCount || 0)) return (b.negCount || 0) - (a.negCount || 0);
             if (a.count !== b.count) return a.count - b.count;
             return a.oldestDate.localeCompare(b.oldestDate);
         });
