@@ -2260,7 +2260,8 @@
                     'ONGOING DOC PROJECT',
                     'ATP',
                     'PRA ATP',
-                    'IMPLEMENTASI'
+                    'IMPLEMENTASI',
+                    'BELUM MULAI'
                 ];
                 const permitSndStatuses = [
                     'CLOSED DOCUMEN SND/PERMIT',
@@ -2542,7 +2543,7 @@
                         targetPoBucket.boqFinal += boqFinal;
                         targetPoBucket.projects.push(prjRow);
 
-                        const cwBucket = cwMap[statusDoc] || null;
+                        const cwBucket = cwMap[statusDoc] || cwMap['BELUM MULAI'];
                         if (cwBucket) {
                             cwBucket.count++;
                             cwBucket.boqFinal += boqFinal;
@@ -2582,7 +2583,7 @@
                     { no: 'A.7', label: 'BELUM PO', prev: prev.belumPo, curr: curr.belumPo }
                 ];
 
-                const cwRows = cwStatuses.map(s => {
+                const cwRawRows = cwStatuses.map(s => {
                     const c = curr.cwMap[s];
                     const p = prev.cwMap[s];
                     const pct = totalPiutangDenom > 0 ? Math.round((c.piutang / totalPiutangDenom) * 1000) / 10 : 0;
@@ -2615,7 +2616,23 @@
                     return { prev: prevSum, curr: currSum, piutang: currSum.piutang, pctPiutang };
                 };
 
-                const cwTotals = sumSectionRows(cwRows.filter(r => r.label !== 'IMPLEMENTASI'));
+                const cwTotals = sumSectionRows(cwRawRows);
+                const cwClosedRow = cwRawRows.find(r => r.label === 'CLOSED DOCUMENT');
+                const cwUnclosedDetailRows = cwRawRows.filter(r => r.label !== 'CLOSED DOCUMENT');
+                const cwUnclosedTotals = sumSectionRows(cwUnclosedDetailRows);
+
+                const cwRows = [
+                    ...(cwClosedRow ? [{ ...cwClosedRow, rowKind: 'closed' }] : []),
+                    {
+                        label: 'BELUM CLOSED (DOC AKTIF)',
+                        rowKind: 'unclosed_total',
+                        prev: cwUnclosedTotals.prev,
+                        curr: cwUnclosedTotals.curr,
+                        piutang: cwUnclosedTotals.piutang,
+                        pctPiutang: cwUnclosedTotals.pctPiutang
+                    },
+                    ...cwUnclosedDetailRows.map(r => ({ ...r, rowKind: 'unclosed_detail' }))
+                ];
                 const permitSndTotals = sumSectionRows(permitSndRows);
 
                 const planRows = planStatuses.map(s => ({
