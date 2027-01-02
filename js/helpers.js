@@ -6,6 +6,9 @@
         invalidateMemo() {
             _frameMemo.clear();
             this._dataRevision = (this._dataRevision || 0) + 1;
+            if (typeof this.scheduleSheetsAutoSync === 'function') {
+                this.scheduleSheetsAutoSync(4500);
+            }
         },
 
         memoizeFrame(key, computeFn) {
