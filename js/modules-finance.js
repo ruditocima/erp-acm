@@ -5789,7 +5789,11 @@ window.ACM_ModulesFinance = {
         try {
             const fnName = typeof GSHEET_SYNC_FUNCTION !== 'undefined' ? GSHEET_SYNC_FUNCTION : 'sync-projects-sheet';
             const { data, error } = await supabaseClient.functions.invoke(fnName, {
-                body: { sheets: payload.sheets }
+                body: {
+                    hash: payload.hash,
+                    force: Boolean(manual),
+                    sheets: payload.sheets
+                }
             });
             if (error) {
                 let detailMsg = error.message || 'Gagal memanggil Edge Function.';
