@@ -2677,7 +2677,7 @@ window.ACM_ModulesFinance = {
         (this.clientInvoices || []).forEach(inv => {
             if (!inv) return;
             if (String(inv.statusPembayaran || '').trim().toUpperCase() !== 'OUTSTANDING') return;
-            if ((Number(inv.nettTerima) || 0) <= 0) return;
+            if ((Number(inv.nettTerima) || 0) === 0) return;
             if (areaF !== 'all' && (inv.area || '').trim().toLowerCase() !== areaF) return;
             const term = (inv.termInv || '').trim();
             if (term) set.add(term);
@@ -2692,7 +2692,7 @@ window.ACM_ModulesFinance = {
             if (!inv) return false;
             const st = String(inv.statusPembayaran || '').trim().toUpperCase();
             if (st !== 'OUTSTANDING') return false;
-            if ((Number(inv.nettTerima) || 0) <= 0) return false;
+            if ((Number(inv.nettTerima) || 0) === 0) return false;
             if (areaF !== 'all' && (inv.area || '').trim().toLowerCase() !== areaF) return false;
             if (termF !== 'all' && (inv.termInv || '').trim().toLowerCase() !== termF) return false;
             return true;
@@ -2840,29 +2840,36 @@ window.ACM_ModulesFinance = {
 
     _runBoundedSubsetSearch(wrappers, target, tol, maxDepth, budgetMs, onCandidate) {
         if (!Array.isArray(wrappers) || wrappers.length === 0) return;
-        const sorted = [...wrappers].sort((a, b) => b.netCb - a.netCb || a.dateKey.localeCompare(b.dateKey));
+        const sorted = [...wrappers].sort((a, b) =>
+            (Math.abs(b.netCb) - Math.abs(a.netCb))
+            || (b.netCb - a.netCb)
+            || a.dateKey.localeCompare(b.dateKey)
+        );
         const n = sorted.length;
-        const suffixSum = new Array(n + 1).fill(0);
+        const suffixPosSum = new Array(n + 1).fill(0);
+        const suffixNegSum = new Array(n + 1).fill(0);
         for (let i = n - 1; i >= 0; i--) {
-            suffixSum[i] = suffixSum[i + 1] + sorted[i].netCb;
+            const v = sorted[i].netCb;
+            suffixPosSum[i] = suffixPosSum[i + 1] + (v > 0 ? v : 0);
+            suffixNegSum[i] = suffixNegSum[i + 1] + (v < 0 ? v : 0);
         }
-        const minVal = sorted[n - 1].netCb;
         const depthLimit = Math.max(1, Math.min(n, maxDepth));
 
         const fifo = [...sorted].sort((a, b) => a.dateKey.localeCompare(b.dateKey) || b.netCb - a.netCb);
         let fifoSum = 0;
         const fifoChosen = [];
         for (let i = 0; i < fifo.length; i++) {
-            onCandidate([fifo[i]], fifo[i].netCb, '');
+            if (fifo[i].netCb > 0) onCandidate([fifo[i]], fifo[i].netCb, '');
             fifoSum += fifo[i].netCb;
             fifoChosen.push(fifo[i]);
-            onCandidate(fifoChosen, fifoSum, '');
+            if (fifoSum > 0) onCandidate(fifoChosen, fifoSum, '');
         }
 
         const start = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
         let iter = 0;
         let stop = false;
         let bestLocalDiff = Infinity;
+        const eps = 1;
 
         const dfs = (idx, curSum, chosen) => {
             if (stop) return;
@@ -2875,7 +2882,7 @@ window.ACM_ModulesFinance = {
                 }
             }
 
-            if (chosen.length > 0) {
+            if (chosen.length > 0 && curSum > 0) {
                 const d = Math.abs(target - curSum);
                 if (d < bestLocalDiff) bestLocalDiff = d;
                 onCandidate(chosen, curSum, '');
@@ -2884,14 +2891,13 @@ window.ACM_ModulesFinance = {
             if (chosen.length >= depthLimit || idx >= n) return;
             const bound = Math.max(tol, Math.min(bestLocalDiff, tol * 20 + 1000000));
 
-            if (curSum >= target + bound) return;
-            if (curSum + suffixSum[idx] < target - bound) return;
-            if (chosen.length > 0 && curSum + minVal > target + bound) return;
+            if (curSum + suffixPosSum[idx] < target - bound - eps) return;
+            if (curSum + suffixNegSum[idx] > target + bound + eps) return;
 
             for (let i = idx; i < n; i++) {
                 const nextSum = curSum + sorted[i].netCb;
-                if (nextSum > target + bound) continue;
-                if (curSum + suffixSum[i] < target - bound) break;
+                if (nextSum + suffixPosSum[i + 1] < target - bound - eps) continue;
+                if (nextSum + suffixNegSum[i + 1] > target + bound + eps) continue;
 
                 chosen.push(sorted[i]);
                 dfs(i + 1, nextSum, chosen);
@@ -2915,7 +2921,7 @@ window.ACM_ModulesFinance = {
                 netCb: Number(inv.nettTerima) || 0,
                 dateKey: (inv.tglInvoice || '9999-99-99')
             }))
-            .filter(x => x.netCb > 0);
+            .filter(x => x.netCb !== 0);
 
         const n = wrappers.length;
         if (n === 0) return [];
@@ -2924,7 +2930,7 @@ window.ACM_ModulesFinance = {
         const poolMap = new Map();
 
         const registerCombo = (chosenWrappers, sumVal, metaHint = '') => {
-            if (!chosenWrappers || chosenWrappers.length === 0) return;
+            if (!chosenWrappers || chosenWrappers.length === 0 || sumVal <= 0) return;
             const sortedIds = chosenWrappers.map(c => c.inv.id).sort().join('|');
             if (poolMap.has(sortedIds)) return;
 
@@ -2975,18 +2981,32 @@ window.ACM_ModulesFinance = {
 
         // FASE 3: Cek Gabungan Antar Kelompok Utuh yang Saling Lepas
         const searchMetaGroups = (gMap, labelPrefix) => {
-            const units = Array.from(gMap.values()).filter(g => g.sum > 0).sort((a, b) => b.sum - a.sum);
+            const units = Array.from(gMap.values())
+                .filter(g => g.sum !== 0)
+                .sort((a, b) => (Math.abs(b.sum) - Math.abs(a.sum)) || (b.sum - a.sum));
             if (units.length < 2 || units.length > 24) return;
+            const uLen = units.length;
+            const metaPos = new Array(uLen + 1).fill(0);
+            const metaNeg = new Array(uLen + 1).fill(0);
+            for (let i = uLen - 1; i >= 0; i--) {
+                const s = units[i].sum;
+                metaPos[i] = metaPos[i + 1] + (s > 0 ? s : 0);
+                metaNeg[i] = metaNeg[i + 1] + (s < 0 ? s : 0);
+            }
             const dfsMeta = (idx, curSum, pickedUnits) => {
-                if (pickedUnits.length >= 2) {
+                if (pickedUnits.length >= 2 && curSum > 0) {
                     const mergedItems = pickedUnits.flatMap(u => u.items);
                     registerCombo(mergedItems, curSum, labelPrefix + ': ' + pickedUnits.map(u => u.label).join(' + '));
                 }
-                if (idx >= units.length || pickedUnits.length >= 6 || curSum > target + tol) return;
-                for (let i = idx; i < units.length; i++) {
-                    if (curSum + units[i].sum > target + tol) continue;
+                if (idx >= uLen || pickedUnits.length >= 6) return;
+                if (curSum + metaPos[idx] < target - tol - 1) return;
+                if (curSum + metaNeg[idx] > target + tol + 1) return;
+                for (let i = idx; i < uLen; i++) {
+                    const nextSum = curSum + units[i].sum;
+                    if (nextSum + metaPos[i + 1] < target - tol - 1) continue;
+                    if (nextSum + metaNeg[i + 1] > target + tol + 1) continue;
                     pickedUnits.push(units[i]);
-                    dfsMeta(i + 1, curSum + units[i].sum, pickedUnits);
+                    dfsMeta(i + 1, nextSum, pickedUnits);
                     pickedUnits.pop();
                 }
             };
