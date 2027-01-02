@@ -3807,7 +3807,7 @@
                                                             <div class="text-indigo-300 font-medium" x-text="inv.termInv || '-'"></div>
                                                             <div class="text-[10px] text-cyan-400 font-mono" x-text="(inv.noInvoice || '-') + (inv.tglInvoice ? ' • ' + inv.tglInvoice : '')"></div>
                                                         </td>
-                                                        <td class="text-right font-mono font-semibold text-emerald-400" x-text="formatRupiah(inv.nettTerima)"></td>
+                                                        <td class="text-right font-mono font-semibold" :class="Number(inv.nettTerima) < 0 ? 'text-rose-400' : 'text-emerald-400'" x-text="formatRupiah(inv.nettTerima)"></td>
                                                     </tr>
                                                 </template>
                                             </tbody>
@@ -3944,7 +3944,7 @@ do $$ begin alter publication supabase_realtime add table public.reimbursements;
 <script defer src="js/modules-rekon.js?v=1.2"></script>
 <script defer src="js/modules-rekon-client.js?v=1.3"></script>
 <script defer src="js/modules-documents.js?v=1.2"></script>
-<script defer src="js/modules-finance.js?v=2.4"></script>
+<script defer src="js/modules-finance.js?v=2.5"></script>
 <script defer src="js/modules-warehouse.js?v=1.4"></script>
 <script defer src="js/export-pdf.js?v=1.7"></script>
 <script defer src="js/app.js?v=1.0"></script>
