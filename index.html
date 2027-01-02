@@ -515,21 +515,21 @@
                                                 <td></td>
                                             </tr>
 
-                                            <!-- B. CIVIL WORK & DOCUMENT CONTROL -->
+                                            <!-- B. CIVIL WORK & DOCUMENT CONTROL (SISA PIUTANG) -->
                                             <tr @click="dcSectionCollapse.B = !dcSectionCollapse.B"
                                                 class="bg-slate-900/80 hover:bg-slate-900 font-semibold text-sky-300 cursor-pointer select-none transition">
                                                 <td class="text-center font-mono">B.</td>
                                                 <td>
                                                     <div class="flex items-center justify-between gap-2">
-                                                        <span>CIVIL WORK &amp; DOCUMENT CONTROL</span>
+                                                        <span>CIVIL WORK &amp; DOCUMENT CONTROL <span class="text-[10px] text-amber-300 font-normal">(Sisa Piutang)</span></span>
                                                         <span class="inline-block font-mono text-xs transition-transform duration-150"
                                                               :class="dcSectionCollapse.B ? '-rotate-90' : 'rotate-90'">&gt;</span>
                                                     </div>
                                                 </td>
                                                 <td class="text-right font-mono text-white" x-text="dcRep.cwTotalPrev.count || '-'"></td>
                                                 <td class="text-right font-mono text-white" x-text="dcRep.cwTotalPrev.boqFinal ? formatRupiah(dcRep.cwTotalPrev.boqFinal) : '-'"></td>
-                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.cwTotalCurr.count > 0" @click.stop="openDcReportDrilldown('CIVIL WORK & DOCUMENT CONTROL', dcRep.cwTotalCurr)" class="text-cyan-300 hover:underline" x-text="dcRep.cwTotalCurr.count"></button><span x-show="!dcRep.cwTotalCurr.count">-</span></td>
-                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.cwTotalCurr.boqFinal > 0" @click.stop="openDcReportDrilldown('CIVIL WORK & DOCUMENT CONTROL', dcRep.cwTotalCurr)" class="text-cyan-300 hover:underline" x-text="formatRupiah(dcRep.cwTotalCurr.boqFinal)"></button><span x-show="!dcRep.cwTotalCurr.boqFinal">-</span></td>
+                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.cwTotalCurr.count > 0" @click.stop="openDcReportDrilldown('CIVIL WORK & DOCUMENT CONTROL (SISA PIUTANG)', dcRep.cwTotalCurr)" class="text-cyan-300 hover:underline" x-text="dcRep.cwTotalCurr.count"></button><span x-show="!dcRep.cwTotalCurr.count">-</span></td>
+                                                <td class="text-right font-mono"><button type="button" x-show="dcRep.cwTotalCurr.boqFinal > 0" @click.stop="openDcReportDrilldown('CIVIL WORK & DOCUMENT CONTROL (SISA PIUTANG)', dcRep.cwTotalCurr)" class="text-cyan-300 hover:underline" x-text="formatRupiah(dcRep.cwTotalCurr.boqFinal)"></button><span x-show="!dcRep.cwTotalCurr.boqFinal">-</span></td>
                                                 <td class="text-right font-mono text-amber-300" x-text="dcRep.cwTotalPiutang > 0 ? formatRupiah(dcRep.cwTotalPiutang) : '-'"></td>
                                                 <td class="text-right font-mono text-slate-200" x-text="dcRep.cwTotalPiutang > 0 ? (dcRep.cwTotalPctPiutang.toFixed(1).replace('.', ',') + '%') : '-'"></td>
                                             </tr>
@@ -549,11 +549,11 @@
                                                     <td class="text-right font-mono text-slate-300" x-text="row.prev.count || '-'"></td>
                                                     <td class="text-right font-mono text-slate-300" x-text="row.prev.boqFinal ? formatRupiah(row.prev.boqFinal) : '-'"></td>
                                                     <td class="text-right font-mono">
-                                                        <button type="button" x-show="row.curr.count > 0" @click="openDcReportDrilldown('Status: ' + row.label, row.curr)" class="text-cyan-400 hover:underline font-semibold" x-text="row.curr.count"></button>
+                                                        <button type="button" x-show="row.curr.count > 0" @click="openDcReportDrilldown('Piutang • ' + row.label, row.curr)" class="text-cyan-400 hover:underline font-semibold" x-text="row.curr.count"></button>
                                                         <span x-show="!row.curr.count" class="text-slate-600">-</span>
                                                     </td>
                                                     <td class="text-right font-mono">
-                                                        <button type="button" x-show="row.curr.boqFinal > 0" @click="openDcReportDrilldown('Status: ' + row.label, row.curr)" class="text-cyan-400 hover:underline font-semibold" x-text="formatRupiah(row.curr.boqFinal)"></button>
+                                                        <button type="button" x-show="row.curr.boqFinal > 0" @click="openDcReportDrilldown('Piutang • ' + row.label, row.curr)" class="text-cyan-400 hover:underline font-semibold" x-text="formatRupiah(row.curr.boqFinal)"></button>
                                                         <span x-show="!row.curr.boqFinal" class="text-slate-600">-</span>
                                                     </td>
                                                     <td class="text-right font-mono text-amber-300" x-text="row.piutang > 0 ? formatRupiah(row.piutang) : '-'"></td>
@@ -561,13 +561,13 @@
                                                 </tr>
                                             </template>
 
-                                            <!-- C. PERMIT / SND ORDER -->
+                                            <!-- C. PERMIT / SND ORDER (SISA PIUTANG) -->
                                             <tr @click="dcSectionCollapse.C = !dcSectionCollapse.C"
                                                 class="bg-slate-900/80 hover:bg-slate-900 font-semibold text-sky-300 cursor-pointer select-none transition">
                                                 <td class="text-center font-mono">C.</td>
                                                 <td>
                                                     <div class="flex items-center justify-between gap-2">
-                                                        <span>PERMIT / SND ORDER</span>
+                                                        <span>PERMIT / SND ORDER <span class="text-[10px] text-amber-300 font-normal">(Sisa Piutang)</span></span>
                                                         <span class="inline-block font-mono text-xs transition-transform duration-150"
                                                               :class="dcSectionCollapse.C ? '-rotate-90' : 'rotate-90'">&gt;</span>
                                                     </div>
