@@ -2322,11 +2322,11 @@ window.ACM_ExportPdf = {
             linkCurr: true
         });
         (rep.cwRows || []).forEach(r => {
-            if (this.dcSectionCollapse?.B && r.label !== 'IMPLEMENTASI') return;
+            if (this.dcSectionCollapse?.B && r.rowKind === 'unclosed_detail') return;
             rows.push({
-                type: 'data',
+                type: r.rowKind === 'unclosed_total' ? 'subtotal' : 'data',
                 no: '',
-                label: r.label,
+                label: r.rowKind === 'unclosed_detail' ? ('   • ' + r.label) : r.label,
                 pCnt: fmtNum(r.prev?.count, false),
                 pVal: fmtNum(r.prev?.boqFinal, false),
                 cCnt: fmtNum(r.curr?.count, false),
