@@ -5791,8 +5791,23 @@ window.ACM_ModulesFinance = {
             const { data, error } = await supabaseClient.functions.invoke(fnName, {
                 body: { sheets: payload.sheets }
             });
-            if (error || (data && data.ok === false)) {
-                throw new Error(error?.message || data?.error || 'Gagal sync ke Google Spreadsheet.');
+            if (error) {
+                let detailMsg = error.message || 'Gagal memanggil Edge Function.';
+                try {
+                    if (error.context && typeof error.context.text === 'function') {
+                        const rawErr = await error.context.text();
+                        try {
+                            const parsed = JSON.parse(rawErr);
+                            detailMsg = parsed?.error || parsed?.message || rawErr;
+                        } catch {
+                            if (rawErr) detailMsg = rawErr.slice(0, 250);
+                        }
+                    }
+                } catch (_) {}
+                throw new Error(detailMsg);
+            }
+            if (data && data.ok === false) {
+                throw new Error(data.error || 'Gagal sync ke Google Spreadsheet.');
             }
 
             this._gsheetLastHash = payload.hash;
