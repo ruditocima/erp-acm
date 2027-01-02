@@ -506,5 +506,13 @@ window.ACM_State = {
     formEditSubcontBoq: { id: '', kodeProject: '', subcontId: '', segmen: '', designator: '', namaPekerjaan: '', satuan: '', volAwal: 0, hargaSubcont: 0 },
     formSubcontInv: { kodeProject: '', subcontId: '', spkId: '', noSpk: '', nilaiSpk: 0, paidSpk: 0, spkProgress: 0, bisaTagih: 0, segmen: '', noInvoice: '', termin: '', nominal: 0, attachmentUrl: '', attachmentName: '' },
     formClientInv: { area: '', noPO: '', lokasiPekerjaan: '', termInv: '', noInvoice: '', tglInvoice: '', noFakturPajak: '', nilaiDpp: 0, statusPembayaran: 'OUTSTANDING', tglCb: '' },
-    previewAttachment: { url: '', name: '', imgStep: 0, imgFailed: false }
+    previewAttachment: { url: '', name: '', imgStep: 0, imgFailed: false },
+
+    // --- STATUS AUTO-SYNC GOOGLE SPREADSHEET ---
+    gsheetSyncing: false,
+    gsheetLastSync: '',
+    gsheetSpreadsheetUrl: '',
+    gsheetAutoSyncEnabled: true,
+    _gsheetLastHash: '',
+    _gsheetSyncTimer: null
 };
