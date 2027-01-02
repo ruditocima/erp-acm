@@ -5571,5 +5571,250 @@ window.ACM_ModulesFinance = {
         navigator.clipboard.writeText(lines.join('\n'))
             .then(() => this.showToast('Ringkasan Analisa & Solusi disalin ke clipboard!'))
             .catch(() => this.showToast('Gagal menyalin otomatis.'));
+    },
+
+    // --- AUTO-SYNC MASTER PROJECT & TABEL DASHBOARD KE GOOGLE SPREADSHEET ---
+    buildAllSheetsSyncPayload() {
+        if (
+            typeof this.getDashboardKpiStats !== 'function' ||
+            typeof this.getDashboardDcReport !== 'function' ||
+            typeof this.getProjectFinanceSummaryReport !== 'function'
+        ) {
+            return null;
+        }
+
+        const prevKpi = this.dashKpiFilter;
+        const prevDc = this.dcReportFilter;
+        const prevFin = this.finSummaryFilter;
+
+        let kpi, dcRep, finRep;
+        try {
+            // Selalu ambil snapshot keseluruhan (ALL) agar filter user lokal tidak menimpa rekap utama
+            this.dashKpiFilter = { region: 'ALL', month: 'ALL', year: 'ALL' };
+            this.dcReportFilter = { region: 'ALL', month: 'ALL', year: 'ALL' };
+            this.finSummaryFilter = { region: 'ALL', month: 'ALL', year: 'ALL' };
+
+            kpi = this.getDashboardKpiStats();
+            dcRep = this.getDashboardDcReport();
+            finRep = this.getProjectFinanceSummaryReport();
+        } finally {
+            this.dashKpiFilter = prevKpi;
+            this.dcReportFilter = prevDc;
+            this.finSummaryFilter = prevFin;
+        }
+
+        const nowLabel = new Date().toLocaleString('id-ID', {
+            year: 'numeric', month: '2-digit', day: '2-digit',
+            hour: '2-digit', minute: '2-digit', second: '2-digit'
+        }) + ' WIB';
+
+        // 1. TAB: Master_Project
+        const projectList = typeof this.sortProjectsNewestFirst === 'function'
+            ? this.sortProjectsNewestFirst(this.masterProject || [])
+            : (this.masterProject || []);
+
+        const masterProjectRows = projectList.map((p, idx) => [
+            idx + 1,
+            this.getProjectEffectiveMasa(p) || '-',
+            p.masa || '-',
+            p.startDate || '-',
+            p.finishDate || '-',
+            p.tipe || '-',
+            p.kodeProject || '-',
+            p.noPO || '-',
+            this.getClientName(p.clientId),
+            typeof this.getKhsVersionNameById === 'function' ? this.getKhsVersionNameById(p.khsVersionId) : '-',
+            p.region || '-',
+            p.projectName || '-',
+            (p.subcontIds || []).map(id => this.getSubcontName(id)).join(', ') || '-',
+            this.getProjectStatusPermit(p),
+            this.getProjectStatusSnd(p),
+            this.getProjectStatusDoc(p.kodeProject),
+            this.getProjectStatusPo(p.kodeProject) || '-',
+            this.getProjectStatusInv(p),
+            this.getProjectPhysicalProgress(p.kodeProject),
+            Math.round(this.getProjectBoqTotal(p.kodeProject, 'awal')),
+            Math.round(this.getProjectPoAkhir(p.kodeProject)),
+            Math.round(this.getAllSubcontsProjectBoqTotal(p.kodeProject, 'awal')),
+            Math.round(this.getProjectClientPaid(p.noPO)),
+            Math.round(this.getProjectSubcontPaid(p.kodeProject))
+        ]);
+
+        // 2. TAB: Dashboard_KPI
+        const kpiRows = [
+            [1, 'Total Site', kpi.totalSite, kpi.sudahPoCount + ' Sudah PO'],
+            [2, 'Total PO Awal', Math.round(kpi.totalPoAwal), 'Nilai Kontrak Awal'],
+            [3, 'Total PO Akhir', Math.round(kpi.totalPoAkhir), kpi.rekonDoneCount + ' Site Sudah Rekon'],
+            [4, 'Sudah Cair (DPP)', Math.round(kpi.sudahCairDpp), 'Net CB: ' + this.formatRupiah(kpi.sudahCair)],
+            [5, 'Sudah Cair (Net CB)', Math.round(kpi.sudahCair), 'Realisasi Cash & Bank Masuk'],
+            [6, 'Sudah Faktur', Math.round(kpi.sudahFaktur), kpi.sudahFakturCount + ' Invoice Outstanding'],
+            [7, 'Belum Faktur', Math.round(kpi.belumFaktur), kpi.belumFakturCount + ' Data Non Faktur'],
+            [8, 'Persiapan Inv', Math.round(kpi.persiapanInv), kpi.persiapanInvCount + ' Data Doc Inv'],
+            [9, 'Sisa Piutang', Math.round(kpi.sisaPiutang), 'Outst Nett: ' + this.formatRupiah(kpi.outstandingNett)],
+            [10, '% Cair', (Number(kpi.persenCair) || 0) + '%', 'Sudah Cair DPP / Total PO Akhir']
+        ];
+
+        // 3. TAB: Dashboard_Status_DC
+        const dcRows = [];
+        const pushDcRow = (no, label, prevObj, currObj, piutang = '', pct = '') => {
+            dcRows.push([
+                no,
+                label,
+                Number(prevObj?.count) || 0,
+                Math.round(Number(prevObj?.boqFinal) || 0),
+                Number(currObj?.count) || 0,
+                Math.round(Number(currObj?.boqFinal) || 0),
+                piutang === '' ? '' : Math.round(Number(piutang) || 0),
+                pct === '' ? '' : (Number(pct) || 0).toFixed(1).replace('.', ',') + '%'
+            ]);
+        };
+
+        dcRows.push(['A.', 'STATUS ADMINISTRASI', '', '', '', '', '', '']);
+        (dcRep.adminRows || []).forEach(r => pushDcRow(r.no, r.label, r.prev, r.curr));
+        pushDcRow('', 'TOTAL ORDER / PO (A.5 + A.6 + A.7)', dcRep.totalOrderPrev, dcRep.totalOrderCurr);
+        pushDcRow('', 'PIUTANG (TOTAL ORDER - CASH & BANK)', dcRep.piutangPrev, dcRep.piutangCurr);
+
+        pushDcRow('B.', 'CIVIL WORK & DOCUMENT CONTROL', dcRep.cwTotalPrev, dcRep.cwTotalCurr, dcRep.cwTotalPiutang, dcRep.cwTotalPctPiutang);
+        (dcRep.cwRows || []).forEach(r => pushDcRow('', r.label, r.prev, r.curr, r.piutang, r.pctPiutang));
+
+        pushDcRow('C.', 'PERMIT / SND ORDER', dcRep.permitSndTotalPrev, dcRep.permitSndTotalCurr, dcRep.permitSndTotalPiutang, dcRep.permitSndTotalPctPiutang);
+        (dcRep.permitSndRows || []).forEach(r => pushDcRow('', r.label, r.prev, r.curr, r.piutang, r.pctPiutang));
+
+        pushDcRow('D.', 'PLAN PROJECT', dcRep.planTotalPrev, dcRep.planTotalCurr);
+        (dcRep.planRows || []).forEach(r => pushDcRow('', r.label, r.prev, r.curr));
+
+        // 4. TAB: Dashboard_Reimbursement
+        const rmbRows = [];
+        (finRep.reimburseRows || []).forEach(rm => {
+            if (rm.type === 'section') {
+                rmbRows.push([rm.no, rm.label, '', '', '', '', '']);
+            } else {
+                rmbRows.push([
+                    rm.no || '',
+                    rm.kategori + ' (' + rm.scopeLabel + ')',
+                    Number(rm.count) || 0,
+                    Math.round(Number(rm.pengajuan) || 0),
+                    Math.round(Number(rm.cair) || 0),
+                    Math.round(Number(rm.potongan) || 0),
+                    Math.round(Number(rm.sisa) || 0)
+                ]);
+            }
+        });
+        rmbRows.push(['B.1', 'PROFIT BERSIH SETELAH POTONGAN / NEGOSIASI REIMBURSE', '', '', '', '', Math.round(finRep.profitSetelahPotongan || 0)]);
+        rmbRows.push(['B.2', 'POSISI KAS RIIL (CAIR BOQ + CAIR REIMBURSE - TOTAL BIAYA - REIMBURSE KELUAR)', '', '', '', '', Math.round(finRep.posisiKasRiil || 0)]);
+
+        const hash = JSON.stringify({ masterProjectRows, kpiRows, dcRows, rmbRows });
+
+        return {
+            hash,
+            sheets: [
+                {
+                    title: 'Master_Project',
+                    rows: [
+                        ['MASTER PROJECT — PT ACERO CETHA METALINDO'],
+                        ['Update Otomatis:', nowLabel, 'Total Project:', projectList.length],
+                        [],
+                        [
+                            'No', 'Masa Efektif', 'Masa Input', 'Start', 'Finish', 'Tipe',
+                            'Kode Project', 'No PO', 'Klien', 'Versi KHS', 'Region / Area',
+                            'Nama Project', 'Tim Subcont', 'Status Permit', 'Status SND',
+                            'Status Doc', 'Status PO', 'Status Inv', 'Progress Fisik (%)',
+                            'BoQ Klien Awal', 'PO Akhir (BoQ Final)', 'SPK Subcont Awal',
+                            'Cair Klien (Net CB)', 'Bayar Subcont Cair'
+                        ],
+                        ...masterProjectRows
+                    ]
+                },
+                {
+                    title: 'Dashboard_KPI',
+                    rows: [
+                        ['I. RINGKASAN KPI PROJECT & PENAGIHAN'],
+                        ['Update Otomatis:', nowLabel, 'Cakupan:', 'Semua Wilayah & Periode'],
+                        [],
+                        ['No', 'Indikator KPI', 'Nilai', 'Keterangan'],
+                        ...kpiRows
+                    ]
+                },
+                {
+                    title: 'Dashboard_Status_DC',
+                    rows: [
+                        ['II. STATUS DOCUMENT CONTROL (DC)'],
+                        ['Update Otomatis:', nowLabel, 'Cutoff Minggu Lalu:', 's.d. Sabtu ' + (dcRep.lastFridayLabel || '-')],
+                        [],
+                        ['NO', 'URAIAN', 'MINGGU LALU (JML PO)', 'MINGGU LALU (BOQ FINAL)', 'MINGGU INI (JML PO)', 'MINGGU INI (BOQ FINAL)', 'PIUTANG', '% PIUTANG'],
+                        ...dcRows
+                    ]
+                },
+                {
+                    title: 'Dashboard_Reimbursement',
+                    rows: [
+                        ['III. RINGKASAN REIMBURSEMENT (NON-PENDAPATAN)'],
+                        ['Update Otomatis:', nowLabel],
+                        [],
+                        ['NO', 'KATEGORI & LINGKUP', 'ITEM', 'TALANGAN (RP)', 'CAIR KLIEN (RP)', 'POTONGAN / NEGO', 'SISA PIUTANG'],
+                        ...rmbRows
+                    ]
+                }
+            ]
+        };
+    },
+
+    scheduleSheetsAutoSync(delayMs = 4500) {
+        if (!this.isLoggedIn || !this.supabaseReady || this._isLoggingOut || this._isHydratingAuth) return;
+        if (!this.gsheetAutoSyncEnabled || !navigator.onLine) return;
+        if (typeof this.getNormalizedRoleKey === 'function' && this.getNormalizedRoleKey() === 'MITRA') return;
+        if (typeof this.isRegionRestricted === 'function' && this.isRegionRestricted()) return;
+        if (!Array.isArray(this.masterProject) || this.masterProject.length === 0) return;
+
+        if (this._gsheetSyncTimer) clearTimeout(this._gsheetSyncTimer);
+        this._gsheetSyncTimer = setTimeout(() => {
+            this.syncAllToGoogleSheets(false);
+        }, delayMs);
+    },
+
+    async syncAllToGoogleSheets(manual = false) {
+        if (!supabaseClient || !this.isLoggedIn || this.gsheetSyncing) return false;
+        if (!manual && typeof this.isRegionRestricted === 'function' && this.isRegionRestricted()) return false;
+
+        const payload = this.buildAllSheetsSyncPayload();
+        if (!payload) return false;
+
+        const wsKey = 'acm_gsheet_hash_' + (typeof this.getActiveWorkspaceId === 'function' ? this.getActiveWorkspaceId() : 'MAIN');
+        const cachedHash = this._gsheetLastHash || (window.sessionStorage?.getItem(wsKey) || '');
+        if (!manual && cachedHash === payload.hash) {
+            return true;
+        }
+
+        this.gsheetSyncing = true;
+        try {
+            const fnName = typeof GSHEET_SYNC_FUNCTION !== 'undefined' ? GSHEET_SYNC_FUNCTION : 'sync-projects-sheet';
+            const { data, error } = await supabaseClient.functions.invoke(fnName, {
+                body: { sheets: payload.sheets }
+            });
+            if (error || (data && data.ok === false)) {
+                throw new Error(error?.message || data?.error || 'Gagal sync ke Google Spreadsheet.');
+            }
+
+            this._gsheetLastHash = payload.hash;
+            try { window.sessionStorage?.setItem(wsKey, payload.hash); } catch (_) {}
+            this.gsheetLastSync = new Date().toLocaleTimeString('id-ID', {
+                hour: '2-digit', minute: '2-digit', second: '2-digit'
+            }) + ' WIB';
+            if (data?.spreadsheetUrl) {
+                this.gsheetSpreadsheetUrl = data.spreadsheetUrl;
+            }
+            if (manual) {
+                this.showToast('Master Project & Tabel Dashboard berhasil disimpan ke Google Spreadsheet!');
+            }
+            return true;
+        } catch (err) {
+            console.warn('syncAllToGoogleSheets error:', err);
+            if (manual) {
+                this.showToast('Gagal sync Google Spreadsheet: ' + (err.message || err));
+            }
+            return false;
+        } finally {
+            this.gsheetSyncing = false;
+        }
     }
 };
