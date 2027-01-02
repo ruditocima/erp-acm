@@ -542,6 +542,10 @@ window.ACM_ModulesFinance = {
             this.showToast('Pilih Pelaksana (Internal / Subcont) dan Item Pekerjaan terlebih dahulu.');
             return;
         }
+        if (this.getProjectStatusDoc(prj.kodeProject) !== 'IMPLEMENTASI') {
+            this.showToast('Project "' + prj.kodeProject + '" tidak berstatus dokumen IMPLEMENTASI.');
+            return;
+        }
 
         const addVol = Number(String(this.waspangForm.volume ?? '').replace(',', '.')) || 0;
         if (addVol <= 0) {
