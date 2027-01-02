@@ -2506,10 +2506,12 @@
                             targetPoBucket.boqFinal += boqFinal;
                             targetPoBucket.projects.push(prjRow);
 
-                            psBucket.count++;
-                            psBucket.boqFinal += boqFinal;
-                            psBucket.piutang += piutang;
-                            psBucket.projects.push(prjRow);
+                            if (piutang > 0) {
+                                psBucket.count++;
+                                psBucket.boqFinal += piutang;
+                                psBucket.piutang += piutang;
+                                psBucket.projects.push(prjRow);
+                            }
                             return;
                         }
 
@@ -2543,12 +2545,14 @@
                         targetPoBucket.boqFinal += boqFinal;
                         targetPoBucket.projects.push(prjRow);
 
-                        const cwBucket = cwMap[statusDoc] || cwMap['BELUM MULAI'];
-                        if (cwBucket) {
-                            cwBucket.count++;
-                            cwBucket.boqFinal += boqFinal;
-                            cwBucket.piutang += piutang;
-                            cwBucket.projects.push(prjRow);
+                        if (piutang > 0) {
+                            const cwBucket = cwMap[statusDoc] || cwMap['BELUM MULAI'];
+                            if (cwBucket) {
+                                cwBucket.count++;
+                                cwBucket.boqFinal += piutang;
+                                cwBucket.piutang += piutang;
+                                cwBucket.projects.push(prjRow);
+                            }
                         }
                     });
 
@@ -2633,7 +2637,8 @@
                     },
                     ...cwUnclosedDetailRows.map(r => ({ ...r, rowKind: 'unclosed_detail' }))
                 ];
-                const permitSndTotals = sumSectionRows(permitSndRows);
+
+                const permitSndTotals = sumSectionRows(permitSndRows.filter(r => r.label !== 'PLAN PERMIT / SND'));
 
                 const planRows = planStatuses.map(s => ({
                     label: s,
