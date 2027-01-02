@@ -1527,6 +1527,99 @@ window.ACM_ModulesFinance = {
         return this.getClientInvStandardTerms().filter(t => !used.has(t.trim().toLowerCase()));
     },
 
+    findClientInvMatchedProject() {
+        const targetPO = (this.formClientInv?.noPO || '').trim().toLowerCase();
+        const targetLok = (this.formClientInv?.lokasiPekerjaan || '').trim().toLowerCase();
+        const areaTarget = (this.formClientInv?.area || '').trim().toLowerCase();
+        const list = Array.isArray(this.masterProject) ? this.masterProject : [];
+        if (targetPO) {
+            const byPo = list.find(p => (p.noPO || '').trim().toLowerCase() === targetPO);
+            if (byPo) return byPo;
+        }
+        if (targetLok) {
+            const byAreaLok = areaTarget
+                ? list.find(p => (p.region || '').trim().toLowerCase() === areaTarget && (p.projectName || '').trim().toLowerCase() === targetLok)
+                : null;
+            return byAreaLok || list.find(p => (p.projectName || '').trim().toLowerCase() === targetLok) || null;
+        }
+        return null;
+    },
+
+    getClientInvTotalLunasOutstandingDpp(prj, excludeInvId = '') {
+        const targetPO = (prj?.noPO || this.formClientInv?.noPO || '').trim().toLowerCase();
+        const targetLok = (prj?.projectName || this.formClientInv?.lokasiPekerjaan || '').trim().toLowerCase();
+        if (!targetPO && !targetLok) return 0;
+
+        return (this.clientInvoices || []).reduce((sum, inv) => {
+            if (!inv) return sum;
+            if (excludeInvId && inv.id === excludeInvId) return sum;
+            const st = String(inv.statusPembayaran || '').trim().toUpperCase();
+            if (st !== 'LUNAS' && st !== 'OUTSTANDING') return sum;
+            const invPo = (inv.noPO || '').trim().toLowerCase();
+            const invLok = (inv.lokasiPekerjaan || '').trim().toLowerCase();
+            const matched = (targetPO && invPo)
+                ? (invPo === targetPO)
+                : (Boolean(targetLok && invLok) && invLok === targetLok);
+            return matched ? (sum + (Number(inv.nilaiDpp) || 0)) : sum;
+        }, 0);
+    },
+
+    calcClientInvDppByTerm(prj, termName) {
+        if (!prj || !termName) return null;
+        const term = String(termName || '').trim().toUpperCase().replace(/\s+/g, ' ');
+        const boqAwal = typeof this.getProjectBoqTotal === 'function'
+            ? (Number(this.getProjectBoqTotal(prj.kodeProject, 'awal')) || 0)
+            : 0;
+        const boqAkhir = typeof this.getProjectPoAkhir === 'function'
+            ? (Number(this.getProjectPoAkhir(prj.kodeProject)) || 0)
+            : boqAwal;
+
+        if (term === 'TERM I (40%)') {
+            return Math.round(boqAwal * 0.4);
+        }
+        if (term === 'TERM II (30%)') {
+            return Math.round(boqAwal * 0.3);
+        }
+        if (term === 'TERM III (25%)') {
+            const totalLunasOutst = this.getClientInvTotalLunasOutstandingDpp(prj, this.clientInvEditingId || '');
+            return Math.round(boqAkhir * 0.25) - totalLunasOutst;
+        }
+        if (term === 'TERM IV (5%)') {
+            return Math.round(boqAkhir * 0.05);
+        }
+        if (term === 'TERM I (80%)') {
+            return Math.round(boqAkhir * 0.8);
+        }
+        if (term === 'TERM II (20%)') {
+            return Math.round(boqAkhir * 0.2);
+        }
+        if (term === 'TERM (100%)' || term === 'TERM 100%') {
+            return Math.round(boqAkhir * 1);
+        }
+        return null;
+    },
+
+    applyAutoClientInvDpp(showNotif = false) {
+        if (!this.formClientInv) return;
+        if (this.isClientNonInvoiceStatus(this.formClientInv.statusPembayaran)) return;
+        const prj = this.findClientInvMatchedProject();
+        if (!prj) {
+            if (showNotif) this.showToast('Pilih Project / Lokasi Pekerjaan terlebih dahulu.');
+            return;
+        }
+        const computed = this.calcClientInvDppByTerm(prj, this.formClientInv.termInv);
+        if (computed !== null && Number.isFinite(computed)) {
+            this.formClientInv.nilaiDpp = computed;
+            if (showNotif) {
+                this.showToast('DPP dihitung otomatis: ' + this.formatRupiah(computed));
+            }
+        }
+    },
+
+    onClientInvTermChange() {
+        this.applyAutoClientInvDpp(false);
+    },
+
     selectClientInvProject(prj) {
         if (!prj) {
             this.formClientInv.lokasiPekerjaan = '';
@@ -1546,6 +1639,7 @@ window.ACM_ModulesFinance = {
             if (!avail.includes(this.formClientInv.termInv)) {
                 this.formClientInv.termInv = avail[0] || '';
             }
+            this.applyAutoClientInvDpp(false);
         }
     },
 
@@ -1562,6 +1656,7 @@ window.ACM_ModulesFinance = {
         } else if (!this.formClientInv.termInv || ['Non Faktur', 'Doc Inv'].includes(this.formClientInv.termInv)) {
             const avail = this.getAvailableClientInvTerms();
             this.formClientInv.termInv = avail[0] || '';
+            this.applyAutoClientInvDpp(false);
         }
     },
 
