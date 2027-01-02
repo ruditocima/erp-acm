@@ -534,9 +534,18 @@
                                                 <td class="text-right font-mono text-slate-200" x-text="dcRep.cwTotalPiutang > 0 ? (dcRep.cwTotalPctPiutang.toFixed(1).replace('.', ',') + '%') : '-'"></td>
                                             </tr>
                                             <template x-for="row in dcRep.cwRows" :key="'dc-cw-' + row.label">
-                                                <tr x-show="row.label === 'IMPLEMENTASI' || !dcSectionCollapse.B">
+                                                <tr x-show="row.rowKind !== 'unclosed_detail' || !dcSectionCollapse.B"
+                                                    :class="row.rowKind === 'unclosed_total' ? 'bg-amber-500/10 font-semibold' : ''">
                                                     <td></td>
-                                                    <td class="text-slate-200" x-text="row.label"></td>
+                                                    <td :class="row.rowKind === 'unclosed_total' ? 'text-amber-300 cursor-pointer select-none' : (row.rowKind === 'closed' ? 'text-emerald-300 font-medium' : 'pl-6 text-slate-300')"
+                                                        @click="if (row.rowKind === 'unclosed_total') dcSectionCollapse.B = !dcSectionCollapse.B">
+                                                        <div class="flex items-center justify-between gap-2">
+                                                            <span x-text="row.label"></span>
+                                                            <span x-show="row.rowKind === 'unclosed_total'"
+                                                                  class="inline-block font-mono text-xs transition-transform duration-150"
+                                                                  :class="dcSectionCollapse.B ? '-rotate-90' : 'rotate-90'">&gt;</span>
+                                                        </div>
+                                                    </td>
                                                     <td class="text-right font-mono text-slate-300" x-text="row.prev.count || '-'"></td>
                                                     <td class="text-right font-mono text-slate-300" x-text="row.prev.boqFinal ? formatRupiah(row.prev.boqFinal) : '-'"></td>
                                                     <td class="text-right font-mono">
