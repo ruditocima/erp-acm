@@ -65,7 +65,7 @@ window.ACM_SupabaseSync = {
                 'prj-boq': ['khs_versions', 'khs_items', 'subcont_rates', 'project_boq_lines', 'subcont_boq_lines', 'adendum_logs', 'spk_documents', 'ba_rekon_documents', 'rekon_materials', 'subcont_invoices', 'master_barang', 'warehouse_transactions'],
                 'prj-subcont-inv': ['subcont_boq_lines', 'spk_documents', 'subcont_invoices'],
                 'prj-rekon': ['khs_items', 'subcont_boq_lines', 'ba_rekon_documents', 'rekon_materials', 'subcont_invoices', 'master_barang', 'warehouse_transactions'],
-                'waspang-daily': ['project_boq_lines', 'subcont_boq_lines', 'waspang_logs'],
+                'waspang-daily': ['project_doc_status', 'project_doc_logs', 'project_boq_lines', 'subcont_boq_lines', 'waspang_logs'],
                 'acc-notif': ['khs_versions', 'khs_items', 'subcont_rates', 'project_boq_lines', 'subcont_boq_lines', 'spk_documents', 'ba_rekon_documents', 'client_ba_rekon_documents', 'warehouses', 'warehouse_transactions', 'subcont_invoices', 'client_invoices', 'reimbursements'],
                 'acc-transaksi': ['finance_transactions', 'reimbursements', 'project_boq_lines', 'subcont_boq_lines', 'warehouses', 'master_barang', 'warehouse_transactions', 'client_invoices', 'subcont_invoices'],
                 'acc-client-inv': ['client_invoices'],
@@ -89,7 +89,7 @@ window.ACM_SupabaseSync = {
             return [...this.ALL_SYNC_TABLES];
         }
         if (roleKey === 'MITRA') {
-            return ['clients', 'subconts', 'master_projects', 'project_boq_lines', 'subcont_boq_lines', 'waspang_logs', 'notifications'];
+            return ['clients', 'subconts', 'master_projects', 'project_doc_status', 'project_doc_logs', 'project_boq_lines', 'subcont_boq_lines', 'waspang_logs', 'notifications'];
         }
         if (roleKey === 'SPV' || roleKey === 'WSP') {
             return [
