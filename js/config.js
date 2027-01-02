@@ -8,6 +8,7 @@ const APP_PUBLIC_URL = 'https://erp-acm.vercel.app';
 
 // Upload Google Drive ditangani aman melalui Supabase Edge Function 'gdrive-upload'
 const GDRIVE_EDGE_FUNCTION = 'gdrive-upload';
+const GSHEET_SYNC_FUNCTION = 'sync-projects-sheet';
 
 const noOpLock = async (name, acquireTimeout, fn) => {
     return await fn();
