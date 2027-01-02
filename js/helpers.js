@@ -530,7 +530,8 @@
         isWaspangExcludedProject(prj) {
             if (!prj) return false;
             const tipe = String(prj.tipe || '').trim().toUpperCase();
-            return tipe === 'PERMIT' || tipe === 'SND' || tipe === 'S&D';
+            if (tipe === 'PERMIT' || tipe === 'SND' || tipe === 'S&D') return true;
+            return this.getProjectStatusDoc(prj.kodeProject) !== 'IMPLEMENTASI';
         },
 
         isWarehouseExcludedProject(prj) {
