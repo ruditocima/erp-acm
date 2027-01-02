@@ -5674,10 +5674,10 @@ window.ACM_ModulesFinance = {
         pushDcRow('', 'TOTAL ORDER / PO (A.5 + A.6 + A.7)', dcRep.totalOrderPrev, dcRep.totalOrderCurr);
         pushDcRow('', 'PIUTANG (TOTAL ORDER - CASH & BANK)', dcRep.piutangPrev, dcRep.piutangCurr);
 
-        pushDcRow('B.', 'CIVIL WORK & DOCUMENT CONTROL', dcRep.cwTotalPrev, dcRep.cwTotalCurr, dcRep.cwTotalPiutang, dcRep.cwTotalPctPiutang);
+        pushDcRow('B.', 'CIVIL WORK & DOCUMENT CONTROL (SISA PIUTANG)', dcRep.cwTotalPrev, dcRep.cwTotalCurr, dcRep.cwTotalPiutang, dcRep.cwTotalPctPiutang);
         (dcRep.cwRows || []).forEach(r => pushDcRow('', r.label, r.prev, r.curr, r.piutang, r.pctPiutang));
 
-        pushDcRow('C.', 'PERMIT / SND ORDER', dcRep.permitSndTotalPrev, dcRep.permitSndTotalCurr, dcRep.permitSndTotalPiutang, dcRep.permitSndTotalPctPiutang);
+        pushDcRow('C.', 'PERMIT / SND ORDER (SISA PIUTANG)', dcRep.permitSndTotalPrev, dcRep.permitSndTotalCurr, dcRep.permitSndTotalPiutang, dcRep.permitSndTotalPctPiutang);
         (dcRep.permitSndRows || []).forEach(r => pushDcRow('', r.label, r.prev, r.curr, r.piutang, r.pctPiutang));
 
         pushDcRow('D.', 'PLAN PROJECT', dcRep.planTotalPrev, dcRep.planTotalCurr);
