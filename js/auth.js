@@ -231,8 +231,12 @@ window.ACM_Auth = {
 
     clearSessionState() {
         this.stopIdleMonitor();
-        if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
         this.isLoggedIn = false;
+        if (this._gsheetSyncTimer) clearTimeout(this._gsheetSyncTimer);
+        this._gsheetSyncTimer = null;
+        this._gsheetLastHash = '';
+        this.gsheetLastSync = '';
+        if (typeof this.invalidateMemo === 'function') this.invalidateMemo();
         this.currentUserId = '';
         this.currentUser = '';
         this.userEmail = '';
