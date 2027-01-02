@@ -2312,7 +2312,7 @@ window.ACM_ExportPdf = {
         rows.push({
             type: 'section',
             no: 'B.',
-            label: 'CIVIL WORK & DOCUMENT CONTROL',
+            label: 'CIVIL WORK & DOCUMENT CONTROL (SISA PIUTANG)',
             pCnt: fmtNum(rep.cwTotalPrev?.count, false),
             pVal: fmtNum(rep.cwTotalPrev?.boqFinal, false),
             cCnt: fmtNum(rep.cwTotalCurr?.count, false),
@@ -2340,7 +2340,7 @@ window.ACM_ExportPdf = {
         rows.push({
             type: 'section',
             no: 'C.',
-            label: 'PERMIT / SND ORDER',
+            label: 'PERMIT / SND ORDER (SISA PIUTANG)',
             pCnt: fmtNum(rep.permitSndTotalPrev?.count, false),
             pVal: fmtNum(rep.permitSndTotalPrev?.boqFinal, false),
             cCnt: fmtNum(rep.permitSndTotalCurr?.count, false),
